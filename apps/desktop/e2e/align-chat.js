@@ -193,9 +193,14 @@ const HELPERS = () => {
 
   // ---- a conversation: tool calls' lines, a run of them, a checklist, files sent, a shell block, the composer
   await open("Conversation");
-  await page.locator(".messages .reply .tool-group").waitFor({ timeout: 10000 });
-  await page.locator(".reply .tool-group > .tool-group-head").click();
+  await page.locator(".messages .reply .tool-group").first().waitFor({ timeout: 10000 });
+  await page.locator(".reply .tool-group > .tool-group-head").first().click();
   await page.locator(".reply .tool-group-body .tool-call-head").first().waitFor();
+  // Its plan, its turn over, a line in its reply's second run, not a box (the user's call, Dec 31: "also when stopped the plan
+  // shouldnt show up"): that run opened, and the line, to its steps as they were.
+  await page.locator(".reply .tool-group > .tool-group-head").nth(1).click();
+  await page.locator(".reply .tool-group-body .todo > .tool-call-head").click();
+  await page.locator(".reply .todo .todo-step").first().waitFor();
   await themes("conversation", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
@@ -229,7 +234,7 @@ const HELPERS = () => {
         // it (Andrew's call, Dec 29), so all in one column.
         runLines: [...body.querySelectorAll(":scope > * > .tool-call-head")].flatMap((h) => [a.round(a.box(h).left - inside - 12), a.round(a.words(label(h)).left - a.box(h).left), h.offsetHeight - q(".tool-group-head", group).offsetHeight]),
         box: a.round(a.box(body).left - a.words(q(".tool-group-title", group)).left),
-        steps: [...document.querySelectorAll(".messages-inner > .chat-plan:last-child .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
+        steps: [...document.querySelectorAll(".messages .reply .todo .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
         // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
         sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
         sentFileInChip: a.centered(q(".messages .file-card-open"), q(".messages .file-card-words")),

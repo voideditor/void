@@ -136,8 +136,14 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const unfilled = await strip.locator(".running-line").evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
   check(fills.every((fill) => fill !== "rgba(0, 0, 0, 0)" && fill === fills[0]) && unfilled === "rgba(0, 0, 0, 0)", "pointed at, their lines and the one counting them fill as every line a click opens does", { fills, unfilled });
 
-  // A long checklist scrolls internally. The Background link below it scrolls with the chat.
-  await ask(tool("todo_write", { todos: Array.from({ length: 24 }, (_, i) => ({ content: `Check item ${i + 1}`, status: "pending" })) }));
+  // A long checklist scrolls internally, while its turn runs (held here by a question that waits: once a turn's over there's no
+  // plan box, the user's call, Dec 31). The Background link below it scrolls with the chat.
+  const asked = saved().messages.length;
+  const checklist = tool("todo_write", { todos: Array.from({ length: 24 }, (_, i) => ({ content: `Check item ${i + 1}`, status: "pending" })) });
+  await page.fill(".thread-composer [role=textbox]", [checklist, tool("ask_user_text", { question: "Shall I go on?" })].join("\n"));
+  await page.press(".thread-composer [role=textbox]", "Enter");
+  const goOn = page.locator(".asks .question-option-other textarea.question-other").last();
+  await goOn.waitFor({ timeout: 15000 });
   await chatPane.locator(".chat-plan").waitFor();
   const scrolled = await chatPane.evaluate((pane) => {
     const line = pane.querySelector(".messages-inner > .running:last-child .running-line");
@@ -151,6 +157,11 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return { away, afterPlan: link.top >= plan.getBoundingClientRect().bottom, visible: link.height > 0 && link.top >= top && link.bottom <= bottom };
   });
   check(scrolled?.away && scrolled.afterPlan && scrolled.visible, "The Background link follows the checklist, scrolls out of view with the chat and returns at the bottom", scrolled);
+  // Answered, its turn ends: no plan box, its call a line in its reply.
+  await goOn.fill("Yes");
+  await goOn.press("Enter");
+  await until(async () => saved().messages.length >= asked + 2 && saved().messages.at(-1).role === "assistant" && !(await replying()), 30000);
+  check(!!(await until(async () => (await chatPane.locator(".chat-plan").count()) === 0 && (await lastReply().locator(".todo").count()) === 1, 5000)), "its turn over, no plan box: its call a line in its reply");
 
   // ---- the task's agent: its tab's dot says it's at work, not a count in the Main agent's chat (the user's call, Dec 22)
   await ask(tool("start_session", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));

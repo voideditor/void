@@ -11,10 +11,10 @@ const onClock = (icon: SVGSVGElement | null) => {
 
 /**
  * A plan's steps (docs/design.md, Tool activity): each its state's icon, all one gray, then its words. Its current step a ring
- * with a gap in it, the current plan's (`turns`) turning clockwise, whether its reply works, waits on the user or has ended with
- * it unfinished (the user's call, Dec 31: "this target symbol should be a solid line with a hole in it spinning like we had
- * before"; a circled dot while it waited, from Dec 22); still for reduced motion, and in an earlier version of the plan. One not
- * started is a plain, solid ring (the user's call, Dec 22: "make them ... solid rings"; dashed till then).
+ * with a gap in it, the current plan's (`turns`: shown only while its turn runs, its reply working or waiting on the user's
+ * answer) turning clockwise (the user's call, Dec 31: "this target symbol should be a solid line with a hole in it spinning like
+ * we had before"); still for reduced motion, and in a plan's line in its reply, as its steps were then. One not started is a
+ * plain, solid ring (the user's call, Dec 22: "make them ... solid rings"; dashed till then).
  */
 export function PlanSteps({ todos, turns }: { todos: { content: string; status: string }[]; turns: boolean }) {
   return (

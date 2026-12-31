@@ -305,16 +305,6 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
-export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
-
-/** Its steps with the last done too, if every one before it is and it's still going (ChatPlan checkedOff); else as it is. */
-export function lastStepDone(part: Part): Part {
-  const input = inputOf(part);
-  const todos = todosOf(input);
-  const last = todos.at(-1);
-  if (last?.status !== "in_progress" || !todos.slice(0, -1).every((t) => t.status === "completed")) return part;
-  return { ...part, input: { ...input, todos: [...todos.slice(0, -1), { ...last, status: "completed" }] } };
-}
 
 export function showsToolCall(part: Part): boolean {
   // Don't show a partial checklist, even inline: the agent may still fail to write it.
@@ -506,18 +496,18 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
-/** Where the chat's current plan is (ChatPlan placePlan): its reply working, waiting on the user, or over. */
-export type PlanState = "working" | "waiting" | "paused";
+/** How the chat's current plan's turn runs, as it's shown only while it does (ChatPlan placePlan): its reply working, or waiting on the user's answer. */
+export type PlanState = "working" | "waiting";
 
-/** A checklist an agent keeps, as a reply wrote it (an earlier version of the plan): a line saying how far it's got, which opens to its steps as they were, none turning. */
+/** A checklist an agent keeps, as a reply wrote it (an earlier version of the plan, or one whose turn is over): a line saying how far it's got, which opens to its steps as they were, none turning. */
 export const TodoList = ({ part, open = false }: { part: Part; open?: boolean }) => (
   <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps todos={todosOf(inputOf(part))} turns={false} /></Fold>
 );
 
 /**
- * The chat's current plan (ChatPlan): its line, Plan alone, never how far it's got (its steps say that), and its steps always
- * shown under it, nothing to fold (the user's calls, Dec 22: "Plan 4 of 7 done shouldnt be collapsible", "dont say plan5 of 8
- * done leave that off just say plan").
+ * The chat's current plan (ChatPlan), while its turn runs: its line, Plan alone, never how far it's got (its steps say that), and
+ * its steps always shown under it, nothing to fold (the user's calls, Dec 22: "Plan 4 of 7 done shouldnt be collapsible", "dont
+ * say plan5 of 8 done leave that off just say plan"), its current step turning.
  */
 export const PlanBox = ({ part }: { part: Part }) => (
   <div className="todo plan-box">

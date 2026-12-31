@@ -393,8 +393,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await rows.nth(1).waitFor();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
-  // Done, it stays shown, checked off, till the next message the user sends (its turn's: the user's call, Dec 23); its earlier
-  // version leads the group, Updated the plan.
+  // Done, it stays shown, checked off, while its turn runs (the user's calls: Dec 23, its turn's; Dec 31, none once its turn's
+  // over); its earlier version leads the group, Updated the plan.
   await log.locator(".chat-plan .todo-step.completed").nth(4).waitFor();
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
   await rows.nth(2).waitFor();
@@ -424,7 +424,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await log.getByText("Follow-up complete").waitFor();
   await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
-  assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
+  assert.equal(await log.locator(".chat-plan").count(), 0, "its turn over, the completed plan's lines are in history, no plan box");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
   assert.deepEqual(actual.prompts.map(asked), ["Review checkout", "Next turn"]);
   const fromChat = actual.received.find((r) => JSON.stringify(r).includes("The labels print"));

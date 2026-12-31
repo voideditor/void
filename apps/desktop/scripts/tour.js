@@ -92,7 +92,7 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
 const CHAT = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
 thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at, model: "claude-opus-5-5" });
-// An unfinished checklist, paused between steps.
+// An unfinished checklist, its turn over: a line in its reply, no plan box.
 const todos = [
   { content: "Round totals to cents", status: "completed" },
   { content: "Round refunds the same way", status: "in_progress" },
@@ -1039,8 +1039,13 @@ async function teamScreens() {
 
   await openTask("Fix totals");
   await page.locator(".thread-composer [role=textbox]").waitFor();
-  await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();
-  await shot("chat-plan-paused");
+  // Its turn over, no plan box (the user's call, Dec 31): its plan's call a line in its reply's run, opened to its steps as they were.
+  const run = page.locator(".messages:not([hidden]) .reply .tool-group").last();
+  await run.locator(":scope > .tool-group-head").click();
+  await run.locator(".todo > .tool-call-head").click();
+  await run.locator(".todo .todo-step.in_progress").waitFor();
+  await page.mouse.move(0, 0);
+  await shot("chat-plan-line");
   if (!ONLY.length || ONLY.includes("chat-disclosures")) {
     await page.locator(".messages:not([hidden]) .incoming .chat-message-toggle").hover();
     await shot("chat-disclosures");

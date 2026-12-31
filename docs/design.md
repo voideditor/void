@@ -1234,31 +1234,34 @@ An individual result, earlier checklist, report or compaction summary scrolls pa
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
 the result and at most 168px of height.
 
-The turn's checklist is at the end of the scrolling chat, under all that's been said, above questions and what waits to be
-taken in, the activity line (Thinking, Running tools) under it (the user's call, Dec 22: "plan should stay at bottom ... Plan /
-Then thinking"). It's the turn's (the user's call, Dec 23): the latest a reply wrote since the last
-message a person sent (the user, or a teammate; not the app's words, an agent's report or another chat's), done or not; a
+The turn's checklist is shown only while its turn runs: its reply working, or waiting on the user's answer partway through.
+Once the turn's over, whatever ended it (its agent, Stop from the frame it's pressed, the app quitting, a failure, the step
+limit), there's no plan box: its calls are in their replies as their lines, which open to their steps as they were (the user's
+calls, Dec 31: "also when stopped the plan shouldnt show up", of a turn over with its plan unfinished, its current step still
+turning; Dec 23: "stop should make the plan disappear no?"). A chat that's only read (an outside agent's) shows none. Till Dec 31
+an unfinished plan stayed once its turn was over; till Dec 23 it stayed across turns till every step was done. While it shows,
+it's at the end of the scrolling chat, under all that's been said, above questions and what waits to be taken in, the activity
+line (Thinking, Running tools) under it (the user's call, Dec 22: "plan should stay at bottom ... Plan / Then thinking"). It's
+the turn's (the user's call, Dec 23): the latest a reply wrote since the last message a person sent (the user, or a teammate;
+not the app's words, an agent's report or another chat's), done or not, so with every step done it stays while its turn runs; a
 message sent starts a turn, and a turn whose replies don't touch the plan shows none, the earlier one left behind. Its agent
-still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). As its turn ends
-with every step done but the last, still going, that one's shown done too. Stopped, the plan goes, from the frame Stop's
-pressed (the user's call, Dec 23: "stop should make the plan disappear no?"); Resume starts a turn, which shows it again once
-it's updated. Till Dec 23 it stayed across turns
-till every step was done. Its line says Plan alone, never how far
+still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). Resume after Stop
+sends a message, which starts a turn, shown a plan once that turn writes one; going on with the same turn (Resume after a
+failure or the step limit, a reply a quit cut off going on by itself) shows it again as it runs. Its line says Plan alone, never how far
 it's got (the user's call, Dec 22: "dont say plan5 of 8 done leave that off just say plan"), and never folds: its steps are
-always shown under it ("Plan 4 of 7 done shouldnt be collapsible"); an earlier version of it, in the reply that wrote it, is a
-line saying what was done, "Made a plan" while none of its steps is done (a first plan, or one begun again), else "Updated the
-plan" (the user's call, Dec 23, over "Plan · 3 of 7 done"), which opens to its steps as they were. The checklist
-scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
+always shown under it ("Plan 4 of 7 done shouldnt be collapsible"); an earlier version of it, or the plan of a turn that's over,
+in the reply that wrote it, is a line saying what was done, "Made a plan" while none of its steps is done (a first plan, or one
+begun again), else "Updated the plan" (the user's call, Dec 23, over "Plan · 3 of 7 done"), which opens to its steps as they
+were. The checklist scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
 Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
 "it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec
 22: "make them ... solid rings"; till then dashed, a call from Andrew's branch, Dec 22: "incomplete items are dashed circles
 instead of being closed circles"). The active step is
-`LoaderCircle`, a ring with a gap in it, turning clockwise (`PlanSteps`), whether the reply works, waits for the user or has ended with the plan
-unfinished (not stopped: a stopped turn shows none; the user's call, Dec 31: "this target symbol should be a solid line with a hole in it
-spinning like we had before"; a circled dot while it waited, from Dec 22), on the page's clock, so a plan drawn again in another place (its
-reply's end, then the chat's) turns on, never starting over; still for reduced motion, and in an earlier version of the plan. Replacing or
-completing a plan puts it back in its reply, folded, without closing an open tool group. Once every step is done,
-there's no plan at the bottom until the agent writes a new one.
+`LoaderCircle`, a ring with a gap in it, turning clockwise (`PlanSteps`), whether the reply works or waits for the user (the user's call,
+Dec 31: "this target symbol should be a solid line with a hole in it spinning like we had before"; a circled dot while it waited, from
+Dec 22), on the page's clock, so a plan drawn again in another place (its reply's end, then the chat's) turns on, never starting over;
+still for reduced motion, and in a plan's line in its reply. A plan replaced, or its turn over, is back in its reply, folded, without
+closing an open tool group, in the frame the box goes.
 
 A group containing a pending request shows “Waiting for you” even when another tool in the group is running. Individual tools
 doing work keep their spinners. A question's line, from either tool, reads as what it asked.

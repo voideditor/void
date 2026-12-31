@@ -296,9 +296,9 @@ svg {
 }
 
 /*
- * The sidebar's rows and the board's: each 2 taller than its background (pointed at, chosen), which is 1 in from its top and
- * bottom, so the rows, touching, seem 2 apart: no space between them that's no row's, and what's pointed at is the row whose
- * background it's on.
+ * The sidebar's rows and the board's: each taller than its background (pointed at, chosen), which is as far in from its top
+ * as from its bottom, so the rows, touching, seem apart: no space between them that's no row's, and what's pointed at is the
+ * row whose background it's on. The board's, 1 in, seem 2 apart; the sidebar's, 2 in, 4 (below).
  */
 .sidebar-head,
 .row,
@@ -324,6 +324,12 @@ svg {
   border-radius: var(--radius-md);
 }
 
+/* The sidebar's: 32 tall, their background 28 as every list's (List item), so they seem 4 apart. */
+.sidebar-head::before,
+.row::before {
+  inset: 2px 0;
+}
+
 /*
  * All projects, over the projects: a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it
  * was a heading, Projects), all of it a button but New project's + at its right: clicked, every project's tasks on one board.
@@ -333,9 +339,9 @@ svg {
   display: flex;
   flex: none;
   align-items: center;
-  height: 34px;
+  height: 32px;
   /* 16 between New's background and its (the user's call, Dec 31: "slightly more gap here between new and all projects"; 12 till then). */
-  margin-top: 14px;
+  margin-top: 12px;
   /* Its + where the rows' last buttons end (--end-in). */
   padding-right: var(--end-in);
 }
@@ -505,10 +511,13 @@ svg {
   min-width: 0;
 }
 
-/* A sidebar row: 34 tall, its background 32. */
+/*
+ * A sidebar row: 32 tall, its background 28 (the user's call, Dec 31: "rows in left sidebar should be very slightly less
+ * tall"; 34, its background 32, till then).
+ */
 .row {
-  --row-bg: 32px;
-  --row-height: 34px;
+  --row-bg: 28px;
+  --row-height: 32px;
   display: flex;
   align-items: center;
   height: var(--row-height);
@@ -897,7 +906,7 @@ svg {
 }
 
 .menu.team-menu .menu-item {
-  height: 32px;
+  height: 28px;
 }
 
 /* Right after the team's name, as every arrow is (Andrew's call, Dec 28; at the row's right till then). */

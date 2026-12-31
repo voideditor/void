@@ -440,7 +440,8 @@ async function check(page, app) {
 
   // The same bytes as the first tool result, but a separate card with its own open and close animation.
   const card = page.locator(".file-card-open");
-  await openMenu(card.locator("img"));
+  // Small, as a thumbnail is: Open first.
+  await openMenu(card.locator("img"), THUMBNAIL);
   await save(0, "sample.png", true);
   assert.ok(await viewer.isHidden());
   console.log("ok canceling Save image on an attachment leaves no file");

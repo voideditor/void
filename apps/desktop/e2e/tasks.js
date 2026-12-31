@@ -547,10 +547,10 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const P = { id: (await page.evaluate((under) => window.api.createAgent(under), O.id)).threadId };
   await page.evaluate(([id, title, text]) => window.api.renameThread(id, title).then(() => window.api.sendSteer(id, text, [], {})), [P.id, proposed.title, proposed.prompt]);
   check(saved(P).parentId === O.id && !saved(P).owed && layout().branches[saved(P).worktreePath] === OTHER, "a tab of the user's, under this one, on a branch of its own", { parent: saved(P).parentId, owed: saved(P).owed });
-  // One under its own: its trigger added, then taken off, neither asked.
+  // One under its own: its schedule added, then taken off, neither asked.
   message = await ask(O, tool("add_trigger", { session: proposed.title, schedule: { every: "hour" } }));
   const hourly = saved(P).triggers?.[0];
-  check(outputOf(message, "add_trigger")?.added === hourly?.id && hourly.schedule.every === "hour" && (await lines()).some((line) => line.startsWith(`Added a trigger to “${proposed.title}”: every hour`)), "add_trigger on a session under it: added, not asked, its line saying where and when", { hourly, lines: (await lines()).slice(-2) });
+  check(outputOf(message, "add_trigger")?.added === hourly?.id && hourly.schedule.every === "hour" && (await lines()).some((line) => line.startsWith(`Added a schedule to “${proposed.title}”: every hour`)), "add_trigger on a session under it: added, not asked, its line saying where and when", { hourly, lines: (await lines()).slice(-2) });
   message = await ask(O, tool("remove_trigger", { session: proposed.title, id: hourly?.id ?? "" }));
   check(!!outputOf(message, "remove_trigger")?.removed && !saved(P).triggers, "remove_trigger on it: gone, not asked", outputOf(message, "remove_trigger"));
   // Its reply, the user's to read, over while the session's own tab is shown: its tab's dot blue, new to you, and its row's

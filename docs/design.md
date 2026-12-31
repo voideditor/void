@@ -1205,7 +1205,9 @@ make out (`--thumbnail`, 96 square, four times the 24 it was: the user's call, D
 several times larger"), 4 apart, `--radius-md`, `--border`, cropped to fill.
 Opening the run shows each call's own thumbnails under its line, and the run's own row of them goes while it's open (Andrew's call,
 Dec 29: "when a tool group is expanded, its grouped images disappear while expanded"). A call that returns an image has no extra
-fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
+fold for the image. Click its thumbnail, or its line, to see it at full size (the user's call, Dec 31: "with images you have to be able to ...
+click"). Right-click a thumbnail for Open, Show in Finder (an image an agent read from a file on this computer: its own path, never a saved
+chat's copy), then Copy image and Save image…, their keys at their right; the open image, the same but Open.
 Right-click the tool label for the call's input and output.
 
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
@@ -1378,7 +1380,10 @@ Words in `--link` (a calm blue), underlined in their color 3px under them, the s
 cursor-pointer instead of default"; a file's and a preview's had the arrow): a reply's links,
 the files it names (in `code` or not: in the reply's font, without code's box; the user's call, Dec 23: "file links shoud look
 like blue links no?"), a search's results. A path a reply names on another computer (Windows' `\\server\share`, which would be
-sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. A reply's image
+sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. One with spaces in it, from / or ~/
+and its name with an extension (`~/Movies/Void feedback/take 2.mp4`), is a path too. A file the Files tab could only call binary, a
+picture, a recording or a PDF, a link to it or a call's line about it opens in the app the system opens it with (the user's call, Dec 31:
+"videos make sure you're able to like click go to video"). A reply's image
 shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
 read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
 place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
@@ -3142,15 +3147,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each with the next right under it has its buttons at its left instead, as a queued message's are, the stack's last keeping
   them under it ("buttons should normally go immediately below messages, except if in stack the non-bottommost ones should
   get it to the left").
+  Before its buttons, when it was sent (`MessageTime`, `sentTimes.tsx`: as saved), `--text-sm` in `--faint`, its digits tabular, as a row's
+  time is, shown with them as the message is pointed at or one of them has the keyboard's focus, its room kept so nothing moves: "3:10 PM"
+  today, "Mon 3:10 PM" in the six days before, else "Dec 3, 3:10 PM" (the user's call, Dec 31: "messages should say when they were sent,
+  when you hover, to the left of all of the buttons"); a stack's above, out to the left of its buttons.
   Pressed, nothing asked, the chat goes back to before it: it and everything after it taken out, a reply going stopped first;
   its words and files go back in the input box, above what's typed there, never over it, with the user's own messages still
   queued after them (a blank line between). Only messages: the worktree's files stay as they are ("should not affect files
   just messages"). What someone else sends as the reply's stopped stays, for the next turn: a background command's or agent's
   report, which waits for the reply to end, another chat's or a teammate's message. Its agent's conversation had what's taken
-  Before its buttons, when it was sent (`MessageTime`, `sentTimes.tsx`: as saved), `--text-sm` in `--faint`, its digits tabular, as a row's
-  time is, shown with them as the message is pointed at or one of them has the keyboard's focus, its room kept so nothing moves: "3:10 PM"
-  today, "Mon 3:10 PM" in the six days before, else "Dec 3, 3:10 PM" (the user's call, Dec 31: "messages should say when they were sent,
-  when you hover, to the left of all of the buttons"); a stack's above, out to the left of its buttons.
   out, so the next turn starts a new one, the chat so far quoted (every provider alike). At the chat's end, at the right, "Undo
   reset" (a link, `.reset-undo`) brings it all back, and the agent's conversation, taking its words out of the box if it still
   starts with them, the chat at its very bottom with it in the frame it's drawn, wherever it was scrolled (the user's call,
@@ -3256,7 +3261,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and key presses ease over 160ms; pinching, scrolling and dragging follow the hand. Clicking
   the backdrop, Close or Escape shrinks the image back into its card from wherever it is (it fades if the card is gone)
   and returns focus. With less motion, all changes are immediate. Right-click an attachment, a tool thumbnail or the open image for
-  Copy image and Save image. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,
+  Open (a card or a thumbnail, as its click does), Show in Finder (an image an agent read from a file on this computer), then Copy image
+  and Save image…, their keys at their right. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,
   including transparency. Save image opens the system file picker and saves the original bytes in their original format.
   A local file larger than 20 MiB is linked to its original on disk. Its card shows `FileSymlink` 16, the file name and
   “Linked file”. Hover shows the full path. Clicking reveals it in its folder. Other files open read-only in the Files tab.

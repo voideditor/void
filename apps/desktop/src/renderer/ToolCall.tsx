@@ -17,7 +17,7 @@ import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
 import { BotIcon } from "./stateIcons";
 import { PlanSteps } from "./PlanSteps";
-import { asideOf, imagesOf, RunBody, ToolImages, ToolLines, type Pictures } from "./ToolImages";
+import { asideOf, imagesOf, RunBody, ToolImages, ToolLines, viewPictures, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
 import { Caret } from "./ui/Caret";
@@ -451,7 +451,7 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
   return (
     <MenuOn entries={() => menuOf(part)}>
       <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-aside")}>
-        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <OpensFile part={part} changed={!!lines && lines.added + lines.removed > 0}>{head}</OpensFile>}
+        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <OpensFile part={part} pictures={pictures} changed={!!lines && lines.added + lines.removed > 0}>{head}</OpensFile>}
         <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
@@ -460,17 +460,20 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
 }
 
 /**
- * A line with nothing under it: one that reads, writes or edits a file opens it beside the chat, clicked anywhere on it, as a
- * reply's link to it does (the user's call, Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I
- * click one IT should open that file"); one that changed it, its lines added and removed after it (`changed`), on its change, in
- * Changes (Dec 23: "when there's +- change it should take you to the diff thing not the raw file"). In an opened run of calls,
- * filled across as it's pointed at. Else it's words.
+ * A line with nothing under it: one whose call came back with pictures (a picture read, a screenshot) opens its first, bigger over
+ * the window, as its thumbnail under it does (the user's call, Dec 31: "with images you have to be able to ... click"); one that
+ * reads, writes or edits a file opens it beside the chat, clicked anywhere on it, as a reply's link to it does (the user's call,
+ * Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"), a
+ * picture, a recording or a PDF in the system's app for it (fileLinks.tsx isMedia); one that changed it, its lines added and
+ * removed after it (`changed`), on its change, in Changes (Dec 23: "when there's +- change it should take you to the diff thing
+ * not the raw file"). Else it's words.
  */
-function OpensFile({ part, changed, children }: { part: Part; changed: boolean; children: ReactNode }) {
+function OpensFile({ part, pictures, changed, children }: { part: Part; pictures: Pictures; changed: boolean; children: ReactNode }) {
   const openFile = useOpenFile();
   const openChange = useOpenChange();
   const open = changed && openChange ? openChange : openFile;
   const path = fileOf(part);
+  if (pictures.count > 0) return <button type="button" className="tool-call-head tool-call-opens" data-opens="picture" onClick={(e) => viewPictures(e.currentTarget, pictures)}>{children}</button>;
   if (!open || !path) return <div className="tool-call-head">{children}</div>;
   return <button type="button" className="tool-call-head tool-call-opens" data-file={path} data-opens={open === openChange ? "change" : "file"} onClick={() => open(path)}>{children}</button>;
 }

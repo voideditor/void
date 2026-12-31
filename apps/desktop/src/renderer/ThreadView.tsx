@@ -38,6 +38,7 @@ import { ReplyTurn, TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./T
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
 import { ResettingContext, UndoReset } from "./UserBubble";
+import { SentTimes } from "./sentTimes";
 import { UserMessage } from "./UserMessage";
 import { Widget } from "./Widget";
 import { newAbove, newLineAt, useNewLine, useNewMark, type NewMark } from "./newMark";
@@ -300,11 +301,13 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
-        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} stopping={stopping} end={end} saved={thread.messages} mark={mark}>
-          {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
-          <GitHubWanted messages={messages} onConnected={onGitHub} />
-          {children}
-        </MessageList>
+        <SentTimes messages={thread.messages}>
+          <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} stopping={stopping} end={end} saved={thread.messages} mark={mark}>
+            {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
+            <GitHubWanted messages={messages} onConnected={onGitHub} />
+            {children}
+          </MessageList>
+        </SentTimes>
       </TurnEditsOf.Provider>
     </PendingRequests.Provider>
   );

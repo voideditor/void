@@ -2014,11 +2014,11 @@ svg.interrupted-icon {
 
 /*
  * The user's message sits at the column's right, at most 85% of the column.
- * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
+ * Reserve the row below it for when it was sent, Copy and Edit (a steer's × in place of Edit), even when hidden.
  */
 .message-row {
   display: grid;
-  grid-template: "message message message message message" auto "actions . copy edit undo" var(--control-sm) / auto 1fr auto auto auto;
+  grid-template: "message message message message message" auto "actions time copy edit undo" var(--control-sm) / auto 1fr auto auto auto;
   align-items: center;
   row-gap: 4px;
   width: fit-content;
@@ -2040,6 +2040,7 @@ svg.interrupted-icon {
  * "buttons should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left").
  */
 :is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) {
+  position: relative;
   grid-template: "undo copy edit message" auto / auto auto auto auto;
   column-gap: 4px;
 }
@@ -2115,6 +2116,41 @@ svg.interrupted-icon {
 .message-row:hover > :is(.message-edit, .message-copy),
 :is(.message-edit, .message-copy):focus-visible {
   opacity: 1;
+}
+
+/*
+ * When it was sent (UserBubble's MessageTime), right before its buttons, as a row's time is: --faint, small, its digits
+ * tabular; shown with them as it's pointed at, or one of them has the keyboard's focus. One with the next of its stack under it,
+ * its buttons at its left: before them, out of the row, so the row's no wider for it.
+ */
+.message-time {
+  grid-area: time;
+  justify-self: end;
+  margin-right: 4px;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  user-select: none;
+}
+
+.message-row:is(:hover, :has(> :focus-visible)) > .message-time {
+  opacity: 1;
+}
+
+:is(.messages-inner, .steers) > .user-message:is(:has(+ .user-message), :has(+ .steers > .user-message:first-child)):not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) > .message-time {
+  grid-area: auto;
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  margin: 0 var(--undo-gap, 0px) 0 0;
+  translate: 0 -50%;
+}
+
+/* As far from Undo edit, there before its buttons, as from Copy (the gap after the row's first column, empty without it). */
+.message-row:has(> .undo-edit) {
+  --undo-gap: 4px;
 }
 
 .message-copy.done {

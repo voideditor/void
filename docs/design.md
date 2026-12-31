@@ -3147,6 +3147,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   queued after them (a blank line between). Only messages: the worktree's files stay as they are ("should not affect files
   just messages"). What someone else sends as the reply's stopped stays, for the next turn: a background command's or agent's
   report, which waits for the reply to end, another chat's or a teammate's message. Its agent's conversation had what's taken
+  Before its buttons, when it was sent (`MessageTime`, `sentTimes.tsx`: as saved), `--text-sm` in `--faint`, its digits tabular, as a row's
+  time is, shown with them as the message is pointed at or one of them has the keyboard's focus, its room kept so nothing moves: "3:10 PM"
+  today, "Mon 3:10 PM" in the six days before, else "Dec 3, 3:10 PM" (the user's call, Dec 31: "messages should say when they were sent,
+  when you hover, to the left of all of the buttons"); a stack's above, out to the left of its buttons.
   out, so the next turn starts a new one, the chat so far quoted (every provider alike). At the chat's end, at the right, "Undo
   reset" (a link, `.reset-undo`) brings it all back, and the agent's conversation, taking its words out of the box if it still
   starts with them, the chat at its very bottom with it in the frame it's drawn, wherever it was scrolled (the user's call,

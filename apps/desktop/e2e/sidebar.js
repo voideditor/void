@@ -792,7 +792,9 @@ const savedThreads = () => savedChats(DATA);
   const wrapped = await shows("Plan the shop", chatOrder.at(-1));
   check(second && third && backOne && backTwo, "⇧⌘] / ⇧⌘[ and ⌃Tab / ⌃⇧Tab go through the worktree's chats in order, its task's tabs", chatOrder);
   check(wrapped, "and wrap around at the ends");
-  check(same(await selected(), ["Plan the shop"]), "whichever of its chats shows, its session's row in its project's list the selected one (its tab bar's own chat's)", await selected());
+  // The tab picked and the row marked one chat's (the user's call, Dec 31: "whatever tab you're selecting is the same as whatever agent
+  // row you're selecting in the left sidebar"): wrapped round to its last, Set up payments.
+  check(same(await selected(), ["Set up payments"]), "whichever of its chats shows, its row in its project's list the selected one, as its tab is", await selected());
   await shortcut("N", "meta");
   const boxFocused = await boxReady();
   const boardTitle = await page.locator(".kanban .board-title").textContent().catch(() => null);

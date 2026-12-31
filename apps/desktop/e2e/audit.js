@@ -550,7 +550,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     "20. The project name uses the title's font size and a rounded hover background",
     crumb,
   );
-  await checkCrumbSpacing(page.locator(".page-title > .crumb-sep"), "The session title", check);
+  // The title, renamed clicked, has a crumb's box too, lit pointed at (the user's call, Dec 31): 4 from its fill, its words 10 on.
+  await checkCrumbSpacing(page.locator(".page-title > .crumb-sep"), "The session title", check, 4);
   const inTask = await page.evaluate(() => {
     const marked = [...document.querySelectorAll(".tree .row.selected")];
     return {

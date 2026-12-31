@@ -170,14 +170,25 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     await page.keyboard.press("Meta+ArrowLeft");
   };
-  /** Where the page's bars' pieces are: its project's name, its title and its first tab (to line up with a task's). */
+  /**
+   * Where the page's bars' pieces are: its project's name, its title's words (a session's title has a crumb's box round them, lit
+   * pointed at: its words are where it starts), and its first tab (to line up with a task's).
+   */
   const bars = () =>
     page.evaluate(() => {
       const box = (selector) => {
         const r = document.querySelector(selector)?.getBoundingClientRect();
         return r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null;
       };
-      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
+      const words = (selector) => {
+        const el = document.querySelector(selector);
+        if (!el) return null;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top)];
+      };
+      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: words(".page-title .bar-title"), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
   /**

@@ -216,7 +216,7 @@ const Viewed = Summary.extend({
   baseRefName: z.string(),
   additions: z.number(),
   deletions: z.number(),
-  comments: z.array(Note.extend({ createdAt: time })),
+  comments: z.array(Note.extend({ createdAt: time, url: z.string().nullish() })),
   reviews: z.array(Note.extend({ state: z.string(), submittedAt: time })),
 });
 const LineComment = z.object({
@@ -331,7 +331,10 @@ export async function pullRequest(input: string, cwd: string | null): Promise<Pu
   // A review with nothing to say beyond its line comments shows by those.
   const said = reviews.filter((r) => r.body.trim() || (r.state !== "COMMENTED" && r.state !== "PENDING"));
   const conversation: PullRequestComment[] = [
-    ...comments,
+    ...comments.map(({ url, ...c }) => {
+      const anchor = url?.split("#")[1];
+      return { ...c, ...(anchor && { anchor }) };
+    }),
     ...said.map(({ state, submittedAt, ...r }) => {
       const review = Verdict.safeParse(state).data;
       return { ...r, createdAt: submittedAt, ...(review && { review }) };

@@ -26,7 +26,7 @@ export function checkBody(review: string, row: Reviewed) {
     external_id: review,
     ...(link && { details_url: link }),
     ...(conclusion ? { status: "completed", conclusion } : { status: "in_progress" }),
-    output: { title, summary: row.comment_url ? `[Full review](${row.comment_url})` : NO_COMMENT[row.status] ?? "The review’s comment couldn’t be posted." },
+    output: { title, summary: row.comment_url ? `[Full review](${row.comment_url})` : NO_COMMENT[row.status] ?? "This review has no comment on the pull request." },
   };
 }
 

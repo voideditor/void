@@ -40,7 +40,7 @@ function sharing(): { s: Session; team: string } | null {
 
 const EFFORTS = ["none", "low", "medium", "high", "xhigh", "max"] as const;
 const BOT = "id, project_id, name, system_prompt, trigger, model, effort, fast, created_at";
-const REVIEW = "id, bot_id, project_id, reviewer, pr_number, pr_title, pr_url, head_sha, status, summary, comment_id, comment_url, created_at";
+const REVIEW = "id, bot_id, project_id, reviewer, pr_number, pr_title, pr_url, head_sha, status, summary, comment_id, comment_url, created_at, finished_at";
 const RUNS_READ = 200;
 
 /** The team's project rows, each to the project here of its repository. */
@@ -58,12 +58,13 @@ function botFrom(row: Omit<PrBotRow, "org_id" | "color" | "enabled">, team: stri
   };
 }
 
-function runFrom(row: Omit<PrReviewRow, "org_id" | "comment" | "finished_at">, at: { projectId: string; bot: string; by: string }): ReviewRun {
+function runFrom(row: Omit<PrReviewRow, "org_id" | "comment">, at: { projectId: string; bot: string; by: string }): ReviewRun {
   const said = { summary: row.summary ?? "" };
   const review = row.status === "passed" || row.status === "failed" ? { state: row.status, ...said } : { state: row.status };
   return {
     id: row.id, reviewerId: row.bot_id, reviewer: at.bot, projectId: at.projectId, task: null, by: at.by, chat: "",
     pr: { number: row.pr_number, title: row.pr_title, url: row.pr_url }, commit: { sha: row.head_sha, subject: "" }, review, at: Date.parse(row.created_at) || 0,
+    ...(row.finished_at && { ended: Date.parse(row.finished_at) || 0 }),
     ...(row.comment_id && row.comment_url && { comment: { id: row.comment_id, url: row.comment_url, as: "app" as const } }),
   };
 }
@@ -144,6 +145,12 @@ const keep = (team: string, edit: (all: RepoReviewer[]) => RepoReviewer[]) =>
     const { bots: had, runs: seen } = all[team] ?? NONE;
     return { ...all, [team]: { bots: edit(had), runs: seen } };
   });
+
+/** Fails where a team's bot can't be changed now: another team shown, sharing off, or its database out of reach. */
+export async function reach(id: string): Promise<void> {
+  const at = await teamBot(id);
+  if (at) ok(await at.s.client.from("pr_bots").select("id").eq("id", id));
+}
 
 /** A team's bot changed for everyone; false, it's not a team's. */
 export async function change(id: string, edit: (bot: RepoReviewer) => RepoReviewer): Promise<boolean> {

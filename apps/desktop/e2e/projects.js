@@ -113,7 +113,7 @@ const threads = () =>
   /** A project's row in the sidebar (the No project row too), by its name: not a task's, in a project's list opened out. */
   const projectRow = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const selected = (name) => projectRow(name).evaluate((el) => el.classList.contains("selected"));
-  /** The project's ⋯ menu highlights its link in Settings. Follow it to the project's page. */
+  /** The project's ⋯ menu's Project settings: its own page, at once, alone. */
   const projectPage = page.locator(".page.project-settings");
   const projectSettings = async (name) => {
     await projectRow(name).hover();
@@ -251,7 +251,7 @@ const threads = () =>
   await sleep(1000);
   check((await page.locator("[data-radix-popper-content-wrapper]").count()) === 0, "hovering a project shows nothing beside it");
   await projectSettings("demo");
-  check((await projectPage.locator(".project-settings-title").textContent()) === "demo" && (await settings.count()) === 1, "The ⋯ menu highlights demo in Settings and its link opens demo’s details", await projectPage.locator(".project-settings-title").textContent());
+  check((await projectPage.locator(".project-settings-title").textContent()) === "demo" && (await settings.count()) === 0, "The ⋯ menu opens demo’s own settings at once, no Settings under them", await projectPage.locator(".project-settings-title").textContent());
   check(
     (await projectPage.locator(".project-folder-setting .folder-name").textContent()) === "demo-repo" &&
       (await projectPage.locator(".project-folder-row .setting-about .folder-path").textContent()) === MAIN,
@@ -259,10 +259,9 @@ const threads = () =>
   );
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
-  check((await settings.isVisible()) && (await activeSection()) === "Team", "Back from demo’s details returns to Team");
-  await closeSettings();
+  check(!(await settings.count()), "Back from demo’s settings goes back to where the user was, not to Settings");
   await kanbanOf("Research");
-  check(await selected("Research"), "Closing Settings preserves the original Research board");
+  check(await selected("Research"), "Back preserves the original Research board");
   await projectRow("Research").hover();
   // Its + last, its icon as far in from the row's end as the rows' icons (New's +: a session's tag's room) from their start (the
   // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left").
@@ -317,7 +316,9 @@ const threads = () =>
   check((await projectPage.locator(".project-settings-title").textContent()) === "No project", "No project has its own settings page");
   await projectPage.locator(".page-nav > .page-back").click();
   await projectPage.waitFor({ state: "detached" });
-  check((await settings.isVisible()) && (await activeSection()) === "Team", "Back returns to the project links under Team");
+  // Its row lit there, where the user came back to (docs/design.md, Lit: "when you click back, you can show the indicator on it").
+  const cameBack = await active.locator(".team-project-row[data-linked]").evaluateAll((rows) => rows.map((r) => r.querySelector("[data-project-id]")?.getAttribute("aria-label")));
+  check((await settings.isVisible()) && (await activeSection()) === "Team" && same(cameBack, ["Open No project settings"]), "Back returns to the project links under Team, No project's row lit", cameBack);
   await closeSettings();
 
   // ---- no project to pick: a Kanban's box starts a task in its project; a worktree picked in it, the Kanban stays, the box set
@@ -498,15 +499,13 @@ const threads = () =>
   // Asked first, as Delete is (the user's call, Dec 24).
   await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await add.waitFor();
-  await projectPage.locator(".page-back").click();
-  await projectPage.waitFor({ state: "detached" });
   await askDeleteProject(page, "Launch");
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });
   check(
     (await alert.locator(".alert-title").textContent()) === "Delete “Launch”?" &&
       (await alert.locator(".alert-description").textContent()) === "This permanently deletes the project from Void. Local files stay on disk.",
-    "Deleting a folderless project from Team asks first",
+    "Deleting a folderless project from its settings asks first",
     await alert.textContent(),
   );
   await alert.getByRole("button", { name: "Delete project" }).click();

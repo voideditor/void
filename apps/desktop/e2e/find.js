@@ -163,11 +163,15 @@ async function run(app, page) {
   const project = ".page.project-settings";
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(settings).waitFor();
+  // Its sections each a page of their own: it finds in the one shown, never one out of sight.
+  await page.locator(`${settings} .settings-nav-item`, { hasText: "About" }).click();
   await command("find");
   await page.locator(`${settings} .find-input`).waitFor({ timeout: 5000 });
   check(await focusedIn(settings), "⌘F in Settings: its field ready to type in");
   await page.keyboard.insertText("Void version");
-  check(await countIs(settings, "1/1") && (await lit(settings)).inSight, "Settings: finds and scrolls to a setting in About");
+  check(await countIs(settings, "1/1") && (await lit(settings)).inSight, "Settings: finds a setting on the page shown, About");
+  await page.locator(`${settings} .settings-nav-item`, { hasText: "Account" }).click();
+  check(await countIs(settings, "0/0"), "another page shown: what's out of sight isn't found", await count(settings));
   await page.locator(`${settings} .settings-nav-item`, { hasText: "Team" }).click();
   await page.getByRole("button", { name: "Open shop settings", exact: true }).click();
   await page.locator(project).waitFor();
@@ -183,7 +187,8 @@ async function run(app, page) {
   check(await page.locator(project).isVisible(), "Escape in Find leaves Project settings open");
   await page.keyboard.press("Escape");
   await page.locator(project).waitFor({ state: "detached" });
-  check((await lit(settings)).current === "Void version", "Settings kept its own match");
+  await page.locator(`${settings} .settings-nav-item`, { hasText: "About" }).click();
+  check((await countIs(settings, "1/1")) && (await lit(settings)).current === "Void version", "Settings kept its own find: About shown again, its match found again", await count(settings));
   await command("find");
   await page.locator(`${settings} .find-input:focus`).waitFor();
   await page.keyboard.press("Escape");

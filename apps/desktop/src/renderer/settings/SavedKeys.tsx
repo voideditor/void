@@ -148,7 +148,7 @@ export function ProjectKeys({ project, cloud }: { project: Project; cloud: Cloud
   const empty = local.isPending ? "" : "None";
   return (
     <>
-      <div className={entries.length ? "setting list-setting" : "setting"} data-setting="Environment variables" aria-disabled={!entries.length}>
+      <div className={entries.length ? "setting list-setting" : "setting"} data-setting="Environment" aria-disabled={!entries.length}>
         {entries.length ? (
           <ul className="setting-list">
             {entries.sort((a, b) => a.name.localeCompare(b.name)).map((item) => (

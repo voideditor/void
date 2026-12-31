@@ -65,7 +65,7 @@ save("plugin-secrets", {
     await plugins.locator('[data-plugin="maps"] .plugin-open').waitFor();
     // A provider or plugin should have one entry in Settings, even with a saved key.
     for (const name of ["Anthropic API", "Weather", "Maps"]) assert.equal(await settings.getByText(name, { exact: true }).count(), 1, name);
-    assert.equal(await nav("Environment variables").count(), 0);
+    assert.equal(await nav("Environment").count(), 0);
     const globalMarkup = await settings.innerHTML();
     assert.doesNotMatch(globalMarkup, /STRIPE_TEST_KEY|DATABASE_URL|WEATHER_API_KEY|MAPS_API_KEY/);
     for (const value of [secret, encrypted(secret)]) assert.ok(!globalMarkup.includes(value));
@@ -74,8 +74,8 @@ save("plugin-secrets", {
     const variables = project.locator('[data-section="env-vars"][data-state="active"]');
     const openKeys = async (name) => {
       await settings.locator('.team-projects[data-current]').getByRole("button", { name: `Open ${name} settings`, exact: true }).click();
-      await project.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
-      await variables.getByText("Environment variables", { exact: true }).waitFor();
+      await project.locator(".settings-nav").getByRole("button", { name: "Environment", exact: true }).click();
+      await variables.getByText("Environment", { exact: true }).waitFor();
       await variables.getByText("STRIPE_TEST_KEY", { exact: true }).waitFor();
       assert.equal(await project.getByText("STRIPE_TEST_KEY", { exact: true }).count(), 1);
       const markup = await variables.innerHTML();
@@ -113,7 +113,7 @@ save("plugin-secrets", {
     await askRemoveKey(page, stripe);
     await dialog.getByRole("button", { name: "Remove key" }).click();
     // Removing the last row can move the scroll spy to another section. Check the empty setting itself.
-    await project.locator('[data-setting="Environment variables"][aria-disabled="true"]').getByText("None", { exact: true }).waitFor();
+    await project.locator('[data-setting="Environment"][aria-disabled="true"]').getByText("None", { exact: true }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("site")), []);
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("shop")), ["DATABASE_URL"]);
     console.log("Passed provider and plugin navigation, project key isolation, removal and empty state.");

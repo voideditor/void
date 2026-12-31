@@ -340,7 +340,9 @@
 /*
  * A value to copy, in a field (a team's invite link): read-only, cut short at its end, Copy (a small icon button) inside it
  * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
- * copies it: its words picked out, Copy a check in --muted (its icon's color) for 1.5s.
+ * copies it, nothing picked out, Copy a check in --muted (its icon's color) for 1.5s; so over it, the hand, never the text
+ * cursor, as nothing in it can be selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't
+ * select it").
  */
 .copy-field {
   position: relative;
@@ -353,7 +355,7 @@
   padding-right: calc(var(--control-sm) + 8px);
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: text;
+  cursor: pointer;
 }
 
 /* As a search's × is in it (.command-search). */
@@ -2413,13 +2415,35 @@ svg.group-icon {
   white-space: nowrap;
 }
 
-/* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH), in the model menu's size. */
+/* Effort's levels: a few short names, so a small menu, in the model menu's size. */
 .menu.effort-menu {
   width: 112px;
   min-width: 0;
   box-shadow: none;
   font-size: var(--text-sm);
   box-shadow: none;
+}
+
+/* Six levels at most: never scrolled, so what bridges its gap to Effort (below) isn't cut off. */
+.menu.effort-menu[data-radix-menu-content] {
+  position: relative;
+  max-height: none;
+  overflow: visible;
+}
+
+/* Its gap to the model menu (ModelPicker's LEVELS_GAP), and that menu's own edge to Effort's row, bridged: nothing to point at
+   on the way from Effort to its levels but the two of them, at whichever side they open. */
+.menu.effort-menu::before {
+  content: "";
+  position: absolute;
+  inset-block: -1px;
+  right: 100%;
+  width: 10px;
+}
+
+.menu.effort-menu[data-side="left"]::before {
+  right: auto;
+  left: 100%;
 }
 
 /* A provider's logo (ProviderIcon), 14 square in the color of what it's in; with none known, its name's first letter on a square. */
@@ -2442,6 +2466,10 @@ svg.group-icon {
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   line-height: 1;
+}
+
+.provider-letter::before {
+  content: attr(data-letter);
 }
 
 

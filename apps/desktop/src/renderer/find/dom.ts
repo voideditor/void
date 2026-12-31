@@ -298,7 +298,8 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
     for (const part of new Set(records.map((r) => partRound(r.target)))) if (part) next = foundIn(part, ...next, query);
     if (next[0] !== ranges) paint(...next);
   });
-  changed.observe(root, { childList: true, subtree: true, characterData: true });
+  // A part shown or put out of sight by its `hidden` (a Settings page of its own) is found in again too.
+  changed.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
   const ahead = requestIdleCallback(() => {
     // Once a search is live, only refill an invalidated cache when updating the matches too (refresh below).
     if (!query) read();

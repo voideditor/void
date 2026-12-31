@@ -456,7 +456,7 @@ function projectSettings() {
       label: box(folder.closest(".setting").querySelector(".setting-name")),
       row: box(folder.closest(".setting")),
     },
-    envVars: [...m.querySelectorAll('[data-setting="Environment variables"] .setting-list li')].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
+    envVars: [...m.querySelectorAll('[data-setting="Environment"] .setting-list li')].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
   };
 }
 
@@ -464,10 +464,10 @@ function dialogs() {
   const { box, text, iconOf, settingsHeader } = window.__align;
   const alert = document.querySelector(".alert");
   const m = document.querySelector(".page.settings");
-  // The section scrolled to: the one at the top of the page of them, just under its top fade (its scroll padding).
+  // The section shown: its page's (each a page of its own), at the top of it.
   const view = m?.querySelector(".settings-page");
   const padding = view ? parseFloat(getComputedStyle(view).scrollPaddingTop) || 0 : 0;
-  const page = view && [...view.querySelectorAll(".settings-section")].find((s) => {
+  const page = view && [...view.querySelectorAll(".settings-section:not([hidden])")].find((s) => {
     const top = s.getBoundingClientRect().top - view.getBoundingClientRect().top;
     return top > -1 && top < padding + 1;
   });
@@ -1112,7 +1112,7 @@ function checkSettings(theme, page, s) {
     await page.locator('[role="menu"]').waitFor();
     await page.keyboard.press("s");
     await followProjectLink(page, "demo");
-    await page.locator('.page.project-settings .settings-page [data-setting="Environment variables"] .setting-list li').first().waitFor();
+    await page.locator('.page.project-settings .settings-page [data-setting="Environment"] .setting-list li').first().waitFor();
     checkProjectSettings(theme, await page.evaluate(projectSettings));
     await page.keyboard.press("Escape");
     await closeSettingsAfterProject(page);

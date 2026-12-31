@@ -450,15 +450,17 @@ async function browse(url) {
     "searched, the curated that match first, then the registry's first page: none twice, nor the server that only has a bundle",
     searched,
   );
-  // About chosen, all there is under the list: at the page's top, the list's end out of view over it, so no more of it's read.
+  // About chosen (each section a page of its own): Plugins' page out of sight, its list's end with it, so no more of it's read.
   await page.locator(".settings-nav").getByRole("button", { name: "About", exact: true }).click();
-  const over = await page.locator(".plugins-page .plugins-more").last().evaluate((el) => el.getBoundingClientRect().bottom);
-  check(over < 0 && (await registryNames()).length === 29, "About chosen, under the list: its end is out of view, so its next page isn't read", { over, rows: (await registryNames()).length });
-  // Settings scrolls its sections as one page: the plugins' list's end scrolled to, as a person scrolling the list would.
+  await sleep(300);
+  const away = { shown: await page.locator(".plugins-page .plugins-more").last().isVisible(), rows: (await registryNames()).length };
+  check(!away.shown && away.rows === 29, "About chosen: Plugins' page out of sight, its list's end too, so its next page isn't read", away);
+  // Plugins again: its list's end scrolled to, as a person scrolling the list would.
+  await page.locator(".settings-nav").getByRole("button", { name: "Plugins", exact: true }).click();
   await page.locator(".plugins-page .plugins-more").last().evaluate((el) => el.scrollIntoView({ block: "end" }));
   await until(async () => (await registryNames()).length === 45, "the registry's second page", 10000).catch(() => {});
   check((await registryNames()).length === 45, "scrolled to its end, the next page comes", (await registryNames()).length);
-  await page.locator(".plugins-page").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.locator(".settings-page").evaluate((el) => (el.scrollTop = 0));
 
   // ---- searched
   const fieldTop = () => page.locator('.plugins-page input[aria-label="Search plugins"]').evaluate((el) => Math.round(el.getBoundingClientRect().top));
@@ -469,9 +471,10 @@ async function browse(url) {
   await page.fill('.plugins-page input[aria-label="Search plugins"]', "nothing like it");
   await until(() => part("All plugins").locator(".empty").count(), "no results", 5000).catch(() => {});
   check((await part("All plugins").locator(".empty").textContent()) === "No plugins found", "with nothing that matches, it says so");
-  check((await fieldTop()) === typedAt, "and the field typed in is where it was, short as its list is now, with only About under it", { was: typedAt, now: await fieldTop() });
-  // The search is a list's search, as a provider's is (SearchField): no browser search ×, its outline as it was while it's
-  // typed in, and while something's typed, Clear (×) inside it at its right, which empties it and keeps it to type in.
+  check((await fieldTop()) === typedAt, "and the field typed in is where it was, short as its list is now", { was: typedAt, now: await fieldTop() });
+  // The search is a list's search, as a provider's is (SearchField): no browser search ×, its outline --accent while it's typed
+  // in, as Settings' fields' are, and while something's typed, Clear (×) inside it at its right, which empties it and keeps it to
+  // type in.
   const searchLook = await page.evaluate(() => {
     const input = document.querySelector('.plugins-page input[aria-label="Search plugins"]');
     const wrap = input.parentElement;
@@ -487,7 +490,7 @@ async function browse(url) {
   });
   const border = await page.evaluate(() => {
     const probe = document.createElement("span");
-    probe.style.color = "var(--border)";
+    probe.style.color = "var(--accent)";
     document.body.append(probe);
     const want = getComputedStyle(probe).color;
     probe.remove();
@@ -495,7 +498,7 @@ async function browse(url) {
   });
   check(
     searchLook.field === "command-input" && searchLook.type === "text" && searchLook.wrap === "command-search" && !!searchLook.clear && searchLook.clear.top === 2 && searchLook.clear.bottom === 2 && searchLook.clear.right === 2 && searchLook.focused && border.got === border.want,
-    "the plugins' search is a list's search, as a provider's is: Clear inside it at its right (2 in each way), its outline --border while typed in",
+    "the plugins' search is a list's search, as a provider's is: Clear inside it at its right (2 in each way), its outline --accent while typed in",
     { searchLook, border },
   );
   await page.locator('.plugins-page button[aria-label="Clear"]').click();

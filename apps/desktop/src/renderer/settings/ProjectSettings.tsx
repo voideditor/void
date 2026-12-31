@@ -6,8 +6,10 @@ import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamP
 import { api, pathOf } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { DiscardIcon } from "../stateIcons";
+import { useOpenIn } from "../fileMenu";
 import { useOwnEscape } from "../NameInput";
 import { useReadChoice } from "../queries";
+import { RightClickMenu, type MenuEntry } from "../RightClickMenu";
 import { Tip } from "../Tip";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -81,12 +83,25 @@ export function FolderName({ path }: { path: string }) {
   );
 }
 
-/** A folder's path, under its setting's name, cut short where it runs out of room, its whole in a tooltip. */
+/**
+ * A folder's path, under its setting's name, cut short where it runs out of room, its whole in a tooltip. Its words can be
+ * selected and copied, as any text on a page (the user's call, Dec 31: "should be able to select it and copy it"): dragged
+ * across, or all of it by a double or triple click; right-clicked, the path's own menu, as the Files tree's: Open in, then
+ * Copy path.
+ */
 export function FolderPath({ path }: { path: string }) {
+  const openIn = useOpenIn();
+  const entries: MenuEntry[] = [openIn(path), { label: "Copy path", run: () => void navigator.clipboard.writeText(path) }];
   return (
-    <Tip label={path} cut>
-      <span className="folder-path">{path}</span>
-    </Tip>
+    <RightClickMenu entries={entries}>
+      <span className="folder-path-line">
+        <Tip label={path} cut>
+          <span className="folder-path" onDoubleClick={(event) => window.getSelection()?.selectAllChildren(event.currentTarget)}>
+            {path}
+          </span>
+        </Tip>
+      </span>
+    </RightClickMenu>
   );
 }
 

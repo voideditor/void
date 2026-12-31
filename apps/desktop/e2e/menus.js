@@ -372,7 +372,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await shot("project-menu");
   await page.keyboard.press("s");
   await followProjectLink(page, "shop");
-  check((await settings.locator(".project-settings-title").innerText()) === "shop", "S highlights the project in Settings and its link opens the details");
+  check((await settings.locator(".project-settings-title").innerText()) === "shop", "S opens the project's own settings, at once");
   await settings.locator(".page-back").click();
   await closeSettingsAfterProject(page);
   check((await page.locator(".page-title .bar-title").innerText()) === "Plan the store", "Back from the same project's settings preserves the open task");

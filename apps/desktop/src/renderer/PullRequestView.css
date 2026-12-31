@@ -37,7 +37,8 @@
   font-weight: var(--weight-medium);
 }
 
-.pr-state .pr-icon {
+/* Its icon in its words' color, on its state's own (an svg's rule, so it outweighs the icon's own state color, green on green till then). */
+.pr-state svg.pr-icon {
   color: inherit;
 }
 

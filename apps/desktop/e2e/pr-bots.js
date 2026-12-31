@@ -143,6 +143,11 @@ async function alone() {
   await rule({});
   check(before === "All PRs" && !!branches && words === "PRs into main" && (await page.locator(".kanban").isVisible()), "its board row has its trigger's icon, which changes it there", { before, branches, words });
   await row.click();
+  // Its page opens on its Instructions (the user's call, Dec 31), its onboarding over them, as they're next to nothing: shut.
+  await page.locator(".ro-onboard").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".ro-onboard").waitFor({ state: "detached" });
+  await page.locator(".bot-page .main-tab-item", { hasText: "Runs" }).click();
   await page.locator(".bot-page .running-row").first().waitFor();
   await page.locator(".bot-page .running-row").first().click();
   await page.locator(".bot-transcript .side-tab", { hasText: "#7" }).waitFor();

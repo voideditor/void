@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Play } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { Effort, RepoReviewer } from "../shared/types";
 import { api } from "./api";
 import { ModelPicker } from "./ModelPicker";
@@ -13,28 +13,32 @@ import { showError } from "./ui/ErrorPopups";
 export const BotTrigger = ({ bot }: { bot: RepoReviewer }) => <PrRulePill align="start" icon={<BotIcon color={undefined} size={14} />} rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} />;
 
 /**
- * Run, at its title bar's right (the user's call, Dec 26: "can also manually trigger if really want"): a menu of its project's open pull
- * requests, anyone's; one picked, reviewed now, its Runs shown (`onRun`). Off till it says what to check.
+ * Review PR, at its title bar's right (the user's call, Dec 26: "can also manually trigger if really want"), its words saying what it
+ * does and its caret that it's a menu ("▶ Run" till Dec 31, a play button whose effect couldn't be told: his rule, no floating play
+ * buttons): its project's open pull requests, anyone's; one picked, reviewed now, its Runs shown (`onRun`). Never off (his rule, Dec 15:
+ * "disabling ... is shit ux"): with nothing to check by yet, its one entry is Write instructions, which takes you to them (`onWrite`).
  */
-export function RunBot({ bot, onRun }: { bot: RepoReviewer; onRun: () => void }) {
+export function RunBot({ bot, onRun, onWrite }: { bot: RepoReviewer; onRun: () => void; onWrite: () => void }) {
   // Asked of GitHub only as its menu opens.
   const { data, isError, refetch } = useQuery({ queryKey: ["open-prs", bot.projectId], queryFn: () => api.openPullRequests(bot.projectId), enabled: false });
   const none = isError ? "Couldn’t reach GitHub" : "No open pull requests";
+  const written = bot.instructions.trim() !== "";
   const run = (number: number) => {
     onRun();
     api.runPrBot(bot.id, number).catch((err: unknown) => showError("Couldn’t run the PR bot", err));
   };
-  const entries: MenuEntry[] = data?.length ? data.map(({ number, title, url }) => ({ id: url, label: `#${number} ${title}`, run: () => run(number) })) : [{ empty: data || isError ? none : "Loading…" }];
+  const prs: MenuEntry[] = data?.length ? data.map(({ number, title, url }) => ({ id: url, label: `#${number} ${title}`, run: () => run(number) })) : [{ empty: data || isError ? none : "Loading…" }];
   return (
     <Dropdown
       align="end"
-      entries={entries}
-      disabled={!bot.instructions.trim()}
-      onOpenChange={(open) => open && void refetch()}
+      entries={written ? prs : [{ label: "Write instructions", run: onWrite }]}
+      onOpenChange={(open) => open && written && void refetch()}
       trigger={
         <button type="button" className="button small run-bot">
-          <Play size={14} fill="currentColor" />
-          Run
+          Review PR
+          <span className="pill-chevron">
+            <ChevronDown size={12} aria-hidden />
+          </span>
         </button>
       }
     />

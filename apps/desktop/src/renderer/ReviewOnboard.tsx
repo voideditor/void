@@ -388,6 +388,20 @@ async function startFrom(bot: RepoReviewer, example: BotExample): Promise<void> 
   await updateState(() => api.setRepoReviewerInstructions(bot.id, text)).catch((err: unknown) => showError("Couldn’t start the PR bot from the example", err));
 }
 
+/** A bot's Instructions shown, typed in at once at their end (Review PR's Write instructions): drawn now, or as they're drawn. */
+export function writeInstructions(bot: RepoReviewer, shell: Shell): void {
+  toWrite = bot.id;
+  shell.setView(botPage(bot, "instructions"));
+  // Drawn already (a tab's kept once shown): once its menu's shut and the tab's in front. Drawn just now, they've taken it.
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => {
+      if (toWrite !== bot.id) return;
+      toWrite = null;
+      caretAtEnd();
+    }),
+  );
+}
+
 /** What `selector` finds on the page as it's seen, not in a tab or a page kept behind another. */
 const shown = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
 

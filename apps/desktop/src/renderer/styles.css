@@ -702,7 +702,9 @@ svg {
  * What folds what's under a row that does something else clicked (ExpandButton), one everywhere: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 tall to
  * click, --muted; pointed at, a background 16 square close round it (Andrew's call, Dec 28: "much smaller tighter ... not icon size but
  * button size"; 20 from Dec 26), the arrow as dark as it was (Dec 28: "nothing should have color change on hover"), its row's fill as when its row is pointed at (Dec 24).
- * Never pressed: open is its arrow pointing down. A heading's caret looks the same, though all of the heading folds (FoldHeading: Andrew's call, Dec 29).
+ * Never pressed: open is its arrow pointing down. A heading's caret sits as it does, but with no background of its own: all of the heading folds, so
+ * pointed at it's the heading's fill alone (FoldHeading; the user's call, Dec 31: "if you click anywhere in this row it collapses it, including on the
+ * arrow, so there is no extra functionality, so you shouldn't include the bg hover effect"; Andrew's button look from Dec 29 till then).
  */
 .row-expand,
 .heading-fold {
@@ -721,7 +723,7 @@ svg {
   color: var(--muted);
 }
 
-:is(.row-expand, .heading-fold):hover {
+.row-expand:hover {
   background-color: var(--selected);
 }
 

@@ -318,7 +318,8 @@ first line's middle, 8 from its edge, always there: Copy (a small icon button, `
 shell command, where the chat has a terminal, is smaller (the user's call, Dec 23: "this run and send buttons look like shit,
 should whole ting should be smaller ... the command on 1 line then the 2 buttons on next line"): one box 6 by 10 in (4 at its
 foot), its words on their line, then under them, 2 down, Run in terminal (`Play`) and Copy, 2 apart, 20 square, their icons
-12, the first's mark under the words' first letter.
+12, at its right, the last's mark under the words' last letter (the user's call, Dec 31: "the play button and the copy button
+should be on the right side ... typically, buttons should go on the right").
 
 ### Logo — `.logo`
 

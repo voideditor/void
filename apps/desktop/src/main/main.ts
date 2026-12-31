@@ -397,17 +397,15 @@ async function runSmokeTest(win: BrowserWindow): Promise<void> {
   }
 }
 
-// One copy of the app to a data folder (oneCopy.ts); not for the checks, each with a folder of its own.
-if (!hidden) {
-  oneCopy((argv) => {
-    if (argv.includes(billingLink)) return openBillingSettings();
-    const win = appWindow();
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-  });
-}
+// One copy of the app to a data folder (oneCopy.ts); the checks, hidden, each with a folder of its own, take no lock.
+oneCopy(hidden, (argv) => {
+  if (argv.includes(billingLink)) return openBillingSettings();
+  const win = appWindow();
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+});
 // So Windows shows its notifications as the app's (its id: not the Void editor's, Void.Editor).
 if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 // A site's browser tabs share a process (Chromium's process per site), as a site's pages are kept apart from other sites'

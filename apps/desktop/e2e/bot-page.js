@@ -401,7 +401,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const ruleShort = await fieldsNow();
   await rule.locator(".fields-more").click();
   const ruleFirst = await fieldsNow();
-  await choiceRow("A PR is reopened").click();
+  await choiceRow("On reopen").click();
   // One typed again is kept once: main's there already.
   await rule.locator('input[aria-label="Branches"]').fill("main, release/**");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
@@ -413,14 +413,15 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const ruleSaved = await until(() => same(ruleOf(), CHANGED), 5000);
   const ruleAfter = { fields: await fieldsNow(), pill: (await rulePill.locator(".pill-label").textContent())?.trim() };
   // Back as it was: Backspace in a field with nothing typed takes its last chip off; Any, its files with it.
-  await choiceRow("A PR is reopened").click();
+  await choiceRow("On reopen").click();
   await rule.locator('input[aria-label="Branches"]').press("Backspace");
   await files("Any");
   await choiceRow("Include drafts").click();
   const ruleBack = await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
-  const EVENTS = ["A PR is opened", "New commits are pushed", "A draft is marked ready", "A PR is reopened"];
+  // What starts a run in his words (Mathew's call, Dec 31: "on open, on new commit, on ready for review, on reopen").
+  const EVENTS = ["On open", "On new commit", "On ready for review", "On reopen"];
   check(
     same(ruleShort, { names: ["Branches", "Run when"], on: EVENTS, into: ["main"], files: null, which: null, drafts: null }) &&
       same(ruleFirst, { names: ["Branches", "Run when", "Files"], on: EVENTS, into: ["main"], files: "Any", which: null, drafts: "unchecked" }) &&

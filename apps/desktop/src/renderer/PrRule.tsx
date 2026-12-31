@@ -14,7 +14,8 @@ import { CheckRow, FieldRow, FieldsHeading } from "./ui/Fields";
  * Dec 31: "extremely simple menu that's very easy to follow"): its branches, All till one's added; what starts a run, a choice
  * each; the rest (the files it changes, drafts) under More options.
  */
-const EVENTS: Record<PrEvent, string> = { opened: "A PR is opened", synchronize: "New commits are pushed", ready_for_review: "A draft is marked ready", reopened: "A PR is reopened" };
+/** What starts a run, under Run when, in his words (Mathew's call, Dec 31: "on open, on new commit, on ready for review, on reopen"). */
+const EVENTS: Record<PrEvent, string> = { opened: "On open", synchronize: "On new commit", ready_for_review: "On ready for review", reopened: "On reopen" };
 
 type Files = "any" | "only" | "not";
 const FILES: [Files, string][] = [["any", "Any"], ["only", "Only"], ["not", "All but"]];

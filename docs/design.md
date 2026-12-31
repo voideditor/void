@@ -422,8 +422,9 @@ lines of icons and toggles, "too info dense"), as simple to follow as they can b
 that's very easy to follow"; Into, When, Also and Drafts till then), what most rules go by there at once:
 - **Branches** (`branches`): chips, All (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
   most rules are into it, one click). Globs: `*` within a folder, `**` across them.
-- **Run when** (`types`): what starts a run, a choice each, in words that finish the name over them: A PR is opened, New commits are
-  pushed (`synchronize`), A draft is marked ready (`ready_for_review`), A PR is reopened; of the four, one at least on (that one's
+- **Run when** (`types`): what starts a run, a choice each, in his words (Mathew's call, Dec 31: "on open, on new commit, on ready
+  for review, on reopen"): On open (`opened`), On new commit (`synchronize`), On ready for review (`ready_for_review`), On reopen
+  (`reopened`); of the four, one at least on (that one's
   click leaves it on, as a stepper at its end does).
 
 Under **More options**:

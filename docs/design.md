@@ -165,7 +165,8 @@ for a bar's title, a primary or danger button; `--weight-bold`
 
 Icons are lucide's, their lines 1.75 wide (`LucideProvider`, in `main.tsx`): 16 in bars and icon buttons, 14 in rows,
 menus and buttons with words, 12 for a × or a chevron. Ours where lucide has none that's right (`ui/GroupIcon.tsx`: a group's
-tag and status symbols; the robot, a push), drawn for 14, their corners soft. A setting's row is 36.
+tag and status symbols; the robot, a push), drawn for 14, their corners soft; an input box's Send arrow and microphone (`ui/ComposerIcons.tsx`:
+Send and dictation's marks), drawn for 20, their lines 2. A setting's row is 36.
 
 ### Space
 
@@ -639,7 +640,7 @@ it to go on. One not known to be there goes again, never lost: an ACP agent's, w
 conversation its agent no longer has starts anew, told the whole chat.
 When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
 the empty input box offers Resume in Send’s place (`Play`, 16px, filled, no ring round it, tooltip “Resume”; Send's own mark
-is `ArrowUp` alone, 20px, no ring either: the user's call, Dec 23, "the send button should just be a arrow no ... RING AROUND
+is `SendIcon` alone, 20px, no ring either: the user's call, Dec 23, "the send button should just be a arrow no ... RING AROUND
 IT", "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
@@ -1513,9 +1514,28 @@ user's call, Dec 19: "plus button should be on all chat bars ... not just the ag
 the board's task box, before its words as a chat's, or stacked at its bottom left, as Send is at its bottom right. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
 box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
+### Send and dictation's marks — `SendIcon`, `MicIcon`
+
+An input box's two marks are ours, drawn as a pair (`ui/ComposerIcons.tsx`; the user's call, Dec 31: "this icon looks really
+shitty ... custom make those"; lucide's `ArrowUp` 20 and `Mic` 16 till then). Both on a grid of 20, a unit of it a pixel, shown
+at 20: their lines 2 wide, round caps and joins, each about its box's middle, 11 or 12 across, so they're as heavy and as big as
+each other side by side. Heavier than lucide's lines (1.75 of its 24: under 1.5 at 20), as a mark cut out of a filled disc has
+to be to hold (a done step's check is too), and 2 is the one width whose edges fall on whole pixels at 1x and at 2x. Never
+shown smaller: at 16 their lines would be 1.6, off the pixels they're drawn on.
+
+- **Send** (`SendIcon`): an arrow up, its shaft 11 long, its head at 45°, its arms 4.5 across and as far down: 11 across, 13
+  tall, as much room over it as under.
+- **Dictate** (`MicIcon`): a microphone, its capsule solid (5 by 9, its ends round), as Send's disc, Stop's square and Resume's
+  triangle are: a microphone at a glance, where an outlined capsule's inside would be 2 across. Its cradle a half circle about
+  the capsule's lower end's middle, 1.5 clear of it all the way round, its arms a half up; then a stem. 12 across, 15 tall.
+
+Picked from 13 arrows (heads wide, small, shallow, steep, sharp and solid; shafts short and long; a block), the one picked in
+four widths of line, and 20 microphones (capsules outlined and solid, narrow and wide; cradles deep and bare; with a base and
+without), each looked at at its own size, at 1x and 2x, light and dark. The queue's Send now keeps lucide's `ArrowUp` 14: a row's icon, among a row's.
+
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥D; ⌃⇧D works too) sits left of Send
+On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, Send and dictation's marks; tooltip with ⌥D; ⌃⇧D works too) sits left of Send
 (the user's call, Dec 22: "make the dictation shortcut option d"; ⌥V till then).
 Clicked, it's at once the Stop dictation button. Until the microphone is open, the mic and the meter's five dots
 are still in `--faint`. During a model download “Downloading the speech model…” replaces the dots. As listening starts,

@@ -1,7 +1,7 @@
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { ArrowUp, LoaderCircle, Play, Square } from "lucide-react";
+import { LoaderCircle, Play, Square } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { AttachMenu } from "./AttachMenu";
@@ -16,6 +16,7 @@ import type { MenuEntry } from "./RightClickMenu";
 import { followLink } from "./settingsLinks";
 import { useSkillMenu } from "./SkillMenu";
 import { Tip } from "./Tip";
+import { SendIcon } from "./ui/ComposerIcons";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -295,7 +296,7 @@ function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy
   }
   return (
     <button type="submit" className="send" disabled={!ready} aria-label="Send" onClick={(e) => e.detail > 1 && e.preventDefault()}>
-      {busy ? <LoaderCircle size={16} className="spin" /> : <ArrowUp size={20} />}
+      {busy ? <LoaderCircle size={16} className="spin" /> : <SendIcon size={20} />}
     </button>
   );
 }

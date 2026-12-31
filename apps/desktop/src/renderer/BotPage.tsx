@@ -9,7 +9,7 @@ import type { RepoReviewer, Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
 import { useConfirm } from "./ConfirmDialog";
 import { BotModel, BotTrigger, RunBot } from "./BotModel";
-import { ReviewOnboard } from "./ReviewOnboard";
+import { ReviewOnboard, writeInstructions } from "./ReviewOnboard";
 import { TabItem } from "./ChatTabs";
 import { Find } from "./find/FindBar";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept, useShown } from "./kept";
@@ -33,8 +33,8 @@ import "./reviews.css";
 
 /**
  * Instructions first (the user's call, Dec 23: "instructions should come before runs tab"; Dec 22's was the other way), then
- * Learnings, then Runs (Dec 26: "learnings tab should go left of runs too"). It opens on Runs still (Dec 22: Runs "the first (default)
- * tab"), or on whichever was shown last.
+ * Learnings, then Runs (Dec 26: "learnings tab should go left of runs too"). It opens on its Instructions (Dec 31: "it should take you
+ * to instructions as the first thing"), then on whichever was shown last; Jump to PR bot, on its Runs.
  */
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
@@ -80,7 +80,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: BotView; c
         <BotIcon color={botColor(bot.id, state.repoReviewers)} />
         {/* Its name swapped in place as it changes, as a session's (the model's, for one made with none: NameIn). */}
         <NameIn id={bot.id} className="bar-title" text={bot.name} />
-        <span className="bot-tools"><RunBot bot={bot} onRun={() => shell.setView(botPage(bot, "runs"))} /></span>
+        <span className="bot-tools"><RunBot bot={bot} onRun={() => shell.setView(botPage(bot, "runs"))} onWrite={() => writeInstructions(bot, shell)} /></span>
       </header>
       <Group orientation="horizontal" className="main-split">
         <Panel id="bot" minSize="360px" className="main-pane bot-main">

@@ -2570,15 +2570,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   can run one by hand (A PR bot).
 - **A PR bot** (`BotPage`): its page, as a task's is, titled its robot and its name alone (Andrew's call, Dec 29): what its row opens,
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
-  out). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Run** (`RunBot`, a small button, `Play` 14;
-  Mathew's call, Dec 26: "can also manually trigger if really want"): a menu of the repository's open pull requests, anyone's
+  out). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Review PR** (`RunBot`, a small button, its
+  words then a `ChevronDown` 12, as a menu's button has it; Mathew's call, Dec 26: "can also manually trigger if really want"; ▶ Run
+  till Dec 31, a play button whose effect couldn't be told): a menu of the repository's open pull requests, anyone's
   ("#42 Round totals to cents"), read as it opens ("Loading…", "No open pull requests", "Couldn’t reach GitHub"); one picked is
-  reviewed now, one reviewed already too, and Runs shows. Off till it says what to check. Under it,
+  reviewed now, one reviewed already too, and Runs shows. Never off: till it says what to check, its one entry is Write
+  instructions, which shows its Instructions, typed in at their end. Under it,
   three tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 PR bots' kept drawn): Instructions (the user's call, Dec 23:
   "instructions should come before runs tab"), then Learnings (Dec 26: "learnings tab should
-  go left of runs too"), then Runs; Runs picked as it first opens (Dec 22: "make Runs
-  appear as the first (default) tab"; after, the tab it was last on; a new one's opens on its Instructions).
+  go left of runs too"), then Runs; Instructions picked as it first opens (the user's call, Dec 31: "when you click on a PR bot it
+  should take you to instructions as the first thing, not to this runs tab"; Runs from Dec 22; after, the tab it was last on; Jump to
+  PR bot opens it on its Runs).
   **Instructions** is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of its page's:
   "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
   middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's

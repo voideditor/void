@@ -1,7 +1,7 @@
 // A PR bot's page (docs/design.md, PR bots): its row on its board opens it, as a task's row opens a task's: its project › its
-// name, Run at its right; under it Instructions (what it checks, typed in at once and saved as it's typed, and under it, which pull
-// requests it reviews, its model and its Onboard me), Learnings (what it's learned, each there to delete), then Runs (picked as
-// it opens: its reviews under the pull requests they're of, newest first, each the row its session's Background tab has;
+// name, Review PR at its right; under it Instructions (picked as it opens: what it checks, typed in at once and saved as it's typed,
+// and under it, which pull requests it reviews, its model and its Onboard me), Learnings (what it's learned, each there to delete),
+// then Runs (its reviews under the pull requests they're of, newest first, each the row its session's Background tab has;
 // clicked, its pull request, atop it Jump to session; none, "No runs yet"). The review's chat is its session's Background tab's.
 // ⌘←, ⌘W and the project's name go back to the board it came from (All
 // projects too), ⌘→ forward to it again; the sidebar keeps its project picked out. One made by its board's PR bots' + opens on
@@ -256,7 +256,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return {
       crumb: bot.querySelector(".page-title .crumb")?.textContent ?? null,
       title: bot.querySelector(".page-title .bar-title")?.textContent ?? null,
-      // Run at its right, nothing else (its model's at its Instructions' foot).
+      // Review PR at its right, nothing else (its model's at its Instructions' foot).
       facts: [...bot.querySelectorAll(".page-title .pill")].map((p) => p.getAttribute("aria-label")),
       tools: [...bot.querySelectorAll(".page-title > .bot-tools button")].map((b) => b.textContent),
       backs: bot.querySelectorAll(".main-header .bar-back").length,
@@ -272,19 +272,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "Tests", facts: [], tools: ["Run"], backs: 0, tabs: ["Instructions", "Learnings", "Runs"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Tests, Run at its right, no Back under it, Instructions, Learnings, then Runs (picked), none with room after its words; no text box",
+    same(opened, { crumb: "demo", title: "Tests", facts: [], tools: ["Review PR"], backs: 0, tabs: ["Instructions", "Learnings", "Runs"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Tests, Review PR at its right, no Back under it, Instructions (picked: the user's call, Dec 31, \"it should take you to instructions as the first thing\"), Learnings, then Runs, none with room after its words; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
   const botBars = await bars();
-  // ---- Run: its project's open pull requests, one to pick (the user's call, Dec 26: "can also manually trigger if really want")
+  // ---- Review PR: its project's open pull requests, one to pick (the user's call, Dec 26: "can also manually trigger if really want";
+  // Dec 31, ▶ Run till then, a play button whose effect couldn't be told)
   await page.locator(".bot-page .run-bot").click();
   await page.locator(".menu .menu-item", { hasText: "#7" }).waitFor({ timeout: 5000 });
   const runnable = await page.locator(".menu .menu-item > .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(runnable, ["#7 Round totals to cents", "#6 Add the receipt page"]), "Run: a menu of its project's open pull requests, newest first", runnable);
+  check(same(runnable, ["#7 Round totals to cents", "#6 Add the receipt page"]), "Review PR: a menu of its project's open pull requests, newest first", runnable);
   // ---- its Learnings: what it's learned, oldest first, each there to delete, asked first
   await tab("Learnings").click();
   const learnings = page.locator(".bot-page .bot-learnings-list > li");
@@ -1112,8 +1113,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "New PR bot", 10000);
   await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);
   const blank = (await instructionsOf())?.text;
-  // With nothing to check by, it's run on nothing.
-  const runOff = await page.locator(".bot-page .run-bot").isDisabled();
+  // With nothing to check by, Review PR is never off (the user's call, Dec 15: "disabling ... is shit ux"): its one entry, Write
+  // instructions, takes you to them, typed in at their end.
+  await page.locator(".bot-page .run-bot").click();
+  const runEntries = await page.locator(".menu .menu-item").allInnerTexts();
+  await page.locator(".menu .menu-item", { hasText: "Write instructions" }).click();
+  await page.locator(".menu").waitFor({ state: "detached" });
+  const writeTo = await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);
+  const runOff = { disabled: await page.locator(".bot-page .run-bot").isDisabled(), entries: runEntries, writeTo: !!writeTo };
   // The model names it as its page is left (the user's call, Dec 18: "bots are autonamed ... following similar rules to how it
   // works for sessions"), its Title Case saved in sentence case (Dec 19: "no All Cap Titles, it should be Sentence caps").
   const WRITTEN = "Check the copy reads well\nNo jargon.\nAI title: Copy Check";
@@ -1127,8 +1134,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await goBack();
   const madeNamed = await until(async () => (await botRow("Copy check").count()) === 1 && reviewers().find((r) => r.id === made?.id)?.name === "Copy check", 10000);
   check(
-    !!madeShown && blank === "" && runOff && made?.name === "New PR bot" && made.projectId === "p-demo" && same(made.rule, { ...RULE, branches: [] }) && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
-    "its Write my own: a New PR bot, its page opened on its Instructions, blank, its Run off, typed in at once (every line saved as typed), on any pull request, with a new session's model; its page left, named by the model, in sentence case",
+    !!madeShown && blank === "" && same(runOff, { disabled: false, entries: ["Write instructions"], writeTo: true }) && made?.name === "New PR bot" && made.projectId === "p-demo" && same(made.rule, { ...RULE, branches: [] }) && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
+    "its Write my own: a New PR bot, its page opened on its Instructions, blank, its Review PR's one entry Write instructions (never off), typed in at once (every line saved as typed), on any pull request, with a new session's model; its page left, named by the model, in sentence case",
     { madeShown, blank, runOff, made, madePage, madeNamed },
   );
   await openBot("Copy check");
@@ -1207,15 +1214,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
 
   // ---- a bot with next to nothing written (under 5 words) opens on its onboarding as its Instructions are come to (the
   // user's call, Dec 18: "if the user gets to the instructions page and there's very little text like <5 words, just open
-  // the onboarding to begin with"), not on its Runs, where it opens; closed (Escape), it's drawn into its Onboard me, which is
-  // lit then (Dec 19: "if u close out of it it should show the Onboard me thing move back to its location so the user knows
-  // they can click it again"); one with 5 or more (Docs) doesn't.
+  // the onboarding to begin with"): its row clicked, as its page opens on them (Dec 31); closed (Escape), it's drawn into its
+  // Onboard me, which is lit then (Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
+  // so the user knows they can click it again"); one with 5 or more (Docs) doesn't.
   await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Lint", instructions: "Check the lint" }));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   await openBoard();
   await openBot("Lint");
-  const overRuns = await onboard.count();
-  await tab("Instructions").click();
+  const pickedFirst = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   const autoOpened = await onboard.waitFor({ timeout: 3000 }).then(() => true, () => false);
   const autoStep = autoOpened ? (await pageLook()).step : null;
   const autoInto = await drawnInto(".bot-onboard > .button");
@@ -1230,9 +1236,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await sleep(400);
   const notForDocs = await onboard.count();
   check(
-    overRuns === 0 && autoOpened && autoStep === "3 of 3" && autoInto === true && autoLit === 1 && notForDocs === 0,
-    "a bot with under 5 words written opens on its onboarding as its Instructions are come to, not on its Runs (seen before: on Pick a starter PR bot); closed (Escape), drawn into its Onboard me, which flashes blue then; one with 5 (Docs) doesn't",
-    { overRuns, autoOpened, autoStep, autoInto, autoLit, notForDocs },
+    pickedFirst === "Instructions" && autoOpened && autoStep === "3 of 3" && autoInto === true && autoLit === 1 && notForDocs === 0,
+    "a bot with under 5 words written, its row clicked: its page on its Instructions, its onboarding over them (seen before: on Pick a starter PR bot); closed (Escape), drawn into its Onboard me, which flashes blue then; one with 5 (Docs) doesn't",
+    { pickedFirst, autoOpened, autoStep, autoInto, autoLit, notForDocs },
   );
 
   check(logs.length === 0, "no errors", logs);

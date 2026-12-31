@@ -56,8 +56,11 @@ export type BotTab = "runs" | "instructions" | "learnings";
 /** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
 const botTabs = new Map<string, BotTab>();
 
-/** A bot's page (docs/design.md, A PR bot), on `tab`: at first, its Runs (the user's call, Dec 22); after, the tab it was last on. */
-export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "runs", reveal?: string): View {
+/**
+ * A bot's page (docs/design.md, A PR bot), on `tab`: at first, its Instructions (the user's call, Dec 31: "when you click on a PR bot
+ * it should take you to instructions as the first thing, not to this runs tab"; Runs till then); after, the tab it was last on.
+ */
+export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "instructions", reveal?: string): View {
   botTabs.set(bot.id, tab);
   return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab, ...(reveal && { reveal }) };
 }

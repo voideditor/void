@@ -343,7 +343,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const rulePill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Which pull requests"]');
   const ruleOf = () => reviewers().find((r) => r.id === "b-tests")?.rule;
   const rule = page.locator(".menu .pr-rule");
-  const choice = (words) => rule.locator(".check-row", { hasText: words });
+  const choiceRow = (words) => rule.locator(".check-row", { hasText: words });
   const fieldsNow = () =>
     rule.evaluate((el) => {
       // A field's chips, each as typed; null where the field isn't there (its files', with Any).
@@ -374,22 +374,22 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const ruleShort = await fieldsNow();
   await rule.locator(".fields-more").click();
   const ruleFirst = await fieldsNow();
-  await choice("A PR is reopened").click();
+  await choiceRow("A PR is reopened").click();
   // One typed again is kept once: main's there already.
   await rule.locator('input[aria-label="Branches"]').fill("main, release/**");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
   await files("Only");
   await rule.locator('input[aria-label="Which files"]').fill("src/**");
   await rule.locator('input[aria-label="Which files"]').press("Enter");
-  await choice("Include drafts").click();
+  await choiceRow("Include drafts").click();
   const CHANGED = { types: ["opened", "synchronize", "ready_for_review"], branches: ["main", "release/**"], paths: ["src/**"], drafts: true };
   const ruleSaved = await until(() => same(ruleOf(), CHANGED), 5000);
   const ruleAfter = { fields: await fieldsNow(), pill: (await rulePill.locator(".pill-label").textContent())?.trim() };
   // Back as it was: Backspace in a field with nothing typed takes its last chip off; Any, its files with it.
-  await choice("A PR is reopened").click();
+  await choiceRow("A PR is reopened").click();
   await rule.locator('input[aria-label="Branches"]').press("Backspace");
   await files("Any");
-  await choice("Include drafts").click();
+  await choiceRow("Include drafts").click();
   const ruleBack = await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
@@ -406,18 +406,18 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await rule.waitFor();
   const allOf = () => rule.locator(".chips").evaluate((c) => ({ all: c.querySelector(".chip-all")?.textContent ?? null, removes: c.querySelectorAll(".chip-remove").length }));
   await rule.locator('input[aria-label="Branches"]').press("Backspace");
-  const none = await allOf();
+  const allNone = await allOf();
   await rule.locator('input[aria-label="Branches"]').fill("all");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
-  const named = await allOf();
+  const allNamed = await allOf();
   await rule.locator('input[aria-label="Branches"]').press("Backspace");
-  const again = await allOf();
+  const allAgain = await allOf();
   await rule.locator('input[aria-label="Branches"]').fill("main");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
   await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
-  check(same(none, { all: "All", removes: 0 }) && same(named, { all: null, removes: 1 }) && same(again, none), "no branch: All, with no ×; a branch named all is a chip of its own, All gone; it taken off, All back", { none, named, again });
+  check(same(allNone, { all: "All", removes: 0 }) && same(allNamed, { all: null, removes: 1 }) && same(allAgain, allNone), "no branch: All, with no ×; a branch named all is a chip of its own, All gone; it taken off, All back", { allNone, allNamed, allAgain });
 
   // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model
   // picker every box has; the user's call, Dec 19): one made before bots had their own shows your default chat model (its

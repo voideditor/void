@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import { Plus } from "lucide-react";
+import { GitPullRequest, Plus } from "lucide-react";
 import { ruleText } from "../shared/triggers";
 import type { Project, RepoReviewer } from "../shared/types";
 import { NameInput } from "./NameInput";
-import { PrRuleMenu } from "./PrRule";
+import { PR_RULE, PrRuleMenu } from "./PrRule";
 import { setReviewerRule } from "./queries";
 import { NameIn } from "./ui/NameIn";
 import { TriggerButton } from "./ui/TriggerButton";
@@ -116,7 +116,7 @@ function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { b
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
-        <PrRuleMenu align="start" rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton words={ruleText(bot.rule)} />} />
+        <PrRuleMenu align="start" tip={PR_RULE} rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton label={PR_RULE} words={ruleText(bot.rule)} icon={<GitPullRequest size={12} />} />} />
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="task-time" />

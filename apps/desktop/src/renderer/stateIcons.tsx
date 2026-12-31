@@ -1,11 +1,21 @@
-import { createLucideIcon, Radio, TriangleAlert } from "lucide-react";
+import { createLucideIcon, TriangleAlert } from "lucide-react";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 
 /** What a task's agents are doing, by its row's dot: at work (breathing), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
 
-/** A session's triggers', wherever they're named: a signal it's listening for. Never a bolt, which is Fast's (the user's call, Dec 26). */
-export const TriggerIcon = Radio;
+/**
+ * A session's schedule, wherever it's named (its mark, Schedule in its menus, the box's, the board's filter, an agent's card): a media
+ * player's repeat, two arrows round a rounded rectangle, their heads solid, Mathew's pick for Repeats of Dec 20 (22 of the icon gallery,
+ * "use 22 repeats instead"), back for what runs again by itself (his call, Dec 31: "for scheduled either use the one we were using a bit
+ * back or custom make it"; lucide's Radio, a signal "no wifi-looking icon anywhere", till then). A PR bot's is the pull request's own.
+ */
+export const ScheduleIcon = createLucideIcon("Schedule", [
+  ["path", { d: "M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5h10", key: "top" }],
+  ["path", { d: "M17.5 4.25 20.5 6.5 17.5 8.75Z", fill: "currentColor", key: "top-head" }],
+  ["path", { d: "M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5h-10", key: "bottom" }],
+  ["path", { d: "M6.5 15.25 3.5 17.5 6.5 19.75Z", fill: "currentColor", key: "bottom-head" }],
+]);
 
 /**
  * A bot's robot, our own, drawn as Claude's icons are: a squircle head (15.5 by 12, between a square and an oval, curved all

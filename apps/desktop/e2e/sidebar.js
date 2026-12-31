@@ -620,18 +620,17 @@ const savedThreads = () => savedChats(DATA);
     "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its ⋯ and its filter as every board's; its row the selected one",
     noProject,
   );
-  // The same triggers to add on No project's box as on a project board's, and no group picker in it, as in none (no status or
+  // The same schedule to set on No project's box as on a project board's, and no group picker in it, as in none (no status or
   // priority: the user's call, Dec 21; no group picker: Dec 22).
   const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
   await page.locator(".kanban .new-chat .composer-add").click();
-  await page.getByRole("menuitem", { name: "Triggers" }).hover();
-  await page.getByRole("menuitem", { name: "PR changes" }).waitFor();
-  noProjectBox.triggers = await page.locator(".menu").last().locator("[role=menuitem]").allInnerTexts();
+  await page.getByRole("menuitem", { name: "Schedule" }).waitFor();
+  noProjectBox.adds = (await page.locator(".menu").last().locator("[role=menuitem] .label").allInnerTexts()).slice(-1);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes"] }),
-    "No project's box has the same triggers to add as a project board's, and no group picker",
+    same(noProjectBox, { group: 0, adds: ["Schedule"] }),
+    "No project's box has the same Schedule as a project board's, and no group picker",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
@@ -664,7 +663,7 @@ const savedThreads = () => savedChats(DATA);
     await page.getByRole("menu").waitFor();
     if (title === "Sketch an idea") {
       const looseMenu = await menuEntries();
-      check(same(looseMenu, ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers T", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Triggers, Archive and Delete in its menu, as a project board's rows do", looseMenu);
+      check(same(looseMenu, ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Schedule, Archive and Delete in its menu, as a project board's rows do", looseMenu);
     }
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
@@ -918,7 +917,7 @@ const savedThreads = () => savedChats(DATA);
   await page.getByRole("menu").waitFor();
   // No Priority or Status (the user's call, Dec 21): Group under Rename.
   const outlineMenu = await menuEntries();
-  check(same(outlineMenu, ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers T", "Archive A", "Delete… D"]), "a chat without a worktree offers Rename, Group, Triggers, Archive and Delete", outlineMenu);
+  check(same(outlineMenu, ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]), "a chat without a worktree offers Rename, Group, Schedule, Archive and Delete", outlineMenu);
   await away();
   // Its background is its ::before's, 1 in from its top and bottom.
   const rowLook = await outline.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
@@ -1102,7 +1101,7 @@ const savedThreads = () => savedChats(DATA);
   // After a reply, the read action first (no Priority or Status: the user's call, Dec 21), before the worktree's.
   const dbMenu = await menuItems();
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Triggers T", "Archive A", "Delete… D"]),
+    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]),
     "a task's menu shows the read action first, before worktree actions",
     dbMenu,
   );

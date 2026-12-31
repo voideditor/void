@@ -212,11 +212,13 @@ const shooter = (app, page) => async (name) => {
 /**
  * A team's board and what's opened from it, on the demo's sample data (demo.js): the board, its PR bots, your sessions and your
  * team's (board-lists); its filter open, two people picked (board-filter), then two statuses instead, shut (board-filtered);
- * every project's (board-all); a session's triggers' menu, a row each (triggers), a schedule's open there (triggers-schedule; how it
- * repeats, its choices: triggers-schedule-repeat; every 3 months, Custom's: triggers-schedule-monthly), a pull request trigger's instead
- * (triggers-prs), one alone, its fields right there (triggers-one), and what adds one, with none (triggers-add); the box's (box-trigger-menu, then box-trigger, a schedule picked, its menu open); a session with triggers, its mark in its title bar, and its agents' tabs (triggers-session); a PR bot's page:
+ * every project's (board-all); a session's schedule from its mark, its fields right there (schedule; how often, its choices:
+ * schedule-how-often; every week: schedule-weekly; every 3 months, Custom's: schedule-custom); a row's menu, Schedule in it (schedule-row-menu),
+ * chosen with none yet, How often at Never in the menu's place (schedule-none); the box's + (box-schedule-menu), then its schedule's pill, its
+ * menu open (box-schedule); a session with a schedule, its mark in its title bar, and its agents' tabs (schedule-session); a PR bot's page:
  * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
- * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a new one's onboarding, a page each
+ * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a PR bot's pull request mark on the board,
+ * its tooltip (pr-bot-trigger-tip), its menu (pr-bot-trigger) and a branch added there (pr-bot-trigger-branch); a new one's onboarding, a page each
  * (new-pr-bot-1 to new-pr-bot-3), and the page of one started with write my own (new-pr-bot).
  */
 async function boardScreens() {
@@ -251,82 +253,72 @@ async function boardScreens() {
   await shot("board-filtered");
   await filter(["Clear"]);
   await page.locator(".menu").waitFor({ state: "detached" });
-  // A session's triggers, from the mark after its name: a schedule and its project's pull requests, a row each; each unfolded there.
+  // A session's schedule, from the mark after its name: its fields right there (How often, Minutes past the hour, when it next runs).
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const panel = page.locator(".menu .schedule").last();
   const entry = (name) => page.getByRole("menuitem", { name, exact: true });
   await row("Bug triage").locator(".trigger-mark").click();
-  await page.locator(".menu .trigger-list").waitFor();
-  await rest();
-  await sleep(300);
-  await shot("triggers");
-  await entry("Every hour on the hour").click();
   await panel.waitFor();
   await rest();
   await sleep(300);
-  await shot("triggers-schedule");
+  await shot("schedule");
   /** A picker's choice picked: its list opened from its pill, the one named clicked. */
   const pick = async (label, option) => {
     await panel.locator(`[aria-label="${label}"]`).click();
     await page.getByRole("option", { name: option, exact: true }).click();
     await page.getByRole("option").first().waitFor({ state: "detached" });
   };
-  await panel.locator('[aria-label="Repeat"]').click();
+  await panel.locator('[aria-label="How often"]').click();
   await page.getByRole("option", { name: "Weekdays", exact: true }).waitFor();
   await sleep(300);
-  await shot("triggers-schedule-repeat");
+  await shot("schedule-how-often");
   await page.keyboard.press("Escape");
   await page.getByRole("option").first().waitFor({ state: "detached" });
-  await pick("Repeat", "Every month");
-  await pick("Repeat", "Custom…");
+  await pick("How often", "Every week");
+  await rest();
+  await sleep(200);
+  await shot("schedule-weekly");
+  await pick("How often", "Every month");
+  await pick("How often", "Custom…");
   await panel.locator('[aria-label="How many months"]').fill("3");
   await rest();
   await sleep(200);
-  await shot("triggers-schedule-monthly");
-  await entry("PRs into main").click();
-  await page.locator(".menu .pr-rule").waitFor();
-  await rest();
-  await sleep(300);
-  await shot("triggers-prs");
+  await shot("schedule-custom");
   await shut();
-  // One alone: its fields right there.
-  await row("Morning summary").locator(".trigger-mark").click();
-  await panel.waitFor();
-  await rest();
-  await sleep(300);
-  await shot("triggers-one");
-  await shut();
-  // None yet, in a row's menu: what adds one.
+  // A row's menu: Schedule, no submenu; chosen, its schedule's fields in the menu's place (none yet: How often, Never).
   await row("Round totals to cents").click({ button: "right" });
-  await entry("Triggers").hover();
   await entry("Schedule").waitFor();
   await sleep(300);
-  await shot("triggers-add");
+  await shot("schedule-row-menu");
+  await entry("Schedule").click();
+  await panel.waitFor();
+  await rest();
+  await sleep(300);
+  await shot("schedule-none");
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  // The box's: what can be added, then a schedule picked, its menu open.
+  // The box's: what can be added, then its Schedule, Every day picked, then its pill's menu.
   await page.locator(".kanban .new-chat .composer-add").click();
-  await page.getByRole("menuitem", { name: "Triggers" }).hover();
-  await page.getByRole("menuitem", { name: "Schedule" }).waitFor();
+  await entry("Schedule").waitFor();
   await sleep(300);
-  await shot("box-trigger-menu");
-  await page.locator(".menu .menu-item", { hasText: "Schedule" }).click();
-  await panel.waitFor();
+  await shot("box-schedule-menu");
+  await entry("Schedule").click();
+  await pick("How often", "Every day");
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
   await page.fill(".kanban .new-chat [role=textbox]", "Check for flaky tests and fix the worst one");
-  await page.locator('.kanban .new-chat [aria-label="How often"]').click();
+  await page.locator('.kanban .new-chat .box-trigger [aria-label="How often"]').click();
   await panel.waitFor();
   await sleep(300);
-  await shot("box-trigger");
+  await shot("box-schedule");
   await shut();
-  await page.locator('.kanban .new-chat [aria-label="Remove trigger"]').click();
+  await page.locator('.kanban .new-chat [aria-label="Remove schedule"]').click();
   await page.fill(".kanban .new-chat [role=textbox]", "");
   await row("Bug triage").locator(".task-title > .label").click();
   await page.locator(".thread").waitFor();
   await rest();
   await sleep(500);
-  await shot("triggers-session");
+  await shot("schedule-session");
   // A PR bot's page.
   await board("shop");
   await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
@@ -363,12 +355,33 @@ async function boardScreens() {
   const rule = page.locator(".menu .pr-rule");
   await rule.waitFor();
   await rule.locator(".fields-more").click();
-  await rule.locator('[aria-label="Files"] .tab', { hasText: "Only" }).click();
+  await rule.locator('[aria-label="Files"]').click();
+  await page.getByRole("option", { name: "Only", exact: true }).click();
+  await page.getByRole("option").first().waitFor({ state: "detached" });
   await rule.locator('[aria-label="Which files"]').fill("src/**");
   await page.keyboard.press("Enter");
   await rest();
   await sleep(300);
   await shot("pr-bot-rule");
+  await shut();
+  // A PR bot's bolt on the board (Security's, on every branch): its tooltip, then its menu (its branches, All, and what starts a run), a branch added.
+  await board("shop");
+  const bolt = page.locator('.kanban .review-row[data-bot="Security"] .trigger-mark');
+  await bolt.hover();
+  await page.locator(".tooltip").waitFor();
+  await sleep(200);
+  await shot("pr-bot-trigger-tip");
+  await bolt.click();
+  await rule.waitFor();
+  await rest();
+  await sleep(300);
+  await shot("pr-bot-trigger");
+  await rule.locator('input[aria-label="Branches"]').fill("release");
+  await page.keyboard.press("Enter");
+  await rest();
+  await sleep(200);
+  await shot("pr-bot-trigger-branch");
+  await rule.locator('input[aria-label="Branches"]').press("Backspace");
   await shut();
   // A new one's onboarding, then its page.
   await board("shop");
@@ -1387,7 +1400,7 @@ async function teamScreens() {
   pluginServer.close();
 
   if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
-  if (!ONLY.length || ONLY.some((name) => /^(board-(lists|filter|all)|triggers|box-trigger|pr-bot|new-pr-bot)/.test(name))) await boardScreens();
+  if (!ONLY.length || ONLY.some((name) => /^(board-(lists|filter|all)|schedule|box-schedule|pr-bot|new-pr-bot)/.test(name))) await boardScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

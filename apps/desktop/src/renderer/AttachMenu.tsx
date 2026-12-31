@@ -26,7 +26,7 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
   const more = useMenu(adds, DropdownMenu);
   if (!takesFiles) return null;
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={(open) => !open && more.reset()}>
       <Tip label="Add">
         <DropdownMenu.Trigger asChild>
           <button type="button" className="icon-button composer-add" aria-label="Add" aria-keyshortcuts={shortcut} disabled={disabled}>
@@ -46,12 +46,15 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
             event.preventDefault();
             fieldOf(box.current)?.focus();
           }}>
-          <DropdownMenu.Item className="menu-item" aria-keyshortcuts={shortcut} onSelect={() => void pickFor(box.current)}>
-            <Paperclip size={14} />
-            <span className="label">{mac ? "Add file or folder" : "Add file"}</span>
-            <Keys keys={mac ? "⌘U" : "Ctrl+U"} className="menu-key" hidden />
-          </DropdownMenu.Item>
-          {!mac && (
+          {/* What one of what else it adds opens (a schedule's fields) is the menu's, in its place. */}
+          {!more.opened && (
+            <DropdownMenu.Item className="menu-item" aria-keyshortcuts={shortcut} onSelect={() => void pickFor(box.current)}>
+              <Paperclip size={14} />
+              <span className="label">{mac ? "Add file or folder" : "Add file"}</span>
+              <Keys keys={mac ? "⌘U" : "Ctrl+U"} className="menu-key" hidden />
+            </DropdownMenu.Item>
+          )}
+          {!mac && !more.opened && (
             <DropdownMenu.Item className="menu-item" onSelect={() => void pickFor(box.current, "folder")}>
               <Folder size={14} />
               <span className="label">Add folder</span>

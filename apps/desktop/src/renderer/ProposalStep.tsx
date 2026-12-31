@@ -5,7 +5,7 @@ import type { Proposal } from "../shared/types";
 import type { AskOf } from "./Asks";
 import { Shell } from "./AskShell";
 import { movedUnder } from "./MovePreview";
-import { BotIcon, SessionIcon, TriggerIcon } from "./stateIcons";
+import { BotIcon, ScheduleIcon, SessionIcon } from "./stateIcons";
 import { triggerPhrase, triggerText } from "./Triggers";
 
 /** A proposal as its card says it: its icon and question, what it'd be in a line or two, the words it'd have, and its button. */
@@ -38,9 +38,11 @@ function moved(ask: Of<"merge">): Said {
   return { icon, title: `Make ${q(ask.title)} its own session?`, what: under ? `With ${under === 1 ? "its child" : "its children"} nested under it.` : undefined, yes: "Move" };
 }
 
-const triggered = ({ remove, session, trigger }: Of<"trigger">): Said => ({
-  icon: <TriggerIcon {...ICON} />, title: remove ? `Remove a trigger from ${q(session)}?` : `Add a trigger to ${q(session)}?`, what: whenOf(trigger), words: trigger.text, yes: remove ? "Remove" : "Add",
-});
+/** A session's schedule, an agent's to add or take off (add_trigger, remove_trigger); an earlier one on pull requests, a trigger. */
+function triggered({ remove, session, trigger }: Of<"trigger">): Said {
+  const one = trigger.kind === "pull_request" ? "a trigger" : "a schedule";
+  return { icon: <ScheduleIcon {...ICON} />, title: remove ? `Remove ${one} from ${q(session)}?` : `Add ${one} to ${q(session)}?`, what: whenOf(trigger), words: trigger.text, yes: remove ? "Remove" : "Add" };
+}
 
 function changedBot(ask: Of<"pr-bot">): Said {
   const isNew = ask.bot === null;
@@ -94,7 +96,7 @@ export function ProposalStep({ ask, onDone }: { ask: AskOf<Proposal["kind"]>; on
     <Shell what="Permission" about={ask.about} title={<span className="asks-plugin-title">{icon}<span>{title}</span></span>} buttons={buttons}>
       <div className="asks-plugin">
         {what && <span className="asks-plugin-source">{what}</span>}
-        {runs && <span className="asks-plugin-source asks-runs"><TriggerIcon size={14} aria-hidden />{runs}</span>}
+        {runs && <span className="asks-plugin-source asks-runs"><ScheduleIcon size={14} aria-hidden />{runs}</span>}
         <span>{ask.reason}</span>
         {words && <pre className="code asks-input">{words}</pre>}
       </div>

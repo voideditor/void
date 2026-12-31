@@ -52,9 +52,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // board's box focused, nothing drawn to see; and the projects' Existing folder and New folder, which make one. Nor a new PR bot
 // (PR bots' +, New ›, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling as
 // it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it. The
-// box's trigger is taken off again (Remove trigger): that's its undoing.
+// box's schedule is taken off again (Remove schedule): that's its undoing. A session's schedule's Never takes it off, its mark
+// gone with it, which nothing here puts back as it was.
 // A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message.
-const DENY = "^(session$|new pr bot|pr bot$|send|stop|connect|delete|remove(?! trigger)|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
+const DENY = "^(session$|new pr bot|pr bot$|send|stop|connect|delete|remove(?! schedule)|never|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 

@@ -12,7 +12,8 @@ import type { MenuEntry } from "./RightClickMenu";
 import type { RowsContext } from "./rowMenus";
 import type { Drawer } from "./SessionRows";
 import { titleOf } from "../shared/labels";
-import { markOf, SessionIcon, stateName, TriggerIcon, type SessionState } from "./stateIcons";
+import { markOf, ScheduleIcon, SessionIcon, stateName, type SessionState } from "./stateIcons";
+import { schedulesOf } from "./Triggers";
 import { BOARD_SESSIONS, boardTarget, useDropTarget } from "./sessionDrag";
 import { agentsOf, doingOf, nested, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
@@ -56,8 +57,8 @@ const STATUS: Facet = {
 };
 
 /** Whether a session, or an agent under it, has something that sends it messages (docs/design.md, Triggers): what bots and repeating sessions were found by. */
-const TRIGGER: Facet = { id: "trigger", name: "Triggers", choices: [{ key: "some", name: "Has a trigger", icon: <TriggerIcon size={14} /> }] };
-const triggersIn = (row: Row): boolean => (row.kind === "local" && !!row.chat.triggers?.length) || agentsOf(row).some(triggersIn);
+const TRIGGER: Facet = { id: "trigger", name: "Schedule", choices: [{ key: "some", name: "Has a schedule", icon: <ScheduleIcon size={14} /> }] };
+const triggersIn = (row: Row): boolean => (row.kind === "local" && schedulesOf(row.chat.triggers).length > 0) || agentsOf(row).some(triggersIn);
 
 const NO_GROUP = "none";
 /** Whose it is, by the filter: a teammate's id; yours, this. */
@@ -76,7 +77,7 @@ function groupsOf(state: AppState, rows: readonly (Row | undefined)[]): Facet[] 
 
 /**
  * What the board's filter tells its sessions apart by, the same over all of them: their status; once one has any, whether it has a
- * trigger; the groups yours are in (a session's own, not its agents'); and, with teammates' sessions there, whose each is, you first
+ * schedule; the groups yours are in (a session's own, not its agents'); and, with teammates' sessions there, whose each is, you first
  * (the user's call, Dec 26: "Can filter by owner (human)").
  */
 export function boardFacets(state: AppState, { sessions, team }: Content): Facet[] {

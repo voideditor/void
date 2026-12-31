@@ -8,7 +8,7 @@ import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { markRead, markUnread } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import { canTrigger, triggerEntries } from "./Triggers";
+import { canTrigger, scheduleEntry } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
@@ -126,10 +126,11 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  const triggers: MenuEntry[] = canTrigger(chat, context.accountId) ? [{ label: "Triggers", key: "t", submenu: triggerEntries(chat) }] : [];
+  // Its schedule's fields, right there in the menu, no submenu (Mathew's call, Dec 31: "it should just say Schedule instead of Triggers").
+  const schedule: MenuEntry[] = canTrigger(chat, context.accountId) ? [scheduleEntry(chat, "s")] : [];
   const group = GROUPS_ON && ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
-  return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...triggers], awayOf(row, context));
+  return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...schedule], awayOf(row, context));
 }
 
 /** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */

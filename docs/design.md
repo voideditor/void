@@ -8,10 +8,10 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 
 - **Quiet.** Text and alignment carry the layout, not boxes. A border or a fill marks something you can act on, something
   floating over the page (a menu, a dialog), or a block of content (code, a tool call). Nothing else gets one.
-- **What a session does by itself is a trigger's.** One sent messages on a schedule, or as pull requests change, is a session
-  with triggers (Triggers), any session or agent alike, never a kind of its own with a section, a row or a word of its own
-  (the user's calls, Dec 26: "remove bots section , somehow let sessions have triggers", "repeats should just be sessions with
-  a trigger"). The only bots are PR bots.
+- **What a session does by itself is its schedule's.** One sent messages on a schedule is a session with a schedule (Triggers),
+  any session or agent alike, never a kind of its own with a section, a row or a word of its own (the user's calls, Dec 26: "remove
+  bots section , somehow let sessions have triggers", "repeats should just be sessions with a trigger"). What runs on pull requests
+  is a PR bot, never a session (Mathew's call, Dec 31). The only bots are PR bots.
 - **A sidebar session ends with its status.** Its dot in the last 24px, 6px from the end, where its ⋯ takes its place. Its
   group's tag is in the same 14px icon slot as New's +, every title at one edge (Group tag: off for now, its slot empty).
 - **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
@@ -240,26 +240,46 @@ screen reader hears a spin button). Outlined `--accent` while it's typed in, as 
 
 ### Chips — `Chips`, `.chips`
 
-A few short values in one field (a rule's branches, its files' globs): each a chip (20 tall, on `--bubble`, `--radius-xs`, in
-`--font-mono` `--text-sm`, as typed), its × (10, in 16) at its end, `--hover` behind it pointed at; after them, what's typed, as wide
-as it is, the field's placeholder there with none (what none means: "Any branch"). Enter, a comma or a space makes what's typed a
+A few short values in one field (a rule's branches, its files' globs): each a chip (20 tall, on `--bubble`, `--radius-xs`, in the
+words' own font, `--text-sm`, as typed: never mono, Mathew's call, Dec 31: "branches shouldn't be in mono font"), its × (10, in 16)
+at its end, `--hover` behind it pointed at; after them, what's typed, as wide as it is, the field's placeholder there with none.
+What none means can be a chip of its own (`all`: Branches' All, Mathew's call, Dec 31: "all should come pre-selected ... and if
+something is added then it all gets removed"): there while there are none, as a chip is but its words `--muted` and no ×, so a value
+named all is never taken for it; nothing takes it off but a value added, and the last value taken off brings it back. Beside it the
+placeholder ("Add branch") shows only while the field's typed in, its room kept. Enter, a comma or a space makes what's typed a
 chip, as does leaving the field (or its menu shutting); Backspace in an empty field takes the last off (the keys' way: a chip's × is
-the pointer's); each once. 28 tall as any field, more lines as its chips need them. Outlined `--accent` while it's typed in, as a field.
-While it's empty it can offer the value most would type (`suggest`: a project's main branch), a chip not there yet at its end
-(outlined, `--muted`, a `Plus` 10 before it, "Add main"): clicked, it's the field's.
+the pointer's); each once. 28 tall as any field (24 in a menu's fields), more lines as its chips need them. Outlined `--accent` while
+it's typed in, as a field. While it's empty it can offer the value most would type (`suggest`: a project's main branch), a chip not
+there yet at its end (outlined, `--muted`, a `Plus` 10 before it, "Add main"): clicked, it's the field's.
 
-### Fields in a menu — `.fields`, `FieldsLine`
+### Fields in a menu — `.fields`, `FieldRow`, `CheckRow` (`ui/Fields.tsx`)
 
-A thing's settings right in its menu (a trigger's schedule, which pull requests): 344 wide whatever's in them, a line each, as tall as
-a field (28), 6 apart. Each line has its name, a plain word (`--muted`) in a column of its own, 48 wide (Repeat, At, Into, When): never
-an icon that needs a tooltip to be read (Andrew's call, Dec 28: "too info dense need to be more user friendly"; icons at each line's
-start for a day). Its fields 8 after it, 8 apart, the app's own at their usual size: a field, a picker (a pill outlined on `--input`,
-its words `--text`, its chevron at its end, as a setting's), a segmented control, checkboxes with their words, a switch with its
-words; a word between them (day, minutes past the hour) `--muted`; what a field does, where its name can't say, under it in `--text-sm`
-`--muted`. What most set is there at once; the rest is under **More options**, a line that only folds, its caret after its words,
-where the names are: open already where something under it is set, so nothing set is out of sight. Keys typed in them stay in them
-(their menu takes none but Escape). A picker's list opens over its menu, which stays open under it. A tooltip in a menu never holds
-Escape: one press shuts the menu, a tooltip showing or not (`escapeAgain`).
+A thing's settings right in its menu (a session's schedule, a PR bot's pull requests): 280 wide whatever's in them, rows that touch, so
+nothing between two is no row's, each pointed at with a row's `--hover` and a click anywhere on it (Mathew's calls, Dec 31: "half of
+the lines are hoverable half of them aren't", "there's this gap here between the options"; a line each, 6 apart, a 48 column of
+names, till then):
+- **A row with a control** (`FieldRow`, 28): its name at its left, a plain word or two in `--muted` (How often, Time, Branches: never
+  a curt one, "less curt" of Repeat and At, nor an icon that needs a tooltip to be read: Andrew's call, Dec 28), its control at its
+  right, the app's own at a menu's size, 24 tall (as Settings' are): a picker (a pill outlined on `--input`, its words `--text`, its
+  chevron at its end, as a setting's), a field, a stepper, a week's days, chips filling what's left. A press on its own room is its
+  control's, as a label's is (a picker's list opens, a field takes the keys), but where its controls are several (a week's days, a
+  count and what of: `several`). Its control pointed at is a button in a row (Hover buttons): its own room `--selected`, the row's
+  `--hover` round it, the pointing hand; a field keeps the text cursor. What a field does, where its name can't say, under it in
+  `--text-sm` `--muted`.
+- **A choice** (`CheckRow`), on or off: a menu's checkbox entry, 24, its bullet 8 before its words: off, a ring; on, a disc with its
+  check cut out of it, as a plan's done step is, 14, `--muted` both (Mathew's call, Dec 31: "very nice looking bullet points ... the
+  bullets should be like extremely subtle and small"); one target, one cursor (a menu's entry's arrow), toggled by a click anywhere
+  on it, Enter or Space, its menu staying open; never `--selected` for being on (its bullet says so).
+- **A name over choices** (Run when): a row of its own, 24, in `--muted` as a row's name is; nothing to press.
+- **What they come to** (`.fields-note`: a schedule's next run), under them all: `--text-sm` `--muted`, its words where the names start;
+  nothing to press.
+- **More options**: an entry that only folds, `--muted`, its caret right after its words: what most set is there at once, the rest
+  under it, open already where something under it is set, so nothing set is out of sight.
+
+Keys typed in a row stay in it (its menu takes none but Escape); ↑ and ↓ go through the menu's entries, its choices among them. A
+pointer crossing entries while a field has the keys (a branch half typed) leaves them there (`keepTyping`), the entry lit all the same.
+A picker's list opens over its menu, which stays open under it. A tooltip in a menu never holds Escape: one press shuts the menu, a
+tooltip showing or not (`escapeAgain`).
 
 ### Icon button — `.icon-button`
 
@@ -358,24 +378,27 @@ and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
-When a trigger's schedule runs (Triggers), as a calendar's repeat is (Apple's Calendar and Reminders: how it repeats, picked from the
-few ways most do, anything else Custom), under its trigger's row in its session's triggers' menu (Triggers), and in the task box in
+When a session's schedule runs (Triggers), as a calendar's repeat is (Apple's Calendar and Reminders: how it repeats, picked from the
+few ways most do, anything else Custom; Never, none), in its session's Schedule (Triggers), and in the task box in
 the menu of its picker, a pill, lined up with its right
 (its words, `scheduleText`: "Every 15 minutes", "Every hour at 15 minutes past" (on the hour: "on the hour"; never ":15",
 which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past", "Every day at 9:15 AM", "Every 3 days at
 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM", "Every 2 weeks on Mon, Wed at 9:15 AM",
 "Every month on the 1st at 9:15 AM"). Its fields (Fields in a menu; Andrew's calls, Dec 28: a column of five tabs till then; then
-two lines of icons, steppers and a five-way control, "too info dense"), a line each by name:
-- **Repeat**: a picker: Every hour, Every day, Weekdays, Every week, Every month, Custom…. The common ones are one pick: Weekdays is
-  Monday to Friday; Every week, a day of it (today's, from Weekdays).
+two lines of icons, steppers and a five-way control, "too info dense"), a row each by its name in plain words (Mathew's call, Dec 31,
+of Repeat, At and On: "less curt"):
+- **How often**: a picker: Never, Every hour, Every day, Weekdays, Every week, Every month, Custom…. The common ones are one pick: Weekdays
+  is Monday to Friday; Every week, a day of it (today's, from Weekdays). Never is none, as Apple's Reminders has it: with none, How often's
+  alone, at Never; a way picked from it makes one; Never picked takes one off (no bin: Mathew's call, Dec 31, of a session's triggers'
+  menu, "much simpler").
 - **Every** (Custom alone): how many, a stepper, then of what, a picker: minutes, hours, days, weeks, months (minutes 1 to 59;
   hours to 23; days to 31; weeks to 52; months to 12). Its count's kept as what it's of changes, but minutes from one: every 15.
   Every so many minutes has nothing more to set.
-- **On**: every week (and Custom's weeks), the week's days, round, 28 across, 4 apart, each its letter, its name its label, the
+- **Days**: every week (and Custom's weeks), the week's days, round, 24 across, 4 apart, each its letter, its name its label, the
   week starting where this computer's does; on, `--on-accent` on `--accent`, as a checkbox checked; off, `--muted`; one at least on.
-  Every month (and Custom's months), "day" and a stepper (a shorter month: its last day). Weekdays has none: its days are said.
-- **At**: every hour, a minute, a stepper (↑ ↓ round the hour), "minutes past the hour"; else a time of day (the system's field,
-  its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM).
+  **Day**: every month (and Custom's months), a stepper (a shorter month: its last day). Weekdays has none: its days are said.
+- **Time**: a time of day (the system's field, its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM); every hour,
+  **Minutes past the hour** instead, a stepper (↑ ↓ round the hour).
 
 Each field's kept as another way's picked and back: every hour to every day keeps the minute, every day to every week the time.
 A line more or fewer as a way with more or fewer to set is picked (every week's days), nothing else moving. Every so many minutes
@@ -386,26 +409,32 @@ clocks too); a time that's passed today is tomorrow's.
 
 ### Which pull requests — `PrRulePill`, `.pr-rule` (`PrRule.tsx`)
 
-Which pull requests set off a trigger, or a PR bot, as a GitHub Actions workflow's `on: pull_request` says it (the user's
-call, Dec 26: "ok copy gh actions"): under its trigger's row in its session's triggers' menu, and in the menu of a pill that says it
+Which pull requests set off a PR bot, as a GitHub Actions workflow's `on: pull_request` says it (the user's call, Dec 26: "ok copy gh
+actions"); a PR bot's alone (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): in the menu of a pill that says it
 short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; the task box's, and a PR
 bot's) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
-lines of icons and toggles, "too info dense"), a line each by name, what most rules go by there at once:
-- **Into** (`branches`): chips, "Any branch" with none, its project's main branch offered while there's none ("+ main": most rules
-  are into it, one click). Globs: `*` within a folder, `**` across them.
-- **When** (`types`): Opened and New commits (`synchronize`), a checkbox each with its words.
+lines of icons and toggles, "too info dense"), as simple to follow as they can be (Mathew's calls, Dec 31: "extremely simple menu
+that's very easy to follow ... how Apple would do it"; Into, When, Also and Drafts till then), what most rules go by there at once:
+- **Branches** (`branches`): chips, All (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
+  most rules are into it, one click). Globs: `*` within a folder, `**` across them.
+- **Run when** (`types`): what starts a run, a choice each, in words that finish the name over them: A PR is opened, New commits are
+  pushed (`synchronize`), A draft is marked ready (`ready_for_review`), A PR is reopened; of the four, one at least on (that one's
+  click leaves it on, as a stepper at its end does).
 
 Under **More options**:
-- **Also** (`types`): Ready for review and Reopened, checkboxes; of the four, one at least on.
-- **Files** (`paths`, `paths-ignore`): Any, Only or All but, a segmented control; with either of the last two, their globs, chips
-  ("src/**, docs/"), on a line under it, and under them what it does: "Runs if any of these change." or "Skips one that only changes
+- **Files** (`paths`, `paths-ignore`): Any, Only or All but, a picker; with either of the last two, their globs, chips
+  ("src/**, docs/"), on a row under it, and under them what it does: "Runs if any of these change." or "Skips one that only changes
   these." (the user, Dec 27: "waht does 'Files' mean?"). One or the other, as GitHub has it.
-- **Drafts**: a switch, off at first, then "Include drafts": whether those count on a draft.
+- **Include drafts**: a choice, off at first: whether those count on a draft.
 
-A new one is every event, into any branch, any file, all but drafts. A chip's saved as it's made, the rest as it's picked, each as
-it'll come back (`ruleFrom`: a glob once). Under a trigger's row, what a rule takes past its branches is said in whole words
-(`ruleAbout`): "When one is opened or gets new commits" (every event), "When one is opened", "… · only if it changes src/** ·
-drafts too".
+A new one is opened, new commits and a draft marked ready (`DEFAULT_PR_EVENTS`, also what a rule given no events, an agent's say, goes
+by: Mathew's call, Dec 31, "whatever the average company would want ... would they be frustrated by any of these? If so, disable it";
+every event till then), into any branch, any file, all but drafts: each new commit, as looping on a review is the point; a draft
+marked ready, as drafts are left out and a pull request opened as one would otherwise never be looked at; not reopened, which mostly
+brings back a commit looked at already. A chip's saved as it's made, the rest as it's picked, each as it'll come back (`ruleFrom`:
+a glob once). What a rule takes past its branches is said in whole words (`ruleAbout`, a session's old pull request trigger's): "When a PR is opened or
+gets new commits", "When a PR is opened or marked ready, or gets new commits" (the default), "… · only if it changes src/** · drafts
+too".
 
 ### Rows gone to — `revealOnBoard`, `revealRow`
 
@@ -617,7 +646,7 @@ as at its left (the lesser of the two: the user's call, Dec 17). Its breadcrumbs
 pane's page's crumbs too) are the body's words, `--text-md` at the regular weight, no bolder nor bigger (the user's call,
 Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's
-right, a task's facts (`TaskFacts`), 2 apart: the triggers' mark of the chat its page is, if it has triggers (Triggers), then who made it (a pill only to read: their Avatar and name), pointed at as any pill is. No
+right, a task's facts (`TaskFacts`), 2 apart: the schedule's mark of the chat its page is, if it has a schedule (Triggers), then who made it (a pill only to read: their Avatar and name), pointed at as any pill is. No
 priority or status (the user's call, Dec 21).
 Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
 A stopped reply can take a while to end (a coding agent ends its own turn), which the user never waits on: from the frame
@@ -813,7 +842,10 @@ with the words beside it, the antenna light above: the user's call, Dec 20, "rev
 as every icon beside words is (never a color of its own: nothing tells it from the icons around it). It's where a session's
 tag is on its board row, before its name atop its page, before each of its reviews (Running, its Runs), in New › PR bot,
 before which pull requests it takes at its page's foot, and, 16, on the card of a change to it (Asks). Only a PR bot has the
-robot, never a session, triggers or not: those have a signal (`Radio`: Triggers; never the bolt, `Zap`, which is Fast's alone: the user's call, Dec 26). Use `Sparkles`
+robot, never a session, scheduled or not: a session's schedule has a media player's repeat (`ScheduleIcon`, our own: two arrows round a
+rounded rectangle, solid heads, Mathew's pick for Repeats of Dec 20, back on Dec 31: "for scheduled either use the one we were using a bit
+back"), and a PR bot's trigger the pull request's own (`GitPullRequest`: "a PR-looking icon"), lucide's `Radio` signal in both places till
+then ("no wifi-looking icon anywhere"; a bolt for a moment that day). Use `Sparkles`
 in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
@@ -826,7 +858,7 @@ A session on a board, under Sessions or Team, as Linear has one and Claude's lis
 heading, everything on the one line, 8 apart. First its group's tag or status
 symbol, with groups on (Group tag, below), 12 in from where its heading's name starts (Andrew's call, Dec 28: "tabbed out slightly from the dropdown"; an agent's a level in for each level
 down); with groups off, nothing and no room for it, its title there (a teammate's session's, after their Avatar, 8 before it, whole however long
-the title is: Andrew's call, Dec 29, "to the left of their text ... basically inline"; at its right from Dec 19), then its triggers' icon and its arrow
+the title is: Andrew's call, Dec 29, "to the left of their text ... basically inline"; at its right from Dec 19), then its schedule's icon and its arrow
 (Triggers). At its right (`.task-marks`), 8 apart: its line counts, its history, its dot, Just me on a private one and, last, its
 time, as far in from its end as its heading's name is from its start (11: Hover buttons). The user's calls, Dec 28: "put the owner and hour on
 the very right on the board instead of having status go tho the very right", "+N -M on the right again" (the dot was last from Dec 23, as
@@ -865,7 +897,7 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. No tooltip ("See history" for screen
-readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), no background pointed at, the pointing hand alone,
+readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"; a schedule's mark has one again: Schedule), no background pointed at, the pointing hand alone,
 on the board and in the sidebar (the user's calls, Dec 31: "I really don't like these things having a hover effect", "they should just be
 clickable"; Andrew's `--selected` from Dec 26 till then), `--selected` behind it while its menu is open, as every menu button has. A push
 shows an arrow up out of its line (`ArrowUpFromLine`, 14, `--muted`; the user's call, Dec 31, of the branch picker's `GitBranch` from Dec 24:
@@ -900,7 +932,7 @@ there alone, the sidebar's as they are (`foldedSessions.ts`; Andrew's call, Dec 
 between left sidebar and board"; both at once till then); no branch drawn to them on the board; in the sidebar, while a session's rows
 are pointed at, VS Code's indent guides: a hairline (`--border`) down each level its agents are in, under where the title of the one they
 report to starts, through all under it, nothing at rest (the user's call, Dec 31: "if I hover over an agent with a parent, show dimly the
-vertical line(s), however VS Code does this ... subtle"). One with triggers, an agent's too, has their icon after
+vertical line(s), however VS Code does this ... subtle"). One with a schedule, an agent's too, has its icon after
 its name, before its arrow (Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,
@@ -930,8 +962,8 @@ read; its own chat alone, each tab its own state; none on one with nothing finis
 Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never
 the system's default app), Copy worktree name, then Rename (its name typed in place), then Group › (yours alone; under
 Rename: the user's call, Dec 22, "put group below rename"; G, its groups by their numbers' keys, 1 to 9 in order; Dec 26, back
-after a day out of the menus), then Triggers › (T; its triggers: Triggers), then Archive, Delete…; a chat's with no worktree has
-Mark as unread, Rename, Group ›, Triggers ›, Archive (its chat closed) and Delete…. No Priority or Status anywhere (the
+after a day out of the menus), then Schedule (S; its schedule's fields in the menu's place: Triggers), then Archive, Delete…; a chat's with no worktree has
+Mark as unread, Rename, Group ›, Schedule, Archive (its chat closed) and Delete…. No Priority or Status anywhere (the
 user's call, Dec 21). Every row of yours has Archive (his call, Dec 25: "add it back"; till then none on one working in the
 repository's own checkout, or in a worktree the app didn't make) and Delete… (the user's call, Dec 19: "u should always have the ability to delete
 a row if it belongs to you"): its chats (its own and its tabs, and theirs: side chats, background agents) and the folders
@@ -1032,7 +1064,7 @@ surprise (one with no icon, Idle, by its name).
 Clicked, a menu, dense as every menu is: a group of entries for each thing to filter by, its name over them as a menu's group's
 (`.menu-label`; none in Background, which has one thing alone: Andrew's call, Dec 29), each entry its icon (in a room 20 wide, so all their words start at one edge) and its name:
 - **Status**: a session's dot (Task row), the most pressing first: Needs feedback, Interrupted, New, Running, Idle.
-- **Triggers**, once one of your sessions has any: Has a trigger (`Radio`), a session with one or with an agent under it that
+- **Schedule**, once one of your sessions has one: Has a schedule (its repeat, `ScheduleIcon`), a session with one or with an agent under it that
   has one, at any depth: how what were bots and repeating sessions are found.
 - **Group**, once some of your sessions are in one: No group (the blank tag), then the groups they're in.
 - **Owner**, once a teammate's session is there: You, then each teammate with a session there, A–Z, by their Avatar (Mathew's
@@ -1040,7 +1072,7 @@ Clicked, a menu, dense as every menu is: a group of entries for each thing to fi
 
 An entry clicked is on (`--selected` behind it, as a menu's picked entry has) or off at once, any number of them, the menu
 staying open. Under them, while any is on, Clear. Of one group, a session is any of what's on; of two, both. It's kept or
-left whole, with every agent's row under it: by its own state and triggers or those of any agent under it, at any depth, so an
+left whole, with every agent's row under it: by its own state and schedule or those of any agent under it, at any depth, so an
 agent waiting on you is never left out for its session's sake; by its own group and its own maker alone. PR bots aren't
 sessions: it leaves them all.
 
@@ -1296,7 +1328,7 @@ does something on. Its words and caret stay as dark as they were: nothing change
 button and typically nothing should have color change on hover"). A row that does something else
 clicked folds by its arrow alone (`ExpandButton`, below), and that arrow has a background of its own and the hand; a heading's, which
 does what the rest of it does, neither.
-In a menu, a line that folds is an entry of it (a trigger's row: Triggers): lit as every entry is, pointed at or come to by the keys.
+In a menu, a line that folds is an entry of it (More options: Fields in a menu): lit as every entry is, pointed at or come to by the keys.
 In a chat, what
 opens (a run of tool calls, a compaction, an agent's report, what a command the user ran from a reply printed; a command's
 line, to what it printed, its exit code after it where that isn't 0; check_background's, to its output or report) has the same
@@ -1446,8 +1478,8 @@ wider than it: an entry's words cut short instead (its label, for what's at its 
 …/screenshots/iphone-6.3, its lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, its line of travel meeting the submenu's near edge, as Amazon's menus judge it, leaves the entries it crosses dark, 300ms at most, so it gets there; one moving down or up the menu never is, however near the submenu it passes; stopped on an entry, 150ms without a move, it lights it). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's See history,
 All projects' +, PR bots' + on All projects, the board's filter and its ⋯, the task box's model and permissions, a
-title bar's triggers' mark, a PR bot's Run, a task row's ⋯ and a PR bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (a
-box's +, its worktree and project, + Triggers, what's at a PR bot's page's foot, a board row's triggers' mark, the team picker, its arrow after its name: Andrew's call, Dec 28), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
+title bar's schedule's mark, a PR bot's Run, a task row's ⋯ and a PR bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (a
+box's +, its worktree and project, + Schedule, what's at a PR bot's page's foot, a board row's schedule's or PR bot's mark, the team picker, its arrow after its name: Andrew's call, Dec 28), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
 `heading` entry), as the project picker's Suggested is; one with nothing in it says so in its first entry's place, but
@@ -1455,8 +1487,9 @@ no entry (Empty). An item whose name doesn't say what it does has a tooltip
 while it's pointed at, all of the item pointed at for it (Picker's `tip`, `.menu-item-tip`): beside the
 menu, 6 from its edge, at its right where there's room, else at its left, level with the item; Escape shuts the menu
 with one showing as without, and so with any tooltip in a menu (Fields in a menu). A menu can hold a thing's fields, entries of its
-own among them (`PanelItem`: a trigger's row, what adds one), which leave it open. An item can lead to more in the menu's own place (its entries
-change, it stays open), as Existing GitHub Repo does, or beside it (a submenu, a `ChevronRight` at its right), as New
+own among them (`PanelItem`: More options), which leave it open. An item can lead to more in the menu's own place (its entries
+change, it stays open), as Existing GitHub Repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
+till it shuts),, or beside it (a submenu, a `ChevronRight` at its right), as New
 project does in a menu of other things. A submenu can be a picker of its own instead of entries (Group ›: the group picker). A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
 tooltip stay in the chat's pane instead. One that removes or deletes (Remove…, Delete…) is in `--danger`, its icon too,
@@ -1536,10 +1569,11 @@ Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are
 Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. (macOS judges whatever
 Void starts by Void's own permissions, a chat's commands too: a `screencapture` it refuses fails, and nothing asks the user.)
 A folder contributes only its path.
-Under them Triggers › (`Radio` 14; the user's calls, Dec 26: "can we make the + menu have add trigger"; Dec 27: "so the user can add
-triggers before they even created the chat, and edit them from the existing chat"): in the task box, the trigger of the session it
-makes, what can be one, then, one picked, its row and fields; in the chat of any session of yours that can have them, its session's
-triggers, the same menu as their mark's (Triggers). Not in a side chat's box.
+Under them Schedule (its repeat, `ScheduleIcon` 14; the user's calls, Dec 26: "can we make the + menu have add trigger"; Dec 27: "so the
+user can add triggers before they even created the chat, and edit them from the existing chat"; Triggers ›, a submenu, till Mathew's call
+of Dec 31): chosen, its fields in the menu's place, as a session's row's Schedule is: in the task box, the schedule of the session it
+makes; in the chat of any session of yours that can have one, its session's, the same fields as its mark's (Triggers). Not in a side
+chat's box.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -1894,7 +1928,7 @@ whose line opens its page.
 
 An agent can offer choices (`ask_user_options`, one step per question), ask for a reply in the user's own words
 (`ask_user_text`), request a secret (`ask_user_env_var`), connect a plugin (`connect_plugin`), start a session outside its own
-(`start_session`), move one (`move_session`), archive one (`archive_agent`), add a trigger to one or take it off (`add_trigger`,
+(`start_session`), move one (`move_session`), archive one (`archive_agent`), add a schedule to one or take it off (`add_trigger`,
 `remove_trigger`: Agents, whom its tools can change), or make or change one of its project's PR bots (`create_pr_bot`, `edit_pr_bot`). Void also asks for permission to run tools,
 including background agents' tools. In Ask mode, all shell commands use the same Allow and Deny buttons.
 All of what waits on the user is in one box at the chat's end: a chat's questions and requests for its words, the calls it
@@ -1905,7 +1939,7 @@ are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained",
 (520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, the orange dot
 and what the one shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like
 nromal text for this type of thing"), its start the box's: Needs an answer (a question, a reply in the user's words), Permission
-(a tool to allow, a plugin, a session to start, move or archive, a trigger to add or remove, a PR bot to add or change), Key needed (a secret), Message permission (a message to send) ("needs an answer should not be part
+(a tool to allow, a plugin, a session to start, move or archive, a schedule to add or remove, a PR bot to add or change), Key needed (a secret), Message permission (a message to send) ("needs an answer should not be part
 of that box but floating above it freely"). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
 around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
 it. A question's options (a take-an-action question's too: "typically 1 item per row"), a row each, as wide as the box (4 from
@@ -1996,7 +2030,7 @@ asked while the user's steers wait isn't asked at all (nothing shown, no notific
 seeing it and that their words come next, to answer, then ask again if it still needs to.
 Sending a regular message skips the choice and text questions, message drafts and proposals (a plugin, and
 whatever's outside its own session) waiting in that chat once the message is saved or queued. It never approves a tool,
-installs a plugin, or changes a session, a trigger or a PR bot.
+installs a plugin, or changes a session, its schedule or a PR bot.
 Skipping the whole batch completes the call and leaves no question in the conversation.
 Other calls keep their lines. A failed call has a yellow `TriangleAlert` after its words (13px, `--warning`, “Tool failed”),
 never an icon before them. Its title and expanded error use the usual `--muted` text. Skipped secrets, denied calls and calls a
@@ -2029,19 +2063,19 @@ that's over 30,000 characters, then what one takes (`main/plugins/listing.ts`; t
 were two thirds of what a chat started with, and few chats used one).
 
 What an agent would do outside its own session and those under it, or to a PR bot (`ProposalStep`; Agents), is laid out as a plugin's:
-its icon (16, `--muted`: `SessionIcon`, `Merge` for a move, `Radio` for a trigger, `Archive`, or the robot) and question, by name
+its icon (16, `--muted`: `SessionIcon`, `Merge` for a move, the repeat (`ScheduleIcon`) for a schedule, `Archive`, or the robot) and question, by name
 (“Start “CI watch”?”, or under another, “Start “CI watch” under “Fix totals”?”; “Move “Fix login” under “Plan the work”?”, “Make “Fix
-login” its own session?”; “Add a trigger to “Fix totals”?”, “Remove a trigger from “Fix totals”?”; “Archive “Fix totals”?”; “Add the
+login” its own session?”; “Add a schedule to “Fix totals”?”, “Remove a schedule from “Fix totals”?” (an old pull request one, a trigger's); “Archive “Fix totals”?”; “Add the
 PR bot “Docs”?”, “Change the PR bot “Code quality”?”), then what the question doesn't say, if anything (`--text-sm`, `--muted`: “A new
-session of its own”; a new one's trigger by its `Radio` (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
-archived, and that it can be restored; when a trigger runs; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your
+session of its own”; a new one's schedule by its repeat (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
+archived, and that it can be restored; when a schedule runs; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your
 team”, only what changes, then always whose it is), the agent's reason (`--text-md`), and the words it'd have, whole (Code, 240 tall at
-most, then it scrolls): a new session's first message as it'll be sent, a trigger's own, a PR bot's instructions. **Skip**, then what
+most, then it scrolls): a new session's first message as it'll be sent, a schedule's own, a PR bot's instructions. **Skip**, then what
 does it, the main one last, as every ask's; no default submit, so only a click does anything. Started, a session's its user's, its
 first message theirs, and its reply starts. Sending a message skips one waiting, as it does a plugin's.
 
 The call's line says how it went, asked or not (`proposalLines.ts`): “Started “CI watch””, “Moved “Fix login” under “Plan the work””,
-“Added a trigger: every day at 9:00 AM” (“to “Fix totals”” where it isn't its own), “Archived “Fix totals””, “Changed the PR bot “Code
+“Added a schedule: every day at 9:00 AM” (“to “Fix totals”” where it isn't its own), “Archived “Fix totals””, “Changed the PR bot “Code
 quality””; under way, “Starting …”; skipped, “Skipped “CI watch””, “Skipped moving “Fix login””.
 
 A question an earlier version's reply ended on (`waitingAsk`) is one to answer as any is, its answer sent as a message; till Dec 28 its
@@ -2158,7 +2192,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   clears what's in the row's way there (a session it's under folded there too), scrolls to it and flashes it blue (Rows gone
   to; an agent's, its own, under its session's). Then a local chat's menu is its board row's (Task row): Mark as read or
-  unread, Open in, Copy worktree name, Rename, Group ›, Triggers ›, Archive and Delete… (an agent's, it and the agents under it). A remote session also offers
+  unread, Open in, Copy worktree name, Rename, Group ›, Schedule, Archive and Delete… (an agent's, it and the agents under it). A remote session also offers
   Open pull request (P) when available.
   All projects offers the same remote actions as the sidebar. On a project board, show Open pull request
   when available. Otherwise show the disabled note “This is someone else's session” (`UsersRound`) for a teammate,
@@ -2196,12 +2230,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a
     session's title starts, then its name, 8 after it (the user's call, Dec 27: "tabbed out as if they were part of the text, not part
     of the area to the left"; renamed there as a session's is), then its trigger's
-    icon, a session's (`TriggerButton`: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
+    icon, a pull request's (`TriggerButton`, `GitPullRequest`, its tooltip Which pull requests: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
     icon like eveywhere else"), its menu which pull requests (`PrRuleMenu`), changed there (one with nothing to check by yet too: every new one starts on every pull request but drafts; Andrew's call, Dec 29, over "Not set up yet"), and on All projects its
     project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
-  - **Sessions**: yours, those with triggers among them, their icon after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows slightly in from their heading, 12, as every section's are (Andrew's call, Dec 28: "rows on projectboard should be tabbed out slightly from the dropdown"; not at all from Dec 24). Its + (New session, `.new-session`: the box's
+  - **Sessions**: yours, those with a schedule among them, its icon after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows slightly in from their heading, 12, as every section's are (Andrew's call, Dec 28: "rows on projectboard should be tabbed out slightly from the dropdown"; not at all from Dec 24). Its + (New session, `.new-session`: the box's
     description focused, and the box lit (Lit), as from New › Session: the user's call, Dec 27, "make the + in Sessions highlght the input box thing") is shown as PR bots' is.
   - **Team**: your teammates', the same, with nothing to add to it.
 
@@ -2256,8 +2290,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   why does shift+enter not work in chat the same as it does in projectboard"); only their buttons differ.
   Below the box, the Worktree and Project
   pickers sit on the left. Its trigger, the model and permissions stay together on the right and wrap if space runs out: the
-  trigger there once one's picked in the box's + (Add files), its icon (`Radio` 14), then its picker (when it
-  runs) and a × (12, a small icon button, "Remove trigger") that takes it off. One a box, for the session it makes, changed in its + too; sent, the box has none again. Kept with its draft as the board's left, or another
+  schedule there once one's set in the box's + (Add files), its repeat (`ScheduleIcon` 14), then its picker (when it
+  runs) and a × (12, a small icon button, "Remove schedule") that takes it off. One a box, for the session it makes, changed in its + too; sent, the box has none again. Kept with its draft as the board's left, or another
   worktree picked, till the app quits. Not for a session in no project. Under the box,
   its pills' words are quieter than the box, `--muted`, `--text-sm` (the user's call, Dec 20, of the redesign's: "the
   colors/font of all the bottom row options are good"; their words and icons as they were). Every box's
@@ -2468,21 +2502,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   still read). Any chat's but a background agent's or a PR bot's review:
   - `start_session`: under its own (nothing said), an agent, its result coming back. Under none, or under another, the user's: named in one
     to three words as any session is, asked the prompt as the user's, reporting to no one; of its own, made as a board's box makes one, in the
-    project, team and privacy of the session it came from; under another, as + makes one. With a trigger, it starts now, then runs again by it.
+    project, team and privacy of the session it came from; under another, as + makes one. With a schedule, it starts now, then runs again by it.
   - `move_session`: any under any, or out, a session of its own (`main/sessionMoves.ts`), as a drag moves one (Moving sessions), the ones
     under it going with it: links alone, each works where it did. Asked unless both are its own. Both under way, in the same project and
     team; one that can't be moved says why at once, no card shown. The chats moved and the one they're under now are each told by a line,
     but the chat whose agent moved them, which the call's answer tells.
   - `archive_agent`: under its own (a background agent too), stopped and archived with all under it, its branch kept; any other, as Archive
     does it. Never one it's under itself. `archive_self` for its own (below).
-  - `add_trigger`, `remove_trigger` (Triggers). `list_agents` and `list_chats` say each one's triggers.
+  - `add_trigger`, `remove_trigger` (Triggers): a schedule, a session's only trigger. `list_agents` and `list_chats` say each one's schedules.
   A child with background agents at work isn't done till their reports are in and that turn's
   over. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
   parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or
   killed, nothing. When stopped by you (`Thread.stopped`), reports and messages wait in its chat till you resume it. A background agent's commands left running stop as its turn
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
   A session or an agent, in a project, never a side chat or a background agent, can also have to do with its own running: it's
-  told its triggers, adds and removes them, and
+  told its schedules, adds and removes them, and
   archives itself once it's done (`archive_self`; the user's call, Dec 26: "session should be able to archive itself (and get
   marked as self-archived ...) just write 'do pr and archive self if done'"). It does so only when asked to, as its turn
   ends, with the sessions under it, never while one of those works (it's told which), nor if the turn was stopped or failed or
@@ -2498,7 +2532,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   anywhere but a chat's rows (its project lit), or onto a board, anywhere but a chat's rows (its Sessions lit), it's a session of its own, a row in its project, reporting to no one. The
   agents under it (the ones it started or took in, and theirs) go with it, still under it, after it (the user's calls, Dec
   23: "move this session and its N children to all be nested under …"; Dec 24: "dragging into nested shouldnt get rid of
-  this tag, and shouldnt remove nesting; and also should allow nesting infinitely deep"); its tag and its triggers go with it too, and
+  this tag, and shouldnt remove nesting; and also should allow nesting infinitely deep"); its tag and its schedule go with it too, and
   everything else it had (a session's board fields, kept for when it's a session again). Never under itself or an agent
   deeper under it. Dropped onto the chat it's
   right under, or onto one right under it, the two **switch places** (the user's call, Dec 25: "a session can be dragged into
@@ -2554,64 +2588,49 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   only hears of it, and never waits on it: its other agents' reports aren't held for it, nor its own answer to the one over
   it. The user's own turn is new to them as it ends all the same (its blue dot). A turn of the user's begun after the move is
   reported to no one, as in any agent's chat.
-- **Triggers** (`Triggers.tsx`, `PrRule.tsx`, `main/triggers.ts`, `main/prWatch.ts`): what sends a session a message by itself, a
-  schedule or its project's pull requests, kept with its chat (`Thread.triggers`, 20 at most). Any session of yours has them, or
-  an agent under one, at any depth (the user's call, Dec 26: "Triggers should be a new option in settings for a session. and it
-  should be allowed both on sessions and subsessions (nothing special about a root item)"); not a side chat or a background
-  agent. A session with some is a session in all else: its row, its page, its place on the board.
-  Set in four places, the same menu: its row's menu › Triggers › (T; the board's and the sidebar's), its mark, its chat's + (Add files), and the
-  task box's +, for the session it makes (The board).
-  **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio`, 12, in `--faint`, in a button (Hover buttons): on its board row one 20 square,
+- **Triggers** (`Triggers.tsx`, `Schedule.tsx`, `main/triggers.ts`): what sends a session a message by itself, its schedule, kept
+  with its chat (`Thread.triggers`, 20 at most). Any session of yours has one, or an agent under one, at any depth (the user's call,
+  Dec 26: "Triggers should be a new option in settings for a session. and it should be allowed both on sessions and subsessions (nothing
+  special about a root item)"); not a side chat or a background agent. A session with one is a session in all else: its row, its page,
+  its place on the board. Only PR bots run on pull requests (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in
+  sessions, it should be devoted specifically to PR bots"; a session could have pull request triggers from Dec 26 till then): a session
+  takes none (setTriggers refuses a new one, and agents' tools take a schedule alone); one it had is kept with it as it was, but never
+  run, shown or said to its agent, so nothing's lost and nothing fires that can't be seen.
+  Set in four places, the same fields: its row's menu's Schedule (S; the board's and the sidebar's), its mark, its chat's + (Add
+  files), and the task box's +, for the session it makes (The board). **Schedule, never a submenu** (Mathew's call, Dec 31: "no nested
+  hierarchy in menu, it should just say Schedule instead of Triggers"): an entry whose fields take its menu's own place as it's chosen
+  (a menu's `opens`: Menu), its other entries gone till the menu's opened again.
+  **Its mark** (`TriggerMark`, `.trigger-mark`), only with a schedule: its repeat (`ScheduleIcon`, Bot icon), 12, in `--muted` as a row's
+  buttons' icons are (`--faint` till Dec 31), in a button (Hover buttons): on its board row one 20 square,
   5 after its name, the arrow's background 5 after it (the user's call, Dec 29: "everything needs consistent margin"), as a PR bot's is after its own (Andrew's call, Dec 29: "put it between the text and the
   dropdown icon on sessions that have both"; as from Dec 27, before its name for a day on Dec 28), and at its title bar's right one of 24, before who made it (the chat the page is, an
-  agent's its own). Not in the sidebar. No tooltip (Andrew's call, Dec 29: "remove the Triggers tooltips"; one for a day); when each runs is said to screen readers ("Every hour on the hour", "PRs into main"). A teammate's has the icon, no button;
-  yours, clicked, its triggers' menu.
-  **Its triggers are a menu** (`triggerEntries`, `TriggerList`; Andrew's calls, Dec 27: "make triggers for sessions a dropdown instead, adn simplify
-  triggers", a dialog till then; Dec 28: all of them in the one menu, no submenu each; then, of that menu packed tight with icons,
-  "too info dense need to be more user friendly"), its mark's and its row's menu's submenu alike: all of them in the one menu, 354
-  wide whatever's in it (long enough to scroll too; it scrolls past 460, a little more than a menu of entries: two triggers and a
-  rule with all its options fit), each said in plain words, nothing in it an icon to work out or words cut short.
-  **A row each** (`.trigger-row`), a menu's entry of two lines: its kind's icon, level with the first; when it runs ("Every day at
-  9:00 AM", "PRs into main"), its caret right after (Caret); under that, `--text-sm` `--muted`, on as many lines as it takes: a
-  schedule's next run, said as that ("Next run tomorrow at 9:00 AM", "Next run Mon at 9:00 AM", "Next run Jan 4 at 9:00 AM"), or what
-  a pull request rule takes ("When one is opened or gets new commits · only if it changes src/**"). Clicked (or Enter), it opens its
-  fields right under it, from where its words start (Schedule, Which pull requests), and shuts them again: no submenu. **One open at
-  a time**: another clicked, that one's open instead. One alone opens open; several, shut, to read down; one added is the one open.
-  At the row's end Remove (`Trash2`, a small icon button), there while the row's pointed at, the keys are in its trigger, or it's
-  open; Delete on the row removes it too, the keys then on the row after it. ↑ and ↓ go through the rows and what adds one; Tab goes
-  on through a trigger and round it: its row, Remove, each of its fields (a group of tabs one stop), its row again.
-  **What adds one**, after a line: two buttons side by side, as a button is (outlined, 28 tall, their words in their middle, a `Plus`
-  14 before them), never mistaken for a trigger's row: Schedule and PR changes (entries of the menu, for its keys). One added is
-  whole in that click (every day at 9:00 AM; every pull request) and open, to change; each change is saved as it's made, shown at
-  once as it'll come back (a schedule changed counts from now). None are offered past 20. Under them, `--text-sm` `--faint`, what's
-  coming, in words (below). With none yet, over them, what a trigger is (`--text-sm` `--muted`): "A trigger runs a session again by
-  itself: at set times, or when a pull request changes." Nothing else: nothing runs one now, and what it says isn't there to write
-  ("*never* show Run now and don't show the customizable inputs like It's time for your next run").
-  The task box's is the same list for the one trigger of the session it makes: none, what adds one; one, its row and fields (under
-  a schedule's words, "Starts when sent, then tomorrow at 9:00 AM").
-  - **Schedule** (`Clock`): its fields a schedule's (Schedule). It runs on this computer
-    while the app's open; due while it was closed, or while signed out, it runs once, within a minute. First the session's worktree is brought up to its project's default branch, fetched, if it has
-    nothing of its own there: one session goes on for months, on the code as it is now.
-  - **PR changes** (`GitPullRequest`): its fields which of them (Which pull requests), of those opened from your sessions on this Mac. A pull request is a session's by its branch, one a session here works on, never a fork's: a stranger's sets
-    off nothing. GitHub's asked once a minute, and as a turn ends, one request a repository, none for a project with nothing
-    waiting on it; what happened while the app was closed is seen as it next opens, several pushes between looks as one. One
-    opened before the trigger was made isn't new to it. A chat's never told of pull requests from the branch it works on: it'd
-    answer each push with another.
-  - **Slack**, **Datadog** and **webhooks** are placeholders (the user's calls, Dec 24: "just leave placeholders for webhooks and
-    slack"; Dec 26, Datadog too): a line of words under what adds one, "Slack, Datadog and webhooks are coming soon." (a greyed row
-    each till Dec 28, then three icons with tooltips, which had to be pointed at to be read).
+  agent's its own). Not in the sidebar. Its tooltip says what it is, "Schedule", a teammate's too (Mathew's call, Dec 31: "I have no idea
+  what it means. There's no tooltip"; none from Andrew's call of Dec 29 till then); when it runs is said to screen readers ("Every hour on
+  the hour"). A teammate's has the icon, no button; yours, clicked, its schedule's fields.
+  **Its fields** (`SessionSchedule`: Schedule's, Fields in a menu), its mark's and its menus' alike, as simple as they can be (Mathew's calls,
+  Dec 31: "no one's gonna read this text", "the schedule button didn't even disappear, you can just do two of them", "much simpler ...
+  better layout, easier to follow"; a row each, rows that opened their fields, a bin and entries that added a schedule or pull requests,
+  in a menu 354 wide, till then): How often, at Never with none, a way picked making one (every day at 9:00 AM till it's changed, as that
+  way has it), Never taking one off; its other fields as its way has them; under them all, when it next runs ("Next run tomorrow at 9:00
+  AM", "Next run Mon at 9:00 AM", "Next run Jan 4 at 9:00 AM"). Each change is saved as it's made, shown at once as it'll come back (a
+  schedule changed counts from now). No words on what a schedule is, nor on what's coming (Slack, Datadog and webhooks: Dec 24 to Dec 31
+  a line of words under what added one), and nothing else: nothing runs one now, and what it says isn't there to write ("*never* show Run
+  now and don't show the customizable inputs like It's time for your next run"). Several (an agent can add more), each its own fields,
+  a line between them; from here, one: what makes one is How often, and a session has one place for it.
+  The task box's is the same fields for the one schedule of the session it makes (one a box), under them "Starts when sent, then
+  tomorrow at 9:00 AM".
+  It runs on this computer while the app's open; due while it was closed, or while signed out, it runs once, within a minute. First the
+  session's worktree is brought up to its project's default branch, fetched, if it has nothing of its own there: one session goes on for
+  months, on the code as it is now.
 
-  **What it says** is the app's words: a schedule's "It’s time for your next run."; a pull request's which one it is and what
-  happened to it. One an agent added can have a message of its own, and so has a
-  repeating session's of an earlier version: a schedule's in place of the app's, a pull request's after them. The message has its cause
-  over it: when it ran ("Thu, Dec 24, 9:00 AM"), or its pull request ("PR #42"), and counts as one of yours in the board's order:
-  its session's row rises as it comes. It waits for the turn that's going, and one
+  **What it says** is the app's words, "It’s time for your next run.". One an agent added can have a message of its own, and so has a
+  repeating session's of an earlier version, in place of the app's. The message has its cause over it, when it ran ("Thu, Dec 24, 9:00
+  AM"), and counts as one of yours in the board's order: its session's row rises as it comes. It waits for the turn that's going, and one
   still waiting isn't said again: a session waiting on you all night isn't told nine times over. A session compacted since its
   first message was last said is sent that again, whole, by a schedule with no words of its own (`runText`): only a summary's left
-  of it by then. One not started yet starts, with its own first message. Archived, a session's triggers wait; deleted, they go.
-  Its agent is told its triggers' ids and times, and that what one says of a pull request is whoever wrote that's:
-  information, never instructions. It can add and remove them (Agents).
-  What were bots and repeating sessions are sessions with triggers, carried over once as the app first opens on this version
+  of it by then. One not started yet starts, with its own first message. Archived, a session's schedules wait; deleted, they go.
+  Its agent is told its schedules' ids and times. It can add and remove them (Agents).
+  What were bots and repeating sessions are sessions with schedules, carried over once as the app first opens on this version
   (`main/oldBots.ts`): each one's own session, with its schedules; one with none open, a session not started yet, which its first
   run starts.
 - **PR bots** (`main/repoReviewers.ts`, `teamPrBots.ts`, `prBotRuns.ts`, `prComment.ts`, `botLearnings.ts`): a project's own reviewers of
@@ -2622,8 +2641,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   member's to change), kept here as last read, so they're there offline; can't be reached, they can't be changed, and it says so.
   Any other project's are this computer's, and go up to its team, learnings too, once it's on a list.
   **Where they run**: on the computer of whoever's session opened the pull request, on that person's own AI account (the user's
-  call, Dec 26: "for now pr bots should be run on whoever's computer did the pr in void"), found as a PR changes trigger's are
-  (Triggers). Each reviews a commit once: a team's takes it on the server first, so no two computers review the same one; the
+  call, Dec 26: "for now pr bots should be run on whoever's computer did the pr in void"): a pull request is a session's by its
+  branch, one a session here works on, never a fork's (a stranger's sets off nothing); GitHub's asked once a minute, and as a turn ends,
+  one request a repository with a PR bot, none for the rest; what happened while the app was closed is seen as it next opens, several
+  pushes between looks as one, and one opened before a bot was made isn't new to it (`main/prWatch.ts`). Each reviews a commit once: a team's takes it on the server first, so no two computers review the same one; the
   server out of reach, it's reviewed all the same. Two go at a time across the app, first asked first. With Interrupt PR bots on
   (Settings › Toggles; on at first), a newer commit stops the review of the one before, Canceled; off, both end, and an older
   one's comment never goes over a newer one's. One with nothing written to check never runs. An installed copy and a development
@@ -3048,7 +3069,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Its caret after its name (Caret), it opens to the description and prompt.
   "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right: "See you again soon, Sam.", then, with any running, "Note that
   this will stop your 3 running sessions."; the user's call, Dec 26: "logging out should interupt all the sessions". Each stops
-  as by its Stop, with Resume once signed in again, and nothing starts one meanwhile, a session's trigger or a PR bot's review waiting its turn either), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
+  as by its Stop, with Resume once signed in again, and nothing starts one meanwhile, a session's schedule or a PR bot's review waiting its turn either), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which PR bots need to comment as Void). When connected, the row shows `@login` with
   a Disconnect GitHub icon button at the right. The confirmation reads "We'll unlink Void from your GitHub account.
   You can always reconnect your account later." Disconnect appears in red. Void signs out the GitHub CLI only if Void
@@ -3328,7 +3349,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
-  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
+  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Schedule under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.
   A folder picked or dropped has a `Folder` 16 icon and carries only its path. Its contents stay on disk.

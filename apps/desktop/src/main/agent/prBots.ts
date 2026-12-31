@@ -18,7 +18,7 @@ const INSTRUCTIONS = z.string().trim().min(1).max(20_000).describe("Its full ins
 const WHY = z.string().trim().min(1).max(500).describe("Why, in one short sentence. The user reads this on the card.");
 /** Which pull requests it reviews. */
 const RULE = {
-  types: z.array(z.enum(PR_EVENTS)).optional().describe("When it reviews, by GitHub Actions' names. synchronize is a new commit. Give all of these fields together to change when it reviews."),
+  types: z.array(z.enum(PR_EVENTS)).optional().describe("When it reviews, by GitHub Actions' names. synchronize is a new commit. By default opened, synchronize and ready_for_review. Give all of these fields together to change when it reviews."),
   branches: z.array(z.string()).optional().describe("Only pull requests into these branches. Globs work."),
   paths: z.array(z.string()).optional().describe("Only pull requests that change files matching one of these globs."),
   paths_ignore: z.array(z.string()).optional().describe("Not pull requests that only change files matching these globs."),

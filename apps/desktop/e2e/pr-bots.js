@@ -129,10 +129,12 @@ async function alone() {
   // Its trigger's icon after its name, as a session's (the user's call, Dec 27), its menu changing it there, saved.
   const mark = row.locator(".trigger-mark");
   const before = await mark.getAttribute("aria-description");
-  // Pointed at, no tooltip (Andrew's call, Dec 29). One would be there by now (Tip's wait).
+  // Its pull request's icon, pointed at: its tooltip says what it is (Mathew's calls, Dec 31: "There should be a tooltip"; a PR bot's
+  // trigger "a PR-looking icon").
   await mark.hover();
-  await sleep(900);
-  check((await page.locator(".tooltip").count()) === 0, "its trigger's icon pointed at: no tooltip");
+  const tip = await page.locator(".tooltip").textContent({ timeout: 5000 }).catch(() => null);
+  const icon = await mark.locator("svg").getAttribute("class");
+  check(tip === "Which pull requests" && /lucide-git-pull-request\b/.test(icon ?? ""), "its trigger's icon, a pull request's, pointed at: its tooltip, Which pull requests", { tip, icon });
   await mark.click();
   await page.locator('.pr-rule [aria-label="Branches"]').fill("main");
   // Its menu shut as it's typed: what's typed is saved.

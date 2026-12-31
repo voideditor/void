@@ -65,14 +65,14 @@ function startSessionTool(ctx: ToolContext, store: Store) {
       "Use it when a piece of work deserves its own session, like a feature, a fix or an investigation the user will want to follow or come back to. For quick help that the user doesn't need to see as a session, use start_background_agent.\n\n" +
       `Without under, it goes under this session, as a tab next to yours, and starts right away to work on something alongside you. ${copy}Carry on or end your turn while it works: its final answer comes to you by itself, and if you started several, their answers come together once they've all finished. If it messages you before then, you get that right away.\n\n` +
       'For something separate that you weren\'t asked to do, like a bug you noticed along the way, set under to "none". The user sees a card with your reason and the first message you\'ve written, and nothing starts unless they click Start. From then on it\'s theirs: it answers to the user and doesn\'t report back to you. It\'s the same if you put it under a session that isn\'t under you.\n\n' +
-      "Give it a trigger if it should run again by itself, on a schedule or as the project's changes come up for review: it starts now, and then the trigger sends it a message each time. When you mention it to the user, use the link you get back so they can open it.",
+      "Give it a trigger, a schedule, if it should run again by itself: it starts now, and then the schedule sends it a message each time. When you mention it to the user, use the link you get back so they can open it.",
     inputSchema: z.strictObject({
       title: z.string().trim().min(1).max(80).describe('A short name for it: one to three words in sentence case, like "Settings page". The user sees it on its tab and in the sidebar, and its branch is named after it.'),
       prompt: z.string().trim().min(1).max(100_000).describe("Its first message. Tell it everything it needs to do the work well, because it can't see this chat unless you set fork. If there'll be something to look at, ask it to start a preview (start_preview)."),
       under: SESSION.describe('Where it goes: leave it out for under this session. Give "none" for a session of its own, or another session\'s id.'),
       fork: FORK,
       model: z.string().optional().describe(`The model it should use, if you want a different one${ctx.lead ? ` from yours (${ctx.lead.model})` : ""}. One of: ${ctx.chatModels.map((m) => m.id).join(", ")}`),
-      trigger: z.strictObject(TRIGGER).optional().describe("What sends it a message by itself from then on. Give schedule or pull_requests."),
+      trigger: z.strictObject(TRIGGER).optional().describe("The schedule that sends it a message by itself from then on."),
       reason: REASON,
     }),
     execute: async ({ title, prompt, under, fork, model, trigger: given, reason }, { toolCallId }) => {

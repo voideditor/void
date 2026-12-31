@@ -50,10 +50,11 @@ function scopeMenu({ scope, turn, commits, prs, onShow, onRead, onOpenPr, onRead
     ? prs.map((pr) => ({ id: pr.url, label: pr.title, icon: <PullRequestIcon pr={pr} size={14} />, detail: `#${pr.number} · ${ago(pr.createdAt, true)}`, ...entry(pr.url, () => onReadPr(pr.url), () => onOpenPr(pr.url)) }))
     : [{ empty: "No pull requests" }];
   const scoped = (to: ChangesScope) => ({ checked: scope === to, ...entry(to, () => onRead(to), () => onShow(to)) });
+  // The three always there by their keys (A, U, T), as a menu's fixed entries are; its pull requests and commits, a list, none.
   return [
-    { label: "All changes", ...scoped("all") },
-    { label: "Uncommitted", ...scoped("uncommitted") },
-    { label: "This turn", ...(turn ? scoped(turn) : { disabled: true, run: () => {} }) },
+    { label: "All changes", key: "a", ...scoped("all") },
+    { label: "Uncommitted", key: "u", ...scoped("uncommitted") },
+    { label: "This turn", key: "t", ...(turn ? scoped(turn) : { disabled: true, run: () => {} }) },
     "separator",
     { heading: "Pull requests" },
     ...pulls,

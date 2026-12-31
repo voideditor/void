@@ -142,10 +142,11 @@ export interface MenuContext {
 function useBoardMenu(project: Project | null, justMeFor: string | null, actions: BoardActions) {
   const key = justMeFor ?? project?.id;
   const incognito = useIncognito(key);
+  // Each by its key, as a menu's fixed entries are (Menu): S, as a project's own menu has Project settings; J.
   const menu: MenuEntry[] = [
-    project ? { label: "Project settings", read: () => actions.reachProjectSettings(project.id), run: () => actions.showProjectInSettings(project.id) } : { label: "Settings", run: actions.openSettings },
+    project ? { label: "Project settings", key: "s", read: () => actions.reachProjectSettings(project.id), run: () => actions.showProjectInSettings(project.id) } : { label: "Settings", key: "s", run: actions.openSettings },
   ];
-  if (key && !project?.needsSetup) menu.push({ label: "Just me", checked: incognito, run: () => setIncognito(key, !incognito) });
+  if (key && !project?.needsSetup) menu.push({ label: "Just me", key: "j", checked: incognito, run: () => setIncognito(key, !incognito) });
   return { menu, incognito };
 }
 

@@ -174,8 +174,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     return entries();
   };
   const boardEntries = await boardMenu();
-  const projectMenu = ["New", "Project settings", "Just me"];
-  check(same(boardEntries, projectMenu) && (await menu.locator(".menu-separator").count()) === 1, "Right-clicking the board offers New, then Project settings and Just me", boardEntries);
+  // Each fixed entry by its key (his checklist: menus' fixed entries have keys), New a submenu, with none.
+  const projectMenu = ["New", "Project settings S", "Just me J"];
+  check(same(boardEntries, projectMenu) && (await menu.locator(".menu-separator").count()) === 1, "Right-clicking the board offers New, then Project settings (S) and Just me (J)", boardEntries);
   await page.getByRole("menuitem", { name: "Project settings" }).click();
   const settings = await followProjectLink(page, "shop");
   check((await settings.locator(".project-settings-title").innerText()) === "shop", "The board opens its own project's settings");
@@ -365,8 +366,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const shopMore = await moreMenu(project("shop"));
   await rows("opened project ⋯");
   check(
-    same(shopMore, ["New session N", "New PR bot P", "Rename R", "Project settings S", "Delete project…"]) && same(shopMore, shopRight),
-    "its ⋯ and right-click menus: New session, New PR bot (the user's calls, Dec 17), then Rename, Project settings and Delete project…",
+    same(shopMore, ["New session N", "New PR bot P", "Rename R", "Project settings S", "Delete project… D"]) && same(shopMore, shopRight),
+    "its ⋯ and right-click menus: New session, New PR bot (the user's calls, Dec 17), then Rename, Project settings and Delete project…, each by its key",
     { shopMore, shopRight },
   );
   await shot("project-menu");
@@ -596,10 +597,10 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await closeMenu();
   // New ›: a session (its two bubbles), then a PR bot (its robot).
   const sub = await openNew(at);
-  const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
+  const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label")?.textContent ?? null, item.querySelector(".menu-key")?.textContent ?? null, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
   check(
-    same(kinds, [["Session", "lucide-session"], ["PR bot", "lucide-bot"]]),
-    "New offers Session, then PR bot, each with its icon",
+    same(kinds, [["Session", "N", "lucide-session"], ["PR bot", "P", "lucide-bot"]]),
+    "New offers Session (N, as a project's New session), then PR bot (P), each with its icon",
     kinds,
   );
   await page.keyboard.press("Escape");
@@ -649,7 +650,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const plus = await edgeOf(page.locator(".kanban .new-review"));
   check(plus === "end", "All projects' PR bots' +: a menu, lined up with its right edge", plus);
   const allMenu = await boardMenu();
-  check(same(allMenu, ["New", "Settings", "Just me"]), "All projects offers New, Settings and Just me", allMenu);
+  check(same(allMenu, ["New", "Settings S", "Just me J"]), "All projects offers New, Settings (S) and Just me (J)", allMenu);
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
   await page.locator(".page.settings").waitFor();
   check((await settings.count()) === 0, "All projects opens app settings");

@@ -35,7 +35,7 @@ export function RunBot({ bot, onRun, onWrite }: { bot: RepoReviewer; onRun: () =
   return (
     <Dropdown
       align="end"
-      entries={written ? prs : [{ label: "Write instructions", run: onWrite }]}
+      entries={written ? prs : [{ label: "Write instructions", key: "w", run: onWrite }]}
       onOpenChange={(open) => open && written && void refetch()}
       trigger={
         <button type="button" className="button small run-bot">

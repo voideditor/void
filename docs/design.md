@@ -1495,7 +1495,11 @@ an agent brings to the front.
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items, dense, 24
 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's: "the size/spacing in the menu ... are
-better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it;
+better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it:
+every entry that's always there has one (his checklist: "menus should typically always have keyboard select keys ... if the
+options are always fixed"), a letter of the word that tells it apart, the same entry's the same wherever it is (Copy path C, Copy
+relative path R, Copy input I, Copy output O, Project settings S, Delete… D), or a number in a list of one kind (Open in's
+editors); entries listed from what there is (projects, pull requests, commits, a filter's choices), none;
 an entry with a submenu, its › at its right, never has a letter (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be
 allowed to have a letter too"; the code has no `key` for one): → opens it, the focus in it on its first entry, as a pointer on it does. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it

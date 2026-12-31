@@ -20,9 +20,12 @@ import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
 import { BlankTagIcon, GroupIcon } from "./ui/GroupIcon";
 
-/** New › on a board: a session (its box focused), or a PR bot, in the board's project; on every project's board, in the one picked. */
+/**
+ * New › on a board: a session (its box focused), or a PR bot, in the board's project; on every project's board, in the one picked
+ * (a submenu then: no key). Their keys a project's menu's New session's and New PR bot's, N and P (its menu's S is Project settings).
+ */
 export const newEntries = (projects: Project[], { newReview }: Pick<BoardActions, "newReview">): MenuEntry[] => [
-  { label: "Session", icon: <SessionIcon size={14} />, run: () => askBox() },
+  { label: "Session", key: "n", icon: <SessionIcon size={14} />, run: () => askBox() },
   ...newReviewEntry(reviewPlaces(projects, newReview)),
 ];
 

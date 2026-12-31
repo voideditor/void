@@ -17,7 +17,7 @@ import { fileQuery, filesQuery, refreshWorktree } from "./queries";
 import { attachmentOf, attachmentText, isAttachment, previewImage } from "./attachmentFiles";
 import { useConfirm } from "./ConfirmDialog";
 import { closeFileTab, draftOf, setDraft, useDrafts } from "./fileDrafts";
-import { useFileMenu, useOpenIn } from "./fileMenu";
+import { copyPathEntry, useFileMenu, useOpenIn } from "./fileMenu";
 import { Kept, useDrawn, useShown } from "./kept";
 import { MarkdownFile } from "./MarkdownFile";
 import { isMarkdown } from "./markdownPieces";
@@ -226,9 +226,8 @@ function Explorer({ cwd, entries, selected, onOpen }: { cwd: string; entries: En
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const copy = (text: string) => void navigator.clipboard.writeText(text);
   return (
-    <RightClickMenu entries={[openIn(cwd), { label: "Copy path", run: () => copy(cwd) }]}>
+    <RightClickMenu entries={[openIn(cwd), copyPathEntry(cwd)]}>
       <div className="file-tree" ref={box}>
         <OpenInTree.Provider value={selected}>
           {size.height > 0 && (

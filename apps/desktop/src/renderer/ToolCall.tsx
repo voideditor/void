@@ -381,12 +381,12 @@ export const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 
 /** What a call to allow would save, to read first, where it's words: a bot's instructions, which it follows on its own from then on. */
 export const wordsToAllow = (part: Part): string | undefined => (getToolName(part) === "set_bot_instructions" ? str(inputOf(part).instructions) || undefined : undefined);
 
-/** Its right-click menu: its input to copy, and what came back, or its error. */
+/** Its right-click menu: its input to copy (I), and what came back (O), or its error (E): a menu's fixed entries each have a key (Menu). */
 export function menuOf(part: Part): MenuEntry[] {
-  const copy = (label: string, text: string): MenuEntry => ({ label, run: () => void navigator.clipboard.writeText(text) });
-  const input = copy("Copy input", inputText(part));
-  if (part.state === "output-available") return [input, copy("Copy output", outputText(part.output))];
-  return part.state === "output-error" ? [input, copy("Copy error", part.errorText)] : [input];
+  const copy = (label: string, key: string, text: string): MenuEntry => ({ label, key, run: () => void navigator.clipboard.writeText(text) });
+  const input = copy("Copy input", "i", inputText(part));
+  if (part.state === "output-available") return [input, copy("Copy output", "o", outputText(part.output))];
+  return part.state === "output-error" ? [input, copy("Copy error", "e", part.errorText)] : [input];
 }
 
 /**

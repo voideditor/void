@@ -194,7 +194,7 @@ const mutedNow = (page) => page.evaluate(() => {
   const groupHead = await reply.locator(".tool-group-head").evaluate((el) => ({
     title: el.querySelector(".tool-group-title")?.textContent,
     first: el.firstElementChild?.className,
-    marks: [...el.querySelectorAll("svg, canvas")].map((mark) => mark.getAttribute("class")),
+    marks: [...el.querySelectorAll("svg, .void-braille")].map((mark) => mark.getAttribute("class")),
   }));
   check(
     groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.first === "tool-group-title" && groupHead.marks.length === 1 && groupHead.marks[0].includes("caret"),
@@ -277,7 +277,7 @@ const mutedNow = (page) => page.evaluate(() => {
     during: async () => {
       // Even just one live call has the cube, on the line naming it. Its own line inside still says what's running.
       const active = page.locator(".tool-group-head", { hasText: "Running sleep" });
-      await active.locator("canvas.void-braille").waitFor({ timeout: 15000 });
+      await active.locator(".void-braille").waitFor({ timeout: 15000 });
       await active.click();
       await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).waitFor({ timeout: 15000 });
       await pickAccess("Ask");

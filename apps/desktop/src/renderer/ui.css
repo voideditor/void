@@ -1697,11 +1697,34 @@ svg.group-icon {
     transform: rotate(360deg);
   }
 }
-/* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, drawn on a canvas as round dots, in the color
-   around it: large, 3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). */
+/* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, as round dots, in the color around it: large,
+   3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). A window the cube's size... */
 .void-braille {
   display: block;
   flex: none;
+  overflow: hidden;
+}
+
+/* ...its frames, side by side, going past it a frame at a time: the line's color through the frames' dots (a mask), moved by
+   the compositor in steps, so the page being busy never holds a frame back. Still, its first frame, for reduced motion. */
+.void-braille-strip {
+  display: block;
+  background: currentColor;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  animation: braille-turn 1s infinite;
+}
+
+@keyframes braille-turn {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .void-braille-strip {
+    animation: none;
+  }
 }
 
 /* Menus (Radix's menus, selects and context menus; cmdk's lists): raised, outlined, 4 in; their items rows. Like dialogs,

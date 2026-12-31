@@ -631,13 +631,13 @@ const server = http.createServer((req, res) => {
         check((await circledStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
           "the active step waits as a circled dot and the chat shows no thinking indicator");
         if (grouped) {
-          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin, canvas").count()), "the closed group shows it's waiting for the user");
+          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin, .void-braille").count()), "the closed group shows it's waiting for the user");
           await group.click();
         }
         await head.waitFor({ timeout: 5000 });
         // Its words first, no icon before them (the user's call, Dec 22: "Remove the icon to the left of Edited... etc those
         // colapsible lines").
-        check(!(await head.locator("svg, canvas").count()),
+        check(!(await head.locator("svg, .void-braille").count()),
           "an unanswered question's line is its words alone: no icon, no spinner");
         await card.getByText("Second", { exact: true }).click();
         // Picked, its one button says Select (the user's call, Dec 22: "Done -> select").
@@ -664,7 +664,7 @@ const server = http.createServer((req, res) => {
       // Waiting to be allowed, its line says what it will run, in words alone: no mark of its own, no spinner.
       const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");
       await line.getByText("Run echo", { exact: true }).waitFor({ timeout: 5000 });
-      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin, canvas, svg").count()), "a command awaiting approval isn't shown as running");
+      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin, .void-braille, svg").count()), "a command awaiting approval isn't shown as running");
       await deny.click();
     },
   });
@@ -680,13 +680,13 @@ const server = http.createServer((req, res) => {
           await card.getByRole("button", { name: "Allow", exact: true }).click({ timeout: 15000 });
           // The run's on the reply's activity line, right below the plan, with the chat's one cube.
           const active = transcript.locator(":scope > .reply-pending");
-          await active.locator(".tool-group-head canvas.void-braille").waitFor({ timeout: 10000 });
+          await active.locator(".tool-group-head .void-braille").waitFor({ timeout: 10000 });
           // Its words change at most once a second, naming the call that runs (`until test …`'s program); the line before
           // (waiting on the approval) fades out a moment.
           await active.locator(".tool-group-title", { hasText: /^Running test$/ }).waitFor({ timeout: 5000 });
           await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
           const belowPlan = await active.evaluate((line) => !!line.previousElementSibling?.matches(".reply") && !!line.previousElementSibling.lastElementChild?.matches(".chat-plan"));
-          check(belowPlan && await active.innerText() === "Running test" && (await transcript.locator("canvas.void-braille").count()) === 1, "one cube, on the activity line immediately below the plan, naming its call: Running test");
+          check(belowPlan && await active.innerText() === "Running test" && (await transcript.locator(".void-braille").count()) === 1, "one cube, on the activity line immediately below the plan, naming its call: Running test");
           await active.locator(".tool-group-head").click();
           check(await active.locator(".tool-call-head").count() === (grouped ? 2 : 1), "expanding the group shows its tools");
         } finally {

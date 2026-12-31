@@ -1725,7 +1725,11 @@ the slightest turn rounded them the other way and its tips popped on as it lande
 (Loading, below) and in a browser tab whose page is on its way (Page loading): 5⅞ cells tall, its dots 3 apart, 63 by 75
 (`assets/void-braille.json`). Small (`<VoidBraille small />`), where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by 16.5
 (`assets/void-braille-small.json`). Both made by `make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at the
-most under the size asked for that sits on the dots). Lucide's `LoaderCircle` spins everywhere else.
+most under the size asked for that sits on the dots). Drawn once, at the screen's density, as a strip of its frames, each on whole device
+pixels, the color around it showing through its dots (a mask over `currentColor`), which the compositor moves past a window the cube's size a
+frame at a time (a CSS animation in steps, `.void-braille-strip`): a busy page (a long chat drawn again as a reply streams) never holds a frame
+back, and each comes on the screen's beat (the user's call, Dec 31: "the spinning icon looks somehow laggy"; a timer drew each frame on a
+canvas till then). Lucide's `LoaderCircle` spins everywhere else.
 
 ### Waiting for a reply — `VoidBraille`
 

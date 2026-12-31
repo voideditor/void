@@ -914,7 +914,7 @@ async function teamScreens() {
     await page.fill(".thread-composer [role=textbox]", '/tool bash {"command":"sleep 30"}');
     await page.press(".thread-composer [role=textbox]", "Enter");
     const sentAt = Date.now();
-    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator("canvas.void-braille").waitFor();
+    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator(".void-braille").waitFor();
     // The reply's activity line names the call it's on (the user's call, Dec 22), not Running tools.
     await page.mouse.move(0, 0);
     await sleep(500);

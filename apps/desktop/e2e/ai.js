@@ -323,7 +323,7 @@ const litIn = (page, selector) =>
   await send(page, "Show me some *Markdown*");
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   const activity = page.locator(".messages:not([hidden]) .reply-pending");
-  check(await activity.locator("canvas.void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
+  check(await activity.locator(".void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
   const reply = page.locator(".messages:not([hidden]) .messages-inner > .reply").last();
   await reply.locator(".markdown").first().waitFor();
   const length = (await reply.textContent()).length;

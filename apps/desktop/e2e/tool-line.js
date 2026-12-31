@@ -31,7 +31,7 @@ function watch(page) {
       const box = line?.getBoundingClientRect();
       frames.push({
         t: performance.now(),
-        cubes: pane.querySelectorAll("canvas.void-braille").length,
+        cubes: pane.querySelectorAll(".void-braille").length,
         lines: inner.querySelectorAll(".reply-pending").length,
         words: fading ? fading.textContent : (title?.textContent ?? null),
         was: fading ? title.dataset.was : null,
@@ -188,7 +188,7 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
     await page.waitForTimeout(300);
     const frames = await watching.evaluate((w) => w.stop());
     const fade = await end();
-    assert.equal(await log.locator("canvas.void-braille").count(), 0, "the cube goes with the reply");
+    assert.equal(await log.locator(".void-braille").count(), 0, "the cube goes with the reply");
     if (motion === "reduce") assert.deepEqual(fade, [], "with reduced motion, the line's gone at once");
     else {
       assert.ok(fade.some((f) => f.opacity > 0.05 && f.opacity < 0.95), `it fades out, partway in some frame: ${JSON.stringify(fade)}`);
@@ -293,7 +293,7 @@ test("answered as its line fades out, a reply's line is straight back; a message
   assert.equal(await log.locator(".messages-inner > .reply").last().locator(".tool-call-title", { hasText: "Run sleep" }).count(), 1, "the run's in its reply as it stops");
   assert.equal(await log.locator(".tool-group-head", { hasText: "Running tools" }).count(), 0, "shown stopped already: nothing still running");
   assert.equal(await log.locator(".reply-pending .caret").count(), 0, "and not on the line");
-  assert.equal(await log.locator("canvas.void-braille").count(), 1);
+  assert.equal(await log.locator(".void-braille").count(), 1);
   // Its turn over, its call ends stopped, and the message waiting goes as the next turn, which ends at once too; then
   // there's no line.
   await control.evaluate((c) => c.end.resolve());

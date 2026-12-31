@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef } from "react";
 import largeText from "../assets/void-braille.json?raw";
 import smallText from "../assets/void-braille-small.json?raw";
 
@@ -29,53 +28,83 @@ function cube(text: string, pitch: number) {
   for (const { x, y } of frames.flat()) [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x), Math.max(bottom, y)];
   return { frames, fps: loop.fps, pitch, left, top, width: (right - left + 1) * pitch, height: (bottom - top + 1) * pitch };
 }
+type Cube = ReturnType<typeof cube>;
 
 // Large, on the opening screen: 63 by 75. Small, where an agent's at work: 13.5 by 16.5.
 const LARGE = cube(largeText, 3);
 const SMALL = cube(smallText, 1.5);
 
+/** The widest a strip is drawn, in device pixels: under the largest texture any GPU takes. */
+const WIDEST = 16384;
+
 /**
- * A loader: the cube tumbling in round dots, in the color of what's around it; still, as the icon, for reduced motion. The
- * large one starts its turn as it's drawn. Small ones all turn together, by the page's clock, so one drawn in another's
- * place (the reply's activity line, its words changing) carries on the same turn, never starting over.
+ * A cube's frames side by side, each in a box of whole device pixels (`cell` by `tall` CSS pixels), its dots black, each as
+ * bright as its gray: the mask its strip shows its color through. Drawn once for each screen density, as the first is shown.
+ */
+interface Strip {
+  mask: string;
+  cell: number;
+  tall: number;
+}
+const strips = new Map<string, Strip>();
+
+function stripOf(c: Cube, dpr: number): Strip {
+  const key = `${c.width}x${c.height}@${dpr}`;
+  const made = strips.get(key);
+  if (made) return made;
+  const scale = Math.max(1, Math.min(dpr, Math.floor(WIDEST / (c.frames.length * c.width))));
+  const [cell, tall] = [Math.ceil(c.width * scale), Math.ceil(c.height * scale)];
+  const canvas = document.createElement("canvas");
+  canvas.width = cell * c.frames.length;
+  canvas.height = tall;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Couldn’t draw the cube");
+  const radius = c.pitch * 0.36;
+  c.frames.forEach((dots, f) => {
+    // A frame's dots of each gray as one path: ten fills a frame, not one a dot.
+    const grays = new Map<number, Path2D>();
+    for (const { x, y, alpha } of dots) {
+      const path = grays.get(alpha) ?? new Path2D();
+      const [cx, cy] = [(x - c.left + 0.5) * c.pitch, (y - c.top + 0.5) * c.pitch];
+      path.moveTo(cx + radius, cy);
+      path.arc(cx, cy, radius, 0, Math.PI * 2);
+      grays.set(alpha, path);
+    }
+    ctx.setTransform(scale, 0, 0, scale, f * cell, 0);
+    for (const [alpha, path] of grays) {
+      ctx.globalAlpha = alpha;
+      ctx.fill(path);
+    }
+  });
+  const strip = { mask: `url(${canvas.toDataURL("image/png")})`, cell: cell / scale, tall: tall / scale };
+  strips.set(key, strip);
+  return strip;
+}
+
+/** On the page's clock (its document timeline's start), as every small one is. */
+function onClock(strip: Element | null) {
+  for (const animation of strip?.getAnimations() ?? []) if (animation.startTime !== 0) animation.startTime = 0;
+}
+
+/**
+ * A loader: the cube tumbling in round dots, in the color of what's around it; still, as the icon, for reduced motion. Its
+ * frames are a strip (stripOf) the compositor moves a frame at a time past a window the cube's size, as a CSS animation in
+ * steps (ui.css, .void-braille-strip): nothing the page is busy with (a long chat drawn again as a reply streams) holds a frame
+ * back, and each comes on the screen's beat. The large one starts its turn as it's drawn. Small ones all turn together, by
+ * the page's clock, so one drawn in another's place (the reply's activity line, its words changing) carries on the same turn,
+ * never starting over.
  */
 export function VoidBraille({ small = false }: { small?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const { frames, fps, pitch, left, top, width, height } = small ? SMALL : LARGE;
-  useLayoutEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    const radius = pitch * 0.36;
-    const draw = (at: number) => {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = getComputedStyle(canvas).color;
-      for (const { x, y, alpha } of frames[at] ?? []) {
-        ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        ctx.arc((x - left + 0.5) * pitch, (y - top + 0.5) * pitch, radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      draw(0);
-      return;
-    }
-    const frame = 1000 / fps;
-    const origin = small ? 0 : performance.now();
-    let timer = 0;
-    // Each frame on its beat, from the clock: a late tick never slows the turn or puts it out of step.
-    const tick = () => {
-      const since = performance.now() - origin;
-      draw(Math.floor(since / frame) % frames.length);
-      timer = window.setTimeout(tick, frame - (since % frame));
-    };
-    tick();
-    return () => clearTimeout(timer);
-  }, [small, frames, fps, pitch, left, top, width, height]);
-  return <canvas ref={ref} className="void-braille" style={{ width, height }} aria-hidden />;
+  const c = small ? SMALL : LARGE;
+  const { mask, cell, tall } = stripOf(c, window.devicePixelRatio || 1);
+  return (
+    <span className="void-braille" style={{ width: c.width, height: c.height }} aria-hidden>
+      <span
+        ref={small ? onClock : undefined}
+        onAnimationStart={small ? (e) => onClock(e.currentTarget) : undefined}
+        className="void-braille-strip"
+        style={{ width: cell * c.frames.length, height: tall, maskImage: mask, animationDuration: `${c.frames.length / c.fps}s`, animationTimingFunction: `steps(${c.frames.length})` }}
+      />
+    </span>
+  );
 }

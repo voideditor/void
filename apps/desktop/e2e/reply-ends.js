@@ -26,7 +26,7 @@ const world = seed("reply-ends");
   await page.fill(".thread-composer [role=textbox]", "hi again");
   await page.press(".thread-composer [role=textbox]", "Enter");
   await button("Stop").waitFor();
-  check(await page.locator(".reply-pending canvas.void-braille").isVisible(), "Chat shows the animated cube before text arrives");
+  check(await page.locator(".reply-pending .void-braille").isVisible(), "Chat shows the animated cube before text arrives");
   await button("Send").waitFor({ timeout: 30000 });
   await page.waitForFunction((id) => window.api.getState().then((s) => !s.replying.includes(id)), world.ids.checkout, { timeout: 30000 });
   await page.evaluate(() => window.__frames.quietFor(30, 10000));

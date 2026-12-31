@@ -612,7 +612,7 @@ async function checkRemoteThinking({ db, realtime }, viewer) {
   await row(viewer, "Demo").click();
   await viewer.locator('.task-row[data-title="Review shipping"]').click();
   const chat = viewer.locator(".remote-task");
-  const cube = chat.getByRole("status", { name: "Thinking" }).locator("canvas.void-braille");
+  const cube = chat.getByRole("status", { name: "Thinking" }).locator(".void-braille");
   await cube.waitFor();
   await until(() => realtime.joined(sender, "task_chats", "task_id=eq." + id), "remote chat subscription");
   const child = uuid();

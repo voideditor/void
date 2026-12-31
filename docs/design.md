@@ -436,11 +436,13 @@ Under **More options**:
   these." (the user, Dec 27: "waht does 'Files' mean?"). One or the other, as GitHub has it.
 - **Include drafts**: a choice, off at first: whether those count on a draft.
 
-A new one is opened, new commits and a draft marked ready (`DEFAULT_PR_EVENTS`, also what a rule given no events, an agent's say, goes
-by: Mathew's call, Dec 31, "whatever the average company would want ... would they be frustrated by any of these? If so, disable it";
-every event till then), into any branch, any file, all but drafts: each new commit, as looping on a review is the point; a draft
-marked ready, as drafts are left out and a pull request opened as one would otherwise never be looked at; not reopened, which mostly
-brings back a commit looked at already. A chip's saved as it's made, the rest as it's picked, each as it'll come back (`ruleFrom`:
+A new one is opened, new commits and a draft marked ready (`DEFAULT_PR_EVENTS`, wherever it's made: its onboarding, Write my own, an
+agent's create_pr_bot; Mathew's call, Dec 31, "whatever the average company would want ... would they be frustrated by any of these? If
+so, disable it"; every event till then), into any branch, any file, all but drafts: each new commit, as looping on a review is the point;
+a draft marked ready, as drafts are left out and a pull request opened as one would otherwise never be looked at; not reopened, which
+mostly brings back a commit looked at already. A new bot's alone: a rule that lists no events (a bot's from before PR rules, a team's
+row, an agent's change that leaves them out) is on for all four, as 0.2.83 reads one, so a teammate on it and this build agree on what such
+a bot reviews (Mathew's call, Dec 31, settling it with Andrew's 0.2.83; `ruleFrom`). A chip's saved as it's made, the rest as it's picked, each as it'll come back (`ruleFrom`:
 a glob once). What a rule takes past its branches is said in whole words (`ruleAbout`, a session's old pull request trigger's): "When a PR is opened or
 gets new commits", "When a PR is opened or marked ready, or gets new commits" (the default), "… · only if it changes src/** · drafts
 too".

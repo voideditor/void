@@ -1,7 +1,7 @@
 // Triggers (docs/design.md, Triggers; main/triggers.ts, main/oldBots.ts): what sends a session messages by itself, a session's own or an
 // agent's. A schedule due says its own words, or that it's time (the first message again, once the chat's been compacted); one due as the chat's
 // at work waits, once. Only PR bots run on pull requests (Mathew's call, Dec 31): a session takes no pull request trigger, and one it had before isn't
-// run. Set in the row menu's Schedule (its Triggers beside it saying what's coming), by the mark after a session's name, in the box a session's made in,
+// run; an old PR bot's rule, its events never listed, is on for all four, reopened too. Set in the row menu's Schedule (its Triggers beside it saying what's coming), by the mark after a session's name, in the box a session's made in,
 // or added by its agent, another session's only as the user says so; taken off by either. Archived, a session's don't run; an agent
 // can archive its own. The bots and repeating sessions of earlier versions are sessions with them.
 // Usage: node e2e/triggers.js
@@ -15,7 +15,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const NEXT = "It’s time for your next run.";
 const DAY = 86_400_000;
 const daily = { every: "day", interval: 1, minute: 0, hour: 9, days: [1], date: 1, from: Date.now() };
-const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`);
+const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) => `${n.repeat(8)}-${n.repeat(4)}-4${n.repeat(3)}-8${n.repeat(3)}-${n.repeat(12)}`);
 
 (async () => {
   const world = prWorld("triggers");
@@ -41,6 +41,8 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   const watched = read(`threads/${watcher.id}`);
   watched.triggers = [{ id: "p", kind: "pull_request", rule: { types: ["opened", "synchronize"], branches: ["main"] }, since: Date.now() - DAY, text: "Take a look." }];
   save(`threads/${watcher.id}`, watched);
+  // A PR bot saved before PR rules, by the branch it was run before merging into: its rule lists no events.
+  save("repo-reviewers", [{ id: REVIEWER, projectId: "shop", name: "Old reviewer", instructions: "Check it reads well.", runs: { kind: "local" }, mergeInto: "main" }]);
 
   const { app, page, errors, state, looked, tellWindow } = await world.launch();
   const thread = (id) => read(`threads/${id}`, { messages: [] });
@@ -109,11 +111,26 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   check(refused === "refused" && !(await infoOf(feature.id)).triggers, "a session takes no pull request trigger", refused);
   await set(feature.id, [{ id: "s", kind: "schedule", schedule: daily }]);
   await looked();
-  push(feature.tree, "a.md", "x\n");
+  const first = push(feature.tree, "a.md", "x\n");
   github.open({ number: 7, title: "Notes", branch: "feature" });
   await looked();
   await looked();
   check(told(watcher.id).length === 0 && (await infoOf(watcher.id)).triggers?.[0]?.kind === "pull_request", "one a session had before is kept as it was, but no session's told of a pull request", { told: told(watcher.id), triggers: (await infoOf(watcher.id)).triggers });
+  // A rule that lists no events is on for all four, as 0.2.83 reads it, where a new bot's skips reopened (Mathew's call, Dec 31): the
+  // old PR bot reviews the pull request opened, then reopened with a commit pushed while it was shut.
+  const reviewed = (sha) => read("review-runs", []).some((r) => r.reviewerId === REVIEWER && r.commit.sha === sha);
+  const oldRule = (await state()).repoReviewers.find((b) => b.id === REVIEWER)?.rule;
+  const onOpen = await until(() => reviewed(first));
+  github.change(7, { state: "CLOSED" });
+  await looked();
+  const whileShut = push(feature.tree, "b.md", "y\n");
+  github.change(7, { state: "OPEN" });
+  const onReopen = await until(() => reviewed(whileShut));
+  check(
+    same(oldRule?.types, ["opened", "synchronize", "ready_for_review", "reopened"]) && !!onOpen && !!onReopen,
+    "an old PR bot's rule, its events never listed: all four, so a pull request reopened is reviewed too",
+    { oldRule, runs: read("review-runs", []).map((r) => [r.reviewer, r.commit.sha.slice(0, 7), r.review.state]) },
+  );
 
   // ---- by its agent: its own, added and removed, not asked; another session's, only as the user says so (the user's call, Dec 27)
   const ask = (id, tool, input) => page.evaluate(([chat, text]) => window.api.sendSteer(chat, text, [], {}), [id, `/tool ${tool} ${JSON.stringify(input)}`]);

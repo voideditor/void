@@ -173,15 +173,16 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     return got.sections.length === 1 && got.sections[0].id === id && got.sections[0].top === got.pad && got.scrolled === scrolled && same(got.chosen, [label]) && got;
   }, 4000);
 
-  // ---- the board's and the sidebar's Project settings (S): that project's own settings, at once, alone (the user's call, Dec 31:
-  // "project settings, that should link you to the project settings"; Settings › Team, its row lit, till then)
+  // ---- the board's and the sidebar's Project settings (S): Settings › Team, the project's row ringed, its link opening its
+  // settings over Settings (Mathew's call, Dec 31: "it should do what it did before with shwing the outline on the project in
+  // settings"; that day, for a while, they opened alone)
   for (const name of ["shop", "blog"]) {
     await projectRow(name).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
     await page.keyboard.press("s");
     const repo = await followProjectLink(page, name);
     const title = await repo.locator(".project-settings-title").textContent();
-    check(title === name && (await modal.count()) === 0, `Project settings (S) opens ${name}'s own settings, no Settings under them`, title);
+    check(title === name && (await modal.count()) === 1, `Project settings (S) highlights ${name} and its link opens that project's page`, title);
     const sections = await repo.locator(".settings-section").evaluateAll((items) => items.map((el) => el.dataset.section));
     // Delete project last, its own card under no title (a project but No project).
     check(same(sections.filter((s) => s !== "delete"), ["general", "env-vars", "memories", "skills"]) && [-1, sections.length - 1].includes(sections.indexOf("delete")), "Project settings lists General, Environment, Memories and Skills", sections);
@@ -191,7 +192,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     check(await until(async () => (await variables.count()) === 1 && (await heading.count()) === 1), "Environment (never Environment variables) has one heading and no duplicate row label");
     await page.keyboard.press("Escape");
     await closeSettingsAfterProject(page);
-    check((await modal.count()) === 0 && (await page.locator(".kanban").count()) === 1, `Escape from ${name}'s settings goes back to where the user was`);
+    check((await modal.count()) === 0 && (await page.locator(".kanban").count()) === 1, `Escape from ${name}'s settings, then from Settings, goes back to where the user was`);
   }
 
   // ---- a page for each section (the user's call, Dec 31: "each of these tabs should be its own thing. It shouldn't just be one

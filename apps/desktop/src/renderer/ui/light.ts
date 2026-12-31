@@ -1,4 +1,4 @@
-/** A project whose settings open at their end, Delete project lit (its menu's Delete project…): its id, till they've opened. */
+/** A project whose settings open at their end, what Delete project asks open over them (its menu's Delete project…): its id, till they've opened. */
 let deleteLit: string | null = null;
 export const lightDeleteOf = (projectId: string) => void (deleteLit = projectId);
 export function takeDeleteLight(projectId: string): boolean {

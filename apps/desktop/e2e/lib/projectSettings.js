@@ -1,15 +1,18 @@
 const { settingsAction } = require("./settingsMenu");
 
 /**
- * The board and sidebar menus' Project settings open that project's own settings at once, alone, no Settings under them (the
- * user's call, Dec 31: "project settings, that should link you to the project settings"; Settings › Team, its row lit, till
- * then). Their page, once it's that project's.
+ * The board and sidebar menus' Project settings ring the project's row in Settings › Team's list (Mathew's call, Dec 31: "it
+ * should do what it did before with shwing the outline on the project in settings"). Opening its details takes a second
+ * click: their page, over Settings.
  */
 async function followProjectLink(page, name) {
+  const list = page.locator('.page.settings [data-section="share"][data-state="active"] .team-projects[data-current]');
+  const link = list.getByRole("button", { name: `Open ${name} settings`, exact: true });
+  // Its whole row lit (the user's call, Dec 20: "it should blink the whole row").
+  await list.locator(".team-project-row[data-linked]").filter({ has: page.getByRole("button", { name: `Open ${name} settings`, exact: true }) }).waitFor({ timeout: 5000 });
+  await link.click();
   const project = page.locator(".page.project-settings");
   await project.waitFor({ timeout: 5000 });
-  await project.locator(".project-settings-title", { hasText: name }).waitFor({ timeout: 5000 });
-  if (await page.locator(".page.settings").count()) throw new Error(`${name}'s settings opened over Settings, not alone`);
   return project;
 }
 

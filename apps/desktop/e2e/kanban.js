@@ -259,7 +259,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "sent, Just me's off again: the box no longer says it, the board's own background",
   );
   check(JSON.stringify(await boardMenu()) === JSON.stringify(["Project settings", "Just me"]), "and unchecked in the ⋯");
-  // ⋯ › Project settings opens the project's own settings, at once, alone.
+  // ⋯ › Project settings highlights the project in Settings. Its link opens the details.
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const projectSettings = await followProjectLink(page, "demo");
   const repo = await projectSettings.evaluate((el) => ({
@@ -269,7 +269,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     settings: !!document.querySelector(".page.settings"),
     overlay: !!document.querySelector(".overlay"),
   }));
-  check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && repo.fullPage && !repo.settings && !repo.overlay, "Project settings fills the window with the project name and folder, alone (no Settings under it)", repo);
+  check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && repo.fullPage && repo.settings && !repo.overlay, "Project settings fills the window with the project name and folder", repo);
   check(!repo.rows.some((label) => label === "Reviewers" || label === "PR bots" || label === "Triggers"), "Project settings omits PR bots and triggers: they're the board's", repo.rows);
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);

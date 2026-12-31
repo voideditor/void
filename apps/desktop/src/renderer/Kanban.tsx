@@ -18,6 +18,7 @@ import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
 import { chatState, goingOf, isNew, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useSessionRows } from "./SessionRows";
+import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
 import { BOARD, useDropTarget } from "./sessionDrag";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
@@ -121,7 +122,7 @@ export function TaskFacts({ state, task, chat }: { state: AppState; task: Thread
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openReview" | "newReview" | "removeReview" | "renameReview" | "openSettings" | "reachProjectSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openReview" | "newReview" | "removeReview" | "renameReview" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveSession" | "deleteSession" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -144,7 +145,7 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
   const incognito = useIncognito(key);
   // Each by its key, as a menu's fixed entries are (Menu): S, as a project's own menu has Project settings; J.
   const menu: MenuEntry[] = [
-    project ? { label: "Project settings", key: "s", read: () => actions.reachProjectSettings(project.id), run: () => actions.showProjectInSettings(project.id) } : { label: "Settings", key: "s", run: actions.openSettings },
+    project ? { label: "Project settings", key: "s", read: reachLink, run: () => actions.showProjectInSettings(project.id) } : { label: "Settings", key: "s", run: actions.openSettings },
   ];
   if (key && !project?.needsSetup) menu.push({ label: "Just me", key: "j", checked: incognito, run: () => setIncognito(key, !incognito) });
   return { menu, incognito };

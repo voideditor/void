@@ -25,8 +25,8 @@ export interface Section<Id extends string> {
 
 /**
  * What a link points at in its section (SettingsModal's placeOf): brought in sight where it's out of it (bringIn); the button
- * it asks to press given the focus (`focus`: Enter presses it); lit (Lit: ui.css's `[data-linked]`) only where it's where the
- * user came back to (`lit`).
+ * it asks to press given the focus (`focus`: Enter presses it); lit (Lit: ui.css's `[data-linked]`) only where nothing in it
+ * says which it is (`lit`: a project's row, from its menus' Project settings).
  */
 export interface Part {
   selector: string;

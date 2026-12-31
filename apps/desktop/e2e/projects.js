@@ -113,7 +113,7 @@ const threads = () =>
   /** A project's row in the sidebar (the No project row too), by its name: not a task's, in a project's list opened out. */
   const projectRow = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const selected = (name) => projectRow(name).evaluate((el) => el.classList.contains("selected"));
-  /** The project's ⋯ menu's Project settings: its own page, at once, alone. */
+  /** The project's ⋯ menu highlights its link in Settings. Follow it to the project's page. */
   const projectPage = page.locator(".page.project-settings");
   const projectSettings = async (name) => {
     await projectRow(name).hover();
@@ -251,7 +251,7 @@ const threads = () =>
   await sleep(1000);
   check((await page.locator("[data-radix-popper-content-wrapper]").count()) === 0, "hovering a project shows nothing beside it");
   await projectSettings("demo");
-  check((await projectPage.locator(".project-settings-title").textContent()) === "demo" && (await settings.count()) === 0, "The ⋯ menu opens demo’s own settings at once, no Settings under them", await projectPage.locator(".project-settings-title").textContent());
+  check((await projectPage.locator(".project-settings-title").textContent()) === "demo" && (await settings.count()) === 1, "The ⋯ menu highlights demo in Settings and its link opens demo’s details", await projectPage.locator(".project-settings-title").textContent());
   check(
     (await projectPage.locator(".project-folder-setting .folder-name").textContent()) === "demo-repo" &&
       (await projectPage.locator(".project-folder-row .setting-about .folder-path").textContent()) === MAIN,
@@ -259,9 +259,10 @@ const threads = () =>
   );
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
-  check(!(await settings.count()), "Back from demo’s settings goes back to where the user was, not to Settings");
+  check((await settings.isVisible()) && (await activeSection()) === "Team", "Back from demo’s details returns to Team");
+  await closeSettings();
   await kanbanOf("Research");
-  check(await selected("Research"), "Back preserves the original Research board");
+  check(await selected("Research"), "Closing Settings preserves the original Research board");
   await projectRow("Research").hover();
   // Its + last, its icon as far in from the row's end as the rows' icons (New's +: a session's tag's room) from their start (the
   // user's call, Dec 25: "tag shuld have same amount ot its right/left that the ... has on its right/left").

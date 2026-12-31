@@ -138,8 +138,7 @@ async function check(page) {
   await open();
   assert.equal(await projectSettings.locator(".project-settings-title").innerText(), "Orbit");
   assert.equal(await page.locator(".overlay").count(), 0);
-  // Opened at once from its menu, alone: no Settings under it.
-  assert.equal(await settings.count(), 0);
+  assert.equal(await settings.count(), 1);
   await projectSettings.getByRole("button", { name: "Add folder…" }).evaluate((target) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([], "orbit"));

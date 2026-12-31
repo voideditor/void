@@ -588,18 +588,22 @@ Where the user's come back to, shown and lit: a ring round it (2 of `--accent`, 
 outline, so nothing moves), once, on from the start, held a moment, then fading slowly away, 3.2 s in all, as round a moved
 row (the user's calls, Dec 22: "just have it flicker once", "dont have an inital pause at all just have it start
 highlighted"; Dec 23: "a white ring type thing that slowly fades"), and it's out; its background, words and own outline as
-they were. Only there (the user's call, Dec 31, of a ring on every link into Settings: "we way overuse that"): Back from a
-project's settings to Settings › Team's list they were opened from rings that project's row ("when you click back, you
-can show the indicator on it"); a board's row gone to (View on board, Back) and PR bots' + (its onboarding closed into it)
-ring the same, by the app (Rows gone to). A card's row lit, the card's whole width, has the ring inside it (the card's
+they were. Only there, and on a project's row its menus send the user to (the user's call, Dec 31, of a ring on every link
+into Settings: "we way overuse that"): a project's menus' Project settings ring its row in Settings › Team's list, which
+opens them (Mathew's call, Dec 31: "when i click on project settings i asked u to make it so it takes u to project settings
+page directly this is bad it should do what it did before with shwing the outline on the project in settings or
+whatever"), and Back from a project's settings to that list rings it again ("when you click back, you can show the
+indicator on it"); a board's row gone to (View on board, Back) and PR bots' + (its onboarding closed into it) ring the
+same, by the app (Rows gone to). A card's row lit, the card's whole width, has the ring inside it (the card's
 edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square").
 So does a tab beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Lit again,
 its light starts over; another lit, the one before is out at once.
 
 A link into Settings (`SettingsLink`) opens it once it's read (as its row in the sidebar does: read as the link's reached,
-pointed at or come to by the keyboard) on its page, what it asks for ready there, never ringed: what it points at brought
-into sight where it's out of it, its middle in the page's middle as near as the page scrolls (taller than the page, its
-top at the page's top). The links: Add provider (the model menu's +, the input box's Add provider; an error popup's
+pointed at or come to by the keyboard) on its page, what it asks for ready there, not ringed (but a project's row, above):
+what it points at brought into sight where it's out of it, its middle in the page's middle as near as the page scrolls
+(taller than the page, its top at the page's top). The links: a project's menus' Project settings, Team's list, its row
+ringed; Add provider (the model menu's +, the input box's Add provider; an error popup's
 "Settings" where a provider's asked for, "Add a provider in Settings to get replies."; and a message sent with no provider
 connected, which isn't sent, but stays in its box, for once one is: Andrew's call, Dec 25; a teammate's agent's needs none
 here), Providers with their list open, its search focused, its outline saying so (the user's call, Dec 31: "the added
@@ -2223,11 +2227,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Session description, keeping its draft. On the open board it keeps the chosen worktree and attachments too.
   The right-click and ⋯ menus offer New session (N), New PR bot (P; a repository's), Rename (R), Project settings (S)
   and Delete project… (except for No project). New session focuses the composer, and keeps
-  its draft and expansion state. New PR bot opens its onboarding over the page shown (A PR bot). Project settings opens that
-  project's own settings at once, alone, Back going back to where the user was (the user's call, Dec 31: "project settings,
-  that should link you to the project settings ... it shouldn't link you to this page"; Settings › Team, its row lit, till
-  then); the board's ⋯ too. Delete project… opens them at their end, where Delete project is, its question (Deletion requires
-  confirmation) already open over them, as a … says; cancelled, there.
+  its draft and expansion state. New PR bot opens its onboarding over the page shown (A PR bot). Project settings opens
+  Settings on Team, the project's row in its list in the page's middle, ringed (Lit), which opens its settings (Mathew's
+  call, Dec 31, of their opening at once, alone, that day: "this is bad it should do what it did before with shwing the
+  outline on the project in settings or whatever"); the board's ⋯ too. Delete project… opens them alone, at their end, where
+  Delete project is, its question (Deletion requires confirmation) already open over them, as a … says; cancelled, there.
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
@@ -2402,10 +2406,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sections one page (Page). Every project shows General, Environment, Memories and Skills in that order (the section's
   name Environment, never Environment variables: the user's call, Dec 31).
   Keep unavailable settings in place and disable their controls.
-  The project name heads General. Project settings in the board and sidebar menus opens them at once, alone, Back and
-  Escape going back to where the user was. Opened from Settings › Team's list (each project's link there), they're over
-  Settings, kept as it was: Back and Escape return to the same section and scroll position in Settings, the project's row
-  lit (Lit). Closing Settings returns to the original view.
+  The project name heads General. Project settings in the board and sidebar menus opens Settings › Team, the project's row
+  ringed (Lit); the project's link there opens them. Opened from Settings › Team's list, they're over Settings, kept as it
+  was: Back and Escape return to the same section and scroll position in Settings, the project's row lit (Lit). Closing
+  Settings returns to the original view. Delete project… opens them alone: Back and Escape go back to where the user was.
   A 14px icon beside each setting’s name identifies its scope. Its tooltip and accessible name say
   **Syncs across the team** (`UsersRound`) or **Only you** (`UserRound`).
   Edit the name directly in the field on the right. Enter or clicking away saves it. Escape cancels.

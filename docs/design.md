@@ -1557,13 +1557,16 @@ they change for it alone, its reply under way too (Full access picked, what it w
 chat's. Each pick is also its kind's latest, which a new chat of its kind starts with: a side chat's (`AiSettings.side`), or
 every other's (a task's Main agent's and its agents': the task box's pickers and Settings' Default model and Permissions
 show and change it). Only what's picked changes the latest: a chat's Permissions picked leaves the latest model as it was.
+A new install's latest Permissions are Full access, saved as it first starts (the user's call, Dec 31: "should default start
+with full access, not ask mode"): its chats run commands and change files without asking till Ask is picked. An install from
+before with none picked still asks first: Full access is never given unasked.
 A new task (as its box shows), a task's new agent (+) and a side chat take their kind's latest as they're made; a model picked
 for a chat brings that model's latest Effort and Fast. An agent the Main agent starts takes the
 settings of the chat that started it. A PR bot is made with a new session's model, Effort and Fast, then keeps its own
 (A PR bot), which change nothing else's latest. A side chat starts
 at Low where its model has it, till another's picked in a side chat. A chat from before each had its own (no `autoApprove`
-saved) goes by the app's settings as they were the first time the app started with them (`AiSettings.before`) till one of
-its own is picked, then all of them are its own.
+saved) goes by the app's settings as they were the first time the app started with them (`AiSettings.before`: Ask, unless
+Full access was picked by then) till one of its own is picked, then all of them are its own.
 
 **A chat's branch** (`ChatBranch`, the user's call, Dec 22: "below each chat ... a branch indicator saying what branch the
 worktree ... is working off of"): under a chat's input box, at its left, where the board's box has its Worktree picker, a
@@ -3191,7 +3194,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   profile. Older chats resume in their original profile so they keep their full history.
   Toggles uses switches for on/off settings and dropdowns for other choices.
   **Default model** stays visible and disabled while no provider offers a model. Permissions shows the latest
-  choice of Ask or Full access, as in the task box (A chat’s settings).
+  choice of Ask or Full access (a new install's, Full access), as in the task box (A chat’s settings).
   **Credit Void on commits** is on by default. Turn it off to stop adding `void-editor` as a
   co-author on agent commits and the first commit in new projects.
   **Trust projects in Cursor**, under it, on by default, is there only once Cursor's a provider. Cursor won't start in a folder it

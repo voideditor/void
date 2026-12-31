@@ -355,7 +355,8 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
     "and the model and permissions under it at the right",
     { bar, pickerBox, permissionsBox },
   );
-  check((await page.textContent('.composer button[aria-label="Permissions"]')) === "Ask", "permissions: asks first by default");
+  // An install from before (a project on file), none picked: it asks first. A new install starts with Full access (welcome.js).
+  check((await page.textContent('.composer button[aria-label="Permissions"]')) === "Ask", "permissions: asks first, none picked on an install from before");
   check((await page.locator('.composer button[aria-label="Model"] .lucide-sparkles').count()) === 0, "the model picker has no sparkle icon");
 
   // Picking a model updates this chat and the starting model for new tasks.

@@ -233,10 +233,13 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, onSay }: 
   const log = useMemo(() => logOf(thread, live), [thread, live]);
   const calls = useMemo(() => new Map(log.flatMap((m) => m.parts.filter(isToolUIPart)).map((part) => [part.toolCallId, part])), [log]);
   const [given, setGiven] = useState<ReadonlyMap<string, Fields>>(() => new Map());
+  // Answered: waited on no more from the frame it's answered, as its box hides it then (Asks), not once the app has the answer.
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
   const answer = useCallback<OnAnswer>((id, value) => {
     const request = requests.find((r) => r.id === id);
     const output = request && answeredAs(request, value);
     if (output) setGiven((was) => new Map(was).set(id, output));
+    setAnswered((was) => new Set(was).add(id));
     onAnswer(id, value);
   }, [requests, onAnswer]);
   const asks = useMemo(() => {
@@ -249,8 +252,8 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, onSay }: 
       else actions.push(ask);
     }
     questions.push(...waitingAsk(log, replying, say));
-    return { questions, actions, waiting: questions.length > 0 || actions.length > 0 };
-  }, [requests, calls, answer, log, replying, say]);
+    return { questions, actions, waiting: [...questions, ...actions].some((ask) => !answered.has(ask.key)) };
+  }, [requests, calls, answer, log, replying, say, answered]);
   return { ...asks, given };
 }
 

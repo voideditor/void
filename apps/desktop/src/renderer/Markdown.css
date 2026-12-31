@@ -84,7 +84,8 @@
  * A one-line shell command (Run in terminal): a code block as every other, Run in terminal then Copy at its top right, on its
  * line, where every block's Copy is, taking no row of their own; its words stop short of them, 68 in (the user's calls, Dec 23:
  * "should whole ting should be smaller"; Dec 31: "the play button and the copy button should be on the right side ... do
- * whatever is standard / looks best"; under it, at its left, then its right, till then).
+ * whatever is standard / looks best"; under it, at its left, then its right, till then). Every shell block has their room from its
+ * first frame, Run there or not (one still streaming in, or of more lines), so Copy never moves (Pre).
  */
 .code-block.runnable pre {
   padding-right: 68px;

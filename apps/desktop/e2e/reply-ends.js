@@ -23,6 +23,24 @@ const world = seed("reply-ends");
   await page.evaluate(recorder);
   await page.evaluate(() => window.__frames.settled(10, null, 3000));
   await page.evaluate(() => window.__frames.start(null));
+  // Which outlined boxes (an --edge hairline: a turn's edits', a run's, a notice's...) show from Send, as that changes: should a
+  // frame have one the frames before and after don't, these say what it is and where.
+  await page.evaluate(() => {
+    const t0 = performance.now();
+    window.__outlined = [];
+    const OUTLINED = ".turn-edits, .tool-group-body, .tool-call-body, .todo-list, .terminal-ran-body, .notice, .chat-message-details, .answered, .asks-box";
+    const tick = () => {
+      if (window.__outlinedDone) return;
+      const shown = [...document.querySelectorAll(OUTLINED)].filter((el) => el.checkVisibility()).map((el) => {
+        const r = el.getBoundingClientRect();
+        return `${el.className}@${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)}`;
+      });
+      const key = shown.join(" | ");
+      if (window.__outlined.at(-1)?.key !== key) window.__outlined.push({ t: Math.round(performance.now() - t0), key });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await page.fill(".thread-composer [role=textbox]", "hi again");
   await page.press(".thread-composer [role=textbox]", "Enter");
   await button("Stop").waitFor();
@@ -36,6 +54,11 @@ const world = seed("reply-ends");
   check((await page.locator(".reply-pending").count()) === 0, "the cube disappears when the reply arrives");
   const ended = { ...analyze(from(chat, going)), settled: true };
   check(going > 0 && ended.ok && ended.changed, "from the frame before Send, every frame is that one or the one it settles in, whole (its reply where it was drawn, nothing a frame late)", describe(ended));
+  const outlined = await page.evaluate(() => {
+    window.__outlinedDone = true;
+    return window.__outlined;
+  });
+  if (!ended.ok) console.log(`     outlined boxes from Send, as they changed:\n${outlined.map((o) => `       @${o.t}ms ${o.key || "none"}`).join("\n")}`);
 
   check(errors.length === 0, "no errors on the page", errors);
   await app.close();

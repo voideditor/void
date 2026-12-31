@@ -2559,10 +2559,11 @@ svg.interrupted-icon {
   height: 0;
 }
 
+/* On its place's middle, on a whole pixel: an odd width's middle is half one in, which blurs its icon at 1x. */
 .scroll-down {
   position: absolute;
   bottom: 8px;
-  left: 50%;
+  left: round(down, 50% - var(--control-lg) / 2, 1px);
   z-index: 1;
   display: grid;
   place-items: center;
@@ -2573,7 +2574,6 @@ svg.interrupted-icon {
   background: var(--input);
   box-shadow: var(--shadow-sm);
   color: var(--text);
-  translate: -50% 0;
   cursor: pointer;
 }
 

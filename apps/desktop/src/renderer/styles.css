@@ -400,8 +400,8 @@ svg {
 /*
  * Sessions dragged together (sessionDrag.tsx; docs/design.md): what's dragged follows the pointer just below and right of
  * it, as VS Code's drag image does, on a lifted card (as a dragged board task's was: --input, --shadow-md, no outline), its
- * icon and name as its row or tab has them, as tall as what was pressed and no wider. Over a cover the window's size, which
- * has the pointer the whole drag (grabbing), so nothing under it looks pointed at.
+ * name and then its state as its row or tab has them at rest, as tall as what was pressed and no wider. Over a cover the
+ * window's size, which has the pointer the whole drag (grabbing), so nothing under it looks pointed at.
  */
 .drag-cover {
   position: fixed;
@@ -424,6 +424,18 @@ svg {
 .drag-look > :is(.row-main, .main-tab) {
   min-width: 0;
   cursor: grabbing;
+}
+
+/*
+ * A row's: its name a list item's 8 in, whatever its depth (the user's call, Dec 31: a dragged row "has tab space to its left
+ * ... which looks bad", its state's room before its name); its state after it, as at its row's end, none while it's idle.
+ */
+.drag-look > .row-main > .row-mark {
+  margin: 0;
+}
+
+.drag-look > .row-main > .row-mark:empty {
+  display: none;
 }
 
 /*

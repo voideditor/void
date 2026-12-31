@@ -260,7 +260,7 @@
 
 /*
  * The mic: Send's size and shape beside it, its --hover a circle as Send is (the user's call, Dec 31: "the dictation background
- * should be circular. Since the send button is circular").
+ * should be circular. Since the send button is circular"); dictating, pressed (.on), the voice's meter in its place.
  */
 .dictation {
   width: var(--control-lg);
@@ -268,12 +268,7 @@
   border-radius: 50%;
 }
 
-/* A check while listening, a spinner only while the final words come in. */
-.dictation:not(:disabled) .dictation-face {
-  color: var(--text);
-}
-
-/* Drawn just after the words. No movement or active color until the microphone is ready. */
+/* No movement or active color until the microphone is ready: the mic's own --muted till then. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */
   contain: strict;
@@ -283,9 +278,8 @@
   pointer-events: none;
 }
 
-.dictation-meter[data-opening],
-.dictation .dictation-opening {
-  color: var(--faint);
+.dictation-meter[data-opening] {
+  color: var(--muted);
 }
 
 .dictating {

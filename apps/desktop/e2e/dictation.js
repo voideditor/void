@@ -155,32 +155,38 @@ async function check(app) {
   const empty = async (box) => {
     await start.waitFor();
     await shot(`${box}-idle`);
+    const own = await input.getAttribute("aria-placeholder");
     const session = await listen();
-    await meter.waitFor();
-    assert.equal(await input.getAttribute("aria-placeholder"), "");
+    // The meter is the mic button's own, as big as it: Send's size, right before Send and level with it.
+    await stop.locator(".dictation-meter").waitFor();
+    const [voice, sends, drawn] = [await stop.boundingBox(), await send.boundingBox(), await meter.boundingBox()];
+    assert.ok(voice.width === sends.width && voice.height === sends.height && voice.x + voice.width <= sends.x && Math.abs(voice.y + voice.height / 2 - (sends.y + sends.height / 2)) <= 0.5, JSON.stringify({ voice, sends }));
+    assert.ok(Math.abs(drawn.x - voice.x) <= 0.5 && Math.abs(drawn.y - voice.y) <= 0.5 && Math.abs(drawn.width - voice.width) <= 0.5, JSON.stringify({ drawn, voice }));
     if (box === "task") {
+      // Till the microphone's open, the box's own placeholder, and a still wave in the mic's gray.
+      assert.equal(await input.getAttribute("aria-placeholder"), own);
       await page.waitForSelector('.dictation-meter[data-opening][data-level="0.00"]');
-      const dots = await meter.evaluate((el) => {
+      const still = await meter.evaluate((el) => {
         const color = el.getContext("2d").fillStyle;
-        return color === getComputedStyle(el).getPropertyValue("--faint").trim() ? el.toDataURL() : null;
+        return color === getComputedStyle(el).getPropertyValue("--muted").trim() ? el.toDataURL() : null;
       });
-      assert.ok(dots, "the opening meter uses the dim gray token");
+      assert.ok(still, "the opening meter is in the mic's gray");
       assert.equal(await stop.locator(".spin").count(), 0);
       await settle(page);
-      assert.equal(await meter.evaluate((el) => el.toDataURL()), dots, "no movement before listening");
+      assert.equal(await meter.evaluate((el) => el.toDataURL()), still, "no movement before listening");
       await update(session, { type: "listening" });
-      await stop.locator(".lucide-check").waitFor();
-      assert.equal(await meter.getAttribute("data-opening"), null);
-      // Right before Send, level with it.
-      const [voice, sends] = [await stop.boundingBox(), await send.boundingBox()];
-      assert.ok(voice.x + voice.width <= sends.x && Math.abs(voice.y + voice.height / 2 - (sends.y + sends.height / 2)) <= 0.5, JSON.stringify({ voice, sends }));
+      await stop.locator(".dictation-meter:not([data-opening])").waitFor();
     }
+    // Listening, the empty box says so; no check anywhere: the meter is Stop.
+    await page.locator('.composer:visible [role=textbox][aria-placeholder="Listening…"]').waitFor();
+    assert.equal(await page.locator(".composer:visible .lucide-check").count(), 0);
     await shot(`${box}-empty-listening`);
     await say(session, "Unsaved", "Unsaved");
     await say(session, "Unsaved words", "Unsaved words");
     await escapeAndUndo(session, "Unsaved words", "");
     assert.equal(await send.getAttribute("data-ready"), null);
-    console.log(`ok  The ${box} footer stays unchanged during dictation. Escape keeps the words, and ⌘Z takes them all back.`);
+    assert.equal(await input.getAttribute("aria-placeholder"), own);
+    console.log(`ok  The ${box} footer stays unchanged during dictation, the meter in the mic's place. Escape keeps the words, and ⌘Z takes them all back.`);
   };
 
   await empty("task");
@@ -207,8 +213,9 @@ async function check(app) {
   assert.deepEqual(await geometry(), taskIdle);
   const fall = await level(first, 0);
   assert.ok(rise < fall, "The meter should rise faster than it falls.");
-  assert.equal(await stop.locator("svg.lucide-check").count(), 1);
-  console.log("ok  The meter rises quickly and falls more slowly without moving the composer controls. Stop is a check.");
+  assert.equal(await stop.locator(".dictation-meter").count(), 1);
+  assert.equal(await page.locator(".composer:visible .lucide-check").count(), 0);
+  console.log("ok  The meter rises quickly and falls more slowly without moving the composer controls. Stop is the meter, no check.");
   const frames = await watch(page, () => say(first, "new design", "Review the new design today"));
   assert.ok(frames.ok && frames.settled, describe(frames).join("\n"));
   await level(first, 0.75);
@@ -274,6 +281,22 @@ async function check(app) {
   assert.equal(await input.textContent(), "Please review today");
   await error.getByRole("button", { name: "Close" }).click();
   console.log("ok  Dictation inserts at the chat cursor, stops on click and reports errors without losing the draft.");
+
+  // The + stays on while dictating (no control refuses its click): pressed, its menu takes the focus, which ends dictation, its
+  // words kept, as any control does.
+  await input.fill("Add the receipt");
+  const adding = await listen();
+  await say(adding, "page", "Add the receipt page");
+  const add = page.locator(".composer:visible .composer-add");
+  assert.ok(await add.isEnabled());
+  await add.click();
+  assert.equal(await stopped(adding), false);
+  await page.getByRole("menuitem", { name: /^Add file/ }).waitFor();
+  await page.keyboard.press("Escape");
+  await update(adding, { type: "finished" });
+  await start.waitFor();
+  assert.equal(await input.textContent(), "Add the receipt page");
+  console.log("ok  The + stays on while dictating: pressing it finishes dictation and keeps the words.");
 
   // Typing keeps its words, even ones the recognizer finishes later ("bu", "bug"). Speech goes on at the caret.
   await input.fill("Fix");

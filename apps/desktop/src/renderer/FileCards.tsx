@@ -330,7 +330,7 @@ const locked = (field: Element) => field.matches("[readonly], [aria-readonly=tru
 export async function pickFor(box: HTMLElement | null, kind?: "file" | "folder") {
   const target = [...targets].find((item) => item.element === box);
   const field = fieldOf(box);
-  // Not while its button is off either: during dictation the picker would take the focus and end it.
+  // Not while its button is off either (the box sending). Dictating, the picker takes the focus, which ends it, its words kept.
   if (!target || !field || locked(field) || box?.querySelector(".composer-add:disabled")) return;
   try {
     await addTo(target, await api.pickAttachments(kind));

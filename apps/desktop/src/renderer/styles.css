@@ -1518,17 +1518,6 @@ svg.interrupted-icon {
   grid-column: 1 / -1;
 }
 
-/* Dictation's meter, in the words' place, under them (it comes before them), drawn after their end. */
-.composer-box > .dictation-meter {
-  grid-row: 3;
-  grid-column: 2;
-}
-
-.composer-box.opened > .dictation-meter,
-.composer.stacked .composer-box > .dictation-meter {
-  grid-column: 1 / -1;
-}
-
 /* Its placeholder (Composer's Hint), over the empty box where its words would be, its keys (Keys) on their middle. */
 .composer-hint {
   padding: 4px 0 7px;

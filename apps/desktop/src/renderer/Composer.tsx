@@ -225,9 +225,8 @@ export function Composer(composer: ComposerProps) {
       >
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
-        {/* The picker would take the focus, which ends dictation. */}
-        <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} adds={composer.adds} />
-        {voice.meter}
+        {/* Pressed while dictating, it takes the focus, which ends dictation, its words kept, as any control does. */}
+        <AttachMenu box={box} disabled={busy} takesFiles={!!onAttach} adds={composer.adds} />
         <MessageField
           ref={input}
           draftId={composer.draftId}

@@ -1529,27 +1529,32 @@ these in the same place, to the pixel: a board's, a chat's, a side chat's.
 
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥D; ⌃⇧D works too) sits left of Send
-(the user's call, Dec 22: "make the dictation shortcut option d"; ⌥V till then).
-Clicked, it's at once the Stop dictation button. Until the microphone is open, the mic and the meter's five dots
-are still in `--faint`. During a model download “Downloading the speech model…” replaces the dots. As listening starts,
-the mic becomes a `Check` 16 in `--text` and the bars spring open once and settle into the voice level over 320ms
-(no bounce with reduced motion). A spinning `LoaderCircle` 16 appears only while finishing the last words.
-While listening, a small meter (`.dictation-meter`, a canvas in the words' place) sits 6 after the last word, on its
-line's middle, as the caret would; at the box's start in an empty box, which then has no placeholder. Never over the
-words: with no room left on their line, it waits for the next. Five rounded bars in `--text`, 2 wide and 4 apart (18 in
-all), 8, 14, 18, 14 and 8 tall at full volume, each swaying a little on its own; quieter speech moves them more than its
-share, and silence leaves dots. They rise quickly and settle more slowly. With reduced motion the bars hold still.
-Clicking the check (“Stop dictation”), Enter or Escape finishes recognition and keeps the draft for editing (the user's
+On Apple silicon with macOS 26 or later, the voice button (`MicGlyph`, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
+call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 4 left of Send, as big and as round (32, its `--hover` a
+circle: the user's call, Dec 31, "the dictation background should be circular. Since the send button is circular").
+Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,
+a canvas as big as the button) in the mic's place; pressed again, it stops, the words kept. No other button for it (the
+user's call, Dec 31: "the person speaking indicator thing should go where the check mark currently goes, and clicking it
+should start and stop the dictation, and the check button just shouldn't exist"; a `Check` till then, the meter after the
+words). Nothing else in the box moves.
+The meter: five rounded bars in its middle, 2 wide and 4 apart (18 in all), 8, 14, 18, 14 and 8 tall at full volume, each
+swaying a little on its own; silent, a small still wave of them, 30% of that (five dots would read as ⋯ in a button); quieter
+speech moves them more than its share. They rise quickly and settle more slowly. Until the microphone is open the wave is
+still, in the mic's `--muted`; as listening starts it's `--text`, and the bars spring open once and settle into the voice
+level over 320ms (no bounce with reduced motion, where the bars hold still). Finishing the last words, they settle back to
+the still wave, the mic back once the words are in: never a spinner.
+An empty box says what is happening: “Listening…” once the microphone's open, “Downloading the speech model…” during a model
+download; else its own placeholder.
+Clicking the meter (“Stop dictation”), ⌥D, Enter or Escape finishes recognition and keeps the draft for editing (the user's
 call, Dec 22: "pressing esc should stop the dictation").
 Send stays in place and immediately sends the visible draft, including any tentative word.
 The draft stays in place. Its newest tentative word appears in `--muted` until the next word or a final reading.
 It stays editable while listening, Shift-Enter for a new line: typing or moving the caret keeps the words so far, and the
-next go at the caret, as typed ones would. The add button and ⌘U wait till dictation ends: the file picker would take the
-focus.
+next go at the caret, as typed ones would. The add button and ⌘U finish it first, its words kept, as moving to any other
+control does (their picker takes the focus).
 It types only into that box: following the caret into any field of the window was tried and undone (the user's call, Dec 22:
 "too confusing").
-An empty box says what is happening. The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
+The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
 caret move (or the start) back out at once, the recognizer's corrections and pauses in them, and restores the selection
 (Undo in text; "can we make it so that the dictation step is undoable").
 

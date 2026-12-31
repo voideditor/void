@@ -12,13 +12,22 @@ import { store } from "./data";
  * folder, or named the real one) is kept out as any copy there is.
  */
 export function oneCopy(hidden: boolean, onSecond: (argv: string[]) => void): void {
-  const real = path.resolve(store.dir) === path.resolve(app.getPath("appData"), "Void Desktop");
+  const real = !process.env.VOID_DATA_DIR || named(store.dir);
   if ((real && installedRuns()) || ((real || !hidden) && !app.requestSingleInstanceLock())) {
     console.error("Void is already running with this data folder; set VOID_DATA_DIR to run this copy beside it.");
     app.exit(0);
     return;
   }
   if (!hidden) app.on("second-instance", (_event, argv) => onSecond(argv));
+}
+
+/** A folder named (VOID_DATA_DIR) that's the real one after all. Where the system can't say where that is (as on Windows in CI), it isn't. */
+function named(dir: string): boolean {
+  try {
+    return path.resolve(dir) === path.resolve(app.getPath("appData"), "Void Desktop");
+  } catch {
+    return false;
+  }
 }
 
 /**

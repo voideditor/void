@@ -135,19 +135,19 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
 }
 
 /**
- * When its branches were pushed from this computer since `since`, newest first: each one's remote branch's log (origin's),
- * its "update by push" entries; none for one never pushed.
+ * When its branches were pushed from this computer since `since`, and which, newest first: each one's remote branch's log
+ * (origin's), its "update by push" entries; none for one never pushed.
  */
-async function pushesOf(dir: string, branches: string[], since: number): Promise<number[]> {
+async function pushesOf(dir: string, branches: string[], since: number): Promise<WorktreeStatus["pushes"]> {
   const logs = await Promise.all(branches.map((branch) => statusGit(dir, "reflog", "show", "--date=unix", "--format=%gd%x09%gs", `refs/remotes/origin/${branch}`).catch(() => "")));
-  const pushes = logs.flatMap((log) =>
+  const pushes = logs.flatMap((log, i) =>
     log.split("\n").flatMap((line) => {
       const [ref = "", subject = ""] = line.split("\t");
       const at = Number(/@\{(\d+)\}$/.exec(ref)?.[1] ?? 0) * 1000;
-      return subject === "update by push" && at >= since ? [at] : [];
+      return subject === "update by push" && at >= since ? [{ at, branch: branches[i] ?? "" }] : [];
     }),
   );
-  return pushes.sort((a, b) => b - a);
+  return pushes.sort((a, b) => b.at - a.at);
 }
 
 const untracked = async (dir: string, run = git) => (await run(dir, "ls-files", "--others", "--exclude-standard", "-z").catch(() => "")).split("\0").filter(Boolean).slice(0, 500);

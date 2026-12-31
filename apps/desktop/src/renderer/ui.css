@@ -2072,6 +2072,17 @@ svg.group-icon {
   display: contents;
 }
 
+/* Right after an entry's words, faint: a pull request's number after its title, as its tab has it; the title cut short first, at
+   140 (the user's call, Dec 31: "the actual title ... can be significantly shorter in this little display"). */
+.menu-tag {
+  flex: none;
+  color: var(--faint);
+}
+
+.menu-item:has(> .menu-tag) > .label {
+  max-width: 140px;
+}
+
 /* Before a submenu's chevron, what's picked in it, or its key: the chevron right after it. */
 :is(.menu-value, .menu-key) + .menu-sub-chevron {
   margin-left: 0;

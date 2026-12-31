@@ -861,10 +861,11 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. No tooltip ("See history" for screen
-readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
-Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
-icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
-branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), no background pointed at, the pointing hand alone,
+on the board and in the sidebar (the user's calls, Dec 31: "I really don't like these things having a hover effect", "they should just be
+clickable"; Andrew's `--selected` from Dec 26 till then), `--selected` behind it while its menu is open, as every menu button has. A push
+shows an arrow up out of its line (`ArrowUpFromLine`, 14, `--muted`; the user's call, Dec 31, of the branch picker's `GitBranch` from Dec 24:
+"doesn't look like the symbol for push"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s own current and earlier
 branches together, newest first, with the age on the right; its agents' are on their own rows (the user's call, Dec 25: "yes per
@@ -872,9 +873,13 @@ session"; on the session's row too from Dec 20, when agents had none). Show each
 closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
 agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
 else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
-are one line (“3 pushes”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
-note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
-(`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
+are one line (“3 pushes”, the newest's age), picked, its branch's pushes on GitHub, in the browser outside: its activity
+(`/activity?ref=<branch>`), each push and what it sent, there still once the branch is merged and deleted (the user's call, Dec 31: "you
+should be able to click on it ... the most relevant place on GitHub"; only said from Dec 22, as Changes never shows what one push sent);
+a project not on GitHub's, only said (a menu note). A PR, as its tab names it: its title, cut short past 140, then its number (`#12`,
+`--faint`, `.menu-tag`), its lines at its right as GitHub counts them (the one alone where the other's none), no age (the user's call, Dec
+31: "see how the pull request is displayed here ... the title and then the number more dimly", "a bit big"), opens in a tab beside the
+chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
 the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`

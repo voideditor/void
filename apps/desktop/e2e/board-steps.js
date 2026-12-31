@@ -231,9 +231,9 @@ const bots = () => {
   // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "2" && prs.totals.icon?.includes("lucide-git-branch") &&
+    prs.totals.label === "See history" && prs.totals.words === "2" && prs.totals.icon?.includes("lucide-arrow-up-from-line") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows the branch icon and how many pushes for those after a PR opens, and a merge icon alone for a subsequent merge",
+    "history shows the push icon and how many pushes for those after a PR opens, and a merge icon alone for a subsequent merge",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -259,25 +259,30 @@ const bots = () => {
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
   check(same(receiptTitle, ["label"]) && (await justMe("Add the receipt")) === 1, "without history, all its work committed, a private task's title is its name alone; Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-marks > .line-counts:first-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts are first at its right; Just me in its who column");
-  // Pointed at, no tooltip (Andrew's call, Dec 27; again, Dec 29), and a button's background, pointed at or its menu
-  // open (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered").
+  // Pointed at, no tooltip (Andrew's call, Dec 27; again, Dec 29), and no background, the pointing hand alone (the user's calls, Dec
+  // 31: "I really don't like these things having a hover effect", "they should just be clickable"); pressed while its menu's open.
   const boardHistory = row("Fix the totals").locator(".row-pr");
   const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
   const plain = await background();
   await boardHistory.hover();
   await sleep(700);
   const historyHover = { tip: await page.locator(".tooltip").evaluateAll((all) => all.map((el) => el.firstChild?.textContent ?? "")), background: await background() };
-  check(same(historyHover.tip, []) && plain === "rgba(0, 0, 0, 0)" && historyHover.background !== plain, "its history pointed at: no tooltip, a button's background", { plain, ...historyHover });
+  check(same(historyHover.tip, []) && plain === "rgba(0, 0, 0, 0)" && historyHover.background === plain, "its history pointed at: no tooltip, no background", { plain, ...historyHover });
   await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
+  const tags = await page.locator(".menu .menu-item .menu-tag").allInnerTexts();
   const openBackground = await background();
-  check(openBackground === historyHover.background, "its history's menu open: still a button's background", openBackground);
-  // A push is only said, its age at its right: nothing to pick (Changes can't show what one push sent; the user's call, Dec 22).
-  const pushLine = await page.locator(".menu .menu-item", { hasText: "2 pushes" }).evaluate((el) => ({ note: el.matches(".menu-note[data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
-  check(pushLine.note && !!pushLine.age, "a push in history is a line with its age, nothing to pick", pushLine);
-  await page.keyboard.press("Escape");
+  check(openBackground !== plain, "its history's menu open: a pressed button's background", openBackground);
+  // A push's line, its age at its right, opens its branch's pushes on GitHub (the user's call, Dec 31: "you should be able to click on it").
+  await app.evaluate(({ shell }) => void (shell.openExternal = async (url) => void (globalThis.openedOutside = url)));
+  const pushLine = page.locator(".menu .menu-item", { hasText: "2 pushes" });
+  const pushLook = await pushLine.evaluate((el) => ({ note: el.matches(".menu-note, [data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
+  await pushLine.click();
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(listed, ["2 pushes", "#5 Totals, first go", "#7 In a PR"]), "history: the latest pushes, one after another, in one line, over both pull requests; a closed one by when it closed", listed);
+  const outside = await app.evaluate(() => globalThis.openedOutside ?? null);
+  check(!pushLook.note && !!pushLook.age && outside === "https://github.com/acme/demo/activity?ref=in-pr", "a push in history is a line with its age, opening its branch's pushes on GitHub", { ...pushLook, outside });
+  // A pull request as its tab names it: its title, its number after it (the user's call, Dec 31).
+  check(same(listed, ["2 pushes", "Totals, first go", "In a PR"]) && same(tags, ["#5", "#7"]), "history: the latest pushes, one after another, in one line, over both pull requests, each its title then its number; a closed one by when it closed", { listed, tags });
   const counts = row("Fix the totals").locator(".task-marks > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
@@ -322,9 +327,9 @@ const bots = () => {
   // they should appear on the child"), as their tabs do (below).
   const agentCounts = await page.locator('.project-tasks .row.sub[data-title="Agent 1"] .line-counts').textContent({ timeout: 5000 }).catch(() => null);
   check(agentCounts === "+7−0", "its agent's row under it in the sidebar shows the agent's own lines", agentCounts);
-  // Pointed at there, a background as its ⋯ has (the user's call, Dec 22: "add it like a normal button there").
-  const sideBackground = await historyButton.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check(sideBackground !== "rgba(0, 0, 0, 0)", "the sidebar's history pointed at: a background, as its ⋯ has", sideBackground);
+  // Pointed at there, no background either, the pointing hand alone (the user's calls, Dec 31).
+  const sideBackground = await historyButton.evaluate((el) => ({ fill: getComputedStyle(el).backgroundColor, cursor: getComputedStyle(el).cursor }));
+  check(sideBackground.fill === "rgba(0, 0, 0, 0)" && sideBackground.cursor === "pointer", "the sidebar's history pointed at: the pointing hand, no background", sideBackground);
   await historyButton.click();
   await page.locator(".menu .menu-item").first().waitFor();
   const sideHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
@@ -342,7 +347,7 @@ const bots = () => {
     await page.keyboard.press("Escape");
     await page.locator(".menu").waitFor({ state: "detached" });
   }
-  check(same(agentHistory, [["#8 Agent's part"], ["#8 Agent's part"]]), "an agent's pull request is in its own row's history, on the board and in the sidebar, not its session's", agentHistory);
+  check(same(agentHistory, [["Agent's part"], ["Agent's part"]]), "an agent's pull request is in its own row's history, on the board and in the sidebar, not its session's", agentHistory);
 
   // ---- nested on the board as in the sidebar (the user's call, Dec 25: "in the board, nested sessions should appear basically
   // exactly the way they do in the sidebar"): the agent's row right under its session's, as far in, its arrow as far from its
@@ -383,7 +388,7 @@ const bots = () => {
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
   const mergedHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
-  check(same(mergedHistory, ["#3 Ship the login", "1 push"]), "a merged PR stays above its earlier push", mergedHistory);
+  check(same(mergedHistory, ["Ship the login", "1 push"]), "a merged PR stays above its earlier push", mergedHistory);
   await page.locator(".menu .menu-item", { hasText: "#3" }).click();
   const beside = await until(() => page.locator(".side-tab", { hasText: "PR 3" }).count(), 5000);
   const loginPage = await page.locator(".page-title .bar-title").textContent();

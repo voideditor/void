@@ -209,7 +209,8 @@ const Summary = z.object({
   mergedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
   closedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
 });
-const Listed = z.array(Summary.extend({ isCrossRepository: z.boolean() }));
+// Its lines added and removed, as its row's history shows them (docs/design.md, Task row); not every gh (nor test) says them.
+const Listed = z.array(Summary.extend({ isCrossRepository: z.boolean(), additions: z.number().nullish().transform((n) => n ?? undefined), deletions: z.number().nullish().transform((n) => n ?? undefined) }));
 const Note = z.object({ id: z.string(), author, body: z.string() });
 const Viewed = Summary.extend({
   body: z.string(),
@@ -252,7 +253,7 @@ const lastListed = new Map<string, PullRequestSummary[]>();
 export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   const cached = listed.get(repo);
   if (cached && Date.now() - cached.at < 60_000) return cached.prs;
-  const fields = "number,title,url,state,isDraft,author,baseRefName,headRefName,createdAt,mergedAt,closedAt,isCrossRepository";
+  const fields = "number,title,url,state,isDraft,author,baseRefName,headRefName,createdAt,mergedAt,closedAt,isCrossRepository,additions,deletions";
   const prs = ghJson(Listed, ["pr", "list", "--state", "all", "--limit", "200", "--json", fields], { cwd: repo, timeout: 15_000 }).then(
     (all) => {
       const ours = all.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt);

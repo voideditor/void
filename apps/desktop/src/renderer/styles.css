@@ -778,6 +778,15 @@ svg {
   padding: 0 5px;
 }
 
+/*
+ * Pointed at, the pointing hand alone, no background (the user's calls, Dec 31: "I really don't like these things having a hover
+ * effect", "they should just be clickable"; Andrew's --selected from Dec 26 till then); pressed while its menu's open, as every menu
+ * button is, so the menu's seen to be its.
+ */
+.row-button.row-pr:hover:not([aria-expanded="true"]) {
+  background: none;
+}
+
 .row-pushes {
   position: relative;
   top: -1px;

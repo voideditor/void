@@ -1930,8 +1930,9 @@ its messages' end where it has none), in the middle: `ArrowDown` 16 in `--text`,
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
 stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
-streaming in at the end never shows it. It's over the messages, never the box, from a place with no height between them, and comes
-and goes at once, so nothing moves (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
+streaming in at the end never shows it. It's over the messages, never the box, from a place with no height between them that's
+there only while it shows (none of it at the chat's end: nothing between the messages and the box), and comes and goes at once, so
+nothing moves (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
 
 ### Running — `Running`, `RunningTab`
 

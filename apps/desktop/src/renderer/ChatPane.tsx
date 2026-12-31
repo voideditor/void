@@ -32,17 +32,16 @@ export function ChatPane({ scroll, chat = null, worktree, onOpenFile, children }
  * A chat scrolled up from its end (docs/design.md, Scrolled up): a round button just over the end of its messages (over its input
  * box, in a chat; a side chat's too), in the middle, that goes back down to its latest message, smoothly (at once, for reduced
  * motion; the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up"). None at its end, or near it
- * (chatScroll.ts atBottom). Over the messages, never the box, from a place with no height of its own, so nothing moves as it comes
- * and goes.
+ * (chatScroll.ts atBottom), and nothing of it at all: no place of its own, nothing between the messages and the box. Over the
+ * messages, never the box, from a place with no height of its own while it shows, so nothing moves as it comes and goes.
  */
 function ScrollDown({ atBottom, onDown }: { atBottom: boolean; onDown: (animation: "smooth" | "instant") => void }) {
+  if (atBottom) return null;
   return (
     <div className="scroll-down-place">
-      {!atBottom && (
-        <button type="button" className="scroll-down" aria-label="Scroll to bottom" onClick={() => onDown(reducedMotion.matches ? "instant" : "smooth")}>
-          <ArrowDown size={16} />
-        </button>
-      )}
+      <button type="button" className="scroll-down" aria-label="Scroll to bottom" onClick={() => onDown(reducedMotion.matches ? "instant" : "smooth")}>
+        <ArrowDown size={16} />
+      </button>
     </div>
   );
 }

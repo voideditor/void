@@ -487,7 +487,7 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
   return (
     <MenuOn entries={() => menuOf(part)}>
       <div className={clsx("tool-call", failed && "failed")} data-work={work.id}>
-        <button type="button" className="tool-call-head tool-call-opens tool-call-button" onClick={onOpen}>
+        <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
           <span className="tool-call-title">{title}</span>
           <CallState failed={failed} busy={false} />
           <ArrowUpRight size={12} className="tool-call-away" />

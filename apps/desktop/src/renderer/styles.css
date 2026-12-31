@@ -1883,7 +1883,7 @@ svg.interrupted-icon {
   user-select: none;
 }
 
-/* The row stays full width. Only its disclosure, from the arrow to the caret, takes hover and clicks. */
+/* As wide as what's on it; one that opens, the whole line, all of it its disclosure but its chat's name (ToolCall.css). */
 .chat-message-head {
   width: fit-content;
 }
@@ -1913,12 +1913,25 @@ svg.interrupted-icon {
   color: var(--text);
 }
 
-/* Its hit area the whole line, behind the words, so the arrow and caret open it too. */
+/* Its hit area the whole line and its fill's room round it (ToolCall.css), behind the words, so the arrow, the caret and the
+   rest of the line open it too: all on it but the toggle and the chat's name let a click through to it. */
 .chat-message-toggle::after {
   position: absolute;
   z-index: -1;
-  inset: 0;
+  inset: -1px 0 -1px -6px;
   content: "";
+}
+
+.tool-group-body .chat-message-toggle::after {
+  inset: -4px -8px;
+}
+
+.chat-message-head.opens > :is(.chat-message-route, .tool-call-end) {
+  pointer-events: none;
+}
+
+.chat-message-head.opens .chat-message-route > :is(.chat-message-toggle, .chat-link) {
+  pointer-events: auto;
 }
 
 /* Keep the name above the disclosure's hit area, including when the name is truncated. */

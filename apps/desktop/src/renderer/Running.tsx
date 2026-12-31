@@ -23,7 +23,7 @@ export function Running({ bots = 0, work, onOpen }: { bots: number | undefined; 
   if (going.length === 0 && bots === 0) return null;
   return (
     <div className="running">
-      <button type="button" className="tool-call-head tool-call-opens tool-call-button running-line" onClick={onOpen}>
+      <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
         <Layers size={13} />
         <span className="tool-call-title">{runningWords(going, bots)}</span>
       </button>

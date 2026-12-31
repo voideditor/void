@@ -173,7 +173,7 @@ function ChatMessage(props: ChatMessageProps) {
   const [open, setOpen] = useState(!!defaultOpen);
   const row = (
     <div className={clsx("chat-message", status ? "outgoing" : "incoming")} data-status={status}>
-      <div className="chat-message-head">
+      <div className={clsx("chat-message-head", text && "opens")}>
         {sender && <MessageSender name={sender} />}
         <MessageRoute {...props} open={open} toggle={() => setOpen(!open)} />
         {status && <CallState failed={status === "failed"} busy={status === "sending"} waiting={status === "waiting"} />}

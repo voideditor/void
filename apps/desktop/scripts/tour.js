@@ -775,7 +775,7 @@ async function teamScreens() {
   await page.locator(".project-tasks").waitFor();
   await sleep(600);
   await shot("sidebar-tasks");
-  // A session's history pointed at: a background, as its ⋯ has.
+  // A session's history pointed at: the pointing hand, no background (its menu open, pressed).
   await page.locator('.project-tasks .row-pr[aria-label="See history"]').first().hover();
   await shot("sidebar-history");
   await page.mouse.move(0, 0);

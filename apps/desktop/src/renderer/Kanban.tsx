@@ -8,6 +8,7 @@ import { isSideChat, type AppState, type Project, type PullRequestSummary, type 
 import { api } from "./api";
 import { boardFacets, BoardContent, contentOf, newEntries } from "./BoardContent";
 import { BoardWelcome } from "./BoardWelcome";
+import { VoidArrival } from "./VoidArrival";
 import { FilterButton, useFilter } from "./Filter";
 import { Find } from "./find/FindBar";
 import { setIncognito, useIncognito } from "./incognito";
@@ -170,8 +171,12 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const filter = useFilter(scopeKey, useMemo(() => boardFacets(state, content), [state, content]));
   const drop = useDropTarget("board", BOARD);
   const board = { scope: scope.kind, scopeKey, rows, content, filter, context, drawer };
+  // Nothing on it yet, no session of anyone's and no PR bot: its welcome (not where its folder's disconnected: no box to start one in).
+  const blank = !project?.needsSetup && content.reviews.length + rows.length === 0;
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
+      {/* A project's own page arrives (docs/design.md, The arrival), whatever's on it; All projects doesn't. */}
+      {project && <VoidArrival page={project.id} under={blank ? "welcome" : "rows"} />}
       <BoardHead project={project} menu={menu} filter={content.sessions.length + content.team.length > 0 && <FilterButton filter={filter} />} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>
@@ -180,7 +185,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
             <BoardContent {...board} />
             {suggestions}
           </div>
-          {!project?.needsSetup && content.reviews.length + rows.length === 0 && <BoardWelcome />}
+          {blank && <BoardWelcome />}
         </div>
       </RightClickMenu>
       {composer}

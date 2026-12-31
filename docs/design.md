@@ -1941,11 +1941,13 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 ### Scrolled up — `ScrollDown`, `.scroll-down`
 
 A chat scrolled up from its end (a side chat, an agent's chat or a run's page too) has a round button 8 over its input box (over
-its messages' end where it has none), in the middle: `ScrollDownIcon` 20 (Send and dictation's marks) in `--text`, 32 across (`--control-lg`), in the box's color
+its messages' end where it has none), in the middle, on a whole pixel (an odd width's middle, rounded down: never half one in, which
+blurs its mark at 1x): `ScrollDownIcon` 20 (Send and dictation's marks) in `--text`, 32 across (`--control-lg`), in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
 stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
-streaming in at the end never shows it. It's over the messages, never the box, from a place with no height between them that's
+streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is
+measured before it's drawn), never a frame or two after. It's over the messages, never the box, from a place with no height between them that's
 there only while it shows (none of it at the chat's end: nothing between the messages and the box), and comes and goes at once, so
 nothing moves (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
 

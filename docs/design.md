@@ -2010,8 +2010,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   letter on a square in `--text`, then its name; its menu: the teams, Invite people…) and New (`Plus`, the user's call, Dec
   17: "just + New"; its name 6 past the icon's box, as Settings' is, "too much space between + and New"; ⌘N, shown on hover at
   its right: the board of the project shown, else the first, else, with no projects yet, every project's (All projects, as the
-  app opens then too), its box ready to type in). Then
-  **All projects**, a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it was a heading,
+  app opens then too), its box ready to type in). Then, 16 under New's background (the user's call, Dec 31: "slightly more gap
+  here between new and all projects"; 12 till then), **All projects**, a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it was a heading,
   Projects): the same name size and color, row height, and hover and selection backgrounds, with no arrow, as nothing opens
   out under it. The + appears on hover and stays while its menu is open. Use it to add an existing GitHub repository or
   folder, or create a new one.

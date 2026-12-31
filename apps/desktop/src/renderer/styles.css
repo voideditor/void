@@ -334,7 +334,8 @@ svg {
   flex: none;
   align-items: center;
   height: 34px;
-  margin-top: 10px;
+  /* 16 between New's background and its (the user's call, Dec 31: "slightly more gap here between new and all projects"; 12 till then). */
+  margin-top: 14px;
   /* Its + where the rows' last buttons end (--end-in). */
   padding-right: var(--end-in);
 }

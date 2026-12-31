@@ -19,15 +19,27 @@ export const steppedOff = () => {
   stepping = steppedTo = false;
 };
 
+const shownOf = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.checkVisibility());
+/** Whether the key is for something in front of the box: ↩, a question on screen, never skipped by it; Escape, a find bar left open, closed. */
+function inFront(event: KeyboardEvent): boolean {
+  if (event.key === "Enter") return !!shownOf(".asks-shown");
+  const close = shownOf('.find-bar > [aria-label="Close"]');
+  if (!close) return false;
+  event.preventDefault();
+  close.click();
+  return true;
+}
+
 /**
  * ↩ and Escape on a page come to by ⌘← are its box's, as they'd be with the focus in it: its draft sent, its reply stopped. The focus stays
- * where it is, so the next ⌘← is the page's. A button focused keeps ↩, its click, as a question answered by it (AskOptions.tsx) does.
+ * where it is, so the next ⌘← is the page's. A button focused keeps ↩, its click, as a question on screen does (AskOptions.tsx), which a draft sent would skip.
  */
 function toBox(event: KeyboardEvent): void {
   const { key, code, shiftKey, metaKey, ctrlKey, altKey, repeat, target } = event;
   if (!steppedTo || event.defaultPrevented || event.isComposing || (key !== "Enter" && key !== "Escape")) return;
   const onButton = key === "Escape" && target instanceof HTMLElement && target.matches("button, a") && !target.closest(OWN_KEYS);
   if (target !== document.body && !onButton) return;
+  if (inFront(event)) return;
   const box = pageBox();
   if (!box || box === left) return;
   const press = new KeyboardEvent("keydown", { key, code, shiftKey, metaKey, ctrlKey, altKey, repeat, cancelable: true });
@@ -63,6 +75,10 @@ function free(target: EventTarget | null): boolean {
  */
 export function useBackKeys(s: Shell) {
   const go = useStableCallbacks({ pageTo: s.pageTo, ArrowLeft: () => s.goBack(), ArrowRight: () => s.goForward() });
+  // Boards share one box: the page shown is another now, whatever its box is.
+  useEffect(() => {
+    left = null;
+  }, [s.view]);
   useEffect(() => {
     const keyed = (event: KeyboardEvent) => {
       toBox(event);

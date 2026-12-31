@@ -68,6 +68,8 @@ export interface PullRequestDetails extends PullRequestSummary {
 
 export interface PullRequestComment {
   id: string;
+  /** What a link to it ends in ("issuecomment-1"); none for a review. */
+  anchor?: string;
   author: string;
   body: string;
   createdAt: number;

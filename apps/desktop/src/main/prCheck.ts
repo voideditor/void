@@ -57,6 +57,8 @@ export const commenting = new Set<string>();
 /** When each that couldn't be ended is tried again, and how often it's been. */
 const later = new Map<string, { at: number; tries: number }>();
 const DAY_MS = 24 * 60 * 60_000;
+/** Tries before one a day old is given up on: opened again days later, the app may not be signed in at its first. */
+const LAST_TRIES = 6;
 const [FIRST_MS, MOST_MS] = [15_000, 30 * 60_000];
 /** Tries for one that never showed as it began either: nothing's left saying Reviewing. */
 const UNSEEN_TRIES = 3;
@@ -77,7 +79,7 @@ async function end(id: string): Promise<void> {
   const run = (await reviewRuns.list()).find((r) => r.id === id);
   if (!run?.check || run.check === "over" || run.review.state === "running") return;
   const tries = (later.get(id)?.tries ?? 0) + 1;
-  const over = (await show(run)) !== null || (run.check === "asked" && tries >= UNSEEN_TRIES) || Date.now() - run.at > DAY_MS;
+  const over = (await show(run)) !== null || (run.check === "asked" && tries >= UNSEEN_TRIES) || (Date.now() - run.at > DAY_MS && tries >= LAST_TRIES);
   if (!over) return void later.set(id, { at: Date.now() + Math.min(FIRST_MS * 2 ** (tries - 1), MOST_MS), tries });
   later.delete(id);
   await reviewRuns.change(id, (r) => ({ ...r, check: "over" }));
@@ -90,8 +92,8 @@ function showEnd(id: string): Promise<void> {
   return now;
 }
 
-/** Each review done whose check doesn't say so yet, shown so, but one tried a moment ago: as each is done, and at each look. Never waited on. */
-export async function showEnds(): Promise<void> {
-  const due = (await reviewRuns.list()).filter((r) => !commenting.has(r.id) && r.check && r.check !== "over" && r.review.state !== "running" && (later.get(r.id)?.at ?? 0) <= Date.now());
+/** Each review done whose check doesn't say so yet, shown so, but one tried a moment ago: as each is done, and at each look. Never waited on, but by its bot's deletion (`botId`), which tries its at once: with it goes what ends them. */
+export async function showEnds(botId?: string): Promise<void> {
+  const due = (await reviewRuns.list()).filter((r) => !commenting.has(r.id) && r.check && r.check !== "over" && r.review.state !== "running" && (botId ? r.reviewerId === botId : (later.get(r.id)?.at ?? 0) <= Date.now()));
   await Promise.all(due.map((r) => showEnd(r.id).catch((err: unknown) => console.error("Couldn't end a check:", err))));
 }

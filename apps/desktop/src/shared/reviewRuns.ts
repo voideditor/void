@@ -32,6 +32,8 @@ export interface ReviewRun {
   ending?: true;
   /** When it started (ms since the epoch). */
   at: number;
+  /** When it ended; none while it goes, nor on one from before runs kept it. */
+  ended?: number;
   /** The team's database has its commit as this computer's (main/teamPrBots.ts claim): how it comes out is told there. */
   claimed?: true;
   /** Its commit was run again since, by hand. */

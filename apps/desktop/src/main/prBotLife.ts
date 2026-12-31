@@ -9,6 +9,8 @@ import * as team from "./teamPrBots";
 
 /** A PR bot deleted, with its runs here and what it learned. */
 export async function removePrBot(id: string): Promise<void> {
+  // Asked first: a team's bot that can't be deleted now goes on with its reviews.
+  await team.reach(id);
   await stopReviews(id);
   await repoReviewers.remove(id);
   await reviewRuns.forgetBot(id);

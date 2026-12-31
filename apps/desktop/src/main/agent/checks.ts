@@ -85,8 +85,11 @@ function counted(checks: Check[]): string {
 }
 
 const more = (all: Check[]) => (all.length > LISTED ? [`- and ${all.length - LISTED} more`] : []);
-/** What one says of itself, then where the rest is: a PR bot's comment, or its page. */
-const told = (c: Check) => `- ${c.name} ${c.how}${c.said ? `: ${c.said}` : ""}${c.url ? `\n  ${c.bot && c.url.includes("#") ? "Its comment" : "Its page"}: ${c.url}` : ""}`;
+/** What one says of itself, then where the rest is, on its one line (the chat's Markdown joins two): a PR bot's comment, or its page. */
+function told(c: Check): string {
+  const said = c.said ? `: ${/[.!?…]$/.test(c.said) ? c.said : `${c.said}.`}` : ".";
+  return `- ${c.name} ${c.how}${said}${c.url ? ` [${c.bot ? "Its comment" : "Its page"}](${c.url})` : ""}`;
+}
 
 /** Each check that failed, and how to read its log: one request, whatever its name (gh run view --log prints nothing for a job with a slash in its). */
 function failures({ target }: Named, { checks }: Standing): string[] {
@@ -99,8 +102,8 @@ function failures({ target }: Named, { checks }: Standing): string[] {
   return [...lines, ...more(failed)];
 }
 
-/** The PR bots that passed it, which can have notes all the same. */
-const passes = ({ checks }: Standing) => checks.filter((c) => c.bot && c.state === "passed").slice(0, LISTED).map(told);
+/** The other PR bots done: one that passed can have notes all the same, and one canceled reviewed nothing. */
+const passes = ({ checks }: Standing) => checks.filter((c) => c.bot && (c.state === "passed" || c.state === "skipped")).slice(0, LISTED).map(told);
 
 const isStanding = (a: Answer | undefined): a is Standing => !!a && !(a instanceof Error);
 
@@ -181,6 +184,12 @@ export async function goOnWaiting(): Promise<void> {
   }
 }
 
+/** What was just pushed or opened in the chat's project found: whether it was in time. */
+async function newReviews(threadId: string): Promise<boolean> {
+  const project = (await data.store.thread(threadId))?.projectId;
+  return project ? lookForReviews(project) : true;
+}
+
 export function checkTools(ctx: WorktreeContext) {
   return {
     watch_checks: tool({
@@ -193,7 +202,7 @@ export function checkTools(ctx: WorktreeContext) {
       // Never long, whatever hangs, git or GitHub: twice what GitHub has to answer.
       execute: ({ targets }, { toolCallId }) => timeLimited(2 * ASK_MS, "That took too long. Try again in a minute.", async (signal) => {
         // One just pushed or opened is found now, not in a minute; still looking, nothing's said to be over yet.
-        const [{ all, justPushed }, looked] = await Promise.all([wanted(ctx.cwd, targets), lookForReviews()]);
+        const [{ all, justPushed }, looked] = await Promise.all([wanted(ctx.cwd, targets), newReviews(ctx.threadId)]);
         const answers = await askChecks(all.map((n) => n.target));
         const failed = answers.find((a) => a instanceof Error);
         if (failed) throw failed;

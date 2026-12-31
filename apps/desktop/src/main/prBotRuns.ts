@@ -1,15 +1,19 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { newSettings } from "../shared/chatSettings";
 import type { RepoReviewer, Review, ReviewRun, Thread, Worktree } from "../shared/types";
 import { aiSettings, interrupt, reply } from "./ai";
 import { learningHandlers } from "./botLearnings";
+import { countReviews } from "./checks";
 import { store, dataFile } from "./data";
 import { createWorktree, deleteWorktree } from "./git";
 import { stillOpen, thisApp, type AppProcess } from "./instances";
 import { emit, type Handlers } from "./ipc";
 import { appMessage, branchName } from "./messages";
 import { openPullRequests, rangeOf, statOf, subjectOf, type OpenPr } from "./openPullRequests";
+import { commenting, showBegun, showEnds } from "./prCheck";
 import { comment } from "./prComment";
+import { lookAtPrs } from "./prWatch";
 import { repliesHeld } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
@@ -25,6 +29,8 @@ import * as team from "./teamPrBots";
 const checks = process.argv.includes("--mock-ai");
 const EVERY = (checks && Number(process.env.VOID_REVIEW_EVERY_MS)) || 5000;
 const AT_ONCE = 2;
+/** How long a bot's deletion waits for its checks to be ended. */
+const GONE_MS = 10_000;
 
 type Project = StoredProject & { path: string };
 /** A review asked for: `task`, where the session that opened the pull request works; none, run by hand on one no session here did. */
@@ -38,6 +44,8 @@ const placeOf = (botId: string, url: string) => `${botId} ${url}`;
 const keepQueue = () => queueFile.change(() => [...wanted.values()]);
 /** Reviews being begun: one's stopped once it's begun (its worktree made, its reply going), not before. */
 const beginning = new Map<string, Promise<void>>();
+/** One being taken for this computer (start): no longer waiting, and with no run of its own yet. */
+let starting: Asked | null = null;
 /** The reviews ended, or ending, since the app opened: each is ended once, by whatever takes it first. */
 const ended = new Set<string>();
 
@@ -50,6 +58,17 @@ function take(run: ReviewRun): boolean {
 /** Settings › Toggles' Interrupt PR bots (pr-reviews.json): a review of a commit no longer the newest is stopped, unless it's off. */
 const settings = dataFile<{ cancelStale?: boolean }>("pr-reviews.json", () => ({}));
 const cancelsStale = async (): Promise<boolean> => (await settings.read()).cancelStale !== false;
+
+/** A commit's bots here, by name: those with a review of it asked for or going, on GitHub or not yet, and those done. What an agent's wait on its checks goes by (checks.ts). */
+async function reviewsOf(sha: string): Promise<{ going: string[]; done: string[] }> {
+  const asked = [...wanted.values(), ...(starting ? [starting] : [])].filter((one) => one.pr.headRefOid === sha);
+  const names = await Promise.all(asked.map(async (one) => (await repoReviewers.find(one.botId))?.name));
+  const runs = (await reviewRuns.list()).filter((r) => r.commit.sha === sha && r.pr);
+  return {
+    going: [...names.flatMap((name) => name ?? []), ...runs.flatMap((r) => (r.review.state === "running" ? [r.reviewer] : []))],
+    done: runs.flatMap((r) => (r.review.state === "running" ? [] : [r.reviewer])),
+  };
+}
 
 const going = async () => (await reviewRuns.list()).filter((r) => r.review.state === "running");
 
@@ -118,6 +137,7 @@ export function dropQueuedReviews(): void {
 
 /** From now on; what was being reviewed as an app last quit, settled first. */
 export function startPrBots(): void {
+  countReviews({ of: reviewsOf, look: lookAtPrs });
   void queueFile
     .read()
     .then((left) => {
@@ -139,11 +159,13 @@ async function look(): Promise<void> {
   for (let done = 0; done < asked; ) {
     done = asked;
     await lookOnce().catch((err: unknown) => console.error("couldn't start the reviews asked for:", err));
+    starting = null;
   }
   looking = false;
 }
 
 async function lookOnce(): Promise<void> {
+  void showEnds().catch((err: unknown) => console.error("Couldn't end the reviews' checks:", err));
   await settleLeft(false);
   if (wanted.size === 0 || repliesHeld()) return;
   let room = AT_ONCE - (await going()).length;
@@ -151,10 +173,12 @@ async function lookOnce(): Promise<void> {
   for (const [place, one] of [...wanted].sort(([, a], [, b]) => a.at - b.at)) {
     if (room <= 0) return;
     if (wanted.get(place) !== one) continue;
+    starting = one;
     wanted.delete(place);
     const bot = await repoReviewers.find(one.botId);
     const project = bot && (await projectOf(one.projectId).catch(() => null));
     if (project && !taken.has(reviewRuns.keyOf(bot.id, one.pr.headRefOid)) && (await start({ ...one, project }, bot))) room--;
+    starting = null;
     // Once it has a run of its own, or never will: gone from the queue.
     await keepQueue();
   }
@@ -169,8 +193,10 @@ async function start({ project, pr, task }: Asked & { project: Project }, bot: R
   // Not reached: reviewed all the same, on this computer's word alone.
   const claimed = await team.claim(run).catch(() => null);
   if (claimed === "taken") return false;
-  await reviewRuns.add({ ...run, ...(claimed && { claimed: true as const }) });
+  const made: ReviewRun = { ...run, check: "asked", ...(claimed && { claimed: true as const }) };
+  await reviewRuns.add(made);
   emit("state:changed");
+  showBegun(made);
   const begun = begin({ project, pr, task }, run, bot)
     .catch((err: unknown) => console.error(`couldn't end the review of #${pr.number}:`, err))
     .finally(() => beginning.delete(run.id));
@@ -208,7 +234,17 @@ const worktreeOf = (chat: Thread | null): Worktree | null => (chat?.worktreePath
  * gave if it gave one, else `stopped` (canceled), else none; then its comment, unless it was stopped. Till then it's going, so one
  * the app quits meanwhile is settled, its worktree with it, as it opens again.
  */
-async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<Review> {
+async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<void> {
+  commenting.add(run.id);
+  try {
+    await settle(run, worktree, stopped);
+  } finally {
+    commenting.delete(run.id);
+    void showEnds().catch((err: unknown) => console.error("Couldn't end a review's check:", err));
+  }
+}
+
+async function settle(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<void> {
   const repo = (await store.projects()).find((p) => p.id === run.projectId)?.path;
   if (repo && worktree) await deleteWorktree(repo, worktree).catch((err: unknown) => console.error("couldn't remove a review's worktree:", err));
   const given = (await store.thread(run.chat))?.review;
@@ -224,7 +260,6 @@ async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
     if (said) await reviewRuns.change(run.id, (r) => ({ ...r, comment: said }));
     emit("state:changed");
   } else if (claimed) await team.said(run.reviewerId, run.id, { status: review.state, ...("summary" in review && { summary: review.summary }), finished_at: new Date().toISOString() }).catch((err: unknown) => console.error("couldn't tell the team how a review ended:", err));
-  return review;
 }
 
 /** A review going, stopped once it's begun, unless it's ended meanwhile: its reply, then the rest of it (finish). */
@@ -263,6 +298,18 @@ async function settleLeft(starting: boolean): Promise<void> {
     if (run.app ? await isOpen(run.app) : !starting) continue;
     if (take(run)) await finish(run, worktreeOf(await store.thread(run.chat)));
   }
+}
+
+/** A bot about to be deleted: none of its reviews left waiting, going, or a check saying so. Its team's rows go with it, and the app's checks are ended by them. */
+export async function forgetBot(botId: string): Promise<void> {
+  for (const [place, one] of wanted) if (one.botId === botId) wanted.delete(place);
+  await keepQueue();
+  const its = (await going()).filter((r) => r.reviewerId === botId && (!r.app || r.app.pid === thisApp.pid));
+  if (its.length === 0) return;
+  await Promise.all(its.map((run) => stop(run, { state: "canceled", by: "you" })));
+  // Offline, it's deleted all the same.
+  await Promise.race([showEnds(), delay(GONE_MS)]);
+  void look();
 }
 
 /** A session's folder deleted: what's asked for there forgotten, its reviews going stopped, and no longer said to be its. */

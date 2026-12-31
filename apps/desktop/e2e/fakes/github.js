@@ -1,6 +1,6 @@
 // A stand-in for GitHub, for the checks and the demo: a repository git fetches from and pushes to (over a stand-in ssh), and the GitHub
 // CLI (gh) over its pull requests, kept in a file: listed (open ones, or all) at their branches' newest commits, viewed, diffed, and
-// commented on, a comment written over too. Nothing reaches GitHub.
+// commented on, a comment written over too, and a commit given a status. Nothing reaches GitHub.
 // Usage: const github = fakeGitHub(work, "acme/shop"); launch with github.env and github.bin first on PATH; github.open({ ... }).
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -31,7 +31,13 @@ else if (what === "pr" && how === "view") {
   const pr = all.prs.find((p) => String(p.number) === args[2]);
   say(execFileSync("git", ["-C", ${JSON.stringify(bare)}, "diff", pr.baseRefName + "..." + pr.headRefName], { encoding: "utf8" }));
 } else if (what === "api" && args.includes("graphql")) say("");
-else if (what === "api") {
+else if (what === "api" && args.some((a) => a.includes("/statuses/"))) {
+  const now = read();
+  const status = { ...JSON.parse(fs.readFileSync(0, "utf8")), sha: args.find((a) => a.includes("/statuses/")).split("/").at(-1) };
+  (now.statuses ??= []).push(status);
+  fs.writeFileSync(db, JSON.stringify(now));
+  say(status);
+} else if (what === "api") {
   const { body } = JSON.parse(fs.readFileSync(0, "utf8"));
   const where = args.find((a) => a.startsWith("repos/"));
   const now = read();
@@ -78,6 +84,8 @@ function fakeGitHub(work, repo) {
     /** GitHub not reached, or reached again. */
     down: (on) => save({ ...read(), down: on }),
     comments: () => read().comments,
+    /** Each status put on a commit, first to last. */
+    statuses: () => read().statuses ?? [],
     prs: () => read().prs,
     /** One already there. */
     comment: (comment) => save({ ...read(), comments: [...read().comments, comment] }),

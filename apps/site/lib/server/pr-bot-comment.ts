@@ -3,7 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../supabase";
 import { reply, uuid } from "./billing-store";
 
-// Comments on a pull request as Void's GitHub App, for a review a PR bot did on someone's Mac. The app's key stays here. As
+// Comments on a pull request as Void's GitHub App, for a review a PR bot did on someone's Mac, and shows the review as a check on
+// its commit (pr-bot-check.ts). The app's key stays here. As
 // the app can write to every repository it's installed on, it only does so for someone who could write to that one themselves.
 const API = "https://api.github.com";
 const REQUEST_MS = 10_000;
@@ -23,9 +24,9 @@ export class CommentError extends Error {
 
 const signedOut = () => new CommentError(401, "signed_out", "Sign in again to comment on pull requests.");
 const noAccess = (message: string) => new CommentError(403, "no_access", message);
-const notFound = (message: string) => new CommentError(404, "not_found", message);
-const notInstalled = () => new CommentError(409, "not_installed", "Void’s GitHub App can’t comment on this repository.");
-const unavailable = (service = "GitHub") => new CommentError(502, "unavailable", `Couldn’t reach ${service}. Try again in a minute.`);
+export const notFound = (message: string) => new CommentError(404, "not_found", message);
+export const notInstalled = () => new CommentError(409, "not_installed", "Void’s GitHub App can’t comment on this repository.");
+export const unavailable = (service = "GitHub") => new CommentError(502, "unavailable", `Couldn’t reach ${service}. Try again in a minute.`);
 
 /** A row of pr_bot_comment_target() (supabase/migrations/20261226120000_local_pr_bots.sql). */
 export interface Target {
@@ -40,7 +41,17 @@ export interface Target {
   github_id: number | null;
 }
 
-function database(signal: AbortSignal) {
+/** A review's row, as its check says it. */
+export interface Reviewed {
+  head_sha: string;
+  status: string;
+  summary: string | null;
+  pr_url: string | null;
+  comment_url: string | null;
+  bot: { name: string } | null;
+}
+
+export function database(signal: AbortSignal) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!key) throw unavailable("Void");
   const db = createClient(SUPABASE_URL, key, {
@@ -60,6 +71,11 @@ function database(signal: AbortSignal) {
       if (error) throw unavailable("Void");
       return (data as Target[])[0];
     },
+    async review(id: string) {
+      const { data, error } = await db.from("pr_bot_reviews").select("head_sha, status, summary, pr_url, comment_url, bot:pr_bots(name)").eq("id", id).maybeSingle();
+      if (error) throw unavailable("Void");
+      return data as unknown as Reviewed | null;
+    },
     async save(review: string, comment: Posted) {
       const { error } = await db.from("pr_bot_reviews").update({ comment_id: comment.id, comment_url: comment.url }).eq("id", review);
       // It's on GitHub by now, and found there again by its marker. Failing here would have the desktop post it twice.
@@ -77,22 +93,24 @@ export function repository(repo: string) {
 
 const mark = (bot: string) => `<!-- void-pr-bot:${bot} -->`;
 
+/** What a review says, mentioning no one and commanding no other bot. */
+export const quietly = (text: string) => text
+  .replace(/&(?:#0*64(?!\d)|#x0*40(?![\da-f])|commat);?/gi, "@")
+  .replace(/@(?!\u{200B})/gu, "@\u{200B}")
+  .replace(/^([^\S\r\n]*)\//gm, "$1\u{200B}/");
+
 /**
  * The comment as posted: under a marker the page doesn't show, which says whose it is. A pull request can steer what a review
  * says, so a zero width space after each @ keeps it from mentioning anyone, and one before a / that starts a line keeps the
  * line from being a command to another bot, as apps/bots does.
  */
 export function commentBody(bot: string, text: string) {
-  const quiet = text
-    .replace(/&(?:#0*64(?!\d)|#x0*40(?![\da-f])|commat);?/gi, "@")
-    .replace(/@(?!\u{200B})/gu, "@\u{200B}")
-    .replace(/^([^\S\r\n]*)\//gm, "$1\u{200B}/");
   // Cut after that, which makes it longer. Never through the middle of a character.
-  return `${mark(bot)}\n${quiet}`.slice(0, BODY_LIMIT).replace(/\p{Surrogate}$/u, "");
+  return `${mark(bot)}\n${quietly(text)}`.slice(0, BODY_LIMIT).replace(/\p{Surrogate}$/u, "");
 }
 
 /** The app's ID and key. Null when this server doesn't have them. */
-function appKey(): { id: string; key: KeyObject } | null {
+export function appKey(): { id: string; key: KeyObject } | null {
   const id = process.env.VOID_GITHUB_APP_ID?.trim();
   const pem = process.env.VOID_GITHUB_APP_PRIVATE_KEY?.trim().replace(/\\n/g, "\n");
   if (!id || !pem) return null;
@@ -141,7 +159,7 @@ function gitHub(token: string, signal: AbortSignal) {
     return { status: response.status, data };
   };
 }
-type GitHub = ReturnType<typeof gitHub>;
+export type GitHub = ReturnType<typeof gitHub>;
 
 interface Comment {
   id: number;
@@ -152,22 +170,25 @@ interface Comment {
 }
 interface Posted { id: number; url: string }
 
-/** GitHub as the app on this one repository, able to do nothing there but comment. */
-async function installed(app: { id: string; key: KeyObject }, repo: { name: string; path: string }, signal: AbortSignal) {
+/** What the app is on a repository for: to comment on its pull requests, or to put checks on their commits. */
+type Permission = "pull_requests" | "checks";
+
+/** GitHub as the app on this one repository, able to do nothing there but what it's asked for. */
+export async function installed(app: { id: string; key: KeyObject }, repo: { name: string; path: string }, signal: AbortSignal, to: Permission = "pull_requests") {
   const asApp = gitHub(appToken(app), signal);
-  const { status, data: installation } = await asApp<{ id: number; permissions?: { pull_requests?: string }; suspended_at?: string | null }>(
+  const { status, data: installation } = await asApp<{ id: number; permissions?: Partial<Record<Permission, string>>; suspended_at?: string | null }>(
     "GET", `${repo.path}/installation`);
   if (status === 401) console.error("GitHub refused Void’s GitHub App key");
-  if (!Number.isSafeInteger(installation?.id) || installation!.suspended_at || installation!.permissions?.pull_requests !== "write") throw notInstalled();
+  if (!Number.isSafeInteger(installation?.id) || installation!.suspended_at || installation!.permissions?.[to] !== "write") throw notInstalled();
   const { data: access } = await asApp<{ token: string }>("POST", `/app/installations/${installation!.id}/access_tokens`, {
-    repositories: [repo.name], permissions: { pull_requests: "write", metadata: "read" },
+    repositories: [repo.name], permissions: { [to]: "write", metadata: "read" },
   });
   if (!access?.token) throw notInstalled();
   return gitHub(access.token, signal);
 }
 
 /** Whether the person can write to the repository themselves. A login can change hands, so the account's ID has to match too. */
-async function canWrite(github: GitHub, path: string, login: string, id: number) {
+export async function canWrite(github: GitHub, path: string, login: string, id: number) {
   const { data } = await github<{ permission?: string; user?: { id: number } | null }>(
     "GET", `${path}/collaborators/${encodeURIComponent(login)}/permission`);
   return data?.user?.id === id && ["write", "maintain", "admin"].includes(data.permission ?? "");
@@ -205,29 +226,49 @@ async function post(github: GitHub, path: string, appId: string, target: Target)
   return { id: answer.data.id, url: answer.data.html_url };
 }
 
+/** Whose review it is, asked by them. */
+export async function asked(request: Request, signal: AbortSignal) {
+  const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!token) throw signedOut();
+  const review = (await request.json().catch(() => null))?.review;
+  if (!uuid(review)) throw new CommentError(400, "bad_request", "Choose a review.");
+  const db = database(signal);
+  const user = await db.authenticate(token);
+  const target = await db.target(review, user);
+  if (!target) throw notFound("This review is gone.");
+  if (!target.allowed) throw noAccess("Only whoever ran a review can post it.");
+  return { db, review: review as string, target };
+}
+
+/** Its repository on GitHub, as the app, once it's sure the person could write there themselves. */
+export async function onGitHub(target: Target, signal: AbortSignal, to: Permission) {
+  const app = appKey();
+  const repo = repository(target.repo);
+  if (!app || !repo) throw notInstalled();
+  if (!target.github_login || !target.github_id) throw noAccess("Connect your GitHub account to comment on pull requests.");
+  const github = await installed(app, repo, signal, to);
+  if (!await canWrite(github, repo.path, target.github_login, target.github_id)) {
+    throw noAccess("Your GitHub account can’t write to this repository.");
+  }
+  return { app, repo, github };
+}
+
+/** What went wrong, answered. */
+export function failed(error: unknown, what: "comment" | "check") {
+  if (error instanceof CommentError) return reply({ error: error.message, code: error.code }, error.status);
+  // The error itself may hold a token, or a private repository's name.
+  console.error(`PR bot ${what} failed`, error instanceof Error ? error.name : "unknown");
+  return reply({ error: `Couldn’t post the ${what}.`, code: "unavailable" }, 502);
+}
+
+export const timeLimit = () => AbortSignal.timeout(TOTAL_MS);
+
 export async function postPrBotComment(request: Request) {
   try {
-    const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-    if (!token) throw signedOut();
-    const review = (await request.json().catch(() => null))?.review;
-    if (!uuid(review)) throw new CommentError(400, "bad_request", "Choose a review.");
-
-    const signal = AbortSignal.timeout(TOTAL_MS);
-    const db = database(signal);
-    const user = await db.authenticate(token);
-    const target = await db.target(review, user);
-    if (!target) throw notFound("This review is gone.");
-    if (!target.allowed) throw noAccess("Only whoever ran a review can post it.");
+    const signal = timeLimit();
+    const { db, review, target } = await asked(request, signal);
     if (!["passed", "failed"].includes(target.status) || !target.comment?.trim()) throw notFound("This review has nothing to post.");
-
-    const app = appKey();
-    const repo = repository(target.repo);
-    if (!app || !repo) throw notInstalled();
-    if (!target.github_login || !target.github_id) throw noAccess("Connect your GitHub account to comment on pull requests.");
-    const github = await installed(app, repo, signal);
-    if (!await canWrite(github, repo.path, target.github_login, target.github_id)) {
-      throw noAccess("Your GitHub account can’t write to this repository.");
-    }
+    const { app, repo, github } = await onGitHub(target, signal, "pull_requests");
     const { status, data: pull } = await github<{ number: number }>("GET", `${repo.path}/pulls/${target.pr_number}`);
     if (status === 403) throw notInstalled();
     if (pull?.number !== target.pr_number) throw notFound("This pull request isn’t in the project’s repository.");
@@ -236,9 +277,6 @@ export async function postPrBotComment(request: Request) {
     await db.save(review, posted);
     return reply(posted);
   } catch (error) {
-    if (error instanceof CommentError) return reply({ error: error.message, code: error.code }, error.status);
-    // The error itself may hold a token, or a private repository's name.
-    console.error("PR bot comment failed", error instanceof Error ? error.name : "unknown");
-    return reply({ error: "Couldn’t post the comment.", code: "unavailable" }, 502);
+    return failed(error, "comment");
   }
 }

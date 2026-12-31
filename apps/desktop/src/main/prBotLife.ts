@@ -1,6 +1,7 @@
 import { forget, moveUp } from "./botLearnings";
 import { onBotsChanged } from "./botsChanged";
 import { cloudSession } from "./cloud";
+import { forgetBot as stopReviews } from "./prBotRuns";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
 import { stateChanged } from "./state";
@@ -8,6 +9,7 @@ import * as team from "./teamPrBots";
 
 /** A PR bot deleted, with its runs here and what it learned. */
 export async function removePrBot(id: string): Promise<void> {
+  await stopReviews(id);
   await repoReviewers.remove(id);
   await reviewRuns.forgetBot(id);
   await forget(id);

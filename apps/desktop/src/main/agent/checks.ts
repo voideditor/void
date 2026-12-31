@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ASK_MS, askChecks, watchChecks, type Answer, type Check, type CheckTarget, type Standing } from "../checks";
+import { ASK_MS, askChecks, lookForReviews, watchChecks, type Answer, type Check, type CheckTarget, type Standing } from "../checks";
 import * as data from "../data";
 import { git } from "../git";
 import { parsePullRequestUrl } from "../github";
@@ -84,15 +84,23 @@ function counted(checks: Check[]): string {
   return some.join(", ") || "none have started yet";
 }
 
+const more = (all: Check[]) => (all.length > LISTED ? [`- and ${all.length - LISTED} more`] : []);
+/** What one says of itself, then where the rest is: a PR bot's comment, or its page. */
+const told = (c: Check) => `- ${c.name} ${c.how}${c.said ? `: ${c.said}` : ""}${c.url ? `\n  ${c.bot && c.url.includes("#") ? "Its comment" : "Its page"}: ${c.url}` : ""}`;
+
 /** Each check that failed, and how to read its log: one request, whatever its name (gh run view --log prints nothing for a job with a slash in its). */
 function failures({ target }: Named, { checks }: Standing): string[] {
   const failed = checks.filter((c) => c.state === "failed");
   const lines = failed.slice(0, LISTED).map((c) => {
-    const log = c.job === null ? "" : `\n  Its log: \`gh api ${target.host === "github.com" ? "" : `--hostname ${target.host} `}repos/${target.owner}/${target.repo}/actions/jobs/${c.job}/logs\``;
+    if (c.job === null) return told(c);
+    const log = `\n  Its log: \`gh api ${target.host === "github.com" ? "" : `--hostname ${target.host} `}repos/${target.owner}/${target.repo}/actions/jobs/${c.job}/logs\``;
     return `- ${c.name} ${c.how}${c.url ? `: ${c.url}` : ""}${log}`;
   });
-  return failed.length > LISTED ? [...lines, `- and ${failed.length - LISTED} more`] : lines;
+  return [...lines, ...more(failed)];
 }
+
+/** The PR bots that passed it, which can have notes all the same. */
+const passes = ({ checks }: Standing) => checks.filter((c) => c.bot && c.state === "passed").slice(0, LISTED).map(told);
 
 const isStanding = (a: Answer | undefined): a is Standing => !!a && !(a instanceof Error);
 
@@ -101,7 +109,7 @@ function standing(all: Named[], answers: Answer[]): string {
   return all.map((n, i) => {
     const s = answers[i];
     if (!isStanding(s)) return `${n.name}: GitHub doesn’t have it`;
-    return [`${n.name}, commit ${short(s.commit)}: ${counted(s.checks)}`, ...failures(n, s)].join("\n");
+    return [`${n.name}, commit ${short(s.commit)}: ${counted(s.checks)}`, ...failures(n, s), ...passes(s)].join("\n");
   }).join("\n\n");
 }
 
@@ -177,14 +185,15 @@ export function checkTools(ctx: WorktreeContext) {
   return {
     watch_checks: tool({
       description:
-        "See how CI is doing on a pull request, commit, branch or workflow run, and get told when it finishes. You get back how its checks stand right now. If any are still going, carry on or end your turn: when they've all finished you'll get a message that starts with [agent report], with the ones that failed and how to read their logs. Until then, check_background shows how they stand and stop_background stops waiting.\n\n" +
-        "Use this whenever you're waiting on CI, instead of gh run watch, gh pr checks --watch or a loop of your own. Void asks GitHub once for every chat that's waiting, while those loops use up an hourly limit that all of the user's agents share.",
+        "See how CI and the project's PR bots are doing on a pull request, commit, branch or workflow run, and get told when they finish. You get back how its checks stand right now. If any are still going, carry on or end your turn: when they've all finished you'll get a message that starts with [agent report], with the ones that failed, how to read their logs, and what each PR bot found. Until then, check_background shows how they stand and stop_background stops waiting.\n\n" +
+        "Use this whenever you're waiting on CI or PR bots, instead of gh run watch, gh pr checks --watch or a loop of your own. Void asks GitHub once for every chat that's waiting, while those loops use up an hourly limit that all of the user's agents share.",
       inputSchema: z.object({
         targets: z.array(z.string().trim().min(1)).max(20).optional().describe('What to look at: pull requests (like "12", or a link), commits, branches, or workflow runs (their id or link). Several are reported together, once they\'ve all finished. Leave this out for the last commit you pushed on this branch.'),
       }),
       // Never long, whatever hangs, git or GitHub: twice what GitHub has to answer.
       execute: ({ targets }, { toolCallId }) => timeLimited(2 * ASK_MS, "That took too long. Try again in a minute.", async (signal) => {
-        const { all, justPushed } = await wanted(ctx.cwd, targets);
+        // One just pushed or opened is found now, not in a minute; still looking, nothing's said to be over yet.
+        const [{ all, justPushed }, looked] = await Promise.all([wanted(ctx.cwd, targets), lookForReviews()]);
         const answers = await askChecks(all.map((n) => n.target));
         const failed = answers.find((a) => a instanceof Error);
         if (failed) throw failed;
@@ -193,7 +202,7 @@ export function checkTools(ctx: WorktreeContext) {
         // Stopped, or given up on, as GitHub answered: nothing's waited on for a call that's over.
         signal.throwIfAborted();
         const now = standing(all, answers);
-        if (!justPushed && answers.every((a) => isStanding(a) && a.settled)) return { finished: true, passed: !anyFailed(answers), report: now };
+        if (looked && !justPushed && answers.every((a) => isStanding(a) && a.settled)) return { finished: true, passed: !anyFailed(answers), report: now };
         const id = begin({ threadId: ctx.threadId, toolCallId, named: all, since: Date.now() }, answers);
         return { id, finished: false, report: now, note: "You'll get a message when they've all finished, so carry on, or end your turn. check_background shows how they stand meanwhile; stop_background stops waiting." };
       }, ctx.signal),

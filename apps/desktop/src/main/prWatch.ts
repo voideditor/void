@@ -107,20 +107,19 @@ declare global {
   var prLooks: number | undefined;
 }
 let asked = 0;
-let looking = false;
+let looking: Promise<void> | null = null;
 /** Every project's looked at now, one after another; asked for again meanwhile, once more after. GitHub not reached: at the next look. */
-export async function lookAtPrs(): Promise<void> {
+export function lookAtPrs(): Promise<void> {
   asked++;
-  if (looking || repliesHeld()) return;
-  looking = true;
-  try {
-    for (let done = 0; done < asked; ) {
-      done = asked;
-      for (const project of await watching()) await lookAt(project).catch((err: unknown) => console.error(`Couldn't look at ${project.name}'s pull requests:`, err));
-      if (checks) globalThis.prLooks = (globalThis.prLooks ?? 0) + 1;
-    }
-  } finally {
-    looking = false;
+  if (repliesHeld()) return looking ?? Promise.resolve();
+  looking ??= lookTillDone().finally(() => (looking = null));
+  return looking;
+}
+async function lookTillDone(): Promise<void> {
+  for (let done = 0; done < asked; ) {
+    done = asked;
+    for (const project of await watching()) await lookAt(project).catch((err: unknown) => console.error(`Couldn't look at ${project.name}'s pull requests:`, err));
+    if (checks) globalThis.prLooks = (globalThis.prLooks ?? 0) + 1;
   }
 }
 

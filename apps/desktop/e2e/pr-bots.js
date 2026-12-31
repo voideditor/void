@@ -44,6 +44,10 @@ async function alone() {
   const comments = () => github.comments().filter((c) => c.pr === 7);
   check(one?.review.state === "passed" && one.comment.as === "you" && one.task === feature.tree && one.pr.number === 7, "a pull request opened from a session: reviewed, and commented on as the user, with no team", runs());
   check(comments().length === 1 && comments()[0].body.startsWith(`**Quality** · Passed · ${first.slice(0, 7)}\n\n`), "its comment: whose it is, how it came out, of which commit", comments());
+  // A check on the commit, by its name: going, then how it came out, a link to its comment (Andrew's call, Dec 30).
+  const checksOf = (sha) => github.statuses().filter((s) => s.sha === sha);
+  const passed = await until(() => checksOf(first).length === 2 && checksOf(first));
+  check(passed?.map((s) => `${s.context} ${s.state}`).join() === "Quality pending,Quality success" && passed[0].description === "Reviewing" && passed[1].target_url === one.comment.url, "a check on its commit by its name: reviewing, then passed, a link to its comment", checksOf(first));
   const learned = Object.values(read("bot-learnings", {}))[0] ?? [];
   check(learned.length === 1 && learned[0].content === "Notes are in Markdown", "what it learned is kept as the bot's own", learned);
 
@@ -60,8 +64,23 @@ async function alone() {
   check(runOf(slow)?.review.state === "canceled" && !runOf(slow).comment && four?.review.state === "passed", "a newer commit cancels the review of the one before, which says nothing", runs().map((r) => [r.commit.sha.slice(0, 7), r.review]));
   check(JSON.stringify(four?.review.summary.split(" ").sort()) === JSON.stringify(READS), "a review's tools only read: no commands, pages, plugins or other chats", four?.review.summary);
   check(comments().length === 1, "still one comment", comments().length);
+  const ends = await until(() => [second, slow, next].every((sha) => checksOf(sha).length === 2) && [second, slow, next].map((sha) => checksOf(sha)[1]));
+  check(ends?.map((s) => s.state).join() === "failure,error,success" && ends[1].description === "Canceled" && ends[0].description.length <= 140, "one that failed, one canceled and one that passed: each its check's end", [second, slow, next].map(checksOf));
   const left = () => fs.readdirSync(path.join(data, "review-worktrees"), { recursive: true }).filter((f) => String(f).endsWith("README.md"));
   check(!!(await until(() => left().length === 0)), "a review's worktree goes once it's done", left());
+
+  // GitHub out of reach as one ends: its check's ended once it's back, never left at reviewing.
+  fs.rmSync(path.join(feature.tree, "d.md"));
+  const cutOff = push(feature.tree, "e.md", "review slowly\n");
+  await until(() => checksOf(cutOff).length === 1);
+  github.down(true);
+  await page.evaluate((run) => window.api.stopReview(run), runOf(cutOff).id);
+  await sleep(1000);
+  const unsent = checksOf(cutOff).length === 1 && runOf(cutOff).review.state === "canceled" && runOf(cutOff).check === "you";
+  github.down(false);
+  const sent = await until(() => checksOf(cutOff).length === 2 && runOf(cutOff).check === "over");
+  check(unsent && !!sent && checksOf(cutOff)[1].state === "error", "GitHub out of reach as a review ends: its check's ended once it's back", { unsent, checks: checksOf(cutOff), run: runOf(cutOff) });
+  fs.rmSync(path.join(feature.tree, "e.md"));
 
   // Nobody's here: a fork's branch may have the name of one of ours.
   git(main, "push", "-q", "origin", "main:refs/heads/elsewhere");
@@ -282,6 +301,9 @@ async function together(gitHubApp) {
   check(one?.claimed && row()?.status === "passed" && row().reviewer === ME && row().comment_url, "its review's the team's to see: whose, and how it came out", { one, row: row() });
   if (gitHubApp) check(one?.comment.as === "app" && cloud.posted.length === 1 && github.comments().length === 0, "Void's GitHub App comments, where it's on the repository", { comment: one?.comment, posted: cloud.posted });
   else check(one?.comment.as === "you" && cloud.posted.length === 0 && github.comments().length === 1, "else the user's own account does", { comment: one?.comment, posted: cloud.posted });
+  const shownAs = () => (gitHubApp ? cloud.checked.map((c) => c.status) : github.statuses().map((s) => s.state));
+  await until(() => shownAs().length === 2);
+  check(shownAs().join() === (gitHubApp ? "running,passed" : "pending,success") && (gitHubApp ? github.statuses().length === 0 && cloud.checked[1].link === row().comment_url : cloud.checked.length === 0), "its check, by whoever comments: reviewing, then how it came out", { app: cloud.checked, own: github.statuses() });
   check(cloud.db.pr_bot_learnings.some((l) => l.content === "Notes are in Markdown"), "what it learns is the team's", cloud.db.pr_bot_learnings);
 
   // Ana's computer has the next commit: this one leaves it, and shows hers.
@@ -294,12 +316,16 @@ async function together(gitHubApp) {
   await looked();
   check(!runs().some((r) => r.commit.sha === theirs), "a commit a teammate's computer has isn't reviewed here too", runs().map((r) => r.commit.sha));
 
+  // Deleted as it reviews: the review's stopped, and its check ended by its row, which goes with the bot.
+  const last = push(feature.tree, "c.md", "review slowly\n");
+  await until(() => shownAs().length === 3 && ["app", "you"].includes(runs().find((r) => r.commit.sha === last)?.check));
   // Changed here, it's changed for everyone; deleted, its runs and learnings with it.
   await page.evaluate((bot) => window.api.setRepoReviewerInstructions(bot, "Check it twice."), mine);
   check(cloud.db.pr_bots.find((b) => b.id === mine)?.system_prompt === "Check it twice.", "its instructions changed are the team's", cloud.db.pr_bots);
   check(!!(await until(async () => (await state()).reviewRuns.some((r) => r.by === "Ana Lopez"), 15_000)), "a teammate's review is among its runs, by whom", (await state()).reviewRuns);
   await page.evaluate((bot) => window.api.deleteRepoReviewer(bot), mine);
   check(!cloud.db.pr_bots.some((b) => b.id === mine) && !(await state()).repoReviewers.length && !runs().length, "deleted, it's gone for the team, and its runs here", (await state()).repoReviewers);
+  check(shownAs().join() === (gitHubApp ? "running,passed,running,canceled" : "pending,success,pending,error"), "deleted as it reviews, its check doesn't go on saying Reviewing", shownAs());
   check(errors.length === 0, "no errors in the page", errors);
   await app.close();
   cloud.close();

@@ -11,7 +11,7 @@
     "test:downloads": "node --import tsx --test tests/download-*.test.ts",
     "test:emails": "node --import tsx --test tests/download-email.test.ts tests/team-emails.test.ts tests/welcome-email.test.ts ../../supabase/auth/configure.test.mjs",
     "test:billing": "node --import tsx --test tests/billing.test.ts",
-    "test:pr-bots": "node --import tsx --test tests/pr-bot-comment.test.ts"
+    "test:pr-bots": "node --import tsx --test tests/pr-bot-comment.test.ts tests/pr-bot-check.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

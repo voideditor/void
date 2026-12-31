@@ -677,10 +677,21 @@ async function fakeCloud(seed, options = {}) {
     return { status: 200, json: { id, url: row.comment_url } };
   }
 
+  /** And a review's check on its commit (/api/pr-bot-check): how it stands, by its row, each time it's asked. */
+  const checked = [];
+  function prCheck(who, { review }) {
+    const row = db.pr_bot_reviews.find((r) => r.id === review && r.reviewer === who);
+    if (!row) return { status: 404, json: { error: "No such review.", code: "not_found" } };
+    if (!options.gitHubApp) return { status: 409, json: { error: "Void’s GitHub App isn’t installed on this repository.", code: "not_installed" } };
+    checked.push({ review, sha: row.head_sha, status: row.status, link: row.comment_url });
+    return { status: 200, json: { id: 1 + checked.findIndex((c) => c.review === review) } };
+  }
+
   function answer(req, url, body) {
     const who = subject(/^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1]);
     if (url.pathname === "/api/billing" && req.method === "POST" && !url.search) return bill(who, body);
     if (url.pathname === "/api/pr-bot-comment" && req.method === "POST") return prComment(who, body);
+    if (url.pathname === "/api/pr-bot-check" && req.method === "POST") return prCheck(who, body);
     const prefer = req.headers.prefer ?? "";
     const one = (req.headers.accept ?? "").includes("vnd.pgrst.object");
     const [, kind, name] = /^\/(?:rest\/v1\/(rpc\/)?|auth\/v1\/)([\w/]+)$/.exec(url.pathname) ?? [];
@@ -795,7 +806,7 @@ async function fakeCloud(seed, options = {}) {
     realtime?.close();
     server.close();
   }
-  return { url, db, requests, refused, refusing, missing, posted, signIn, billing, realtime, close };
+  return { url, db, requests, refused, refusing, missing, posted, checked, signIn, billing, realtime, close };
 }
 
 module.exports = { fakeCloud };

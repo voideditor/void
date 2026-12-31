@@ -449,7 +449,12 @@ const mutedNow = (page) => page.evaluate(() => {
   ({ saved, reply } = await ask(tool("browser_screenshot", {})));
   const shot = saved.parts.find((p) => p.type === "tool-browser_screenshot");
   check(shot?.output?.image?.length > 1000, "browser_screenshot captures the page", shot?.output && Object.keys(shot.output));
-  check((await reply.locator(".tool-thumbnail img").count()) === 1 && !(await reply.locator("button.tool-call-head").count()), "and shows a thumbnail without an expandable preview");
+  // Nothing to fold: its line opens the picture, bigger over the window, as its thumbnail does (the user's call, Dec 31: "with
+  // images you have to be able to ... click").
+  check(
+    (await reply.locator(".tool-thumbnail img").count()) === 1 && !(await reply.locator(".caret, .tool-call-body").count()) && (await reply.locator('button.tool-call-head[data-opens="picture"]').count()) === 1,
+    "and shows a thumbnail without an expandable preview, its line opening the picture",
+  );
   ({ reply } = await ask(tool("browser_click", { ref: "e3" })));
   check((await replyText(reply)).includes("Second"), "clicking a link navigates inside the tab", await replyText(reply));
   await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Second"]', "the tab's new name");

@@ -563,7 +563,9 @@ const server = http.createServer((req, res) => {
     await ring.waitFor({ timeout: 15000 });
     check((await livePlan.locator(".spin").count()) === 1 && (await tipOf(ring)) === "In progress", "while its reply works, the plan's current step turns, In progress");
   }));
-  check(message.text.includes('{"done":1,"of":3}'), "todo_write tells the model how far along it is", message.text);
+  // Its result, what the model's told (the reply's words quote only its last call's: the question's, here).
+  const told = partOf(message, "tool-todo_write")?.output;
+  check(JSON.stringify(told) === '{"done":1,"of":3}', "todo_write tells the model how far along it is", told);
   // Its turn over (the agent ended it, here), no plan box: its call a line in its reply, closed, Updated the plan (a step of it's done).
   check(
     !(await planBoxes()) && (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Updated the plan" && (await inline.getAttribute("data-state")) === "closed",

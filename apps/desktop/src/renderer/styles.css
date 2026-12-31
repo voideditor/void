@@ -2536,6 +2536,12 @@ svg.interrupted-icon {
     margin-top var(--name-fade) ease-in-out var(--line-fade);
 }
 
+/* Its cube, the mark of work going on, gone at once, its room kept so its words stay where they are: only they fade. Nothing's
+   at work then, nor is a box turning as it fades ever taken for another (e2e/lib/frames.js resolve). */
+.reply-left .void-braille {
+  visibility: hidden;
+}
+
 .thread-composer {
   padding: 0 32px 12px;
 }

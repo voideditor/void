@@ -19,11 +19,14 @@ export function light(el: HTMLElement): null {
   const out = () => {
     el.removeAttribute("data-linked");
     el.removeEventListener("animationend", ended);
+    el.removeEventListener("animationcancel", ended);
     if (putOut === out) putOut = null;
   };
-  // Its flash's end (a card's row's or a tab's, inside it: linked-in).
+  // Its flash's end (a card's row's or a tab's, inside it: linked-in); or its flash cut short, its page put out of sight (another
+  // Settings page shown), which would light it again, stale, once it's shown again.
   const ended = (e: AnimationEvent) => e.target === el && (e.animationName === "linked" || e.animationName === "linked-in") && out();
   el.addEventListener("animationend", ended);
+  el.addEventListener("animationcancel", ended);
   putOut = out;
   return null;
 }

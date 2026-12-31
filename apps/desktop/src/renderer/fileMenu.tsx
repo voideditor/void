@@ -1,6 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
+import type { AppState } from "../shared/types";
 import { api } from "./api";
+import { filesQuery, stateKey } from "./queries";
 import { showError } from "./ui/ErrorPopups";
 import { numbered, type MenuEntry } from "./RightClickMenu";
 
@@ -36,4 +38,18 @@ export function useFileMenu(): (file: string, relative: string, gone?: boolean) 
     },
     [openIn],
   );
+}
+
+/**
+ * A pull request's file's menu, where this computer has the file: in the worktree on the pull request's branch (`branch`), else
+ * in its project's checkout. None for one only on GitHub (added on a branch not here): nothing to open, nor a path to copy.
+ */
+export function usePrFileMenu(projectId: string | null, branch: string): (path: string) => MenuEntry[] | null {
+  const fileMenu = useFileMenu();
+  // Where it is, as the state says it as it's drawn: a worktree made since shows it once it's drawn again.
+  const project = useQueryClient().getQueryData<AppState>(stateKey)?.projects.find((p) => p.id === projectId);
+  const folder = project?.worktrees.find((w) => w.branch === branch)?.path ?? project?.path ?? null;
+  const files = useQuery({ ...filesQuery(folder ?? ""), enabled: folder !== null }).data;
+  const here = useMemo(() => new Set(files), [files]);
+  return useCallback((path: string) => (folder !== null && here.has(path) ? fileMenu(`${folder}/${path}`, path) : null), [folder, here, fileMenu]);
 }

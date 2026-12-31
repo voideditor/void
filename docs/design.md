@@ -600,7 +600,9 @@ A session page starts with its project, a button that opens its board, its row t
 projects, All projects is the first button, followed by the project's own. Neither has an arrow before it: Back is a button
 of its own, at the sidebar's top (Back and forward; it shared the first button till Dec 24). A board's name starts where a
 session page's project does, so it never moves between them: 12 in, as the first tab's dot or words are under it. Each
-breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges. Use `CrumbSeparator` in every
+breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges; a session's own title, clicked to rename
+(`SessionTitle`), too, the text cursor over it, its words where they were, so every crumb that does something is lit alike
+(the user's call, Dec 31: "we need a BG hover on ... all of them"). Use `CrumbSeparator` in every
 breadcrumb, including pane headers, preview links, an empty browser tab's previews and closed chat locations. If either item has its own hover background, leave 14px on both sides
 of the visible chevron. Measure from the edge of the hover fill even at rest, and from the text or icon on
 a plain side. That keeps Project › title balanced. When neither item has its own background, leave 8px on
@@ -741,7 +743,9 @@ user, and out as soon as the pointer leaves them (scrolled while not pointed at,
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
-Agent, side panel and file tabs show their × while the pointer is over the tab, including when closing is disabled.
+Agent, side panel and file tabs show their × while the pointer is over the tab. One that can't be closed (a teammate's
+session's tabs: theirs to close) has none, pointed at or not, its room its state's, kept, so it's as wide either way, nothing of
+it dimmed: never a × that can't close (the user's call, Dec 31, of one that showed the hand).
 Tabbing to the close button also reveals it, with a focus ring and a tooltip naming the action and the tab.
 The 18px square button sits 4px from the right edge, over an agent tab's state, or a side or file tab's label or unsaved
 dot. A side or file tab's content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
@@ -859,10 +863,11 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. No tooltip ("See history" for screen
-readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), `--selected` behind it on hover and while its menu is open, as its ⋯ has, on the board and in the sidebar (Andrew's call,
-Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered"; none on the board from Dec 21). A push shows the branch picker's
-icon (`GitBranch`, 14, `--muted`; the user's call, Dec 24: "show it as a branch icon, the same one we use elsewhere in the
-branch selector"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"), no background pointed at, the pointing hand alone,
+on the board and in the sidebar (the user's calls, Dec 31: "I really don't like these things having a hover effect", "they should just be
+clickable"; Andrew's `--selected` from Dec 26 till then), `--selected` behind it while its menu is open, as every menu button has. A push
+shows an arrow up out of its line (`ArrowUpFromLine`, 14, `--muted`; the user's call, Dec 31, of the branch picker's `GitBranch` from Dec 24:
+"doesn't look like the symbol for push"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s own current and earlier
 branches together, newest first, with the age on the right; its agents' are on their own rows (the user's call, Dec 25: "yes per
@@ -870,9 +875,13 @@ session"; on the session's row too from Dec 20, when agents had none). Show each
 closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
 agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
 else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
-are one line (“3 pushes”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
-note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
-(`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
+are one line (“3 pushes”, the newest's age), picked, its branch's pushes on GitHub, in the browser outside: its activity
+(`/activity?ref=<branch>`), each push and what it sent, there still once the branch is merged and deleted (the user's call, Dec 31: "you
+should be able to click on it ... the most relevant place on GitHub"; only said from Dec 22, as Changes never shows what one push sent);
+a project not on GitHub's, only said (a menu note). A PR, as its tab names it: its title, cut short past 140, then its number (`#12`,
+`--faint`, `.menu-tag`), its lines at its right as GitHub counts them (the one alone where the other's none), no age (the user's call, Dec
+31: "see how the pull request is displayed here ... the title and then the number more dimly", "a bit big"), opens in a tab beside the
+chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
 the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
@@ -886,7 +895,10 @@ board, nested sessions should appear basically exactly the way they do in the si
 agents none): each a level in for each level down, at any depth, in their bar's order, its dot and title moved in (22 a level)
 and every other column where it is; a row with agents under it has the sidebar's arrow right after its name, folding them away
 there alone, the sidebar's as they are (`foldedSessions.ts`; Andrew's call, Dec 29: "the expansion state of the sessions need to be independent
-between left sidebar and board"; both at once till then); no branch drawn to them. One with triggers, an agent's too, has their icon after
+between left sidebar and board"; both at once till then); no branch drawn to them on the board; in the sidebar, while a session's rows
+are pointed at, VS Code's indent guides: a hairline (`--border`) down each level its agents are in, under where the title of the one they
+report to starts, through all under it, nothing at rest (the user's call, Dec 31: "if I hover over an agent with a parent, show dimly the
+vertical line(s), however VS Code does this ... subtle"). One with triggers, an agent's too, has their icon after
 its name, before its arrow (Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,
@@ -1292,8 +1304,10 @@ A heading over rows (`FoldHeading`: a board's section, Running and Past, a PR bo
 wherever it's clicked (the user's call, Dec 27: "click anywhere not just the caret"), its caret pointed at with a background of its own, as
 `ExpandButton`'s below (`.heading-fold`; Andrew's call, Dec 29: "make it so the caret appears like a button like the other carets in the sidebar"). It looks as a project's row does in the sidebar (Dec 27: "styled exactly like the project items in the left
 sidebar"): its name 12, regular, `--muted`, its count 5 after it (`--faint`), then its caret, its background 5 after that (at its far right for a day, till Andrew's call of Dec 28).
-A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: the Caret in a button 26 by 24, right after
-the name, its background, as it's pointed at, `--selected`, 16 square close round the caret, 5 from what's before and after it (the user's call, Dec 29: "it just looks closer to the 11 than the 11 is to the Sessions word"; 2 for a day), that room a click too; Andrew's calls, Dec 27: "it needs to
+A row that does something else clicked folds what's under it by one button everywhere (`ExpandButton`, `.row-expand`: the Caret in a button 14 square,
+`--radius-xs`, all it clicks and all that's lit as it's pointed at (`--selected`), nothing past it, 2 after the name and 5 before what's after it
+(the user's call, Dec 31: "extra hover space ... beyond what the background indicates ... the hover background should be more precise ... even
+smaller ... closer to the text"; a 26 by 24 box, its fill 16 in it, 5 from the name, till then); Andrew's calls, Dec 27: "it needs to
 appear just like any other collapsible item"; Dec 28: "much smaller tighter bg hover effect/size (not icon size but button size)"): a project, a session, a
 turn's Modified files. It alone folds; a row's fill shows as any part of the row's pointed at, its arrow too, and a click on the rest does what
 the row does. Anything new that folds a row's own uses it. While the reply waits for a
@@ -1593,9 +1607,9 @@ caret move (or the start) back out at once, the recognizer's corrections and pau
 
 ### Keys — `Keys`, `.keys`
 
-A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥,
-↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
-font's glyphs for them sit off the line's middle (↩ and the arrows high, ⌘ low) and aren't every font's; any other key
+A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥, ⌃,
+↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `ChevronUp`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
+font's glyphs for them sit off the line's middle (↩, ⌃ and the arrows high, ⌘ low) and aren't every font's; any other key
 as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
 placeholder, over it where its words would be (`.composer-hint`, `--faint`, one line, cut short), has its keys drawn the
 same way.
@@ -2072,8 +2086,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   letter on a square in `--text`, then its name; its menu: the teams, Invite people…) and New (`Plus`, the user's call, Dec
   17: "just + New"; its name 6 past the icon's box, as Settings' is, "too much space between + and New"; ⌘N, shown on hover at
   its right: the board of the project shown, else the first, else, with no projects yet, every project's (All projects, as the
-  app opens then too), its box ready to type in). Then
-  **All projects**, a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it was a heading,
+  app opens then too), its box ready to type in). Then, 16 under New's background (the user's call, Dec 31: "slightly more gap
+  here between new and all projects"; 12 till then), **All projects**, a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it was a heading,
   Projects): the same name size and color, row height, and hover and selection backgrounds, with no arrow, as nothing opens
   out under it. The + appears on hover and stays while its menu is open. Use it to add an existing GitHub repository or
   folder, or create a new one.
@@ -2106,11 +2120,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
-  Right after a project's name, its arrow (`ExpandButton`: Caret; very small, in a box 20 by 24 to
-  click; pointed at, a background 16 square, its arrow as dark as it was:
-  the user's calls, Dec 17; Dec 28; Dec 25, of a box 16 wide: "way too small (not int terms of how it looks, but in terms of the
-  padding and clickable region)", "the icon should be centered in the thing"; its box from where the name's words end, never
-  over them) points down
+  Right after a project's name, its arrow (`ExpandButton`: Caret; very small, in a box 14 square, 2 after the words, all it
+  clicks; pointed at, that box's background, its arrow as dark as it was: the user's calls, Dec 31, of a 20 by 24 box lit 16
+  square: "extra hover space ... beyond what the background indicates", "closer to the text"; Dec 17; Dec 28; the icon centered
+  in it; its box from where the name's words end, never over them) points down
   while the list is open. The sidebar lists all your sessions, including those on your other computers, in
   board order: newest written to first (the user's call, Dec 21). Teammates’ sessions and PR bots stay on the board. Archived sessions
   are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
@@ -2336,24 +2349,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Only the user moves the task on the board. Older chats may show “Marked done”.
   A saved Done status is independent of whether a pull request has merged. Its pull request merged, once none of its
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
-- **A task**: what a task's row opens, in the board's place, the sidebar as it was; an agent's row, its page as a session's
-  is (its own while agents report to it, else its manager's, on its tab: Tabs). Its title bar (`.page-title`, 40 tall over
-  its line, 8 taller than the tab bar under it): its project › the chats over its tab bar's own, a crumb each, its session's
-  first (clicked, that one's page) › that chat's title (`--text-md`, 500), and at its right who made it (Project ›
+- **A task**: what a task's row opens, in the board's place, the sidebar as it was; an agent's row, its session's page, on its
+  own tab (Tabs). Its title bar (`.page-title`, 40 tall over
+  its line, 8 taller than the tab bar under it): its project › its session's title (`--text-md`, 500), the same on each of its
+  tabs (no crumbs of the chats over an agent's: the user's call, Dec 31, below), and at its right who made it (Project ›
   title), each 10 from the chevron between them (the user's call, Dec 23: "spacing is off here too big"). The owner clicks
   the title in this bar (the text cursor over it) to edit it in place, even on an agent’s tab (the user's call, Dec 23:
   "sessnin name should be editable"; a double-click alone wasn't found). The field starts
   with the whole title selected. Enter or clicking away saves;
   Escape or an empty title keeps the original. A teammate’s title is read-only.
-  The tab bar starts with its own chat's tab, always first; then the agents directly under that chat, never theirs, which are
-  on their own bars (the user's call, Dec 24: "tabs should show direct children results"). Which bar a chat's shown on: the
-  one it was picked on, as long as it's one of that bar's (a tab picked, its own tab, ⌃Tab, +, a closed tab's place: the
-  user's call, Dec 24, "it should just switch to that tab without changing the main selected thing"; `View.page`); opened
-  anywhere else (its row, the board, a link, a crumb), its own: it first, the agents directly under it after it, whether or
-  not any are (the user's call, Dec 24: "the selected thing should mean that it's viewing that selected agent as first tab
-  and other direct children agents as other tabs"; `shell.ts pageOf`; till then, one with none under it was on the one it
-  reports to's). The sidebar marks that bar's own chat's row, whichever of its tabs is picked ("when I click a children tab
-  the sidebar tab active should not change"). Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
+  A session has one tab bar, whichever of its chats is shown (`shell.ts pageOf`; the user's call, Dec 31: "the fact that the
+  shown tabs depend on the agent is bad, it should show everything down from root agent in tabs"): its own chat's tab, always
+  first, then every agent under it, at any depth, each after the one it reports to, those under one in their order, as the
+  sidebar lists them, so nothing on the bar moves or reorders as another of them's picked (from Dec 24 till then, each chat's
+  own bar of the agents directly under it). The tab picked and the row marked in the sidebar are one chat's, always (Dec 31:
+  "whatever tab you're selecting is the same as whatever agent row you're selecting in the left sidebar"; that bar's own
+  chat's row from Dec 24): a tab picked marks its row, a row clicked picks its tab. Each is named as a session is, by its chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
   whatever, they all get the name of their session"): the first its session's title, as its row has it; a new one (+), New
   session till its first message names it, as a session's is, its first line, then the model's (its branch renamed with
   it); each as wide as its words, at most as a side tab is (220), its name cut short past that, no room kept after a short
@@ -2367,7 +2378,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   row's is (`TabItem`, `NameInput`; the user's call, Dec 26: "add double click on tab to rename"): its name picked, Enter or a
   click away keeps what's typed, Escape leaves it as it was, its lines and state where they were; what's pressed in it is its
   own (no tab picked or dragged); a teammate's, not renamed. Every tab but the first is dragged along the bar into
-  another place, a line in `--accent` where it'd go (never before the first), or out of it (Moving sessions); the first, the
+  another place among those it's beside (they report to the one it does), the tabs of the agents under it going with it, a
+  line in `--accent` where it'd go (never before the first, nor under another chat: that's a drop on that chat's row), or out
+  of it (Moving sessions); the first, the
   bar's own, dragged, takes its chat and the agents under it, as its row does. Each tab is as a session is (the user's call, Dec 22: "a
   tab is basically a session"): at its end, after its words and lines, what its agent's doing (`tabState`, `chatState`,
   `.tab-mark`; before its words till Dec 24, the user's call: "the status indicator dot should go on right side of tabs"; Dec 26,
@@ -2384,7 +2397,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (one start_session made under it, or a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
-  then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat under the bar's own
+  then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too, wherever the focus is, the side column's
+  too: its own new tab is ⌥⌘T, the user's call, Dec 31): a new agent, a plain chat under the bar's own
   chat (`Thread.parentId`), on a branch of its own, as start_session makes one (a worktree of where that chat works, as it is
   then, its uncommitted changes too, a copy, cloned by the copy-on-write tool, marked as made off it, `Worktree.from`, what
   its work's compared with: no two tabs share a worktree; tabs made one at a time); in a repository with no commit yet, or a
@@ -2499,7 +2513,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   “Write the tests”?", "We'll put “Write the tests” on top, with “Fix totals” nested under it." (with others under that one:
   "…, with “Fix totals” and its other children nested under it."), then Cancel or Switch. What it'd do is the main process's
   (`planMove`), checked as it's done: one that can't be says why, in an error, in place of the dialog. The pointer
-  drags, a few pixels first so a click's a click (not the browser's own drag, which a tab's press keeps from starting).
+  drags, a few pixels first so a click's a click (not the browser's own drag, which a tab's press keeps from starting). A press
+  on a row's button that opens a menu as it's pressed (its ⋯, its history) is that menu's alone, never a drag: dragging to an
+  entry of it picks it, as on a Mac (the user's call, Dec 31: dragging from ⋯ "glitches out", the row's card over its menu).
+  Its other buttons (its arrow, a tab's ×) act as they're let go of, so from them the row or tab drags, as from the rest of it.
   What's dragged follows it 12 below and right of it, as VS Code's drag image does, so what it's over stays in sight: a
   lifted card (`.drag-look`: `--input`, `--shadow-md`, no outline), its icon and name as its row or tab has them, as tall as
   what was pressed and no wider; under it, over everything, a cover with the pointer (grabbing), so nothing under that
@@ -2755,7 +2772,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it scroll you down to the verdict, start at the top"). Deleting the PR bot from the board closes its page and returns to the board.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
   (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
-  `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,
+  `Plus` 14, looking and pointed at the same; its tooltip "New tab ⌥⌘T", and ⌥⌘T a new tab at the end of the half the user's in,
+  wherever the focus is: the user's call, Dec 31, ⌘T in the column having made the chat's), and at its right the button that shows or hides it (Side panel,
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
   A browser tab's address, under it, ends where it does (the user's call, Dec 24: "too much padding right of search bar").
@@ -2822,7 +2840,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   that same frame, never its room alone first (no flash of blank); what's in view stays where it is as what's over it is drawn,
   or an agent changes it. A file gone to is at the view's top. A line is drawn to its 10,000th character, how many more there
   are after it in `--faint` ("… 48,210 more characters"). In Files,
-  only an open file is picked (a folder opened or shut isn't); its tree takes 36%, as Changes' list does; an open file's
+  only an open file is picked (a folder opened or shut isn't); a file or a folder in its tree, right-clicked, has a file's menu:
+  Open in (the editors, then Finder: a folder opened there, a file shown in its folder), Copy path, Copy relative path, and the
+  tree under them the worktree's own (Open in, Copy path); so do a file's tab there, a changed file in Changes, one in a pull
+  request's Files changed where this computer has it (in the worktree on its branch, else the project's checkout: none for one
+  only on GitHub), and a file's row in a turn's edits (the user's call, Dec 31: "files and folders ... you should be able to
+  right click", "don't overdo it"); its tree takes 36%, as Changes' list does; an open file's
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Archived sidebar items, they're back in it.
@@ -2913,7 +2936,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
-  from the top, scrolled (a short half).
+  from the top, scrolled (a short half). At each one's right, its key, as a menu's entry has its own (`.side-new-key`, Keys;
+  `sideKeys.ts`, `main/shortcuts.ts`; the user's call, Dec 31: "use the typical keyboard shortcuts"): Side Chat ⌘; (his), Background
+  ⇧⌘U (VS Code's Output), Changes ⌃⇧G (VS Code's Source Control; a Mac's alone, Find previous's elsewhere), Files ⇧⌘E (its
+  Explorer), Terminal ⌃` (its terminal; ⌘J too), Browser ⇧⌘B, PR ⌥⌘P, CI ⌥⌘C. Pressed anywhere on a chat's page, a key does what
+  its choice does: one of a kind there already comes to the front, a side chat, a browser tab and a pull request's are new at the
+  column's end, the column shown; Terminal's alone, with it in front, hides the column again.
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
   before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:

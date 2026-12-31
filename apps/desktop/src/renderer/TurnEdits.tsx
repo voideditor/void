@@ -2,9 +2,11 @@ import { createContext, memo, useContext, useMemo, useState, type MouseEvent, ty
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
 import { readChange } from "./DiffView";
 import { FileIcon } from "./FileIcon";
+import { useFileMenu } from "./fileMenu";
 import { compact } from "./LineCounts";
 import { NearRows, NearView, runsOf } from "./near";
 import { useStableCallbacks } from "./queries";
+import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { ExpandButton } from "./ui/ExpandButton";
 import { holdHover } from "./ui/holdHover";
 import "./TurnEdits.css";
@@ -70,12 +72,15 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
   const actions = useContext(TurnEditsOf);
   const [all, setAll] = useState(false);
   const [shut, setShut] = useState(false);
+  const fileMenu = useFileMenu();
   if (!actions) return null;
   // Read as it's pointed at: picked, Changes shows the turn's diff in that frame.
   const read = (file?: string) => void readChange(actions.cwd, edits.to, file).catch(() => {});
   const open = (file?: string) => actions.open(edits.to, file);
   const files = all ? edits.files : edits.files.slice(0, FIRST);
-  const row = (file: TurnFile) => <EditedFile key={file.path} file={file} onRead={() => read(file.path)} onOpen={() => open(file.path)} />;
+  // Right-clicked, a file's menu, as wherever else a file's named (Open in, Copy path); one it deleted, its paths alone.
+  const menu = (file: TurnFile) => () => fileMenu(`${actions.cwd}/${file.path}`, file.path, file.status === "deleted");
+  const row = (file: TurnFile) => <EditedFile key={file.path} file={file} menu={menu(file)} onRead={() => read(file.path)} onOpen={() => open(file.path)} />;
   return (
     <div className="turn-edits" role="group" aria-label={`Modified ${filesWord(edits.count)}`}>
       {/* What was done first (the user's calls: Dec 22, "Changed 2 files"; Dec 23, "Changed X files -> Modified X files"); all its lines at its end. */}
@@ -130,16 +135,18 @@ function Counts({ added, removed }: { added: number; removed: number }) {
  * Andrew's, Dec 22: "just put the file name and location"; the name alone for two days from Dec 23). Never New or Deleted by
  * it (Dec 22).
  */
-function EditedFile({ file, onRead, onOpen }: { file: TurnFile; onRead: () => void; onOpen: () => void }) {
+function EditedFile({ file, menu, onRead, onOpen }: { file: TurnFile; menu: () => MenuEntry[]; onRead: () => void; onOpen: () => void }) {
   const folder = folderOf(file.path);
   return (
-    <button type="button" className="turn-edits-file" data-path={file.path} onPointerEnter={onRead} onFocus={onRead} onClick={onOpen}>
-      <span className="turn-edits-file-main">
-        <FileIcon name={nameOf(file.path)} size={14} />
-        <span className="turn-edits-name">{nameOf(file.path)}</span>
-        {folder && <span className="turn-edits-folder"><bdi>{folder}</bdi></span>}
-      </span>
-      <Counts added={file.added} removed={file.removed} />
-    </button>
+    <MenuOn entries={menu}>
+      <button type="button" className="turn-edits-file" data-path={file.path} onPointerEnter={onRead} onFocus={onRead} onClick={onOpen}>
+        <span className="turn-edits-file-main">
+          <FileIcon name={nameOf(file.path)} size={14} />
+          <span className="turn-edits-name">{nameOf(file.path)}</span>
+          {folder && <span className="turn-edits-folder"><bdi>{folder}</bdi></span>}
+        </span>
+        <Counts added={file.added} removed={file.removed} />
+      </button>
+    </MenuOn>
   );
 }

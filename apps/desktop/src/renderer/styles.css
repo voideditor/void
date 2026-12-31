@@ -334,7 +334,8 @@ svg {
   flex: none;
   align-items: center;
   height: 34px;
-  margin-top: 10px;
+  /* 16 between New's background and its (the user's call, Dec 31: "slightly more gap here between new and all projects"; 12 till then). */
+  margin-top: 14px;
   /* Its + where the rows' last buttons end (--end-in). */
   padding-right: var(--end-in);
 }
@@ -466,6 +467,28 @@ svg {
 /* A session's arrow (its tabs under it shown or folded) right after its name, as a project's is: no room kept for buttons after it. */
 .project-tasks .row > .row-fill {
   min-width: 0;
+}
+
+/*
+ * Indent guides, as VS Code's tree draws them on hover: while a session's rows are pointed at, a hairline (--border) down each
+ * level its agents are in, under where the title of the chat they report to starts, through the rows of all under that one;
+ * nothing at rest, nothing moved (the user's call, Dec 31: "if I hover over an agent with a parent, show dimly the vertical
+ * line(s), however VS Code does this ... subtle").
+ */
+.project-tasks .row.sub::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: calc(var(--depth, 0) * (14px + 8px));
+  background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px calc(14px + 8px));
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.project-tasks > .session-rows:hover .row.sub::after {
+  visibility: visible;
 }
 
 /*
@@ -707,6 +730,20 @@ svg {
   color: inherit;
 }
 
+/*
+ * A row's arrow (ExpandButton): its own box all it clicks and lights, nothing past what's lit, 14 square (--radius-xs), its caret in
+ * its middle, 2 after the words and 5 before what's after it (the user's call, Dec 31: "extra hover space ... beyond what the
+ * background indicates ... the hover background should be more precise ... even smaller ... closer to the text"; a 26 by 24 box,
+ * its fill 16 in it, 5 from the words, till then).
+ */
+.row-expand {
+  width: 14px;
+  height: 14px;
+  margin-inline: calc(2px - var(--fold-gap, 0px)) calc(5px - var(--fold-gap, 0px));
+  border: 0;
+  border-radius: var(--radius-xs);
+}
+
 /* Where rows start with a tag or their status (main.tsx), its room is kept on a quiet session and See more too. */
 [data-row-icons] .see-more .row-main::before {
   content: "";
@@ -761,6 +798,15 @@ svg {
   gap: 3px;
   width: auto;
   padding: 0 5px;
+}
+
+/*
+ * Pointed at, the pointing hand alone, no background (the user's calls, Dec 31: "I really don't like these things having a hover
+ * effect", "they should just be clickable"; Andrew's --selected from Dec 26 till then); pressed while its menu's open, as every menu
+ * button is, so the menu's seen to be its.
+ */
+.row-button.row-pr:hover:not([aria-expanded="true"]) {
+  background: none;
 }
 
 .row-pushes {
@@ -1050,6 +1096,35 @@ svg {
 .bar.page-title > .session-title {
   cursor: text;
   -webkit-app-region: no-drag;
+}
+
+/*
+ * Pointed at, a crumb's box and --hover, as the project's crumb before it and a board's name have (the user's call, Dec 31:
+ * "we need a BG hover on ... all of them"): 32 tall, 4 from the bar's top and bottom, the bar's height its click; its words
+ * where they were, 6 into its fill, the fill 4 from the chevron before it (or, first, where a board's name's is).
+ */
+.bar.page-title > .session-title {
+  height: var(--title-bar);
+  padding: 0 6px;
+  border: solid transparent;
+  border-width: 4px 2px;
+  border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
+  background-clip: padding-box;
+  line-height: calc(var(--title-bar) - 8px);
+}
+
+.bar.page-title > .crumb-sep:has(+ .session-title) {
+  --crumb-after: 4px;
+}
+
+.bar.page-title > .crumb-sep + .bar-title.session-title {
+  margin-left: -2px;
+  padding-left: 6px;
+}
+
+.bar.page-title > .bar-title.session-title:first-child {
+  margin-left: -4px;
+  padding-left: 8px;
 }
 
 /* A session's name typed where it shows (its title bar, clicked), as a row's is: no box, picked out to type over. */

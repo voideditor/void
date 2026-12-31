@@ -199,10 +199,6 @@
   cursor: pointer;
 }
 
-.main-tab-close:disabled {
-  cursor: default;
-}
-
 /* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same; 1 after
    its list's 1 of room at its end (where its last tab's strip reaches: the list's scrolling clips what's outside it). */
 .icon-button.tab-add {
@@ -256,8 +252,13 @@
   width: 3px;
 }
 
-/* Either bar's +: the hand as its tabs and their × have it (an icon button elsewhere keeps the arrow). */
-.icon-button:is(.tab-add, .main-tab-add) {
+/*
+ * Either bar's +, and the side panel's button at the end of whichever bar it's in: the hand as its tabs and their × have it (an
+ * icon button elsewhere keeps the arrow), every clickable thing in a bar of tabs alike (the user's call, Dec 31: "the hover
+ * effects ... are consistently done").
+ */
+.icon-button:is(.tab-add, .main-tab-add),
+.panel-toggles > .icon-button {
   cursor: pointer;
 }
 
@@ -426,6 +427,16 @@
   flex-direction: column;
   gap: 2px;
   width: min(240px, 100%);
+}
+
+/* A choice's key (sideKeys.ts), at its right, as a menu's entry's (.menu-key): faint, the small size, on its words' line. */
+.side-new-key {
+  position: relative;
+  top: -1px;
+  margin-left: auto;
+  padding-left: 20px;
+  color: var(--faint);
+  font-size: var(--text-sm);
 }
 
 /* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs. */

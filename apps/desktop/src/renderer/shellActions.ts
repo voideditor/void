@@ -23,7 +23,8 @@ import { pageBox } from "./backKeys";
 import { revealRow } from "./moved";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openPrLink, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
+import { browserInto, sideCommands, tabMade } from "./sideKeys";
+import { closedSide, closeFile, closeSide, openBrowser, openFile, openPrLink, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 import { userAt, userInChat } from "./userAt";
@@ -38,9 +39,6 @@ declare global {
 }
 
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
-
-/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or on its way to `url`, which it never does. */
-const tabMade = (id: string, url = "") => queryClient.setQueryData<BrowserState>(["browser", id], { url, title: "", loading: url !== "", waiting: url !== "", canGoBack: false, canGoForward: false });
 
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
@@ -208,8 +206,8 @@ function taskActions(s: Shell) {
     deleteSession: (id: string, asked = false) => removeOnce(id, () => deleteSession(s, id, asked)),
     /** A tab's ×, any session's (sessionActions.ts). */
     closeTab: (id: string) => removeOnce(id, () => closeTab(s, id)),
-    /** A chat opened; `alongside`, what else opening it changes, then too; `bar`, as a tab of the chat over it (openThread). */
-    openChat: (threadId: string, alongside?: () => void, bar?: string) => {
+    /** A chat opened; `alongside`, what else opening it changes, then too. */
+    openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
       // A chat closed reopens as it's opened; one whose worktree's archived (its session's, archived with it) opens only to
@@ -218,7 +216,7 @@ function taskActions(s: Shell) {
       s.openThread(threadId, () => {
         if (chat.archivedAt && !away) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
         alongside?.();
-      }, bar);
+      });
     },
     remove: (id: string) => removeOnce(id, () => removeChat(s, id)),
   };
@@ -321,6 +319,8 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     "find-previous": (inBrowser) => findCommand("find-previous", inBrowser),
     // ⌘K: the chats' search, or shut again.
     "search-chats": () => s.setSearching((open) => !open),
+    // The column's own: ⌥⌘T, ⌘; and each kind's.
+    ...sideCommands(s),
     // The column beside the chat's tab in front, when the user's there.
     "close-pane": (inBrowser) => {
       const front = tabToClose(s, inBrowser);
@@ -398,14 +398,7 @@ export function useShellActions(s: Shell) {
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
     update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(s.byUser(change, key), key),
     close: s.closeSideTab,
-    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
-    openBrowser: (key: string) => {
-      const owner = s.sideKey;
-      void api.browserOpen(s.shownKey).then((id) => {
-        tabMade(id);
-        s.updatePanes((p) => chooseBrowser(p, key, id), owner);
-      }, report);
-    },
+    openBrowser: (key: string) => browserInto(s, key),
     newChat: (key: string) => newSideChat(s, key),
     /** A PR bot's page, from a review of its in the Background tab: on its Runs, that one's row flashing, as Jump to session's does. */
     openBot: (id: string, run: string) => {

@@ -5,7 +5,8 @@ import { useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type R
 import type { AgentThread } from "../shared/types";
 import { LineCounts } from "./LineCounts";
 import { NameInput } from "./NameInput";
-import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
+import { ariaKeys, NEW_AGENT_KEYS } from "./sideKeys";
+import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type BarTab, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
 import { IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
@@ -18,7 +19,10 @@ export const NEW_TAB = "new";
 
 export const agentKey = (thread: AgentThread) => `${thread.agent}:${thread.id}`;
 
-/** Omit the × on tabs without a close action. Pass null for a disabled × on hover. */
+/**
+ * A tab's ×: none without a close action, null or undefined (a teammate's session's tabs: theirs to close), its room its
+ * state's, kept, so the tab's as wide either way; never a × that can't close (the user's call, Dec 31).
+ */
 type CloseAction = (() => void) | null | undefined;
 
 /** A task's agent, as its tab in the task's header: picked, it shows the agent's chat; its × deletes its branch, asking first. */
@@ -97,8 +101,8 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, o
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} onRename={rename} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
         })}
         {onAddAgent && (
-          <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>} side="bottom">
-            <button type="button" className="icon-button small main-tab-add" aria-label="New agent" onClick={onAddAgent}><Plus size={14} /></button>
+          <Tip label={<>New agent<Keys keys={NEW_AGENT_KEYS} className="tip-keys" /></>} side="bottom">
+            <button type="button" className="icon-button small main-tab-add" aria-label="New agent" aria-keyshortcuts={ariaKeys(NEW_AGENT_KEYS)} onClick={onAddAgent}><Plus size={14} /></button>
           </Tip>
         )}
       </Tabs.List>
@@ -115,16 +119,20 @@ function insertAt(spot: number | null, i: number, count: number): "before" | "af
 
 /**
  * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): its own chat's, yours (`into`), its tabs after its own in their
- * order (`agents`' chats), as the bar draws them (`list`'s).
+ * order, each with the chat it reports to (`agents`' chats: every agent of its session's), as the bar draws them (`list`'s).
  */
 function useTabBar(into: Onto | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
   const { chat, projectId = null, over = null } = into ?? {};
-  const order = agents.flatMap((a) => (a.drag ? [a.drag.id] : []));
-  const key = order.join(",");
-  return useMemo(
-    () => (chat ? tabBarTarget({ chat, projectId, over }, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
-    [chat, projectId, over, key, list],
-  );
+  const family = agents.flatMap((a) => (a.drag ? [`${a.drag.id}>${a.drag.over ?? ""}`] : []));
+  const key = family.join(",");
+  return useMemo(() => {
+    if (!chat) return null;
+    const tabs = (key ? key.split(",") : []).map((tab): BarTab => {
+      const [id = "", by = ""] = tab.split(">");
+      return { id, over: by || null };
+    });
+    return tabBarTarget({ chat, projectId, over }, { family: tabs, tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] });
+  }, [chat, projectId, over, key, list]);
 }
 
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
@@ -178,7 +186,7 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, onRenam
           {icon}
         </Tabs.Trigger>
       )}
-      {onClose !== undefined && (
+      {onClose && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
           <TabClose kind="main" label={label} onClose={onClose} />
         </span>

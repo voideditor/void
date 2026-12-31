@@ -140,10 +140,21 @@ function followEdges(): void {
   requestAnimationFrame(followEdges);
 }
 
+/**
+ * A press on a row's button that opens a menu as it's pressed (its ⋯, its history): that menu's alone, never a drag, so dragging to
+ * an entry picks it, as on a Mac (the user's call, Dec 31: dragging from ⋯ "glitches out", its row's copy over its menu). Its other
+ * buttons (its arrow, a tab's ×) act as they're let go of, so dragged from, the row or tab drags, as the rest of it does.
+ */
+const opensMenu = (e: ReactPointerEvent<HTMLElement>, on: Element): boolean => {
+  const button = on.closest("[aria-haspopup]");
+  if (button === null || button === e.currentTarget) return false;
+  return e.currentTarget.contains(button);
+};
+
 /** A plain press of the main button (⌘- and ⇧-clicks pick rows): moved a few pixels, the drag starts; let go, it's dropped. */
 function press(e: ReactPointerEvent<HTMLElement>, dragged: Dragged): void {
   // React passes its menus' presses up to it, though they're not in it.
-  if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
+  if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target) || opensMenu(e, e.target)) return;
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || drag) return;
   const source = e.currentTarget;
   const pointer = e.pointerId;
@@ -302,37 +313,63 @@ export const boardTarget = (projectId: string | null): DropTarget => ({
 export const BOARD_SESSIONS = "board-sessions";
 export const BOARD: DropTarget = { accepts: () => BOARD_SESSIONS, drop: () => {} };
 
-/** Where along a bar's tabs (its own chat's first) the point x is: before the first whose middle's past it; never before the own one. */
-function placeAt(tabs: readonly Element[], x: number): number {
-  const i = tabs.findIndex((t) => {
-    const box = t.getBoundingClientRect();
-    return x < box.left + box.width / 2;
-  });
-  return Math.max(1, i === -1 ? tabs.length : i);
+/** A bar's tabs after its own chat's, each its chat and the one it reports to (its family's: shell.ts agentsOf), in its order. */
+export type BarTab = { id: string; over: string | null };
+
+/** Whether `tab` is under the chat `over` (directly or deeper), by `byId`'s links. */
+function isUnder(tab: BarTab, over: string, byId: ReadonlyMap<string, BarTab>): boolean {
+  const seen = new Set<string>();
+  for (let up = tab.over; up !== null && !seen.has(up); up = byId.get(up)?.over ?? null) {
+    if (up === over) return true;
+    seen.add(up);
+  }
+  return false;
 }
 
-/** `order` (a bar's tabs but its own) with `id` put at `spot` (1 on: the own tab's 0). */
-function reordered(order: readonly string[], id: string, spot: number): string[] {
-  const from = order.indexOf(id);
-  const to = spot - 1 - (from >= 0 && from < spot - 1 ? 1 : 0);
-  const rest = order.filter((t) => t !== id);
-  rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id);
+/**
+ * Where along a bar's tabs (its own chat's first, `tabs`, as drawn) the tab `d` would go, at the point x: before the first of
+ * those it's beside (they report to the one it does) whose middle is past x, else after the last of them and every one under it;
+ * so it moves among them alone, the agents under it with it, never under another (`family`, the bar's tabs after its own).
+ */
+function placeAmong(family: readonly BarTab[], tabs: readonly Element[], d: Dragged, x: number): number {
+  const byId = new Map(family.map((t) => [t.id, t]));
+  const beside = family.flatMap((t, i) => (t.over === d.over ? [i + 1] : []));
+  const next = beside.find((spot) => {
+    const box = tabs[spot]?.getBoundingClientRect();
+    return box !== undefined && x < box.left + box.width / 2;
+  });
+  if (next !== undefined) return next;
+  let last = -1;
+  family.forEach((t, i) => {
+    if (d.over !== null && (t.over === d.over || isUnder(t, d.over, byId))) last = i;
+  });
+  return last + 2;
+}
+
+/** Those `d` is beside, in a new order: it put before the one at `spot` (one of them), else after them all. */
+function besideReordered(family: readonly BarTab[], d: Dragged, spot: number): string[] {
+  const rest = family.filter((t) => t.over === d.over && t.id !== d.id).map((t) => t.id);
+  const at = family[spot - 1];
+  const i = at?.over === d.over ? rest.indexOf(at.id) : -1;
+  rest.splice(i < 0 ? rest.length : i, 0, d.id);
   return rest;
 }
 
 /**
- * The tab bar shown (`onto`, its own chat; `order`, the agents under it, in their order; `tabs`, the bar's tabs as drawn):
- * another chat of its project goes under it, or, the one it's right under, switches places with it; one of its own tabs goes
- * where it's let go among them, never before its own, the first.
+ * The tab bar shown (`onto`, its own chat; `family`, its tabs after it, every agent of its session's; `tabs`, the bar's tabs as
+ * drawn): another chat of its project goes under it, or, the one it's right under, switches places with it; one of its own tabs
+ * goes where it's let go among those it's beside (they report to the one it does), never before the bar's own, the first.
  */
-export function tabBarTarget(onto: Onto, bar: { order: readonly string[]; tabs: () => readonly Element[] }): DropTarget {
+export function tabBarTarget(onto: Onto, bar: { family: readonly BarTab[]; tabs: () => readonly Element[] }): DropTarget {
+  const has = (d: Dragged) => bar.family.some((t) => t.id === d.id);
   return {
-    accepts: (d) => bar.order.includes(d.id) || takes(onto, d),
-    spot: (d, x) => (bar.order.includes(d.id) ? placeAt(bar.tabs(), x) : null),
+    accepts: (d) => has(d) || takes(onto, d),
+    spot: (d, x) => (has(d) ? placeAmong(bar.family, bar.tabs(), d, x) : null),
     drop: (d, spot) => {
-      if (!bar.order.includes(d.id)) return moveChat(d, onto.chat);
-      const next = spot === null ? null : reordered(bar.order, d.id, spot);
-      if (next?.some((id, i) => id !== bar.order[i])) orderTabs(onto.chat, next);
+      if (!has(d)) return moveChat(d, onto.chat);
+      const was = bar.family.filter((t) => t.over === d.over).map((t) => t.id);
+      const next = spot === null ? null : besideReordered(bar.family, d, spot);
+      if (d.over && next?.some((id, i) => id !== was[i])) orderTabs(d.over, next);
     },
   };
 }

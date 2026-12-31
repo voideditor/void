@@ -60,10 +60,11 @@ type Tree = { context: MenuContext; folded: ReadonlySet<string>; marked: string 
 /**
  * A project's sessions (useSessions), under its row while it's opened out, each with the agents under it, a level in for each
  * level down, at any depth (the user's call, Dec 24: "should allow nesting infinitely deep, not just shallow"), unless they're
- * folded away (its arrow: foldedSessions.ts). PAGE sessions at a time, See more for the next. The chat whose tab bar is shown
- * marked (`page`, in the session shown, `current`), whichever of its tabs is picked (the user's call, Dec 24: "when I click a
- * children tab the sidebar tab active should not change"): its own row, or, folded away, the nearest one over it that's drawn;
- * one with no row, its session's. In view: the list goes as far as it, and is scrolled to it as it's shown.
+ * folded away (its arrow: foldedSessions.ts). PAGE sessions at a time, See more for the next. The chat shown marked (`page`, in
+ * the session shown, `current`), as its tab on its session's bar is (the user's call, Dec 31: "whatever tab you're selecting is the
+ * same as whatever agent row you're selecting in the left sidebar"; its bar's own chat's from Dec 24): its own row, or, folded away,
+ * the nearest one over it that's drawn; one with no row, its session's. In view: the list goes as far as it, and is scrolled to it
+ * as it's shown.
  */
 export function ProjectTasks({ board, project, rows, statuses, current, page, actions }: { board: AppState; project: Project; rows: TaskRowData[]; statuses: Statuses; current: string | null; page: string | null; actions: BoardActions }) {
   const [pages, setPages] = useState(1);

@@ -112,7 +112,7 @@ function Shell({ state }: { state: AppState }) {
     <OpeningRemote.Provider value={shell.openingRemote}>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} page={shell.page?.id ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} page={shell.thread?.id ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -208,8 +208,8 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
 }
 
 /**
- * A chat's page: its title bar, its project › the chats over its tab bar's own › that one's title (the user's call, Dec 24:
- * agents "treated as swarm manager", each with a page of its own); under it, the chat, then the column beside it (ChatRow).
+ * A chat's page: its title bar, its project › its session's title (ChatTitle), the same on each of its tabs; under it, the chat,
+ * then the column beside it (ChatRow).
  */
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
@@ -310,7 +310,7 @@ function useTaskStatusFocus({ task, page, agentChats }: PageProps["shell"]) {
   useStatusFocus(task?.projectId ?? null, [page?.worktreePath ?? null, ...(agentChats ?? []).map((a) => a.chat.worktreePath)]);
 }
 
-/** Selecting the bar's own tab returns to its own chat (`page`: a session's own, or an agent's that leads agents). */
+/** Selecting the bar's own tab returns to its own chat (`page`: its session's own). */
 function TaskTabs({ shell, actions }: PageProps) {
   const { thread, page: chat, agentChats } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);

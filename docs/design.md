@@ -357,7 +357,7 @@ color; where that would read as its negative or fade, its brand's own version fo
 its light one's place, `.logo-light`: `ui/logo.ts`'s `themed`), from its kit or site (`assets/logos/`) or drawn as its brand
 draws it, never the light one inverted or recolored: Hermes's girl on a disc, as Nous Research's seal for dark; Hugging
 Face's monochrome logo; Notion's block, Postman's astronaut, Zapier's wordmark and Datadog's Bits, white; Atlassian's blue
-for dark; Exa's logomark, white. Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
+for dark; Exa's logomark, white; Void's own cube, its outline light (an empty board's, `BoardWelcome`). Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
 (`.logo-ink`). A server's icon from the registry: its own for dark, where its icons have one.
 
 ### Option — `.option`
@@ -2116,8 +2116,12 @@ box had only the question, nothing to answer in (the user: "this image attached 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
 it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
 instead, if there are any (A preview). A board with no session on it and no PR bot (`BoardWelcome`): in its middle, over its box,
-“Welcome to Void” (`--text-2xl` 500) and Void's logo in its words' color after it (`VoidMark`, 20, 8 on), and under it, 4 down, “Start
-your first session below.” in `--muted` (Andrew's call, Dec 29); not where its folder's disconnected, with no box to start one in. Nothing in a list inside a page (Settings' archived sidebar items,
+Void's logo, the app icon's cube (`--logo`, 40 square), and 12 under it “What should we work on?” (`--text-2xl` 500), nothing
+more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there; Mathew's, Dec 31: "should say What
+should we work on?", "the logo ... should be the standard logo", not the one-color line glyph that followed the words). The
+cube is its brand's drawing for small sizes (`brand/void-logo/svg/favicon.svg`, its edges on whole pixels; `assets/logos/void.svg`),
+and on dark its brand's own for dark, the same cube with its outline light (`void-dark.svg`), so its dark top doesn't sink
+into the page (Logo); not where its folder's disconnected, with no box to start one in. Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
 rows (its class, so as tall and as far in), its words where that row's words are (a heading's at its left, 8 in; past a
 plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's
@@ -2294,8 +2298,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   on project boards. There is no side column on the board.
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
   (`--kanban-inset`, `--text-md`). It makes a session, and only that: one that's to run by itself is a session given a
-  trigger (below), and a PR bot is made from its section. Its placeholder a question, nothing of its keys (the user's words,
-  Dec 20): "What should we work on?". Each board keeps its own draft, words and attachments, by team, project
+  trigger (below), and a PR bot is made from its section. Its placeholder says what to do in it, coding or chatting, nothing
+  of its keys: "Ask or build anything" (Mathew's call, Dec 31: the empty board asks "What should we work on?" over it now, so
+  the box doesn't too; a question from Dec 20 till then). Each board keeps its own draft, words and attachments, by team, project
   and worktree, across restarts (Drafts). Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that. The box has no fold-out: no Name, Status or
   Priority (the user's call, Dec 21: "remove expansion of the input area completely on the board (no Name field, etc)").

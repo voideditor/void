@@ -2312,7 +2312,7 @@ svg.interrupted-icon {
  * The user's messages waiting to be sent (Steers.tsx useSteers; the user's calls, Dec 23): the send-now queue's, then the later
  * one's, each its own bubble at the column's right, a queue's 2 apart, almost on top of each other. Pointed at, a message's edit
  * and send show at its left; under each queue, always, its Edit all and Send all. Every queued bubble grayed: the send-now
- * queue's a little (--dimmed-less), the later one's more (--dimmed).
+ * queue's a little (--dimmed-less), the later one's clearly more (--dimmed-more), so it reads as sent later.
  */
 .steer-queue {
   display: flex;
@@ -2350,13 +2350,13 @@ svg.interrupted-icon {
   margin-top: 4px;
 }
 
-/* Every queued message grayed: the send-now queue's a little less than the later one's. */
+/* Every queued message grayed: the send-now queue's a little, the later one's clearly more (Mathew's call, Dec 31). */
 .steer-queue[data-queue="now"] .queued-row > :is(.message, .message-files) {
   opacity: var(--dimmed-less);
 }
 
 .steer-queue[data-queue="later"] .queued-row > :is(.message, .message-files) {
-  opacity: var(--dimmed);
+  opacity: var(--dimmed-more);
 }
 
 .steer .message-row > .message-files {

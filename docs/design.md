@@ -204,8 +204,10 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 
 ### Dimmed
 
-`--dimmed` (50%) marks what an edit will take away (Editing a message), and grays the later queue's messages; `--dimmed-less`
-(65%) the send-now queue's, a little less (the user's call, Dec 23). Disabled is 40% (Button).
+`--dimmed` (50%) marks what an edit will take away (Editing a message). Queued messages are grayed: `--dimmed-less` (65%) the
+send-now queue's, a little (the user's call, Dec 23), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
+as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's clear they're really sent later"), still
+readable. Disabled is 40% (Button).
 
 ## Components
 
@@ -3484,7 +3486,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
   then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
-  (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Both queues alike ("visually sendnow stack
+  (`--dimmed-less`), the later one's clearly more (`--dimmed-more`), so it reads as sent later (the user's calls, Dec 23;
+  Mathew's, Dec 31: "should be slightly fainter, more so"), the buttons under them as they are. Both queues alike ("visually sendnow stack
   buttons same as sendlater"): each message, pointed at, has its × (`X`, Cancel) at its left, which takes it out of its queue
   and puts it back in the input box, and its **Send now** (`ArrowUp`), which sends it now (above), it alone ("instead
   of edit button should be x button"). Under each queue, always shown, words for all that's queued above them, both queues'

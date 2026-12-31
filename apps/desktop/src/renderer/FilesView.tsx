@@ -2,9 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Code, Eye, Folder, FolderOpen } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Tree, type NodeApi, type NodeRendererProps } from "react-arborist";
+import { Tree, type NodeApi, type NodeRendererProps, type RowRendererProps } from "react-arborist";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import type { FileUIPart } from "ai";
@@ -247,6 +247,7 @@ function Explorer({ cwd, entries, selected, onOpen }: { cwd: string; entries: En
               disableMultiSelection
               {...(selected !== null && { selection: selected })}
               onActivate={(node: NodeApi<Entry>) => (node.isInternal ? node.toggle() : onOpen(node.id))}
+              renderRow={FileRow}
             >
               {FileNode}
             </Tree>
@@ -254,6 +255,21 @@ function Explorer({ cwd, entries, selected, onOpen }: { cwd: string; entries: En
         </OpenInTree.Provider>
       </div>
     </RightClickMenu>
+  );
+}
+
+/**
+ * A row as the tree draws its own, but clicked only on it: a click in its menu (drawn apart, in a portal, which React still
+ * passes up to the row) picks that entry alone, never opening or shutting a folder as well.
+ */
+function FileRow({ node, attrs, innerRef, children }: RowRendererProps<Entry>) {
+  const click = (e: MouseEvent<HTMLDivElement>) => {
+    if (e.target instanceof Node && e.currentTarget.contains(e.target)) node.handleClick(e);
+  };
+  return (
+    <div {...attrs} ref={innerRef} onFocus={(e) => e.stopPropagation()} onClick={click}>
+      {children}
+    </div>
   );
 }
 

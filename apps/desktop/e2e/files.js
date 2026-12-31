@@ -221,6 +221,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await finder.click();
   await until(() => opened().length > 1, 5000);
   check(same(opened().at(-1), `${FEATURE}/src`), "a folder's Open in › Finder opens it there", opened());
+  // A click in a row's menu is the menu's alone: the folder stays open, as it was.
+  check((await nodes()).includes("src/app.ts"), "and picking from a folder's menu leaves it open", await nodes());
   await page.locator(".file-tab", { hasText: "app.ts" }).click({ button: "right" });
   check(same(await menuItems(), FILE_MENU), "nor does a file's tab differ: the same menu", await menuItems());
   await page.keyboard.press("Escape");

@@ -3012,7 +3012,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   or an agent changes it. A file gone to is at the view's top. A line is drawn to its 10,000th character, how many more there
   are after it in `--faint` ("… 48,210 more characters"). In Files,
   only an open file is picked (a folder opened or shut isn't); a file or a folder in its tree, right-clicked, has a file's menu:
-  Open in (the editors, then Finder: a folder opened there, a file shown in its folder), Copy path, Copy relative path, and the
+  Open in (the editors, then Finder: a folder opened there, a file shown in its folder), Copy path, Copy relative path (what's
+  picked there is the menu's alone: the folder stays open or shut, as it was), and the
   tree under them the worktree's own (Open in, Copy path); so do a file's tab there, a changed file in Changes, one in a pull
   request's Files changed where this computer has it (in the worktree on its branch, else the project's checkout: none for one
   only on GitHub), and a file's row in a turn's edits (the user's call, Dec 31: "files and folders ... you should be able to

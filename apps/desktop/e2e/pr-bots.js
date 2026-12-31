@@ -284,7 +284,8 @@ async function together(gitHubApp) {
   }, { gitHubApp });
   cloud.signIn(world.data, ME);
   const { app, page, errors, state, looked } = await world.launch({ VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" });
-  const up = await until(() => cloud.db.pr_bots.find((b) => b.id === mine) && cloud.db.pr_bot_learnings.length === 1 && cloud.db.pr_bots.find((b) => b.id === mine));
+  // Up first, then gone from here.
+  const up = await until(() => cloud.db.pr_bots.find((b) => b.id === mine) && cloud.db.pr_bot_learnings.length === 1 && read("repo-reviewers")?.length === 0 && !read("bot-learnings", {})[mine] && cloud.db.pr_bots.find((b) => b.id === mine));
   check(up?.trigger?.types.length === 4 && read("repo-reviewers").length === 0 && !read("bot-learnings")[mine], "a bot made here goes up to its project's team, with what it learned, and from here", { bots: cloud.db.pr_bots, learnings: cloud.db.pr_bot_learnings });
   const shown = await until(async () => {
     const { repoReviewers } = await state();

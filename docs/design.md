@@ -558,8 +558,8 @@ account's is on it already. Till then: nothing of it goes up
 (no session, project, memory or skill), its projects' memories and skills are kept on this computer (Only you after their
 names), and it has no invite link: its Invite link row has Create link… instead. Inviting anyone asks first: Create link…,
 Add a member, or Invite people… (Share your work with <team>?: Void will securely store your sessions, memories and skills
-so everyone in <team> can see them. Other teams and workspaces are not affected. Show shared files ↗, a link out of the app
-(its arrow after it): Cancel or Share; the user's words, Dec 20, the link's Dec 31). Show shared files opens in Finder one
+so everyone in <team> can see them. Other teams and workspaces are not affected. Preview shared files ↗, a link out of the app
+(its arrow after it): Cancel or Share; the user's words, Dec 20, the link's Dec 31). Preview shared files opens in Finder one
 folder of the team's, `sharedFiles.ts`, made afresh from this computer's files each time: its README, Sessions (each as Share
 sends its chats), Memories and Skills (each file named for its project too). Void keeps them in files of every team's
 (threads/, local/), so the folder is a copy, not a folder that's synced: what's edited there changes nothing shared. Share: its link there (Add a member's focused), and what's made in it goes up: its sessions

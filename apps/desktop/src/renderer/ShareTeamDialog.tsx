@@ -7,7 +7,7 @@ import { queryClient, stateKey } from "./queries";
 import { report, showError } from "./ui/ErrorPopups";
 
 /**
- * What sharing with a team does, said as it's asked (main/sharing.ts), in the user's words (Dec 20); Show shared files ↗ opens
+ * What sharing with a team does, said as it's asked (main/sharing.ts), in the user's words (Dec 20); Preview shared files ↗ opens
  * it all in Finder, one folder of the team's made afresh each time (main/sharedFiles.ts: Void keeps them in files of every
  * team's, so it's a copy, not a folder that's synced). A link out of the app: its arrow after it (docs/design.md, Link).
  */
@@ -16,13 +16,13 @@ function SharingTerms({ team }: { team: Team }) {
     void api
       .sharedFiles(team.id)
       .then((folder) => api.openInEditor("finder", folder))
-      .catch((err: unknown) => showError("Couldn’t show the shared files", err));
+      .catch((err: unknown) => showError("Couldn’t preview the shared files", err));
   return (
     <>
       Void will securely store your sessions, memories and skills so everyone in {team.name} can see them. Other teams and
       workspaces are not affected.{" "}
       <button type="button" className="link away-link" onClick={show}>
-        Show shared files
+        Preview shared files
         <ArrowUpRight size={12} className="away" aria-hidden />
       </button>
     </>

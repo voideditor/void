@@ -6,7 +6,7 @@ import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamP
 import { api, pathOf } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { DiscardIcon } from "../stateIcons";
-import { useOpenIn } from "../fileMenu";
+import { copyPathEntry, useOpenIn } from "../fileMenu";
 import { useOwnEscape } from "../NameInput";
 import { useReadChoice } from "../queries";
 import { RightClickMenu, type MenuEntry } from "../RightClickMenu";
@@ -91,7 +91,7 @@ export function FolderName({ path }: { path: string }) {
  */
 export function FolderPath({ path }: { path: string }) {
   const openIn = useOpenIn();
-  const entries: MenuEntry[] = [openIn(path), { label: "Copy path", run: () => void navigator.clipboard.writeText(path) }];
+  const entries: MenuEntry[] = [openIn(path), copyPathEntry(path)];
   return (
     <RightClickMenu entries={entries}>
       <span className="folder-path-line">

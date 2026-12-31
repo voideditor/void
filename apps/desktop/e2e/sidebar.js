@@ -1171,7 +1171,7 @@ const savedThreads = () => savedChats(DATA);
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New PR bot P", "Rename R", "Project settings S", "Delete project…"]),
+    JSON.stringify(await menuItems()) === JSON.stringify(["New session N", "New PR bot P", "Rename R", "Project settings S", "Delete project… D"]),
     "a project's menu has New session, New PR bot, Rename, Project settings and Delete project…",
     await menuItems(),
   );
@@ -1276,7 +1276,8 @@ const savedThreads = () => savedChats(DATA);
   const archiveAsk = await alertText();
   check(
     archiveAsk.title === "Archive “login-feature”?" &&
-      archiveAsk.detail === "This will archive the chat, but the +1 -0 changes will stay in the folder." &&
+      // Its lines as they're drawn, a side with none left out (docs/design.md, Line counts).
+      archiveAsk.detail === "This will archive the chat, but the +1 changes will stay in the folder." &&
       JSON.stringify(archiveAsk.buttons) === JSON.stringify(["Cancel", "Archive"]),
     "archiving a worktree with uncommitted changes asks first",
     archiveAsk,

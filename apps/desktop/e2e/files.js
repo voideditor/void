@@ -484,7 +484,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     wide: Math.round(document.querySelector(".side .changes").getBoundingClientRect().width) === Math.round(document.querySelector(".side .review").getBoundingClientRect().width),
   }));
   check(
-    same(bar.pickers, ["All changes", "4 files"]) && /^\+\d+ −\d+$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
+    same(bar.pickers, ["All changes", "4 files"]) && /^(\+[1-9]\d*( −[1-9]\d*)?|−[1-9]\d*)$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
     "Changes: a bar over them (All changes, 4 files, the lines all told at its right), nothing beside them, their width the column's",
     bar,
   );
@@ -518,7 +518,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
       })(),
       folderCut: folder.scrollWidth > folder.clientWidth,
       folderEnd: last.right <= at(folder).right + 0.5 && last.left >= at(folder).left - 0.5,
-      lines: at(lines).right <= at(row).right + 0.5 && lines.textContent.replace(/\s+/g, " ") === "+1 −0",
+      // A side with none left out (docs/design.md, Line counts): its +1 alone, ending at the entry's right as a pair would.
+      lines: at(lines).right <= at(row).right + 0.5 && lines.textContent.replace(/\s+/g, " ") === "+1",
     };
   });
   await shot("files-deep");

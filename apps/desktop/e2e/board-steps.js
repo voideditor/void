@@ -285,16 +285,17 @@ const bots = () => {
   check(same(listed, ["2 pushes", "Totals, first go", "In a PR"]) && same(tags, ["#5", "#7"]), "history: the latest pushes, one after another, in one line, over both pull requests, each its title then its number; a closed one by when it closed", { listed, tags });
   const counts = row("Fix the totals").locator(".task-marks > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
+  // A side with none isn't drawn (docs/design.md, Line counts: never +3 −0).
   check(
-    inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed",
-    "line counts show what the session hasn't committed (+3, not its commit's line too), never its agent's, though that's more (+7)",
+    inPrWork.text === "+3" && inPrWork.label === "Changes: 3 lines added, 0 removed",
+    "line counts show what the session hasn't committed (+3, not its commit's line too; no −0), never its agent's, though that's more (+7)",
     inPrWork,
   );
   await counts.hover();
   await sleep(900);
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
-  check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
+  check(countsTip === 0, "pointed at, +3 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
   // The same counts and history in the sidebar. Even an owned session keeps the last slot free for ⋯.
@@ -326,7 +327,7 @@ const bots = () => {
   // Its agent's row under it has the agent's own (the user's call, Dec 25: "the changes appear on the session parent even tho
   // they should appear on the child"), as their tabs do (below).
   const agentCounts = await page.locator('.project-tasks .row.sub[data-title="Agent 1"] .line-counts').textContent({ timeout: 5000 }).catch(() => null);
-  check(agentCounts === "+7−0", "its agent's row under it in the sidebar shows the agent's own lines", agentCounts);
+  check(agentCounts === "+7", "its agent's row under it in the sidebar shows the agent's own lines (no −0)", agentCounts);
   // Pointed at there, no background either, the pointing hand alone (the user's calls, Dec 31).
   const sideBackground = await historyButton.evaluate((el) => ({ fill: getComputedStyle(el).backgroundColor, cursor: getComputedStyle(el).cursor }));
   check(sideBackground.fill === "rgba(0, 0, 0, 0)" && sideBackground.cursor === "pointer", "the sidebar's history pointed at: the pointing hand, no background", sideBackground);
@@ -365,7 +366,7 @@ const bots = () => {
       };
       return { sidebar: look(".project-tasks .row", ".row-main > .label"), board: look(".kanban .task-row", ".task-title > .label") };
     });
-  const [openLook, foldedLook] = [{ open: "true", arrow: 2, agent: { in: 22, counts: "+7−0", dot: false, arrow: false } }, { open: "false", arrow: 2, agent: null }];
+  const [openLook, foldedLook] = [{ open: "true", arrow: 2, agent: { in: 22, counts: "+7", dot: false, arrow: false } }, { open: "false", arrow: 2, agent: null }];
   const nestedLook = await nesting();
   check(same(nestedLook, { sidebar: openLook, board: openLook }), "on the board, a session's agent is under it just as in the sidebar", nestedLook);
   await row("Fix the totals").locator(".row-expand").click();
@@ -460,7 +461,7 @@ const bots = () => {
   // Its totals are drawn empty till the changes are read (ChangesBar): waited for.
   const totals = await until(() => page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null), 10000);
   const opened = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
-  check(same(opened, { front: "Changes", totals: "+4 −0" }), "Changes opens on all the Main agent's lines since it was made (its commit's too), not Agent 1's", opened);
+  check(same(opened, { front: "Changes", totals: "+4" }), "Changes opens on all the Main agent's lines since it was made (its commit's too), not Agent 1's (no −0)", opened);
   const agentTab = page.locator(`.main-tab-item[data-place="Agent 1"]`);
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
@@ -468,16 +469,17 @@ const bots = () => {
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
     tabs.map((t) => [t instanceof HTMLElement ? t.dataset.place : null, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null]),
   );
-  // The counts sit 8px after the label, then the tab's state's slot at its end, 2 after them: the ×'s room (18), 4 from the tab
-  // edge, blank or its dot (the user's calls, Dec 24: "the status indicator dot should go on right side of tabs"; "tab dot/x
-  // button should be same size, so we have placeholder for status dot/xbutton"; Dec 26, again).
+  // The counts sit 8px after the label (a side with none not drawn: +3 alone, where the pair was), then the tab's state's slot at
+  // its end, 2 after them: the ×'s room (18), 4 from the tab edge, blank or its dot (the user's calls, Dec 24: "the status
+  // indicator dot should go on right side of tabs"; "tab dot/x button should be same size, so we have placeholder for status
+  // dot/xbutton"; Dec 26, again).
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
     all.every((lines) => {
       const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
       const tab = lines.closest(".main-tab-item");
       const [box, words, edge, mark] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect(), tab.querySelector(".tab-mark").getBoundingClientRect()];
       const style = getComputedStyle(lines);
-      const end = lines.querySelector(".removed").getBoundingClientRect().right;
+      const end = lines.lastElementChild.getBoundingClientRect().right;
       return style.fontSize === "11px" && style.transform === "none" && said.every((s) => Math.abs(s.top - said[0].top) < 1) &&
         Math.abs(box.left - words.right - 8) <= 1 && Math.abs(mark.left - end - 2) <= 1 && Math.abs(mark.width - 18) <= 0.5 && Math.abs(edge.right - mark.right - 4) <= 1;
     }),
@@ -496,8 +498,8 @@ const bots = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Main agent", "+3", "−0"], ["Agent 1", "+7", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its uncommitted lines at 11px, its state after them; pointed at, its × over its state, without changing width",
+    same(tabLines, [["Main agent", "+3", null], ["Agent 1", "+7", null]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab shows its uncommitted lines at 11px (no −0), its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Idle, nothing in its state's place: on its tab and its row in the sidebar alike, an agent's as its session's (the user's calls,

@@ -244,16 +244,14 @@ async function sweep(part, names, only = []) {
       await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     }, [() => document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent === "Runs" && !document.querySelector(".page.settings"), null], [".bot-page"], { group: "a bot" }),
     // A run's pull request, open at a PR bot's page's right (its × before Jump to session: done on the page above, it closes it
-    // there): Jump to session, what it shows of the pull request. Come back to, the page is as it was left, the pull request open;
-    // closed, opened again.
+    // there): Jump to session, what it shows of the pull request. Come back to, the page is as it was left, the pull request open
+    // (on its Instructions, as every bot opened is: its Runs picked again); closed, opened again.
     screen("a bot's run", async () => {
       await board("shop");
       await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
       await page.locator(".bot-page").waitFor();
-      if ((await page.locator(".bot-page .bot-transcript").count()) === 0) {
-        await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-        await page.locator(".bot-page .running-row").first().click();
-      }
+      await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
+      if ((await page.locator(".bot-page .bot-transcript").count()) === 0) await page.locator(".bot-page .running-row").first().click();
       await page.locator(".bot-page .bot-transcript .pr-conversation").waitFor();
     }, [() => !!document.querySelector(".bot-page .bot-transcript .pr") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"], { group: "a bot" }),
   ];

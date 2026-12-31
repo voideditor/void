@@ -110,7 +110,9 @@
   cursor: inherit;
 }
 
-.turn-edits-lines {
+/* Its numbers in the box's columns: as many classes as LineCounts' flex (.line-counts, styles.css, after this in the page), and
+   one more, or a row's two are one box in the first column, the second after the first wherever that ends. */
+.line-counts.turn-edits-lines {
   display: contents;
 }
 
@@ -126,8 +128,11 @@
   text-align: right;
 }
 
+/* One kind alone, in the middle of the two columns (a side with none isn't drawn: Line counts), as their numbers are: past the
+   first's 12, whichever kind it is. */
 .turn-edits-lines > :only-child {
   grid-column: 2 / -1;
+  padding-left: 12px;
   text-align: center;
 }
 

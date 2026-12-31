@@ -64,12 +64,18 @@
   font-weight: var(--weight-medium);
 }
 
-.pr-branches code,
 .pr-comment code {
   padding: 1px 5px;
   border-radius: var(--radius-xs);
   background: var(--bubble);
   font-size: var(--text-xs);
+}
+
+/* Its branches, on --bubble as a branch's chip is (Chips), in the line's own font and size: a branch is a name, never mono. */
+.pr-branch {
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--bubble);
 }
 
 .pr-counts {

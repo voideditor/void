@@ -124,8 +124,8 @@ function SettingsNav<Id extends string>({ sections, shown, unsaved, onChoose }: 
   );
 }
 
-/** A section: its title (and what's at its right: Delete all), then its settings in a card, as Grok Build's are (the user's
- * call, Dec 20); Team's and Plugins' cards their own. */
+/** A section: its title (and what's at its right: Delete all), then its settings in a rounded card, a hairline between its rows
+ * (the user's call, Dec 20); Team's and Plugins' cards their own. */
 function SectionView<Id extends string>({ section: s, state, hidden }: { section: Section<Id>; state: string; hidden?: boolean }) {
   return (
     <section className="settings-section" data-section={s.id} data-state={state} aria-label={s.label} hidden={hidden}>

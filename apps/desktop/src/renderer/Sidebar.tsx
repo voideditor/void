@@ -167,7 +167,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => actions.reachProjectSettings(project.id), run: () => actions.showProjectInSettings(project.id) },
   ];
-  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Delete project…", read: () => actions.reachProjectSettings(project.id), run: () => actions.showProjectDelete(project.id) });
+  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Delete project…", key: "d", read: () => actions.reachProjectSettings(project.id), run: () => actions.showProjectDelete(project.id) });
   const onRenamed = (name: string | null) => {
     setRenaming(null);
     if (name) renameProject(project.id, name);

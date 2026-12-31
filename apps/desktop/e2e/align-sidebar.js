@@ -342,7 +342,8 @@ function kanbanRows() {
       marks: box(row.querySelector(":scope > .task-marks")),
       history: box(row.querySelector(":scope > .task-marks > .task-history:not(:empty)")),
       creator: box(row.querySelector(":scope > .task-marks > .task-person:not(:empty)")),
-      added: text(row.querySelector(":scope > .task-marks > .line-counts .added")),
+      // Its counts' first drawn (a side with none isn't: docs/design.md, Line counts).
+      added: text(row.querySelector(":scope > .task-marks > .line-counts > :first-child")),
       prs: box(row.querySelector(":scope > .task-marks > .task-history .row-pr svg")),
       // A teammate's: before its name (Andrew's call, Dec 29).
       person: box(row.querySelector(":scope > .task-title > .task-avatar .avatar")),

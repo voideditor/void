@@ -383,8 +383,8 @@ and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
-When a session's schedule runs (Triggers), as a calendar's repeat is (Apple's Calendar and Reminders: how it repeats, picked from the
-few ways most do, anything else Custom; Never, none), in its session's Schedule (Triggers), and in the task box in
+When a session's schedule runs (Triggers), as a calendar event's repeat is set (how it repeats, picked from the few ways most
+do, anything else Custom; Never, none), in its session's Schedule (Triggers), and in the task box in
 the menu of its picker, a pill, lined up with its right
 (its words, `scheduleText`: "Every 15 minutes", "Every hour at 15 minutes past" (on the hour: "on the hour"; never ":15",
 which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past", "Every day at 9:15 AM", "Every 3 days at
@@ -414,16 +414,17 @@ clocks too); a time that's passed today is tomorrow's.
 
 ### Which pull requests — `PrRulePill`, `.pr-rule` (`PrRule.tsx`)
 
-Which pull requests set off a PR bot, as a GitHub Actions workflow's `on: pull_request` says it (the user's call, Dec 26: "ok copy gh
-actions"); a PR bot's alone (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): in the menu of a pill that says it
+Which pull requests set off a PR bot, by what GitHub says of each (its base branch, what happened to it, the files it changes:
+the user's call, Dec 26); a PR bot's alone (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): in the menu of a pill that says it
 short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; the task box's, and a PR
 bot's) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
 lines of icons and toggles, "too info dense"), as simple to follow as they can be (Mathew's calls, Dec 31: "extremely simple menu
 that's very easy to follow"; Into, When, Also and Drafts till then), what most rules go by there at once:
 - **Branches** (`branches`): chips, All (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
   most rules are into it, one click). Globs: `*` within a folder, `**` across them.
-- **Run when** (`types`): what starts a run, a choice each, in words that finish the name over them: A PR is opened, New commits are
-  pushed (`synchronize`), A draft is marked ready (`ready_for_review`), A PR is reopened; of the four, one at least on (that one's
+- **Run when** (`types`): what starts a run, a choice each, in his words (Mathew's call, Dec 31: "on open, on new commit, on ready
+  for review, on reopen"): On open (`opened`), On new commit (`synchronize`), On ready for review (`ready_for_review`), On reopen
+  (`reopened`); of the four, one at least on (that one's
   click leaves it on, as a stepper at its end does).
 
 Under **More options**:
@@ -1449,6 +1450,14 @@ should all be consistent"; from Dec 15, its row had its agents' added up when th
 chat over it does has none: they're that one's.
 Uncommitted, in Changes' picker, still shows only what isn't committed.
 
+Wherever lines are counted (a row, a tab, a chat's line, a turn's files, Changes, a pull request's page, a menu, a sentence),
+a side with none isn't drawn: +5 alone, −3 alone, never +5 −0; with neither, nothing (his checklist: "if one of them is +0 or
+−0 the other should go towards the most natural place ... if both are +0 −0, it should not show anything"). The one left
+goes where it reads as the pair did: in words (a line, a tab, a pull request's header, a sentence), where the pair was, right
+after what's before it; at a row's or a bar's right end (the sidebar's and the board's rows, Changes' totals, its files'
+menu), ending where the pair would, so every row's count ends on one edge; in a turn's files, whose two kinds are a column
+each, in the middle of the two (A turn's edits).
+
 ### Link — `.link`
 
 Words in `--link` (a calm blue), underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22:
@@ -1489,7 +1498,11 @@ an agent brings to the front.
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items, dense, 24
 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's: "the size/spacing in the menu ... are
-better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it;
+better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it:
+every entry that's always there has one (his checklist: "menus should typically always have keyboard select keys ... if the
+options are always fixed"), a letter of the word that tells it apart, the same entry's the same wherever it is (Copy path C, Copy
+relative path R, Copy input I, Copy output O, Project settings S, Delete… D), or a number in a list of one kind (Open in's
+editors); entries listed from what there is (projects, pull requests, commits, a filter's choices), none;
 an entry with a submenu, its › at its right, never has a letter (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be
 allowed to have a letter too"; the code has no `key` for one): → opens it, the focus in it on its first entry, as a pointer on it does. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
@@ -1683,8 +1696,9 @@ caret move (or the start) back out at once, the recognizer's corrections and pau
 
 A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥, ⌃,
 ↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `ChevronUp`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
-font's glyphs for them sit off the line's middle (↩, ⌃ and the arrows high, ⌘ low) and aren't every font's; any other key
-as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
+font's glyphs for them sit off the line's middle (↩, ⌃ and the arrows high, ⌘ low) and aren't every font's; ` (Terminal's ⌃`)
+drawn too, our own (`Grave`, 12: a stroke down to the right, high where the character sits, as long as ⌃'s arm and as heavy),
+as a font's is a speck at that size (Dec 31: "barely legible"); any other key as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
 placeholder, over it where its words would be (`.composer-hint`, `--faint`, one line, cut short), has its keys drawn the
 same way.
 
@@ -2740,16 +2754,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Review PR** (`RunBot`, a small button, its
   words then a `ChevronDown` 12, as a menu's button has it; Mathew's call, Dec 26: "can also manually trigger if really want"; ▶ Run
-  till Dec 31, a play button whose effect couldn't be told): a menu of the repository's open pull requests, anyone's
-  ("#42 Round totals to cents"), read as it opens ("Loading…", "No open pull requests", "Couldn’t reach GitHub"); one picked is
+  till Dec 31, a play button whose effect couldn't be told): a menu of the repository's open pull requests, anyone's, each
+  as a pull request's named everywhere (Mathew's call, Dec 31, "basically always"): its title, then its number right after
+  it, faint (the entry's `tag`: "Round totals to cents #42"), the title cut short first, at the menu's edge, read as it opens ("Loading…", "No open pull requests", "Couldn’t reach GitHub"); one picked is
   reviewed now, one reviewed already too, and Runs shows. Never off: till it says what to check, its one entry is Write
   instructions, which shows its Instructions, typed in at their end. Under it,
   three tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 PR bots' kept drawn): Instructions (the user's call, Dec 23:
   "instructions should come before runs tab"), then Learnings (Dec 26: "learnings tab should
-  go left of runs too"), then Runs; Instructions picked as it first opens (the user's call, Dec 31: "when you click on a PR bot it
-  should take you to instructions as the first thing, not to this runs tab"; Runs from Dec 22; after, the tab it was last on; Jump to
-  PR bot opens it on its Runs).
+  go left of runs too"), then Runs; Instructions picked whenever it's opened (its row on its board), whichever tab it was left on
+  (the user's call, Dec 31: "when you click on a PR bot it should take you to instructions as the first thing, not to this runs
+  tab"; Runs from Dec 22, then the tab it was last on till Dec 31), the others as they were left; Back and Forward show it as it
+  was shown; Review PR and Jump to PR bot open it on its Runs.
   **Instructions** is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of its page's:
   "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
   middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's
@@ -2765,8 +2781,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   between its name and its words (the user's call, Dec 19: "this row shouldnt go between title and instructions ... either
   on top or very bottom"): at the tab's very bottom, 12 under its words and 16 over its edge, as a box's model sits under
   what's typed in it, one line of what it is, `--muted`, each part in a control's room, 4 apart, their words on one level
-  (a pixel up, as words beside icons are), its robot where its name and words start (too narrow for one line, the rest goes
-  to the next): which pull requests it reviews (`BotTrigger`, its robot (14) before its pill's words: Which pull requests), then
+  (a pixel up, as words beside icons are), its first icon where its name and words start (too narrow for one line, the rest
+  goes to the next): which pull requests it reviews (`BotTrigger`, a pull request's icon, `GitPullRequest` 14 in the line's
+  `--muted`, before its pill's words, as its board row's mark has it: never the robot, which is the bot's own; Which pull
+  requests), then
   its model (the model picker every box has, `ModelPicker`,
   `BotModel`: the model its reviews reply with, and that model's effort and fast mode, saved as they're picked; a PR bot is
   made with the model a new session starts with, and one with none of its own replies with that and
@@ -2856,10 +2874,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   title naming it: never one cut to a letter or two), then when, in a column of its own
   (52 wide, its words at its right), so every row's commit ends where the next one's does. Its column its Instructions', in the page's
   middle, its headings' words where its Instructions' title starts (720 wide at most and its headings' inset either side), so going
-  from one tab to the next moves nothing (Dec 31: "the title here looks completely off"; 462 from Dec 19). Status systems agree on
-  this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
-  NN/g on indicators): a status's color on the icon alone in a
-  list of many (colored words shout), its word there too, never its color alone; an id, at a row's end, lined up as a commit list's are. Its
+  from one tab to the next moves nothing (Dec 31: "the title here looks completely off"; 462 from Dec 19). A status's color is on
+  the icon alone in a list of many (colored words shout), its word there too, never its color alone; an id, at a row's end, lined up as a commit list's are. Its
   one button, Stop, while it goes on this computer, where when it was is on the others (Dec 29); clicked, its pull request opens in a column at
   the page's right (the user's call, Dec 26: "the runs tab should appear like before, but link to a pr page"), as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot, half the width at first (320 at the
@@ -3032,7 +3048,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **A pull request's tab**: atop it, its title (`--text-xl`) and number (`--faint`), the title a link to it on GitHub
   (pointed at, underlined and the hand, its words' color as it was, as a link is), View on GitHub (`ExternalLink`, a small
   icon button named by its tooltip) right after it (the user's call, Dec 17: next to the title, not off at the right);
-  under them its state, who opened it and its branches, and its lines. Its Changes tab can open on one commit (a turn's, a
+  under them its state, who opened it and its branches (each on `--bubble`, `--radius-xs`, as a branch's chip is, in the line's
+  own font: a branch is a name, never mono, Mathew's call, Dec 31: "the branches shouldn't be in mono font"), and its lines
+  (a side with none left out: Line counts). Its Changes tab can open on one commit (a turn's, a
   file under its reply picked: A turn's edits): that commit's changes, picked in its bar as "This turn".
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
@@ -3095,8 +3113,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the card, with its gear aligned to the Team projects heading. On hover the highlight fills the row
   and the dividers touching its top and bottom edges disappear.
   Beside the navigation, the section picked, a page of its own (Page; in Project settings, every section, one under the
-  other, 40 apart), in a column at most 600 wide in the middle, as Grok Build's Settings are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make
-  ours extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
+  other, 40 apart), in a column at most 600 wide in the middle, in rounded cards with a hairline between rows (the user's call,
+  Dec 20: "no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
   its name, a page's title (`.settings-heading`, `--text-xl`, medium, no rule after it), then its settings in a card
   (`.settings-card`; Team's teams, each `.team-settings`, and Plugins' groups, each `.plugins-list`, cards of their own):
   rounded 12, a shade off the page (`--card`: `--text` at 3% over `--bg`), a hairline round it (`--card-line`, `--text` at

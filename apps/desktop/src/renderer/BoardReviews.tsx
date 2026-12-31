@@ -26,7 +26,7 @@ export function newReviewEntry(places: ReviewPlace[]): MenuEntry[] {
   const [only] = places;
   if (!only) return [];
   const review = { label: "PR bot", icon: <Robot size={14} /> };
-  return [places.length === 1 ? { ...review, run: only.run } : { ...review, submenu: places }];
+  return [places.length === 1 ? { ...review, key: "p", run: only.run } : { ...review, submenu: places }];
 }
 
 /**

@@ -15,7 +15,7 @@ const SCHEDULE = z.strictObject({
   date: z.number().int().min(1).max(31).optional().describe("For month: on which day of it."),
 });
 const PULL_REQUESTS = z.strictObject({
-  types: z.array(z.enum(PR_EVENTS)).optional().describe("What happens to a pull request, by GitHub Actions' names. synchronize is a new commit. All of them by default."),
+  types: z.array(z.enum(PR_EVENTS)).optional().describe("What happens to a pull request, by GitHub Actions' names. synchronize is a new commit. By default opened, synchronize and ready_for_review."),
   branches: z.array(z.string()).optional().describe('Only those into these branches. Globs work, like "release/**". Any by default.'),
   paths: z.array(z.string()).optional().describe('Only those that change files matching one of these globs, like "docs/**".'),
   paths_ignore: z.array(z.string()).optional().describe("Not those that only change files matching these globs. Give this or paths, not both."),

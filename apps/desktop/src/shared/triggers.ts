@@ -8,6 +8,14 @@ export const PR_EVENTS = ["opened", "synchronize", "ready_for_review", "reopened
 export type PrEvent = (typeof PR_EVENTS)[number];
 
 /**
+ * What a rule's on for unless it's told otherwise (Mathew's call, Dec 31: "whatever the average company would want ... would they be
+ * frustrated by any of these? If so, disable it"; every event till then): opened, and each new commit (looping on its review is the
+ * point); a draft marked ready, as drafts are left out, or a pull request opened as one would never be looked at; not reopened, which
+ * mostly brings back a commit looked at already.
+ */
+export const DEFAULT_PR_EVENTS: readonly PrEvent[] = ["opened", "synchronize", "ready_for_review"];
+
+/**
  * Which pull requests set off a trigger, as a GitHub Actions workflow's `on: pull_request` says it: on which events (`types`), into
  * which branches (`branches`, globs; none, any), and with a change to which files (`paths`, or all but `pathsIgnore`: one or the
  * other, as there; neither, any). Drafts only where `drafts` says.
@@ -33,8 +41,8 @@ export type NewTrigger = { text?: string | undefined } & ({ kind: "schedule"; sc
 /** What a schedule says with no words of its own. */
 export const NEXT_RUN = "It’s time for your next run.";
 
-/** Every event, into any branch, whatever it changes, but drafts: what a new one is. */
-export const anyPullRequest = (): PrRule => ({ types: [...PR_EVENTS], branches: [] });
+/** The default events (DEFAULT_PR_EVENTS), into any branch, whatever it changes, but drafts: what a new one is. */
+export const anyPullRequest = (): PrRule => ({ types: [...DEFAULT_PR_EVENTS], branches: [] });
 
 /** A pull request as a rule sees it. */
 export interface PrFacts {
@@ -77,14 +85,14 @@ const MOST_GLOBS = 50;
 const globsOf = (value: unknown): string[] =>
   Array.isArray(value) ? [...new Set(value.flatMap((v) => (typeof v === "string" && v.trim() ? [v.trim().slice(0, 300)] : [])))].slice(0, MOST_GLOBS) : [];
 
-/** A rule from what was saved or sent (a teammate's app, an agent), whole: anything it can't be left out; no events, all of them. */
+/** A rule from what was saved or sent (a teammate's app, an agent), whole: anything it can't be left out; no events, the default ones. */
 export function ruleFrom(value: unknown): PrRule {
   const given: Partial<Record<keyof PrRule, unknown>> = typeof value === "object" && value !== null ? value : {};
   const asked: unknown[] = Array.isArray(given.types) ? given.types : [];
   const types = PR_EVENTS.filter((event) => asked.includes(event));
   const [paths, ignored] = [globsOf(given.paths), globsOf(given.pathsIgnore)];
   return {
-    types: types.length ? types : [...PR_EVENTS],
+    types: types.length ? types : [...DEFAULT_PR_EVENTS],
     branches: globsOf(given.branches),
     ...(paths.length > 0 && { paths }),
     // One or the other, as GitHub has it.

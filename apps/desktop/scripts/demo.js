@@ -110,7 +110,7 @@ const TRIGGERED = [
   },
 ];
 
-const anyPr = { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] };
+const anyPr = { types: ["opened", "synchronize", "ready_for_review"], branches: [] };
 /** The team's PR bots: what each checks, which pull requests, and what it's learned. */
 const PR_BOTS = [
   { id: QUALITY, name: "Code quality", trigger: { ...anyPr, branches: ["main"] }, instructions: "Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity. Fail on anything a reader would have to work to follow.", learned: ["Dates are formatted with the helpers in src/dates.ts, never by hand.", "Generated files under src/api/ aren’t written by people. Don’t review them.", "Money is in cents everywhere but the cart’s total."] },

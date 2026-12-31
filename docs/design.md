@@ -425,7 +425,8 @@ that's very easy to follow"; Into, When, Also and Drafts till then), what most r
 - **Run when** (`types`): what starts a run, a choice each, in his words (Mathew's call, Dec 31: "on open, on new commit, on ready
   for review, on reopen"): On open (`opened`), On new commit (`synchronize`), On ready for review (`ready_for_review`), On reopen
   (`reopened`); of the four, one at least on (that one's
-  click leaves it on, as a stepper at its end does).
+  click leaves it on, as a stepper at its end does). No letters (audit, Dec 31): they're a form's fields, as a schedule's are, not a
+  menu's entries, their words all start with On, and ready and reopen both with R. ↑ and ↓ reach them, Space turns one on or off.
 
 Under **More options**:
 - **Files** (`paths`, `paths-ignore`): Any, Only or All but, a picker; with either of the last two, their globs, chips
@@ -1512,7 +1513,7 @@ tall (the user's calls: "menus need to be high info density"; Dec 20, the redesi
 better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it:
 every entry that's always there has one (his checklist: "menus should typically always have keyboard select keys ... if the
 options are always fixed"), a letter of the word that tells it apart, the same entry's the same wherever it is (Copy path C, Copy
-relative path R, Copy input I, Copy output O, Project settings S, Delete… D), or a number in a list of one kind (Open in's
+relative path R, Copy input I, Copy output O, Project settings S, Delete… D; Schedule S and Triggers T, in a row's menu and a + alike), or a number in a list of one kind (Open in's
 editors); entries listed from what there is (projects, pull requests, commits, a filter's choices), none;
 an entry with a submenu, its › at its right, never has a letter (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be
 allowed to have a letter too"; the code has no `key` for one): → opens it, the focus in it on its first entry, as a pointer on it does. Every menu, select and list
@@ -1627,11 +1628,13 @@ Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are
 Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. (macOS judges whatever
 Void starts by Void's own permissions, a chat's commands too: a `screencapture` it refuses fails, and nothing asks the user.)
 A folder contributes only its path.
-Under them Schedule (its repeat, `ScheduleIcon` 14; the user's calls, Dec 26: "can we make the + menu have add trigger"; Dec 27: "so the
+Under them Schedule (S, its repeat, `ScheduleIcon` 14; the user's calls, Dec 26: "can we make the + menu have add trigger"; Dec 27: "so the
 user can add triggers before they even created the chat, and edit them from the existing chat"; Triggers ›, a submenu, till Mathew's call
 of Dec 31): chosen, its fields in the menu's place, as a session's row's Schedule is: in the task box, the schedule of the session it
 makes; in the chat of any session of yours that can have one, its session's, the same fields as its mark's (Triggers). Then Triggers
-(`Webhook` 14): chosen, what's coming, a line in the menu's place (Triggers). Not in a side chat's box.
+(T, `Webhook` 14): chosen, what's coming, a line in the menu's place (Triggers). S and T as in a row's menu, as an entry's letter
+is the same wherever it is; their icons as every entry in the + has one, where a row's menu has none, so none there: each menu's
+words start at one edge (audit, Dec 31: icons and no letters here till then). Not in a side chat's box.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -2720,12 +2723,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sessions, it should be devoted specifically to PR bots"; a session could have pull request triggers from Dec 26 till then): a session
   takes none (setTriggers refuses a new one, and agents' tools take a schedule alone); one it had is kept with it as it was, but never
   run, shown or said to its agent, so nothing's lost and nothing fires that can't be seen.
-  Set in four places, the same fields: its row's menu's Schedule (S; the board's and the sidebar's), its mark, its chat's + (Add
-  files), and the task box's +, for the session it makes (The board). **Schedule, never a submenu** (Mathew's call, Dec 31: "no nested
+  Set in four places, the same fields: Schedule (S wherever it is) in its row's menu (the board's and the sidebar's), its mark, its
+  chat's + (Add files, with its icon as that menu's entries have), and the task box's +, for the session it makes (The board). **Schedule, never a submenu** (Mathew's call, Dec 31: "no nested
   hierarchy in menu, it should just say Schedule instead of Triggers"): an entry whose fields take its menu's own place as it's chosen
   (a menu's `opens`: Menu), its other entries gone till the menu's opened again.
-  **Triggers**, right after Schedule wherever it is (its row's menu, T; its chat's + and the box's, `Webhook` 14, the hooks that set one
-  off: neither the old signal nor Fast's bolt): what sets a session off besides the clock, nothing to set yet, so what it opens in the
+  **Triggers**, right after Schedule wherever it is (T: its row's menu, its chat's + and the box's, in the +'s with `Webhook` 14, the
+  hooks that set one off: neither the old signal nor Fast's bolt): what sets a session off besides the clock, nothing to set yet, so what it opens in the
   menu's place, as Schedule does, is one quiet line, what's coming: "Slack, Datadog and webhooks are coming soon." (`.menu-item.empty`;
   Mathew's call, Dec 31: "the triggers thing for sessions should still exist but be different from schedule, and they should just say
   coming soon"). Never pull requests: those are PR bots'.

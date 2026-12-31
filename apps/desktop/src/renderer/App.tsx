@@ -28,7 +28,7 @@ import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { useLinkedPreviews } from "./LinkedPreviews";
-import { canTrigger, scheduleEntry, triggersEntry } from "./Triggers";
+import { canTrigger, scheduleEntries } from "./Triggers";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
@@ -375,7 +375,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
               restore={restoreOf(state, chat)}
               repo={chatRepo(state.projects, chat)}
               // Its triggers, added and changed in its + (the user's call, Dec 27).
-              adds={canTrigger(chat, state.accountId) && !chat.making ? [scheduleEntry(chat), triggersEntry()] : undefined}
+              adds={canTrigger(chat, state.accountId) && !chat.making ? scheduleEntries(chat, { icons: true }) : undefined}
             />
           </Suspense>
         );

@@ -228,19 +228,25 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   check(fromMark === "Weekdays" && !!takenOff && (await row("Compacted").locator(".trigger-mark").count()) === 0, "from its mark, the same fields; Never: taken off, its mark gone", { fromMark });
   // A new session's, before it's made: its box's +, its Schedule, Never till one's picked, changed in its pill's menu too (the user's call,
   // Dec 27: "so the user can add triggers before they even created the chat, and edit them from the existing chat").
+  // In a +, Schedule and Triggers have a row's menu's letters, S and T, and icons, as the +'s other entries do (audit, Dec 31): S opens it.
+  const lettered = () => page.locator(".menu").last().locator("[role=menuitem]").evaluateAll((all) => all.slice(-2).map((one) => [one.querySelector(".label")?.textContent, one.querySelector(".menu-key")?.textContent ?? null, !!one.querySelector(":scope > svg")]));
+  const PLUS = [["Schedule", "S", true], ["Triggers", "T", true]];
   const openPlus = async (at) => {
     await page.locator(`${at} .composer-add`).click();
-    await item("Schedule").click();
+    await item("Schedule").waitFor();
+    const entries = await lettered();
+    await page.keyboard.press("s");
     await panel.waitFor();
+    return entries;
   };
-  await openPlus(".new-chat");
+  const inBox = await openPlus(".new-chat");
   const boxNone = await inLast();
   await often("Every day");
   const boxPill = await until(async () => (await page.locator(".box-trigger .pill-label").innerText().catch(() => "")) === "Every day at 9:00 AM");
   const boxFields = await inLast();
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(same(boxNone.names, ["How often"]) && boxNone.often === "Never" && !!boxPill && /^Starts when sent, then (today|tomorrow) at 9:00 AM$/.test(boxFields.next ?? ""), "the box's + sets its schedule, Never till one's picked, which starts when it's sent", { boxNone, boxFields });
+  check(same(inBox, PLUS) && same(boxNone.names, ["How often"]) && boxNone.often === "Never" && !!boxPill && /^Starts when sent, then (today|tomorrow) at 9:00 AM$/.test(boxFields.next ?? ""), "the box's + has Schedule S and Triggers T, with their icons; S sets its schedule, Never till one's picked, which starts when it's sent", { inBox, boxNone, boxFields });
   await page.locator(".new-chat [role=textbox]").fill("Keep the docs right");
   await row("Compacted").click();
   await page.locator(".thread").first().waitFor();
@@ -251,14 +257,20 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   const made = await until(async () => (await state()).threads.find((t) => t.asked === "Keep the docs right"));
   check(made?.triggers?.[0]?.kind === "schedule" && made.triggers[0].id, "a session sent from it has it", made?.triggers);
 
-  // A chat's own +: its session's schedule, changed there.
-  await openPlus(".thread");
+  // A chat's own +: its session's schedule, changed there; T, its Triggers' line.
+  const chatEntries = await openPlus(".thread");
   const inChat = await inLast();
   await often("Every hour");
   const hourly = await until(async () => { const all = (await infoOf(made.id)).triggers; return all?.[0]?.schedule.every === "hour" && all; });
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(inChat.often === "Every day" && hourly?.length === 1, "a chat's + has its session's schedule, to change", { inChat, hourly });
+  await page.locator(".thread .composer-add").click();
+  await item("Triggers").waitFor();
+  await page.keyboard.press("t");
+  const chatComing = await page.locator(".menu .menu-item.empty").textContent({ timeout: 5000 }).catch(() => null);
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  check(same(chatEntries, PLUS) && inChat.often === "Every day" && hourly?.length === 1 && chatComing === "Slack, Datadog and webhooks are coming soon.", "a chat's + has the same Schedule S and Triggers T: S its session's schedule, to change; T what's coming", { chatEntries, inChat, hourly, chatComing });
 
   // A board's sections folded stay so (the user's call, Dec 27): a session opened and left, another board, the app opened again.
   /** Which of the board's sections are open, by its page. */

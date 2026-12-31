@@ -216,7 +216,8 @@ const shooter = (app, page) => async (name) => {
  * schedule-how-often; every week: schedule-weekly; every 3 months, Custom's: schedule-custom); a row's menu, Schedule in it (schedule-row-menu),
  * chosen with none yet, How often at Never in the menu's place (schedule-none), its Triggers chosen, what's coming (schedule-triggers); the
  * box's + (box-schedule-menu), then its schedule's pill, its
- * menu open (box-schedule); a session with a schedule, its mark in its title bar, and its agents' tabs (schedule-session); a PR bot's page:
+ * menu open (box-schedule); a session with a schedule, its mark in its title bar, and its agents' tabs (schedule-session), its chat's +
+ * (schedule-chat-menu); a PR bot's page:
  * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
  * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a PR bot's pull request mark on the board,
  * its tooltip (pr-bot-trigger-tip), its menu (pr-bot-trigger) and a branch added there (pr-bot-trigger-branch); a new one's onboarding, a page each
@@ -329,6 +330,12 @@ async function boardScreens() {
   await rest();
   await sleep(500);
   await shot("schedule-session");
+  // Its chat's +: what can be added, Schedule S and Triggers T with their icons, as the box's.
+  await page.locator(".thread .composer-add").click();
+  await entry("Schedule").waitFor();
+  await sleep(300);
+  await shot("schedule-chat-menu");
+  await shut();
   // A PR bot's page.
   await board("shop");
   await page.locator('.kanban .review-row[data-bot="Code quality"]').click();

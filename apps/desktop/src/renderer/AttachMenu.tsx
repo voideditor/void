@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { platform } from "./api";
 import { fieldOf, isAttachShortcut, pickFor } from "./FileCards";
 import { usePopupBounds } from "./popups";
-import { escapeAgain, useMenu, type MenuEntry } from "./RightClickMenu";
+import { useMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
@@ -19,7 +19,7 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
   disabled: boolean;
   /** No + in a box that doesn't (a teammate's task's). */
   takesFiles: boolean;
-  /** What else it adds, under its files (a trigger). */
+  /** What else it adds, under its files (a session's Schedule and Triggers). */
   adds?: MenuEntry[] | undefined;
 }) {
   const bounds = usePopupBounds();
@@ -37,7 +37,8 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu" side="top" sideOffset={10} align="start" {...bounds}
           onKeyDown={(event) => {
-            escapeAgain(event);
+            // Escape over a tooltip, and what else it adds by its letter (Schedule S, Triggers T), as in any menu.
+            more.content.onKeyDown(event);
             if (!isAttachShortcut(event.nativeEvent)) return;
             event.preventDefault();
             if (!event.repeat) event.currentTarget.querySelector<HTMLElement>('[role="menuitem"]')?.click();

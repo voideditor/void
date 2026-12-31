@@ -714,11 +714,14 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/* What triggers a session or a PR bot (TriggerButton), right after its name, before its fold arrow: a button too, in --faint. */
+/*
+ * What triggers a session or a PR bot (TriggerButton: its bolt), right after its name, before its fold arrow: a button too, its icon in
+ * --muted as a row's buttons' are, so it reads at 12 (--faint, a shade under the robot before the name, till Dec 31).
+ */
 .trigger-mark {
   flex: none;
   margin-left: -4px;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 /* A teammate's, not yours to change: as big as the button, nothing to click. */

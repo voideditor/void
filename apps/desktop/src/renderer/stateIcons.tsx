@@ -1,11 +1,16 @@
-import { createLucideIcon, Radio, TriangleAlert } from "lucide-react";
+import { createLucideIcon, TriangleAlert } from "lucide-react";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 
 /** What a task's agents are doing, by its row's dot: at work (breathing), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
 
-/** A session's triggers', wherever they're named: a signal it's listening for. Never a bolt, which is Fast's (the user's call, Dec 26). */
-export const TriggerIcon = Radio;
+/**
+ * A trigger's, wherever one's named (a session's or a PR bot's mark, Triggers ›, the box's): a lightning bolt, our own (Mathew's call,
+ * Dec 31: "can we just make it like a lightning bolt ... the simplest, easiest to understand icon for trigger"; lucide's Radio till
+ * then, a signal nobody could read). Slim and upright, its two halves 5.5 across, so it isn't Fast's wider Zap. Drawn as lucide's
+ * are, its tips softened by their round joins.
+ */
+export const TriggerIcon = createLucideIcon("Trigger", [["path", { d: "M13 2 6.5 13H12l-1 9 6.5-11H12z", key: "bolt" }]]);
 
 /**
  * A bot's robot, our own, drawn as Claude's icons are: a squircle head (17 by 12.5, between a square and an oval, curved all

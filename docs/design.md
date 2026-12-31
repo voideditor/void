@@ -805,7 +805,9 @@ beside it, the antenna light above: the user's call, Dec 20, "review bot picker 
 as every icon beside words is (never a color of its own: nothing tells it from the icons around it). It's where a session's
 tag is on its board row, before its name atop its page, before each of its reviews (Running, its Runs), in New › PR bot,
 before which pull requests it takes at its page's foot, and, 16, on the card of a change to it (Asks). Only a PR bot has the
-robot, never a session, triggers or not: those have a signal (`Radio`: Triggers; never the bolt, `Zap`, which is Fast's alone: the user's call, Dec 26). Use `Sparkles`
+robot, never a session, triggers or not: a trigger has a lightning bolt (`TriggerIcon`, our own: Triggers; Mathew's call, Dec 31, "can
+we just make it like a lightning bolt"; lucide's `Radio` signal till then, which nobody could read). It's slim and upright, so it isn't
+Fast's wider `Zap` (the Dec 26 call kept the bolt Fast's alone; two bolts still sit near each other in a box with a trigger and Fast on). Use `Sparkles`
 in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
@@ -1016,7 +1018,7 @@ surprise (one with no icon, Idle, by its name).
 Clicked, a menu, dense as every menu is: a group of entries for each thing to filter by, its name over them as a menu's group's
 (`.menu-label`; none in Background, which has one thing alone: Andrew's call, Dec 29), each entry its icon (in a room 20 wide, so all their words start at one edge) and its name:
 - **Status**: a session's dot (Task row), the most pressing first: Needs feedback, Interrupted, New, Running, Idle.
-- **Triggers**, once one of your sessions has any: Has a trigger (`Radio`), a session with one or with an agent under it that
+- **Triggers**, once one of your sessions has any: Has a trigger (its bolt, `TriggerIcon`), a session with one or with an agent under it that
   has one, at any depth: how what were bots and repeating sessions are found.
 - **Group**, once some of your sessions are in one: No group (the blank tag), then the groups they're in.
 - **Owner**, once a teammate's session is there: You, then each teammate with a session there, A–Z, by their Avatar (Mathew's
@@ -1503,7 +1505,7 @@ Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are
 Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. (macOS judges whatever
 Void starts by Void's own permissions, a chat's commands too: a `screencapture` it refuses fails, and nothing asks the user.)
 A folder contributes only its path.
-Under them Triggers › (`Radio` 14; the user's calls, Dec 26: "can we make the + menu have add trigger"; Dec 27: "so the user can add
+Under them Triggers › (its bolt, `TriggerIcon` 14; the user's calls, Dec 26: "can we make the + menu have add trigger"; Dec 27: "so the user can add
 triggers before they even created the chat, and edit them from the existing chat"): in the task box, the trigger of the session it
 makes, what can be one, then, one picked, its row and fields; in the chat of any session of yours that can have them, its session's
 triggers, the same menu as their mark's (Triggers). Not in a side chat's box.
@@ -1944,11 +1946,11 @@ that's over 30,000 characters, then what one takes (`main/plugins/listing.ts`; t
 were two thirds of what a chat started with, and few chats used one).
 
 What an agent would do outside its own session and those under it, or to a PR bot (`ProposalStep`; Agents), is laid out as a plugin's:
-its icon (16, `--muted`: `SessionIcon`, `Merge` for a move, `Radio` for a trigger, `Archive`, or the robot) and question, by name
+its icon (16, `--muted`: `SessionIcon`, `Merge` for a move, the bolt (`TriggerIcon`) for a trigger, `Archive`, or the robot) and question, by name
 (“Start “CI watch”?”, or under another, “Start “CI watch” under “Fix totals”?”; “Move “Fix login” under “Plan the work”?”, “Make “Fix
 login” its own session?”; “Add a trigger to “Fix totals”?”, “Remove a trigger from “Fix totals”?”; “Archive “Fix totals”?”; “Add the
 PR bot “Docs”?”, “Change the PR bot “Code quality”?”), then what the question doesn't say, if anything (`--text-sm`, `--muted`: “A new
-session of its own”; a new one's trigger by its `Radio` (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
+session of its own”; a new one's trigger by its bolt (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
 archived, and that it can be restored; when a trigger runs; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your
 team”, only what changes, then always whose it is), the agent's reason (`--text-md`), and the words it'd have, whole (Code, 240 tall at
 most, then it scrolls): a new session's first message as it'll be sent, a trigger's own, a PR bot's instructions. **Skip**, then what
@@ -2172,7 +2174,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   why does shift+enter not work in chat the same as it does in projectboard"); only their buttons differ.
   Below the box, the Worktree and Project
   pickers sit on the left. Its trigger, the model and permissions stay together on the right and wrap if space runs out: the
-  trigger there once one's picked in the box's + (Add files), its icon (`Radio` 14), then its picker (when it
+  trigger there once one's picked in the box's + (Add files), its bolt (`TriggerIcon` 14), then its picker (when it
   runs) and a × (12, a small icon button, "Remove trigger") that takes it off. One a box, for the session it makes, changed in its + too; sent, the box has none again. Kept with its draft as the board's left, or another
   worktree picked, till the app quits. Not for a session in no project. Under the box,
   its pills' words are quieter than the box, `--muted`, `--text-sm` (the user's call, Dec 20, of the redesign's: "the
@@ -2473,7 +2475,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   agent. A session with some is a session in all else: its row, its page, its place on the board.
   Set in four places, the same menu: its row's menu › Triggers › (T; the board's and the sidebar's), its mark, its chat's + (Add files), and the
   task box's +, for the session it makes (The board).
-  **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: `Radio`, 12, in `--faint`, in a button (Hover buttons): on its board row one 20 square,
+  **Its mark** (`TriggerMark`, `.trigger-mark`), only with some: its bolt (`TriggerIcon`, Bot icon), 12, in `--muted` as a row's buttons'
+  icons are (`--faint` till Dec 31), in a button (Hover buttons): on its board row one 20 square,
   5 after its name, the arrow's background 5 after it (the user's call, Dec 29: "everything needs consistent margin"), as a PR bot's is after its own (Andrew's call, Dec 29: "put it between the text and the
   dropdown icon on sessions that have both"; as from Dec 27, before its name for a day on Dec 28), and at its title bar's right one of 24, before who made it (the chat the page is, an
   agent's its own). Not in the sidebar. No tooltip (Andrew's call, Dec 29: "remove the Triggers tooltips"; one for a day); when each runs is said to screen readers ("Every hour on the hour", "PRs into main"). A teammate's has the icon, no button;

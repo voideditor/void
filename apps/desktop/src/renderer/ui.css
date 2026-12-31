@@ -1502,6 +1502,12 @@ svg.group-icon {
   cursor: pointer;
 }
 
+/* A link out of the app (Finder, the browser): an arrow after its words, in their color, 2 after them, as a chat link's. */
+.away-link > svg.away {
+  margin-left: 2px;
+  vertical-align: -1px;
+}
+
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
    ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves), on from the start (the user's call, Dec
    22: "dont have an inital pause at all just have it start highlighted"), held a moment, then fading slowly away, 3.2 s in

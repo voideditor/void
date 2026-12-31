@@ -482,7 +482,7 @@ const threads = () =>
   await kanbanOf("Launch");
   const setUp = page.locator('.kanban .notice[aria-label="Set up"]');
   await setUp.waitFor({ timeout: 5000 });
-  check(!(await page.locator(".kanban .composer").count()) && same(await setUp.locator(".notice-words p").allTextContents(), ["Folder disconnected", "Pick a location for this project."]) &&
+  check(!(await page.locator(".kanban .composer").count()) && same(await setUp.locator(".notice-words p").allTextContents(), ["Folder disconnected", "Choose the project’s folder."]) &&
     same(await setUp.locator("button").allTextContents(), ["Choose folder…"]) &&
     same((await kanbanTasks()).sort(), ["plan the launch", toolMessage.slice(0, 80)].sort()),
     "after Disconnect folder, Launch keeps its chats and offers only Choose folder… in place of the composer");

@@ -522,10 +522,11 @@ account's is on it already. Till then: nothing of it goes up
 (no session, project, memory or skill), its projects' memories and skills are kept on this computer (Only you after their
 names), and it has no invite link: its Invite link row has Create link… instead. Inviting anyone asks first: Create link…,
 Add a member, or Invite people… (Share your work with <team>?: Void will securely store your sessions, memories and skills
-so everyone in <team> can see them. Other teams and workspaces are not affected. What gets shared?, a link: Cancel or
-Share; the user's words, Dec 20). What gets shared? opens in Finder one folder of the team's, `sharedFiles.ts`, made afresh
-from this computer's files each time: its README, Sessions (each as Share sends its chats), Memories and Skills (each file
-named for its project too). Void keeps them in files of every team's (threads/, local/), so the folder is a copy. Share: its link there (Add a member's lit), and what's made in it goes up: its sessions
+so everyone in <team> can see them. Other teams and workspaces are not affected. Show shared files ↗, a link out of the app
+(its arrow after it): Cancel or Share; the user's words, Dec 20, the link's Dec 31). Show shared files opens in Finder one
+folder of the team's, `sharedFiles.ts`, made afresh from this computer's files each time: its README, Sessions (each as Share
+sends its chats), Memories and Skills (each file named for its project too). Void keeps them in files of every team's
+(threads/, local/), so the folder is a copy, not a folder that's synced: what's edited there changes nothing shared. Share: its link there (Add a member's lit), and what's made in it goes up: its sessions
 (Just me's stay here; so do archived ones: Archive takes one down from the team, Restore sends it again, the user's call,
 Dec 21), its projects on its list, their skills, and each memory with its session. Agents can create, revise and delete
 memories on this computer before sharing. Void uploads an agent-written memory as `manual` only when the task it came
@@ -1684,10 +1685,13 @@ minute apart at most), the last read shown meanwhile, so only its numbers change
 
 ### Notice — `Notice`, `.notice`
 
-When an action replaces a chat input, show it directly on the page, without a border, fill or shadow. Use the
-empty composer's space, including its picker row (76px tall), and align the icon (16) and primary action with
-its outer edges. Leave 12px on either side of the text: a short, single-line title (500) over a detail in
-`--muted`. Let the detail wrap and the row grow. If the title wouldn't fit, put the action below, still on the right.
+When an action replaces a chat input, show it in the input box's place and shape: the box's corners (`--radius-lg`) in a
+`--hairline` outline of `--edge`, no fill or shadow (the user's call, Dec 31: "this whole thing is floating ... there should be
+an outline around it, a half pixel outline"). Use the empty composer's space, including its picker row (76px tall), its icon
+(16) 15 in from the left, where the box's + is, and its primary action 12 in from the right. Leave 12px on either side of the
+text: a short, single-line title (500) over a detail in `--muted`. Let the detail wrap and the row grow. If the title wouldn't
+fit, put the action below, still on the right. A notice that doesn't stand in for an input (GitHub isn’t connected, under a
+reply) has no outline.
 
 - **Archived**: the archive icon, “Restore this chat to continue.” or “Restore this worktree to continue.” and Restore.
   Every chat in an archived worktree, including agent tabs and side chats, shows the worktree notice.
@@ -1697,13 +1701,17 @@ its outer edges. Leave 12px on either side of the text: a short, single-line tit
   “GitHub’s connected now. Try that again.”
 
 A missing or disconnected folder and a team project without a checkout all show the same notice in place of
-the board composer (12px from the bottom) or a shared session’s missing input. Its title is “Folder disconnected” and
-its detail is “Pick a location for this project.” For a known GitHub repository, the split primary button
-has **Default location** on the left and a down chevron on the right. The main button clones into the default project location
-or connects a matching checkout there. The menu offers **Folder already exists** (E) to pick the checkout
-and **Clone in custom folder** (O) to pick its parent folder. With no repository, **Choose folder…** reconnects
-the project and its sessions. Hide the empty board's message prompt
-until setup is complete. No project and older projects created without a folder keep their composer.
+the board composer (12px from the bottom) or a shared session’s missing input. Its title is “Folder disconnected”. For a
+known GitHub repository, the split primary button has the main action on the left and a down chevron on the right, whose menu
+offers **Choose existing folder…** (E) to pick the checkout and **Clone to folder…** (C) to pick its parent folder. A checkout
+of its repository already in the default project location (the folder of its name there, not one another project here has:
+`found`, main/state.ts foundCheckout) makes the main action **Reconnect**, its detail “Found in ~/…/name.”; for a folder that's
+gone, or a team's project not set up here, it's connected at once with no click (the user's call, Dec 31: "if the folder got
+disconnected why wouldn't we automatically try the default location to connect it"), Reconnecting… from the first frame, then
+the box; one disconnected on purpose (Disconnect folder) waits for the click. With none there, the detail is “Clone the
+project or choose its folder.” and the main action **Clone** (into the default project location). With no repository, “Choose the project’s folder.” and **Choose folder…** reconnects
+the project and its sessions. Hide the empty board's message prompt until setup is complete. No project and older projects
+created without a folder keep their composer.
 
 ### Page — `.page`
 

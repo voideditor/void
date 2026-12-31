@@ -154,6 +154,31 @@ async function gitOf(project: StoredProject, threads: ThreadInfo[]) {
 }
 
 /**
+ * A checkout of `repo` where Set up's Clone puts it (the default project location's folder of its name, teamProjects'
+ * cloned), if one's there and no other project here has it: Set up's Reconnect (the user's call, Dec 31: "if the folder got
+ * disconnected why wouldn't we automatically try the default location to connect it"). Till git's said what it is, none.
+ */
+async function foundCheckout(project: StoredProject, repo: string | null, stored: StoredProject[]): Promise<string | undefined> {
+  const name = repo ? /^github\.com\/[a-z0-9][\w-]*\/([\w.-]+)$/i.exec(repo)?.[1] : undefined;
+  if (!name || name === "." || name === "..") return undefined;
+  const folder = path.join((await store.projectsFolder()).path, name);
+  if (stored.some((p) => p.id !== project.id && p.path !== undefined && path.resolve(p.path) === folder)) return undefined;
+  if (!existsSync(folder)) return undefined;
+  return (await repos(folder)) === repo ? folder : undefined;
+}
+
+/**
+ * One needing setup, with its checkout in the default project location if one's there (foundCheckout): connected by itself
+ * for a folder that's gone or a team's project not set up here, but not one disconnected on purpose (Disconnect folder:
+ * detachedRepo), which waits for its user's choice.
+ */
+async function withFound(shown: Project, project: StoredProject, stored: StoredProject[]): Promise<Project> {
+  if (!shown.needsSetup) return shown;
+  const folder = await foundCheckout(project, shown.repo, stored);
+  return folder ? { ...shown, found: { folder, auto: project.detachedRepo === undefined || !!project.path } } : shown;
+}
+
+/**
  * A project as the page has it, by its name in the team's list (one of it not on this computer, `remote`: its repository's),
  * its worktrees in their saved order (anything new on top) and that order kept in `layout`.
  */
@@ -204,7 +229,7 @@ const readState = shareNext((): Promise<AppState> =>
       return shown.has(t.projectId) && (before === undefined || t.createdAt > before);
     };
     const threads = allThreads.filter((t) => !isHiddenChat(t) && t.role !== "background" && inView(t)).sort((a, b) => a.createdAt - b.createdAt);
-    const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
+    const projects = await Promise.all(ordered.items.map(async (l) => withFound(await shownProject(l, threads, layout, own), l.project, stored)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [reviewers, runs, teamRuns, background, localAccount, labels] = await Promise.all([
       repoReviewers.list(), reviewRuns.shown(), teamPrBots.runs(), backgroundWork(store),

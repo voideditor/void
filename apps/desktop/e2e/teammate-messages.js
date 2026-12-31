@@ -658,10 +658,10 @@ async function exercise(cloud) {
     await viewer.getByText(title === "Review receipts" ? "Review the receipt layout." : "Nothing shared yet", { exact: true }).first().waitFor();
     await setupNotice.getByText("Folder disconnected", { exact: true }).waitFor();
     assert.equal(await viewer.locator(".remote-task [role=textbox]:visible").count(), 0);
-    await setupNotice.getByRole("button", { name: "Default location" }).waitFor();
+    await setupNotice.getByRole("button", { name: "Clone", exact: true }).waitFor();
     await setupNotice.getByRole("button", { name: "Project folder options" }).click();
-    await viewer.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
-    await viewer.getByRole("menuitem", { name: "Clone in custom folder" }).waitFor();
+    await viewer.getByRole("menuitem", { name: "Choose existing folder…" }).waitFor();
+    await viewer.getByRole("menuitem", { name: "Clone to folder…" }).waitFor();
     await viewer.keyboard.press("Escape");
     await viewer.mouse.move(0, 0);
     await capture(viewer, title === "Review receipts" ? "folder-disconnected" : "folder-empty");

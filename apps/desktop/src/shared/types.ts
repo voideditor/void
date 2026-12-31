@@ -116,6 +116,11 @@ export interface Project {
   repo: string | null;
   /** New sessions need a checkout or folder first. Existing sessions and project settings remain available. */
   needsSetup: boolean;
+  /**
+   * Needing setup, a checkout of its repository already in the default project location (main/state.ts foundCheckout): Set up
+   * offers Reconnect, and connects it by itself (`auto`) unless the folder was disconnected on purpose.
+   */
+  found?: { folder: string; auto: boolean };
   /** Its folder's other worktrees: the repository's own checkout isn't one of them. */
   worktrees: Worktree[];
   /** Worktrees archived out of the sidebar, their folders moved out of the way (into .archived, beside where they were) until restored. */

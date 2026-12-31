@@ -1383,6 +1383,18 @@ svg {
   min-height: calc(var(--control-lg) + 12px + 4px + var(--control-md));
 }
 
+/*
+ * In the box's place, the box's own corners in a hairline outline, so it reads as the box it stands in for (the user's call,
+ * Dec 31: "this whole thing is floating ... there should be an outline around it, a half pixel outline"); its icon where the
+ * box's + is.
+ */
+.new-chat .notice,
+.thread-composer .notice {
+  padding: 12px 12px 12px 15px;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-lg);
+}
+
 /* Continue in Void scrolls with Sessions and Bots. Its icons line up with the new session's text. */
 .new-chat-agents {
   margin-top: 8px;

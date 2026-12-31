@@ -413,8 +413,12 @@ function newTabActions(s: Shell) {
         tabMade(id);
         s.updatePanes((p) => chooseBrowser(p, `browser:${from}`, id, true), owner);
         lightSide(`browser:${id}`);
-        return api.previewOpen(preview, chat, id);
-      }).catch((err: unknown) => showError("Couldn’t open the preview", err));
+        void api.previewOpen(preview, chat, id).catch((err: unknown) => {
+          void api.browserClose(id);
+          withoutBrowser(s, id);
+          showError("Couldn’t open the preview", err);
+        });
+      }, report);
     },
     newChat: (key: string, behind = false) => newSideChat(s, key, behind),
   };

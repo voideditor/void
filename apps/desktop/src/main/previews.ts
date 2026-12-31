@@ -344,15 +344,29 @@ export async function previewsOf(threadIds: string[]): Promise<{ title: string; 
   return (await saved.read()).filter((p) => chats.has(p.threadId)).map((p) => ({ title: p.title, link: previewLink(p.title, p.id, p.threadId) }));
 }
 
+/** When each preview a chat's reply going links was first seen in it, by the chat and its id. */
+const seenAt = new Map<string, number>();
+
 export const previewHandlers = {
   // By their own titles, not the links' words, which are a sentence's ("see it in both themes"). The reply going counts too.
   linkedPreviews: async (chat) => {
     // One still being made (not saved yet) has said nothing: not waited for.
     const thread = (await store.has(chat)) ? await store.whole(chat) : null;
     const replies = thread?.messages.filter((m) => m.role === "assistant") ?? [];
-    const said = [...replies.map((m) => ({ text: m.parts ? textOf(m.parts) : m.text, at: m.createdAt })), { text: textOf(liveReply(chat)?.parts), at: thread?.messages.at(-1)?.createdAt ?? Date.now() }];
-    // By each one's last message: the reply going's, by when it was asked, so its age only grows.
-    const links = new Map(said.flatMap(({ text, at }) => previewsIn(text).map((id) => [id, at] as const)));
+    const said = [...replies.map((m) => ({ text: m.parts ? textOf(m.parts) : m.text, at: m.createdAt })), { text: textOf(liveReply(chat)?.parts), at: Date.now() }];
+    // By each one's last message: in the reply going, by when it was first seen there, which its saved reply (dated by its end) keeps, so its age
+    // only grows.
+    const links = new Map<string, number>();
+    for (const [i, { text, at }] of said.entries()) {
+      const before = said[i - 1]?.at ?? 0;
+      for (const id of previewsIn(text)) {
+        const key = `${chat} ${id}`;
+        const seen = seenAt.get(key);
+        const since = seen !== undefined && seen > before && seen <= at ? seen : at;
+        if (i === said.length - 1) seenAt.set(key, since);
+        links.set(id, since);
+      }
+    }
     const all = new Map((await saved.read()).map((p) => [p.id, p]));
     const linked = [...new Set(said.flatMap(({ text }) => previewsIn(text)).reverse())].flatMap((id) => all.get(id) ?? []);
     const offered = linked.map(async ({ id, title, threadId, file }): Promise<LinkedPreview[]> => {

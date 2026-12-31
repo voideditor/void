@@ -1046,8 +1046,8 @@ ALWAYS be on rhs rightmost part whereever its used"; Dec 26: "make it so status 
 sidebar,projectboard,tabs etc", over Andrew's dots first): a session's row's (board and sidebar) and a tab's at its end, where
 its ⋯ or × shows as it's pointed at (an agent's row, at any depth, as a session's); a run's row in Running and a PR bot's Runs, after its time and
 Stop, `--inset-row` in; a
-run's page's head, after how long; a review's verdict, after its word; an ask's head ("Needs an answer", "Chat request"), at
-its right end, over its box's right edge (a chat request's, the column's).
+run's page's head, after how long; a review's verdict, after its word; but an ask's head ("Needs an answer",
+"Chat request"), before its words.
 
 Section headings show a caret without a state icon. Rows show no status's icon: a session's, its dot alone, at its row's
 right end (Task row; its group's status symbol, if it has one, is its group's look, before its title: Group tag). A question,
@@ -2724,7 +2724,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   where it was, and where it'd go among a bar's tabs, only empty room (no faint copy). One half's last tab dragged to the
   other, the column's one again, as it is when a half's last tab is closed. While a tab's dragged, a browser tab's page hides
   (it'd take the pointer from the drag).
-  ⌘W, ⌘\ and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
+  ⌘W, ⌘\, ⌘T and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
   column, from anywhere (its button, ⌥⌘B, ⌘J; a link, a file or a preview in the chat), puts them in its half, as if they'd
   clicked it there (the user's call, Dec 23: "if the user goes to Changes tab in right sidebar it doesnt select it"). A menu or
   a dialog doesn't move them, nor does what an agent opens. Hiding the column, or going to a chat, puts them in the chat. In the

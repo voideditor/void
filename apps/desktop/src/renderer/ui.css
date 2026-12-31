@@ -2202,8 +2202,8 @@ svg.group-icon {
   max-width: 140px;
 }
 
-/* Before a submenu's chevron, what's picked in it, or its key: the chevron right after it. */
-:is(.menu-value, .menu-key) + .menu-sub-chevron {
+/* Before a submenu's chevron, what's picked in it: the chevron right after it (an entry with a submenu has no key: Menu). */
+.menu-value + .menu-sub-chevron {
   margin-left: 0;
   padding-left: 6px;
 }

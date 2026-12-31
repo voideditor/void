@@ -337,59 +337,87 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     footLine,
   );
 
-  // ---- which pull requests, as a GitHub Actions workflow says it (the user's call, Dec 26: "ok copy gh actions"): on what, into
-  // which branches, changing which files, and drafts too; each saved as it's picked or made a chip, the pill saying which
+  // ---- which pull requests, as a GitHub Actions workflow says it (the user's call, Dec 26: "ok copy gh actions"), as simply as it can
+  // be followed (Mathew's calls, Dec 31): into which branches, what starts a run, then under More options which files, and drafts too;
+  // each saved as it's picked or made a chip, the pill saying which
   const rulePill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Which pull requests"]');
   const ruleOf = () => reviewers().find((r) => r.id === "b-tests")?.rule;
   const rule = page.locator(".menu .pr-rule");
+  const choice = (words) => rule.locator(".check-row", { hasText: words });
   const fieldsNow = () =>
     rule.evaluate((el) => {
       // A field's chips, each as typed; null where the field isn't there (its files', with Any).
       const chips = (label) => {
         const field = el.querySelector(`input[aria-label="${label}"]`);
-        return field ? [...field.closest(".chips").querySelectorAll(".chip:not(.suggested) .chip-label")].map((c) => c.textContent) : null;
+        return field ? [...field.closest(".chips").querySelectorAll(".chip:not(.suggested, .chip-all) .chip-label")].map((c) => c.textContent) : null;
       };
+      const choices = [...el.querySelectorAll(".check-row")];
+      const drafts = choices.find((c) => c.textContent === "Include drafts");
       return {
-        names: [...el.querySelectorAll(".fields-label")].map((l) => l.textContent).filter(Boolean),
-        on: [...el.querySelectorAll('.pr-rule-event .checkbox[data-state="checked"]')].map((b) => b.getAttribute("aria-label")),
+        names: [...el.querySelectorAll(".fields-label, .fields-heading")].map((l) => l.textContent).filter(Boolean),
+        on: choices.filter((c) => c !== drafts && c.getAttribute("data-state") === "checked").map((c) => c.textContent),
         into: chips("Branches"),
-        files: el.querySelector('[aria-label="Files"] [aria-checked="true"]')?.textContent ?? null,
+        files: el.querySelector('[aria-label="Files"] .pill-label')?.textContent ?? null,
         which: chips("Which files"),
-        drafts: el.querySelector('[aria-label="Include drafts"]')?.getAttribute("data-state") ?? null,
+        drafts: drafts?.getAttribute("data-state") ?? null,
       };
     });
+  /** Files' choice picked from its list. */
+  const files = async (name) => {
+    await rule.locator('[aria-label="Files"]').click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await page.getByRole("option").first().waitFor({ state: "detached" });
+  };
   await rulePill.click();
   await rule.waitFor();
-  // At first its branch and the two things most rules go by; the rest under More options.
+  // At first its branches and what starts a run; the rest under More options.
   const ruleShort = await fieldsNow();
   await rule.locator(".fields-more").click();
   const ruleFirst = await fieldsNow();
-  await rule.locator('.checkbox[aria-label="Reopened"]').click();
+  await choice("A PR is reopened").click();
   // One typed again is kept once: main's there already.
   await rule.locator('input[aria-label="Branches"]').fill("main, release/**");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
-  await rule.locator('[aria-label="Files"] .tab:text-is("Only")').click();
+  await files("Only");
   await rule.locator('input[aria-label="Which files"]').fill("src/**");
   await rule.locator('input[aria-label="Which files"]').press("Enter");
-  await rule.locator('[aria-label="Include drafts"]').click();
+  await choice("Include drafts").click();
   const CHANGED = { types: ["opened", "synchronize", "ready_for_review"], branches: ["main", "release/**"], paths: ["src/**"], drafts: true };
   const ruleSaved = await until(() => same(ruleOf(), CHANGED), 5000);
   const ruleAfter = { fields: await fieldsNow(), pill: (await rulePill.locator(".pill-label").textContent())?.trim() };
   // Back as it was: Backspace in a field with nothing typed takes its last chip off; Any, its files with it.
-  await rule.locator('.checkbox[aria-label="Reopened"]').click();
+  await choice("A PR is reopened").click();
   await rule.locator('input[aria-label="Branches"]').press("Backspace");
-  await rule.locator('[aria-label="Files"] .tab:text-is("Any")').click();
-  await rule.locator('[aria-label="Include drafts"]').click();
+  await files("Any");
+  await choice("Include drafts").click();
   const ruleBack = await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
+  const EVENTS = ["A PR is opened", "New commits are pushed", "A draft is marked ready", "A PR is reopened"];
   check(
-    same(ruleShort, { names: ["Into", "When"], on: ["Opened", "New commits"], into: ["main"], files: null, which: null, drafts: null }) &&
-      same(ruleFirst, { names: ["Into", "When", "Also", "Files", "Drafts"], on: ["Opened", "New commits", "Ready for review", "Reopened"], into: ["main"], files: "Any", which: null, drafts: "unchecked" }) &&
-      !!ruleSaved && same(ruleAfter, { fields: { names: ["Into", "When", "Also", "Files", "Drafts"], on: ["Opened", "New commits", "Ready for review"], into: ["main", "release/**"], files: "Only", which: ["src/**"], drafts: "checked" }, pill: "PRs into main or release/**" }) && !!ruleBack,
-    "which pull requests: its branches and what happens at once, the rest under More options, each by name, each saved as it's changed, its pill saying which; changed back, as it was",
+    same(ruleShort, { names: ["Branches", "Run when"], on: EVENTS, into: ["main"], files: null, which: null, drafts: null }) &&
+      same(ruleFirst, { names: ["Branches", "Run when", "Files"], on: EVENTS, into: ["main"], files: "Any", which: null, drafts: "unchecked" }) &&
+      !!ruleSaved && same(ruleAfter, { fields: { names: ["Branches", "Run when", "Files"], on: EVENTS.slice(0, 3), into: ["main", "release/**"], files: "Only", which: ["src/**"], drafts: "checked" }, pill: "PRs into main or release/**" }) && !!ruleBack,
+    "which pull requests: its branches and what starts a run at once, the rest under More options, each by name, each saved as it's changed, its pill saying which; changed back, as it was",
     { ruleShort, ruleFirst, ruleAfter, now: ruleOf() },
   );
+  // With no branch, All, faded, nothing to take off; a branch added takes its place, and gone, All's back.
+  await rulePill.click();
+  await rule.waitFor();
+  const allOf = () => rule.locator(".chips").evaluate((c) => ({ all: c.querySelector(".chip-all")?.textContent ?? null, removes: c.querySelectorAll(".chip-remove").length }));
+  await rule.locator('input[aria-label="Branches"]').press("Backspace");
+  const none = await allOf();
+  await rule.locator('input[aria-label="Branches"]').fill("all");
+  await rule.locator('input[aria-label="Branches"]').press("Enter");
+  const named = await allOf();
+  await rule.locator('input[aria-label="Branches"]').press("Backspace");
+  const again = await allOf();
+  await rule.locator('input[aria-label="Branches"]').fill("main");
+  await rule.locator('input[aria-label="Branches"]').press("Enter");
+  await until(() => same(ruleOf(), RULE), 5000);
+  await page.keyboard.press("Escape");
+  await rule.waitFor({ state: "detached" });
+  check(same(none, { all: "All", removes: 0 }) && same(named, { all: null, removes: 1 }) && same(again, none), "no branch: All, with no ×; a branch named all is a chip of its own, All gone; it taken off, All back", { none, named, again });
 
   // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model
   // picker every box has; the user's call, Dec 19): one made before bots had their own shows your default chat model (its

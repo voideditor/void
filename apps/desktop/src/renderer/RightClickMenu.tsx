@@ -39,17 +39,37 @@ type Kit = typeof ContextMenu | typeof DropdownMenu;
 
 /** The menu a panel's in (a right-click menu's parts, or a ⋯ one's), so what's in the panel can be entries of it (PanelItem). */
 const KitIn = createContext<Kit>(DropdownMenu);
+export const usePanelKit = () => useContext(KitIn);
+
+/**
+ * A panel's entry's pointer moving over it or leaving it while a field of its menu has the keys (a branch half typed): they stay there,
+ * as on a page. Radix's menu would put them on each entry the pointer crosses, and on the menu as it leaves one, ending what's typed;
+ * the entry shows it's pointed at all the same (`.panel-item:hover`).
+ */
+export function keepTyping(event: PointerEvent<HTMLElement>): void {
+  const on = document.activeElement;
+  const typing = on instanceof HTMLElement && on.matches("input:not([type=checkbox], [type=radio]), textarea") && !!event.currentTarget.closest('[role="menu"]')?.contains(on);
+  if (event.pointerType === "mouse" && typing) event.preventDefault();
+}
 
 /**
  * An entry of a panel's own, among its fields (a trigger's row, what adds one): a menu's entry as any other, lit as it's
  * pointed at, come to by ↑ and ↓ and what's typed, picked by a click or Enter (`onPick`), its menu staying open.
  */
-export function PanelItem({ className, onPick, ...props }: Omit<ComponentProps<typeof DropdownMenu.Item>, "onSelect"> & { onPick?: () => void }) {
+export function PanelItem({ className, onPick, onPointerMove, onPointerLeave, ...props }: Omit<ComponentProps<typeof DropdownMenu.Item>, "onSelect"> & { onPick?: () => void }) {
   const kit = useContext(KitIn);
   return (
     <kit.Item
       {...props}
-      className={clsx("menu-item", className)}
+      className={clsx("menu-item panel-item", className)}
+      onPointerMove={(event) => {
+        onPointerMove?.(event);
+        keepTyping(event);
+      }}
+      onPointerLeave={(event) => {
+        onPointerLeave?.(event);
+        keepTyping(event);
+      }}
       onSelect={(event) => {
         event.preventDefault();
         onPick?.();

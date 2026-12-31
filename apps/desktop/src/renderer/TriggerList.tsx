@@ -1,5 +1,5 @@
-import { Clock, GitPullRequest, Plus, Trash2, type LucideIcon } from "lucide-react";
-import { useId, useState, type KeyboardEvent } from "react";
+import { Clock, GitPullRequest, Trash2, type LucideIcon } from "lucide-react";
+import { Fragment, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { nextRun } from "../shared/schedule";
 import { anyPullRequest, ruleText, type NewTrigger, type TriggerKind } from "../shared/triggers";
 import { useNow } from "./clock";
@@ -8,22 +8,28 @@ import { PanelItem } from "./RightClickMenu";
 import { newSchedule, ScheduleFields } from "./Schedule";
 import { nextWords, scheduleText } from "./scheduleWords";
 import { Caret } from "./ui/Caret";
+import { Keys } from "./ui/Keys";
 
 /**
- * A session's triggers, all of them in one menu (docs/design.md, Triggers; Andrew's calls, Dec 28: one menu, no submenu each; then "too
- * info dense need to be more user friendly"): a row each, saying when it runs in a sentence and, under it, when next or on what; the one
- * clicked open, its fields under it, a line each by name; then what adds one, buttons, and what's coming, in words.
+ * A session's triggers, all of them in one menu (docs/design.md, Triggers; Andrew's calls, Dec 28: one menu, no submenu each), as simple
+ * as it can be (Mathew's calls, Dec 31: "no one's gonna read this text", "the schedule button didn't even disappear, you can just do two of
+ * them", "much simpler ... better layout, easier to follow"): a schedule's place, then its pull requests', each its trigger's row, which
+ * opens its fields under it, or while it has none, an entry that adds one, there in that click, open, where the entry was.
  */
 
 /** One listed: as it's asked for, by its id; a schedule's, when it's next due, where it has one (ms; the task box's has none: it hasn't started). */
 export type Listed = NewTrigger & { id: string; nextAt?: number };
 
-const KINDS: Record<TriggerKind, LucideIcon> = { schedule: Clock, pull_request: GitPullRequest };
-
-/** What else will set one off, said where one's added: nothing to pick yet (the user's calls, Dec 24: "leave placeholders for webhooks and slack"; Dec 26, Datadog too). */
-const COMING = "Slack, Datadog and webhooks are coming soon.";
-/** What a trigger is, said while there are none. */
-const WHAT = "A trigger runs a session again by itself: at set times, or when a pull request changes.";
+/**
+ * Each kind: its icon (where it's added, and its trigger's row after, in the same place), what adds one and its key, and one as it's
+ * added (every day at 9:00 AM; every pull request but drafts, on the default events).
+ */
+const KINDS: Record<TriggerKind, { icon: LucideIcon; add: string; key: string; made: () => NewTrigger }> = {
+  schedule: { icon: Clock, add: "Schedule", key: "s", made: () => ({ kind: "schedule", schedule: newSchedule() }) },
+  pull_request: { icon: GitPullRequest, add: "Pull requests", key: "p", made: () => ({ kind: "pull_request", rule: anyPullRequest() }) },
+};
+/** Their order in the menu, which never changes as one's added or removed. */
+const ORDER: TriggerKind[] = ["schedule", "pull_request"];
 
 /** When, in a few words: "Every day at 9:00 AM", "PRs into main". */
 export const triggerText = (trigger: NewTrigger): string => (trigger.kind === "schedule" ? scheduleText(trigger.schedule) : ruleText(trigger.rule));
@@ -39,7 +45,7 @@ function fieldsOf(trigger: NewTrigger, projectId: string | null | undefined, onC
  * what happens to a pull request) one stop, as it is on a page.
  */
 function stops(trigger: HTMLElement): HTMLElement[] {
-  const all = [...trigger.querySelectorAll<HTMLElement>("[role=menuitem], button, input, [tabindex]")].filter((el) => el.matches("[role=menuitem]") || (el.tabIndex >= 0 && !el.matches(":disabled")));
+  const all = [...trigger.querySelectorAll<HTMLElement>("[role=menuitem], [role=menuitemcheckbox], button, input, [tabindex]")].filter((el) => el.matches("[role=menuitem], [role=menuitemcheckbox]") || (el.tabIndex >= 0 && !el.matches(":disabled")));
   return all.filter((el) => !all.some((other) => other !== el && other.contains(el)));
 }
 
@@ -61,7 +67,7 @@ const nextOf = (trigger: Listed & { kind: "schedule" }, now: number) => (trigger
 
 /**
  * What's under a row's sentence, in whole words: when a schedule next runs ("Next run tomorrow at 9:00 AM"; the task box's, not started
- * yet, "Starts when sent, then tomorrow at 9:00 AM"); what a pull request rule takes.
+ * yet, "Starts when sent, then tomorrow at 9:00 AM"); what starts a pull request rule's runs.
  */
 function aboutOf(trigger: Listed, now: number): string {
   if (trigger.kind === "pull_request") return ruleAbout(trigger.rule);
@@ -79,14 +85,14 @@ interface RowProps {
 }
 
 /**
- * One trigger: its row, a menu's entry of two lines (its kind's icon; when it runs, its caret after; under that, when next or on
- * what), which opens its fields under it; at the row's end its Remove, there while the row's pointed at, the keys are in it, or it's open.
- * Delete on the row removes it too.
+ * One trigger: its row, a menu's entry of two lines (its kind's icon; when it runs, its caret after; under that, a schedule's next run,
+ * or what a rule takes while its fields are shut), which opens its fields under it; at the row's end its Remove, there while the row's
+ * pointed at, the keys are in it, or it's open, the row lit all the while it's pointed at (a button in a row). Delete on the row removes it too.
  */
 function TriggerRow({ trigger, projectId, open, onToggle, onChange, onRemove }: RowProps) {
   const fields = useId();
   const now = useNow();
-  const Icon = KINDS[trigger.kind];
+  const Icon = KINDS[trigger.kind].icon;
   const about = aboutOf(trigger, now);
   /**
    * Gone, the keys aren't left on nothing: by the keys, they're on the row after it (else the one before, else what adds one); by the
@@ -94,9 +100,11 @@ function TriggerRow({ trigger, projectId, open, onToggle, onChange, onRemove }: 
    */
   const remove = (from: HTMLElement, byKeys: boolean) => {
     const own = from.closest(".trigger");
-    const beside = [own?.nextElementSibling, own?.previousElementSibling].find((el) => el?.matches(".trigger")) ?? own?.parentElement?.querySelector(".trigger-add");
+    const list = own?.closest(".trigger-list");
+    const rows = [...(list?.querySelectorAll<HTMLElement>(".trigger-row, .trigger-add") ?? [])].filter((el) => !own?.contains(el));
+    const after = rows.find((el) => own && own.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) ?? rows.at(-1);
     const menu = from.closest<HTMLElement>('[role="menu"]');
-    (byKeys ? beside?.querySelector<HTMLElement>("[role=menuitem]") ?? menu : menu)?.focus();
+    (byKeys ? after ?? menu : menu)?.focus();
     onRemove();
   };
   const keys = (e: KeyboardEvent<HTMLElement>) => {
@@ -114,7 +122,8 @@ function TriggerRow({ trigger, projectId, open, onToggle, onChange, onRemove }: 
               <span className="label">{triggerText(trigger)}</span>
               <Caret open={open} />
             </span>
-            <span className="trigger-about">{about}</span>
+            {/* What a rule takes, said while its fields, which say it, are shut; a schedule's next run, which they don't, always. */}
+            {(trigger.kind === "schedule" || !open) && <span className="trigger-about">{about}</span>}
           </span>
         </PanelItem>
         <button type="button" className="icon-button small trigger-remove" aria-label="Remove" onClick={(e) => remove(e.currentTarget, e.detail === 0)} onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
@@ -130,22 +139,15 @@ function TriggerRow({ trigger, projectId, open, onToggle, onChange, onRemove }: 
   );
 }
 
-/** What adds one: a button each, a schedule or its project's pull requests (entries of the menu, for its keys); under them, what's coming. */
-function Add({ onAdd }: { onAdd: (asked: NewTrigger) => void }) {
+/** What adds one of a kind while there's none: an entry, its kind's icon and name and its key, there in its kind's place. */
+function AddRow({ kind, onAdd }: { kind: TriggerKind; onAdd: (asked: NewTrigger) => void }) {
+  const { icon: Icon, add, key } = KINDS[kind];
   return (
-    <>
-      <div className="trigger-add" role="group" aria-label="Add trigger">
-        <PanelItem onPick={() => onAdd({ kind: "schedule", schedule: newSchedule() })}>
-          <Plus size={14} />
-          <span className="label">Schedule</span>
-        </PanelItem>
-        <PanelItem onPick={() => onAdd({ kind: "pull_request", rule: anyPullRequest() })}>
-          <Plus size={14} />
-          <span className="label">PR changes</span>
-        </PanelItem>
-      </div>
-      <p className="trigger-note">{COMING}</p>
-    </>
+    <PanelItem className="trigger-add" data-key={key} aria-keyshortcuts={key.toUpperCase()} onPick={() => onAdd(KINDS[kind].made())}>
+      <Icon size={14} />
+      <span className="label">{add}</span>
+      <Keys keys={key.toUpperCase()} className="menu-key" hidden />
+    </PanelItem>
   );
 }
 
@@ -153,7 +155,7 @@ interface ListProps {
   triggers: readonly Listed[];
   /** The project of the session they're for: its main branch is offered to a pull request rule. */
   projectId?: string | null | undefined;
-  /** How many there can be: no more are offered at that many. */
+  /** How many there can be: none are offered at that many (the task box's: one). */
   most: number;
   /** The id a new one's given. */
   newId: () => string;
@@ -163,8 +165,9 @@ interface ListProps {
 }
 
 /**
- * The triggers there are, and what adds one. One open at a time: one alone opens open, its fields right there; several, shut, a row
- * each to read down; one added is the one open. As wide whatever's in it. With none, what a trigger is, in a line.
+ * The triggers there are, by kind, a schedule's first, and what adds one of a kind there's none of (one of each from here; an agent can
+ * add more, each its row). One open at a time: one alone opens open, its fields right there; several, shut, a row each to read down; one
+ * added is the one open. A line between the kinds where one has a trigger. As wide whatever's in it.
  */
 export function TriggerList({ triggers, projectId, most, newId, onAdd, onChange, onRemove }: ListProps) {
   const [only] = triggers;
@@ -174,14 +177,22 @@ export function TriggerList({ triggers, projectId, most, newId, onAdd, onChange,
     setOpen(id);
     onAdd(id, asked);
   };
+  const room = triggers.length < most;
+  const places = ORDER.map((kind) => {
+    const of = triggers.filter((t) => t.kind === kind);
+    const rows: ReactNode[] = of.map((trigger) => (
+      <TriggerRow key={trigger.id} trigger={trigger} projectId={projectId} open={open === trigger.id} onToggle={() => setOpen(open === trigger.id ? null : trigger.id)} onChange={(next) => onChange(trigger.id, next)} onRemove={() => onRemove(trigger.id)} />
+    ));
+    return { kind, set: of.length > 0, rows: of.length === 0 && room ? [<AddRow key="add" kind={kind} onAdd={add} />] : rows };
+  }).filter((place) => place.rows.length > 0);
   return (
     <div className="trigger-list">
-      {triggers.length === 0 && <p className="trigger-what">{WHAT}</p>}
-      {triggers.map((trigger) => (
-        <TriggerRow key={trigger.id} trigger={trigger} projectId={projectId} open={open === trigger.id} onToggle={() => setOpen(open === trigger.id ? null : trigger.id)} onChange={(next) => onChange(trigger.id, next)} onRemove={() => onRemove(trigger.id)} />
+      {places.map((place, i) => (
+        <Fragment key={place.kind}>
+          {i > 0 && (place.set || places[i - 1]?.set) && <div role="separator" className="menu-separator" />}
+          {place.rows}
+        </Fragment>
       ))}
-      {triggers.length > 0 && triggers.length < most && <div role="separator" className="menu-separator" />}
-      {triggers.length < most && <Add onAdd={add} />}
     </div>
   );
 }

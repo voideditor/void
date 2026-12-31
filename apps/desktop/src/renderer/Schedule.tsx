@@ -6,16 +6,16 @@ import type { Every, Schedule } from "../shared/types";
 import { Picker } from "./Picker";
 import { Dropdown } from "./RightClickMenu";
 import { dayName, scheduleText, UNITS, WEEK } from "./scheduleWords";
-import { FieldsLine, ownKeys } from "./ui/Fields";
+import { FieldRow } from "./ui/Fields";
 import { Stepper } from "./ui/Stepper";
 
 export { scheduleText } from "./scheduleWords";
 
 /**
- * When a trigger's schedule runs (docs/design.md, Schedule), as a calendar's repeat is: how it repeats, picked from the few ways most do
- * (every hour, every day, weekdays, every week, every month), then when in it, a line each under its name. Anything else is Custom:
- * every so many minutes, hours, days, weeks or months. Each field's kept as another way's picked and back: every hour to every day
- * keeps the minute, every day to every week the time.
+ * When a trigger's schedule runs (docs/design.md, Schedule), as a calendar's repeat is: how often, picked from the few ways most do
+ * (every hour, every day, weekdays, every week, every month), then when in it, a row each by its name in plain words (How often, Days,
+ * Time: Mathew's call, Dec 31, of Repeat and At, "less curt"). Anything else is Custom: every so many minutes, hours, days, weeks or
+ * months. Each field's kept as another way's picked and back: every hour to every day keeps the minute, every day to every week the time.
  */
 type Way = "hour" | "day" | "weekdays" | "week" | "month" | "custom";
 const WAYS: [Way, string][] = [
@@ -84,10 +84,10 @@ function EveryLine({ schedule, onChange }: { schedule: Schedule; onChange: (sche
   const n = countOf(schedule);
   const unit = (next: Every) => onChange({ ...schedule, every: next, interval: next === "minute" && n === 1 ? COUNTS.minute.first : Math.min(n, COUNTS[next].most) });
   return (
-    <FieldsLine label="Every">
+    <FieldRow label="Every" several>
       <Stepper value={n} range={[1, COUNTS[every].most]} label={`How many ${UNITS[every][1]}`} onValue={(interval) => onChange({ ...schedule, interval })} />
       <Picker label="Unit" value={every} options={EVERY.map((value) => ({ value, label: UNITS[value][n === 1 ? 0 : 1] }))} onChange={(next) => unit(EVERY.find((e) => e === next) ?? every)} />
-    </FieldsLine>
+    </FieldRow>
   );
 }
 
@@ -97,28 +97,26 @@ function WhenLines({ schedule, onChange }: { schedule: Schedule; onChange: (sche
   if (every === "minute") return null;
   if (every === "hour") {
     return (
-      <FieldsLine label="At">
-        <Stepper value={minute} range={[0, 59]} round label="Minute past the hour" onValue={(m) => onChange({ ...schedule, minute: m })} />
-        <span className="fields-words">{minute === 1 ? "minute" : "minutes"} past the hour</span>
-      </FieldsLine>
+      <FieldRow label="Minutes past the hour">
+        <Stepper value={minute} range={[0, 59]} round label="Minutes past the hour" onValue={(m) => onChange({ ...schedule, minute: m })} />
+      </FieldRow>
     );
   }
   return (
     <>
       {every === "week" && (
-        <FieldsLine label="On">
+        <FieldRow label="Days" several>
           <DaysField schedule={schedule} onChange={onChange} />
-        </FieldsLine>
+        </FieldRow>
       )}
       {every === "month" && (
-        <FieldsLine label="On">
-          <span className="fields-words">day</span>
+        <FieldRow label="Day">
           <Stepper value={schedule.date ?? 1} range={[1, 31]} label="Day of the month" onValue={(date) => onChange({ ...schedule, date })} />
-        </FieldsLine>
+        </FieldRow>
       )}
-      <FieldsLine label="At">
+      <FieldRow label="Time">
         <TimeField schedule={schedule} onChange={onChange} />
-      </FieldsLine>
+      </FieldRow>
     </>
   );
 }
@@ -135,16 +133,16 @@ export function ScheduleFields({ schedule, onChange }: { schedule: Schedule; onC
     if (to !== "custom") onChange(picked(schedule, to));
   };
   return (
-    <div className="fields schedule" role="group" aria-label="Schedule" onKeyDown={ownKeys}>
-      <FieldsLine label="Repeat">
-        <Picker label="Repeat" value={way} options={WAYS.map(([value, label]) => ({ value, label }))} onChange={pick} />
-      </FieldsLine>
+    <div className="fields schedule" role="group" aria-label="Schedule">
+      <FieldRow label="How often">
+        <Picker label="How often" value={way} options={WAYS.map(([value, label]) => ({ value, label }))} onChange={pick} />
+      </FieldRow>
       {way === "custom" && <EveryLine schedule={schedule} onChange={onChange} />}
       {/* Weekdays' days are said: only its time's left to set. */}
       {way === "weekdays" ? (
-        <FieldsLine label="At">
+        <FieldRow label="Time">
           <TimeField schedule={schedule} onChange={onChange} />
-        </FieldsLine>
+        </FieldRow>
       ) : (
         <WhenLines schedule={schedule} onChange={onChange} />
       )}

@@ -166,47 +166,47 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await item("Schedule").waitFor();
   /**
    * The last menu open (Andrew's calls, Dec 28: all of a session's triggers in the one menu; then "too info dense need to be more user
-   * friendly"): its triggers' rows (when each runs), which of them is open (the kind of fields under it), what adds one and what's said
-   * to be coming, and how many things it has to type words in or to run one.
+   * friendly"; Mathew's, Dec 31: "no one's gonna read this text"): its triggers' rows (when each runs), which of them is open (the kind of
+   * fields under it), what adds one, any words besides, and how many things it has to type words in or to run one.
    */
   const inLast = () =>
     page.locator(".menu").last().evaluate((m) => ({
       rows: [...m.querySelectorAll(".trigger-row")].map((r) => r.getAttribute("aria-label")),
       open: [...m.querySelectorAll(".trigger")].map((t) => (t.querySelector(".schedule") && "schedule") || (t.querySelector(".pr-rule") && "pr") || null),
       removes: m.querySelectorAll('.trigger-remove[aria-label="Remove"]').length,
-      adds: [...m.querySelectorAll(".trigger-add [role=menuitem]")].map((e) => e.textContent),
-      coming: m.querySelector(".trigger-note")?.textContent ?? null,
+      adds: [...m.querySelectorAll(".menu-item.trigger-add")].map((e) => [e.querySelector(".label")?.textContent, e.getAttribute("aria-keyshortcuts")].join(" ")),
+      words: m.querySelectorAll(".trigger-list > p").length,
       more: m.querySelectorAll("textarea").length + [...m.querySelectorAll("[role=menuitem], button")].filter((e) => /run now/i.test(e.textContent + (e.getAttribute("aria-label") ?? ""))).length,
       wide: Math.round(m.getBoundingClientRect().width),
     }));
-  const ADDS = ["Schedule", "PR changes"];
+  const ADDS = ["Schedule S", "Pull requests P"];
   const none = await inLast();
-  check(same(none.rows, []) && same(none.adds, ADDS) && none.coming === "Slack, Datadog and webhooks are coming soon." && (await page.locator(".menu .trigger-what").count()) === 1, "with none: what a trigger is, a schedule or its pull requests to add, and the rest said to be coming", none);
+  check(same(none.rows, []) && same(none.adds, ADDS) && none.words === 0, "with none: a schedule or its pull requests to add, each by its key, nothing else said", none);
   await item("Schedule").click();
   await page.locator(".menu .schedule").waitFor();
   const one = await inLast();
   const typed = await until(async () => (await infoOf(compacted.id)).triggers?.[0]);
   check(
-    same(one.rows, ["Every day at 9:00 AM"]) && same(one.open, ["schedule"]) && one.removes === 1 && same(one.adds, ADDS) && one.more === 0 && one.wide === none.wide && typed?.kind === "schedule" && typed.nextAt > Date.now(),
-    "a schedule added in a click, every day at 9: its row and, under it, its fields in the same menu, as wide as it was, with nothing to run it or say (the user's call, Dec 27)",
+    same(one.rows, ["Every day at 9:00 AM"]) && same(one.open, ["schedule"]) && one.removes === 1 && same(one.adds, ["Pull requests P"]) && one.more === 0 && one.wide === none.wide && typed?.kind === "schedule" && typed.nextAt > Date.now(),
+    "a schedule added in a click, every day at 9: its row where Schedule was and, under it, its fields in the same menu, as wide as it was, with nothing to run it or say (the user's call, Dec 27), and no second schedule offered (Mathew's call, Dec 31)",
     { one, typed },
   );
-  // When it next runs is under what it says, in whole words (a screen reader's too); its fields each have a name.
+  // When it next runs is under what it says, in whole words (a screen reader's too); its fields each have a name, in plain words.
   const next = await page.locator(".menu .trigger-row").evaluate((r) => [r.querySelector(".trigger-about")?.textContent, r.getAttribute("aria-description")]);
   const names = await page.locator(".menu .schedule .fields-label").allInnerTexts();
-  check(/^Next run (today|tomorrow) at 9:00 AM$/.test(next[0] ?? "") && next[1] === next[0] && same(names, ["Repeat", "At"]), "its row says when it next runs; its fields are Repeat and At", { next, names });
+  check(/^Next run (today|tomorrow) at 9:00 AM$/.test(next[0] ?? "") && next[1] === next[0] && same(names, ["How often", "Time"]), "its row says when it next runs; its fields are How often and Time", { next, names });
   // The common ways it repeats are one pick: weekdays.
-  await page.locator('.menu .schedule [aria-label="Repeat"]').click();
+  await page.locator('.menu .schedule [aria-label="How often"]').click();
   const ways = await page.getByRole("option").allInnerTexts();
   await page.getByRole("option", { name: "Weekdays", exact: true }).click();
   await item("Weekdays at 9:00 AM").waitFor();
   const weekdays = await until(async () => { const t = (await infoOf(compacted.id)).triggers?.[0]; return t?.schedule.every === "week" && same(t.schedule.days, [1, 2, 3, 4, 5]) && t; });
-  check(same(ways, ["Every hour", "Every day", "Weekdays", "Every week", "Every month", "Custom…"]) && !!weekdays && same(await page.locator(".menu .schedule .fields-label").allInnerTexts(), ["Repeat", "At"]), "Repeat's choices; Weekdays picked: Monday to Friday, only its time left to set", { ways, weekdays });
+  check(same(ways, ["Every hour", "Every day", "Weekdays", "Every week", "Every month", "Custom…"]) && !!weekdays && same(await page.locator(".menu .schedule .fields-label").allInnerTexts(), ["How often", "Time"]), "How often's choices; Weekdays picked: Monday to Friday, only its time left to set", { ways, weekdays });
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
   // Two of them, from the mark: a row each in the one menu, the one added the one open, its fields changed right there.
   await row("Compacted").locator(".trigger-mark").click();
-  await item("PR changes").click();
+  await item("Pull requests").click();
   await item("All PRs").waitFor();
   await page.locator('.menu .pr-rule [aria-label="Branches"]').fill("main");
   await page.keyboard.press("Enter");
@@ -244,7 +244,7 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
     await triggersIn.hover();
   };
   await openPlus(".new-chat");
-  await item("PR changes").click();
+  await item("Pull requests").click();
   await page.locator(".menu .pr-rule").waitFor();
   const boxFields = await inLast();
   await page.locator('.menu .pr-rule [aria-label="Branches"]').fill("main");
@@ -254,7 +254,7 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(same(boxFields.rows, ["All PRs"]) && same(boxFields.open, ["pr"]) && boxFields.removes === 1 && same(boxFields.adds, []) && boxFields.coming === null && !!boxPill, "the box's + sets its trigger, one a box, and changes it in the same menu", { boxFields, boxPill });
+  check(same(boxFields.rows, ["All PRs"]) && same(boxFields.open, ["pr"]) && boxFields.removes === 1 && same(boxFields.adds, []) && boxFields.words === 0 && !!boxPill, "the box's + sets its trigger, one a box, and changes it in the same menu", { boxFields, boxPill });
   check((await page.locator(".box-trigger .pill-label").innerText()) === "All PRs", "the box's trigger, picked, says which");
   await page.locator(".new-chat [role=textbox]").fill("Keep the docs right");
   await row("Compacted").click();
@@ -266,14 +266,15 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   const made = await until(async () => (await state()).threads.find((t) => t.asked === "Keep the docs right"));
   check(made?.triggers?.[0]?.kind === "pull_request" && made.triggers[0].id, "a session sent from it has it", made?.triggers);
 
-  // A chat's own +: its session's triggers, changed there and one more added.
+  // A chat's own +: its session's triggers, changed there and one more added, a schedule's place over the pull requests' as ever.
   await openPlus(".thread");
   await page.locator(".menu .pr-rule").waitFor();
   const inChat = await inLast();
   await item("Schedule").click();
   await page.locator(".menu .trigger-row").nth(1).waitFor();
   const both = await until(async () => ((await infoOf(made.id)).triggers?.length === 2 ? (await infoOf(made.id)).triggers : null));
-  check(same(inChat.rows, ["All PRs"]) && same(inChat.open, ["pr"]) && same(inChat.adds, ADDS) && both?.[1].kind === "schedule" && both[1].nextAt > Date.now(), "a chat's + has its session's triggers, to change and add to", { inChat, both });
+  const order = (await inLast()).rows;
+  check(same(inChat.rows, ["All PRs"]) && same(inChat.open, ["pr"]) && same(inChat.adds, ["Schedule S"]) && both?.[1].kind === "schedule" && both[1].nextAt > Date.now() && same(order, ["Every day at 9:00 AM", "All PRs"]), "a chat's + has its session's triggers, to change and add to", { inChat, both, order });
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
 

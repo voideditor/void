@@ -1214,8 +1214,9 @@ svg.group-icon {
 
 /*
  * Chips (ui/Chips.tsx): a few short values in one field, 28 tall as any field, more lines as they need them. Each a chip (20 tall, on --bubble,
- * --radius-xs, in --font-mono --text-sm: a branch or a glob, as typed), its × (10, in 16) at its end, --hover behind it pointed at;
- * after them, what's typed, the field's placeholder there with none. Outlined --accent while it's typed in, as a field.
+ * --radius-xs, in the words' own font, --text-sm: a branch or a glob, as typed; never mono, Mathew's call, Dec 31: "branches shouldn't be in
+ * mono font"), its × (10, in 16) at its end, --hover behind it pointed at; after them, what's typed, the field's placeholder there with
+ * none. Outlined --accent while it's typed in, as a field.
  */
 .chips {
   display: flex;
@@ -1245,9 +1246,15 @@ svg.group-icon {
   padding-left: 6px;
   border-radius: var(--radius-xs);
   background: var(--bubble);
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
   cursor: default;
+}
+
+/* What none means (Branches' All): a chip as the others are, but its words --muted and no ×, so a value named all is never taken for it. */
+.chip.chip-all {
+  padding-right: 6px;
+  color: var(--muted);
+  cursor: text;
 }
 
 .chip-label {
@@ -1292,6 +1299,11 @@ svg.group-icon {
 
 .chips-input::placeholder {
   color: var(--faint);
+}
+
+/* Beside All (`hint`): said only while it's typed in, its room kept, so nothing moves as it shows. */
+.chips-input.hint:not(:focus)::placeholder {
+  color: transparent;
 }
 
 /* One offered, not there yet: outlined, a + before it, at the field's end. */
@@ -1721,35 +1733,47 @@ svg.group-icon {
 }
 
 /*
- * A menu's fields (docs/design.md, Fields in a menu: a trigger's schedule, Schedule.tsx, or its pull requests, PrRule.tsx): 344 wide
- * whatever they are, a line each, as tall as a field (28), 6 apart; each line's name (--muted) in a column of its own, 48 wide, its
- * fields 8 after it, 8 apart; the words between them --muted. Its fields are the app's own: fields, a picker (outlined, as a
- * setting's), a segmented control, checkboxes, a switch.
+ * A thing's settings in its menu (docs/design.md, Fields in a menu: a trigger's schedule, Schedule.tsx, which pull requests,
+ * PrRule.tsx): 280 wide whatever's in them, rows that touch, each pointed at with a row's --hover and pressed as one (Mathew's calls,
+ * Dec 31: "half of the lines are hoverable half of them aren't", "there's this gap here between the options"). A row with a control
+ * (FieldRow, ui/Fields.tsx) is 28 tall: its name, a plain word or two (--muted), at its left, its control (24 tall, as Settings'
+ * are) at its right; a choice (CheckRow) and a line that folds (More options) are entries, 24; a name over choices (Run when) is a
+ * row of its own, as dark as a row's name, nothing to press.
  */
 .fields {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 344px;
-  padding: 4px var(--inset-row) 8px;
+  width: 280px;
 }
 
-.fields-line {
+.fields-row {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: var(--control-md);
+  padding: 2px var(--inset-row);
+  border-radius: var(--radius-xs);
 }
 
-.fields-line.top {
+.fields-row.top {
   align-items: flex-start;
+}
+
+.fields-row:hover {
+  background: var(--hover);
 }
 
 .fields-label {
   flex: none;
-  width: 48px;
+  margin-right: auto;
   color: var(--muted);
-  line-height: var(--control-md);
+  line-height: var(--control-sm);
+}
+
+.fields-heading {
+  padding: 0 var(--inset-row);
+  color: var(--muted);
+  line-height: var(--control-sm);
 }
 
 .fields-words {
@@ -1766,7 +1790,8 @@ svg.group-icon {
 /* A picker among them: outlined, as a setting's is, its words in --text, as wide as its longest choice needs, its chevron at its end. */
 .fields .pill {
   justify-content: space-between;
-  min-width: 136px;
+  min-width: 120px;
+  height: var(--control-sm);
   padding: 0 6px 0 8px;
   border: 1px solid var(--border);
   background: var(--input);
@@ -1777,19 +1802,67 @@ svg.group-icon {
   color: var(--muted);
 }
 
-/* What shows the rest of them (More options): a line that only folds, its caret after its words, where their names are. */
-.fields-more {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
+.fields :is(.stepper, .input) {
   height: var(--control-sm);
-  margin-left: -6px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
+}
+
+.fields .chips {
+  min-height: var(--control-sm);
+  padding: 1px;
+}
+
+/*
+ * A button in a row, pointed at (a picker, a stepper's arrow, a day, a chip's ×): its own room darker, --selected, the row's --hover
+ * kept round it, and the pointing hand (Mathew's call, Dec 31: "where there's a button on a hoverable row, we darken the button and keep
+ * the row hovered when you hover over the button, and we also show a cursor pointer").
+ */
+.fields-row :is(.pill, .stepper-arrows > button:enabled, .schedule-day, .chip-remove, .chip.suggested) {
+  cursor: pointer;
+}
+
+.fields-row :is(.pill:is(:hover, [data-state="open"]), .stepper-arrows > button:hover:enabled, .schedule-day:not([aria-pressed="true"]):hover, .chip-remove:hover, .chip.suggested:hover) {
+  background: var(--selected);
+}
+
+/* What shows the rest of them (More options): an entry that only folds, its caret right after its words, quieter than a choice. */
+.menu-item.fields-more {
   color: var(--muted);
 }
 
-/* A week's days: round, 28 across, each its letter; on, the accent's own (--on-accent on --accent), as a checkbox checked is. */
+/*
+ * A choice that's on or off (CheckRow): an entry, its bullet 8 before its words; on, its bullet says so, its row never --selected as a
+ * menu's entry picked is. The bullet (14, --muted): off, a ring; on, a disc with its check cut out, in what's under it (--input).
+ */
+.menu-item.check-row[data-state="checked"]:not([data-highlighted], :hover) {
+  background: none;
+}
+
+.check-bullet {
+  flex: none;
+  color: var(--muted);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25px;
+}
+
+.check-bullet.on > circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.check-bullet.on > path {
+  stroke: var(--input);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A panel's entry pointed at while a field of its menu has the keys (keepTyping, which leaves them there): lit all the same. */
+.menu-item.panel-item:hover {
+  background: var(--hover);
+}
+
+/* A week's days: round, 24 across, each its letter; on, the accent's own (--on-accent on --accent), as a checkbox checked is. */
 .schedule-days {
   display: flex;
   gap: 4px;
@@ -1799,8 +1872,8 @@ svg.group-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-md);
-  height: var(--control-md);
+  width: var(--control-sm);
+  height: var(--control-sm);
   border-radius: var(--radius-full);
   color: var(--muted);
   cursor: pointer;
@@ -1813,7 +1886,7 @@ svg.group-icon {
 
 .input.schedule-time {
   flex: none;
-  width: 104px;
+  width: 96px;
   font: inherit;
 }
 

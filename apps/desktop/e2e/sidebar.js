@@ -625,12 +625,12 @@ const savedThreads = () => savedChats(DATA);
   const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
   await page.locator(".kanban .new-chat .composer-add").click();
   await page.getByRole("menuitem", { name: "Triggers" }).hover();
-  await page.getByRole("menuitem", { name: "PR changes" }).waitFor();
-  noProjectBox.triggers = await page.locator(".menu").last().locator("[role=menuitem]").allInnerTexts();
+  await page.getByRole("menuitem", { name: "Pull requests" }).waitFor();
+  noProjectBox.triggers = await page.locator(".menu").last().locator("[role=menuitem] .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 0, triggers: ["Schedule", "PR changes"] }),
+    same(noProjectBox, { group: 0, triggers: ["Schedule", "Pull requests"] }),
     "No project's box has the same triggers to add as a project board's, and no group picker",
     noProjectBox,
   );

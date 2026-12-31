@@ -5,9 +5,9 @@
 /*
  * 2 in from the bar's left, as its tabs are from its top and bottom (no Back before them: the title bar's crumbs go back). As
  * wide as its tabs and their +, no wider, so what follows them (Create PR) is right after them, the bar's own room (moving
- * the window) after that; more tabs than fit, it narrows and they scroll. Its list runs out to the bar's edges (or to what
- * follows it), the bar's insets inside it: scrolled, its tabs go right to them, never cut off short of them over a strip of
- * the bar.
+ * the window) after that; more tabs than fit, it narrows and they scroll, its + staying put at its end. Its list runs out to
+ * the bar's edges (or to what follows it: the +), the bar's insets inside it: scrolled, its tabs go right to them, never cut
+ * off short of them over a strip of the bar.
  */
 .main-tabs {
   position: relative;
@@ -23,9 +23,9 @@
 }
 
 /*
- * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own scrollbar hidden:
- * useTabScrollbar's), never the page. The room between them is to see, not a gap to point at: each reaches halfway across
- * it (below), so a pointer going along them is always over one or another (the user's call, Dec 17).
+ * A bar's tabs, 2 apart (the chat's + 2 after them, outside their list): more than fit scroll sideways in their list (its
+ * own scrollbar hidden: useTabScrollbar's), never the page. The room between them is to see, not a gap to point at: each
+ * reaches halfway across it (below), so a pointer going along them is always over one or another (the user's call, Dec 17).
  */
 .main-tab-list,
 .side-tab-list {
@@ -40,7 +40,10 @@
 /*
  * 2 at both ends: the + after the last tab as far from what ends the bar (the side panel's toggle, or the column's edge) as the
  * first tab is from its left (Mathew's call, Dec 31: "this rightmost plus button ... has too much space to its right, more
- * than the left most tab has to its left").
+ * than the left most tab has to its left"). The chat's + is outside the list, as the column's is, so it's always in sight
+ * (core controls stay put: the column beside the chat, opened, pushed it past the chat's column's edge, Dec 31): right after
+ * the list, so after the last tab while they fit and at the bar's end while they scroll, the list's 2 at its end between them
+ * (room for the last tab's strip, and for the line a tab dragged after it shows).
  */
 .main-tab-list {
   flex: 1;
@@ -248,10 +251,13 @@
   position: relative;
 }
 
-/* The chat's +, 2 from its column's edge with the side panel open: all of it its own, over the room the split line there is
-   grabbed by (4 either side of it), as the first tab is over the sidebar's. */
+/* The chat's +, in its bar's middle, right after its list's 2 of room at its end and 2 from what ends the bar: with the side
+   panel open, its column's edge, all of it its own, over the room the split line there is grabbed by (4 either side of it),
+   as the first tab is over the sidebar's. */
 .icon-button.main-tab-add {
   z-index: 1;
+  align-self: center;
+  margin-right: 2px;
 }
 
 .icon-button.tab-add::before {

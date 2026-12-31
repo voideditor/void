@@ -345,7 +345,9 @@ shell command, where the chat has a terminal, is a code block as every other, wi
 terminal") before its Copy, 4 apart, both at its top right on its line, its words stopping short of them, 68 in: as tall as its
 one line, no row of its own for them (the user's calls, Dec 23: "should whole ting should be smaller"; Dec 31: "the play button
 and the copy button should be on the right side ... do whatever is standard / looks best"; on a row of their own under its words,
-at the left, then the right, till then).
+at the left, then the right, till then). A shell block (its fence's `bash`, `sh`, `zsh`…) has Run's room from its first frame, a
+second line or not, so Copy never moves as it streams in, nor once it's whole; Run shows only once it's whole (its closing fence
+come) and one line, never on a command still being written ("npm ").
 
 ### Logo — `.logo`
 

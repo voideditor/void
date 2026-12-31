@@ -392,6 +392,36 @@ const mutedNow = (page) => page.evaluate(() => {
   check(copied.join("|") === 'const reply = "done";' && (await reply.locator('.code-block button[aria-label="Copied"]').count()) === 1, "Copy copies the block's words, and says Copied", copied);
   const copiedColor = { check: await reply.locator('.code-block button[aria-label="Copied"]').evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
   check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green), pointed at or not", copiedColor);
+  // A shell block streaming in (the mock quotes what it's sent, word by word), each frame: Run's room from its first frame, Run there
+  // or not, so Copy never moves left (it did by 28 as a second line came: "npm " offered Run, then it went); Run only once the
+  // block's whole and one line, never on a command still being written, nor on one of two lines.
+  await ask("```bash\nnpm install\nnpm test\n```\n\nand one:\n\n```bash\nnpm run build\n```", {
+    during: () => page.evaluate(() => {
+      window.__streamed = [];
+      const tick = () => {
+        const replies = document.querySelectorAll(".messages:not([hidden]) .messages-inner > .reply");
+        const block = replies[replies.length - 1]?.querySelector("blockquote .code-block");
+        const copy = block?.querySelector(".code-block-actions > :last-child");
+        if (block?.textContent.includes("npm")) {
+          window.__streamed.push({ run: !!block.querySelector(".run-button"), room: getComputedStyle(block.querySelector("pre")).paddingRight, copy: copy ? Math.round(copy.getBoundingClientRect().left * 2) / 2 : null });
+        }
+        if (!window.__streamedDone) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }),
+  });
+  const streamed = await page.evaluate(() => {
+    window.__streamedDone = true;
+    return window.__streamed;
+  });
+  const lefts = streamed.map((f) => f.copy);
+  check(
+    streamed.length > 0 && streamed.every((f) => !f.run && f.room === "68px" && f.copy !== null) && lefts.every((x, i) => i === 0 || x >= lefts[i - 1]),
+    "a two-line shell block streaming in: Run's room and Copy from its first frame, Copy never moving left, no Run ever",
+    streamed.filter((f, i) => f.run || f.room !== "68px" || f.copy === null || (i > 0 && f.copy < streamed[i - 1].copy)).slice(0, 4),
+  );
+  const oneLine = page.locator(".reply").last().locator("blockquote .code-block").filter({ hasText: "npm run build" });
+  check((await oneLine.locator(".run-button").count()) === 1, "a one-line one after it, whole: Run");
   // Its column closed and opened again (by its button, then by ▶, running it again), the terminal shows what its shell's screen
   // has: it's fitted once the column's laid out, not first to the sliver the column opens as, which the shell redraws its line for.
   const sideButton = () => page.click('.panel-toggles button[aria-label="Side panel"]');

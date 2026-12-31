@@ -1252,7 +1252,9 @@ calls, Dec 31: "also when stopped the plan shouldnt show up", of a turn over wit
 turning; Dec 23: "stop should make the plan disappear no?"). A chat that's only read (an outside agent's) shows none. Till Dec 31
 an unfinished plan stayed once its turn was over; till Dec 23 it stayed across turns till every step was done. While it shows,
 it's at the end of the scrolling chat, under all that's been said, above questions and what waits to be taken in, the activity
-line (Thinking, Running tools) under it (the user's call, Dec 22: "plan should stay at bottom ... Plan / Then thinking"). It's
+line (Thinking, Running tools) under it (the user's call, Dec 22: "plan should stay at bottom ... Plan / Then thinking"): its
+reply's end while that works, a row of its own over the question while one waits, and back at its reply's end in the frame the
+question's answered (as its box goes), never a frame or two on. It's
 the turn's (the user's call, Dec 23): the latest a reply wrote since the last message a person sent (the user, or a teammate;
 not the app's words, an agent's report or another chat's), done or not, so with every step done it stays while its turn runs; a
 message sent starts a turn, and a turn whose replies don't touch the plan shows none, the earlier one left behind. Its agent

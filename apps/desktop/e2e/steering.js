@@ -360,8 +360,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await page.waitForTimeout(1200);
   await toggle.getByText("Reading totals.ts").waitFor();
   assert.equal(await log.locator(".reply-pending").count(), 1);
-  // Prose after it: the run's its reply's, saying what it did (its plan and reports not counted), still open, and the
-  // line below says Thinking.
+  // Prose after it: the run's its reply's, saying what it did (reports not counted; the plan, current, is the box, not in it),
+  // still open, and the line below says Thinking.
   await emit({ type: "text", delta: "Checking fees" });
   await log.getByText("Checking fees").waitFor();
   await toggle.getByText("Read 2 files").waitFor();
@@ -380,8 +380,9 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await group.getByText("Received a message from Refunds").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();
   await toggle.click();
+  // A run says its plan, last, as the plan's line does, once it's no longer the current one: alone, its words (never Ran tools).
   assert.deepEqual(await log.locator(".user-message .message-text, .reply .tool-group-title").allTextContents(),
-    ["Review checkout", "Ran tools", burst, "Read 2 files"]);
+    ["Review checkout", "Made a plan", burst, "Read 2 files, updated the plan"]);
   // The active plan leads the next group. When it rejoins the two reads, the group must not remount.
   for (const path of ["fees.ts", "rates.ts"]) {
     await emit({ type: "tool-start", id: path, server: null, name: "read_file", input: { path } });

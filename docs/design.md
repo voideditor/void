@@ -1205,8 +1205,10 @@ kind of call, most telling first, joined with commas, the first capitalized:
 Where all of a kind's calls did the same thing, its part uses that call's own words, then how often: “Ran node twice”.
 A file is named once, however often it was changed: “Modified ToolCall.css”. A line without a verb (“Preview: Settings
 page”) is used as is only when it's the line's only part. The line's icon is its first part's; for anything else, that
-call's own icon, which it never shows (its words alone). Plans, compactions, reports, and failed or refused calls aren't counted. If nothing's left, the line
-says “Ran tools” with `Wrench` (`renderer/runWords.ts`).
+call's own icon, which it never shows (its words alone). A plan in the run is its last part, as its own line says it, the latest
+it was (“Ran 2 commands, updated the plan”); alone, its line's words, “Made a plan” or “Updated the plan”, never “Ran tools” (the
+chat's current plan is the box, never in a run). Compactions, reports, and failed or refused calls aren't counted. If nothing's
+left, the line says “Ran tools” with `Wrench` (`renderer/runWords.ts`).
 
 Tool labels use `--muted`, its words first: no icon before them (the user's calls, Dec 22: "Remove the icon to the left of
 Edited... etc those colapsible lines", "dont start with a link or number or icon; instead start with an action word"); how

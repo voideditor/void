@@ -338,10 +338,15 @@ export function useRows(calls: GroupItem[]) {
   return { rows, gallery, lines: addedUp(rows.map((row) => row.lines)), waiting, busy: !waiting && active };
 }
 
-/** What a finished run's calls did, for its line (runWords): each done, but plans, and what arrived (reports, compactions). */
-const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => (part.type === "compacted" || arrived(part) || part.state !== "output-available" || isTodo(part)
-  ? []
-  : [{ ...stepOf(part, "short"), name: getToolName(part), words: describeCall(part)[1] }]));
+/**
+ * What a finished run's calls did, for its line (runWords): each done but what arrived (reports, compactions); its plan as its
+ * own line says it (Made a plan, Updated the plan), never left out of its words.
+ */
+const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => {
+  if (part.type === "compacted" || arrived(part) || part.state !== "output-available") return [];
+  const todo = isTodo(part);
+  return [{ ...stepOf(part, "short"), name: getToolName(part), words: todo ? plan(inputOf(part)).what : describeCall(part)[1], plan: todo }];
+});
 
 /**
  * A run of calls in a reply, as one line, what they did ("Modified ToolCall.css, ran 2 commands"); opened, a line each. Done,

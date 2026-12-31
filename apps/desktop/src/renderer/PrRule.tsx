@@ -9,10 +9,10 @@ import { Chips } from "./ui/Chips";
 import { CheckRow, FieldRow, FieldsHeading } from "./ui/Fields";
 
 /**
- * Which pull requests set off a trigger or a PR bot (docs/design.md, Which pull requests), as a GitHub Actions workflow says it (the user's
- * call, Dec 26: "ok copy gh actions"), as simply as it can be followed (Mathew's calls, Dec 31: "extremely simple menu that's very easy
- * to follow"): its branches, All till one's added; what starts a run, a choice each; the rest (the files it
- * changes, drafts) under More options.
+ * Which pull requests set off a trigger or a PR bot (docs/design.md, Which pull requests), by what GitHub says of each (its base
+ * branch, what happened to it, the files it changes: the user's call, Dec 26), as simply as it can be followed (Mathew's calls,
+ * Dec 31: "extremely simple menu that's very easy to follow"): its branches, All till one's added; what starts a run, a choice
+ * each; the rest (the files it changes, drafts) under More options.
  */
 const EVENTS: Record<PrEvent, string> = { opened: "A PR is opened", synchronize: "New commits are pushed", ready_for_review: "A draft is marked ready", reopened: "A PR is reopened" };
 

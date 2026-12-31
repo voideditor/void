@@ -342,8 +342,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     footLine,
   );
 
-  // ---- which pull requests, as a GitHub Actions workflow says it (the user's call, Dec 26: "ok copy gh actions"), as simply as it can
-  // be followed (Mathew's calls, Dec 31): into which branches, what starts a run, then under More options which files, and drafts too;
+  // ---- which pull requests, by what GitHub says of each (the user's call, Dec 26), as simply as it can be followed (Mathew's
+  // calls, Dec 31): into which branches, what starts a run, then under More options which files, and drafts too;
   // each saved as it's picked or made a chip, the pill saying which
   const rulePill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Which pull requests"]');
   const ruleOf = () => reviewers().find((r) => r.id === "b-tests")?.rule;

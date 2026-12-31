@@ -383,8 +383,8 @@ and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
-When a session's schedule runs (Triggers), as a calendar's repeat is (Apple's Calendar and Reminders: how it repeats, picked from the
-few ways most do, anything else Custom; Never, none), in its session's Schedule (Triggers), and in the task box in
+When a session's schedule runs (Triggers), as a calendar event's repeat is set (how it repeats, picked from the few ways most
+do, anything else Custom; Never, none), in its session's Schedule (Triggers), and in the task box in
 the menu of its picker, a pill, lined up with its right
 (its words, `scheduleText`: "Every 15 minutes", "Every hour at 15 minutes past" (on the hour: "on the hour"; never ":15",
 which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past", "Every day at 9:15 AM", "Every 3 days at
@@ -414,8 +414,8 @@ clocks too); a time that's passed today is tomorrow's.
 
 ### Which pull requests — `PrRulePill`, `.pr-rule` (`PrRule.tsx`)
 
-Which pull requests set off a PR bot, as a GitHub Actions workflow's `on: pull_request` says it (the user's call, Dec 26: "ok copy gh
-actions"); a PR bot's alone (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): in the menu of a pill that says it
+Which pull requests set off a PR bot, by what GitHub says of each (its base branch, what happened to it, the files it changes:
+the user's call, Dec 26); a PR bot's alone (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): in the menu of a pill that says it
 short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; the task box's, and a PR
 bot's) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
 lines of icons and toggles, "too info dense"), as simple to follow as they can be (Mathew's calls, Dec 31: "extremely simple menu
@@ -2853,10 +2853,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   title naming it: never one cut to a letter or two), then when, in a column of its own
   (52 wide, its words at its right), so every row's commit ends where the next one's does. Its column its Instructions', in the page's
   middle, its headings' words where its Instructions' title starts (720 wide at most and its headings' inset either side), so going
-  from one tab to the next moves nothing (Dec 31: "the title here looks completely off"; 462 from Dec 19). Status systems agree on
-  this (Carbon's status indicators, Dynatrace's, SAP Fiori's status labels,
-  NN/g on indicators): a status's color on the icon alone in a
-  list of many (colored words shout), its word there too, never its color alone; an id, at a row's end, lined up as a commit list's are. Its
+  from one tab to the next moves nothing (Dec 31: "the title here looks completely off"; 462 from Dec 19). A status's color is on
+  the icon alone in a list of many (colored words shout), its word there too, never its color alone; an id, at a row's end, lined up as a commit list's are. Its
   one button, Stop, while it goes on this computer, where when it was is on the others (Dec 29); clicked, its pull request opens in a column at
   the page's right (the user's call, Dec 26: "the runs tab should appear like before, but link to a pr page"), as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot, half the width at first (320 at the
@@ -3092,8 +3090,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the card, with its gear aligned to the Team projects heading. On hover the highlight fills the row
   and the dividers touching its top and bottom edges disappear.
   Beside the navigation, the section picked, a page of its own (Page; in Project settings, every section, one under the
-  other, 40 apart), in a column at most 600 wide in the middle, as Grok Build's Settings are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make
-  ours extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
+  other, 40 apart), in a column at most 600 wide in the middle, in rounded cards with a hairline between rows (the user's call,
+  Dec 20: "no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
   its name, a page's title (`.settings-heading`, `--text-xl`, medium, no rule after it), then its settings in a card
   (`.settings-card`; Team's teams, each `.team-settings`, and Plugins' groups, each `.plugins-list`, cards of their own):
   rounded 12, a shade off the page (`--card`: `--text` at 3% over `--bg`), a hairline round it (`--card-line`, `--text` at

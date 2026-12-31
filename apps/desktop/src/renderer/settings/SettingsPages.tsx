@@ -1,6 +1,6 @@
 import { ArrowLeft, type LucideIcon } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type UIEvent } from "react";
 import { Find } from "../find/FindBar";
 import { light } from "../ui/light";
 import { Tip } from "../Tip";
@@ -148,20 +148,24 @@ const PART_WAIT = 3000;
  */
 export function SettingsPages<Id extends string>({ findId, sections, shown, part, onShownChange, unsaved }: PageProps<Id>) {
   const page = useRef<HTMLDivElement>(null);
-  // Where each page was left, as it's left.
+  // Where each page was left, kept as it's scrolled (`keepScroll`): read as it's left, the next page already in its place, it
+  // was cut short by that page's height, a short one's (About) putting a page left at its end back at its top.
   const scrolls = useRef(new Map<Id, number>());
   const before = useRef(shown);
+  const keepScroll = (e: UIEvent<HTMLDivElement>) => void scrolls.current.set(before.current, e.currentTarget.scrollTop);
   // The part a link points at, till it's shown (or it's waited long enough), in the page then shown.
   const pending = useRef<{ part: Part; shown: Id; at: number } | null>(null);
   useLayoutEffect(() => {
     const view = page.current;
     if (!view || before.current === shown) return;
-    scrolls.current.set(before.current, view.scrollTop);
     before.current = shown;
     view.scrollTop = scrolls.current.get(shown) ?? 0;
   }, [shown]);
   const choose = (id: Id) => {
-    if (id === shown && page.current) page.current.scrollTop = 0;
+    const view = page.current;
+    // Chosen again while it's shown: its top. Kept as it's left too, its scroll in this very frame not told yet.
+    if (view && id === shown) view.scrollTop = 0;
+    if (view) scrolls.current.set(shown, view.scrollTop);
     onShownChange(id);
   };
   useLayoutEffect(() => {
@@ -196,7 +200,7 @@ export function SettingsPages<Id extends string>({ findId, sections, shown, part
       <div className="page-main">
         <div className="titlebar" />
         <Find id={findId} region="main" />
-        <div className="settings-page" ref={page}>
+        <div className="settings-page" ref={page} onScroll={keepScroll}>
           {sections.map((s) => <SectionView key={s.id} section={s} state={s.id === shown ? "active" : "inactive"} hidden={s.id !== shown} />)}
         </div>
       </div>

@@ -15,7 +15,7 @@ export { scheduleText } from "./scheduleWords";
  * When a session's schedule runs (docs/design.md, Schedule), as a calendar's repeat is: how often, picked from the few ways most do
  * (every hour, every day, weekdays, every week, every month), then when in it, a row each by its name in plain words (How often, Days,
  * Time: Mathew's call, Dec 31, of Repeat and At, "less curt"). Anything else is Custom: every so many minutes, hours, days, weeks or
- * months; and Never, none, as Apple's Reminders has it: a way picked from it makes one, Never takes one off. Each field's kept as
+ * months; and Never, none: a way picked from it makes one, Never takes one off. Each field's kept as
  * another way's picked and back: every hour to every day keeps the minute, every day to every week the time.
  */
 type Way = "never" | "hour" | "day" | "weekdays" | "week" | "month" | "custom";

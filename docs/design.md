@@ -391,7 +391,7 @@ which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past"
 two lines of icons, steppers and a five-way control, "too info dense"), a row each by its name in plain words (Mathew's call, Dec 31,
 of Repeat, At and On: "less curt"):
 - **How often**: a picker: Never, Every hour, Every day, Weekdays, Every week, Every month, Custom…. The common ones are one pick: Weekdays
-  is Monday to Friday; Every week, a day of it (today's, from Weekdays). Never is none, as Apple's Reminders has it: with none, How often's
+  is Monday to Friday; Every week, a day of it (today's, from Weekdays). Never is none: with none, How often's
   alone, at Never; a way picked from it makes one; Never picked takes one off (no bin: Mathew's call, Dec 31, of a session's triggers'
   menu, "much simpler").
 - **Every** (Custom alone): how many, a stepper, then of what, a picker: minutes, hours, days, weeks, months (minutes 1 to 59;
@@ -417,7 +417,7 @@ actions"); a PR bot's alone (Mathew's call, Dec 31: "triggers for running after 
 short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; the task box's, and a PR
 bot's) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
 lines of icons and toggles, "too info dense"), as simple to follow as they can be (Mathew's calls, Dec 31: "extremely simple menu
-that's very easy to follow ... how Apple would do it"; Into, When, Also and Drafts till then), what most rules go by there at once:
+that's very easy to follow"; Into, When, Also and Drafts till then), what most rules go by there at once:
 - **Branches** (`branches`): chips, All (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
   most rules are into it, one click). Globs: `*` within a folder, `**` across them.
 - **Run when** (`types`): what starts a run, a choice each, in words that finish the name over them: A PR is opened, New commits are

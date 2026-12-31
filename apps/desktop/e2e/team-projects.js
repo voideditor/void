@@ -314,8 +314,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
 
   // Disconnected on purpose, its checkout still in the default location: Reconnect, waiting for a click (only a folder gone,
   // or a team's project not here, is connected by itself: main/state.ts withFound).
-  const home = require("node:os").homedir();
-  const found = { detail: `Found in ${tool.path.startsWith(`${home}/`) ? `~${tool.path.slice(home.length)}` : tool.path}.`, main: reconnect };
+  // The home folder as ~, the app's (its HOME the scratch one above, not this computer's).
+  const found = { detail: `Found in ${tool.path.startsWith(`${HOME}/`) ? `~${tool.path.slice(HOME.length)}` : tool.path}.`, main: reconnect };
   await page.evaluate((pid) => window.api.setProjectFolder(pid, null), P_TOOL);
   await changed();
   await setUp.waitFor({ timeout: 5000 });

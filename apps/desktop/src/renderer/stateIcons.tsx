@@ -8,18 +8,22 @@ export type Activity = "running" | "asking" | "new";
 export const TriggerIcon = Radio;
 
 /**
- * A bot's robot, our own, drawn as Claude's icons are: a squircle head (17 by 12.5, between a square and an oval, curved all
- * the way round: the user's pick, Dec 20, robot 20 of the icon gallery), a short antenna with a dot on it, two upright eyes;
- * round caps and joins, lucide's weight. Its head in its box's middle (12.5, as words' lowercase letters are beside it; the
- * antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly"). Made a lucide
- * icon, so it's drawn as theirs are wherever a robot is (an agent's chat linked, a subagent's step).
+ * A bot's robot, our own, drawn as Claude's icons are: a squircle head (15.5 by 12, between a square and an oval, curved all
+ * the way round: the user's pick, Dec 20, robot 20 of the icon gallery, made taller), an ear on each side, a short antenna with a
+ * dot on it, two round eyes; round caps and joins, lucide's weight. Ears and round eyes so it reads as a robot's head at 14 (the
+ * user's call, Dec 31: "the bot icon looks like shit"; a wide head on its stick, its eyes two short strokes, read as a power
+ * button till then). Its head in its box's middle (12.5, as words' lowercase letters are beside it; the antenna light above:
+ * the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly"). Made a lucide icon, so it's drawn as
+ * theirs are wherever a robot is (an agent's chat linked, a subagent's step).
  */
 export const BotIcon = createLucideIcon("Bot", [
-  ["path", { d: "M20.5 12.5C20.5 17.5 18.8 18.75 12 18.75C5.2 18.75 3.5 17.5 3.5 12.5C3.5 7.5 5.2 6.25 12 6.25C18.8 6.25 20.5 7.5 20.5 12.5Z", key: "head" }],
-  ["path", { d: "M12 6.25V3.95", key: "antenna" }],
+  ["path", { d: "M19.75 12.5C19.75 17.3 18.2 18.5 12 18.5C5.8 18.5 4.25 17.3 4.25 12.5C4.25 7.7 5.8 6.5 12 6.5C18.2 6.5 19.75 7.7 19.75 12.5Z", key: "head" }],
+  ["path", { d: "M2.75 11.25v2.5M21.25 11.25v2.5", key: "ears" }],
+  ["path", { d: "M12 6.5V4", key: "antenna" }],
   // Its dot a bit bigger than lucide's 1.5 (the user's call, Dec 20: "the dot on the antenna ought to be bit bigger").
-  ["circle", { cx: "12", cy: "2.1", r: "1.85", fill: "currentColor", stroke: "none", key: "tip" }],
-  ["path", { d: "M9.25 11.75v1.5M14.75 11.75v1.5", key: "eyes" }],
+  ["circle", { cx: "12", cy: "2.25", r: "1.7", fill: "currentColor", stroke: "none", key: "tip" }],
+  ["circle", { cx: "9.25", cy: "12.5", r: "1.5", fill: "currentColor", stroke: "none", key: "left-eye" }],
+  ["circle", { cx: "14.75", cy: "12.5", r: "1.5", fill: "currentColor", stroke: "none", key: "right-eye" }],
 ]);
 
 /**

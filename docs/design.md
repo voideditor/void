@@ -798,9 +798,11 @@ another Pi's), its name's first letter (`--text-xs` 500) on a square of `--bubbl
 
 ### Bot icon — `BotIcon`
 
-A PR bot, wherever an icon stands for one: our robot (`BotIcon`: a squircle head, between a square and an oval, its antenna (its
-dot a bit bigger than lucide's, 1.85: the user's call, Dec 20) and upright eyes, the user's pick, Dec 20, robot 20 of the icon gallery; its head in its box's middle, so it sits level with the words
-beside it, the antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly";
+A PR bot, wherever an icon stands for one: our robot (`BotIcon`: a squircle head, between a square and an oval, the user's pick, Dec
+20, robot 20 of the icon gallery, made taller (15.5 by 12), an ear on each side, its antenna (its dot a bit bigger than lucide's: the
+user's call, Dec 20) and two round eyes, so it reads as a robot's head at 14 (the user's call, Dec 31: "the bot icon looks like shit";
+a wider head with two short upright strokes for eyes read as a power button till then); its head in its box's middle, so it sits level
+with the words beside it, the antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly";
 1.5 lower till then) (14), in `--muted`,
 as every icon beside words is (never a color of its own: nothing tells it from the icons around it). It's where a session's
 tag is on its board row, before its name atop its page, before each of its reviews (Running, its Runs), in New › PR bot,

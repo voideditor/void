@@ -20,7 +20,7 @@ import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import type { Box, Shell } from "./shell";
 import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
-import { boxScheduleEntry, BoxTrigger } from "./Triggers";
+import { boxScheduleEntry, BoxTrigger, triggersEntry } from "./Triggers";
 import { light } from "./ui/light";
 
 const NEW_WORKTREE = "__new_worktree__";
@@ -171,7 +171,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
           // One a box: it's changed, or taken off, by its pill.
-          adds={target.projectId !== null ? [boxScheduleEntry(box.trigger, box.setTrigger)] : undefined}
+          adds={target.projectId !== null ? [boxScheduleEntry(box.trigger, box.setTrigger), triggersEntry()] : undefined}
           beside={justMe.pill}
           trailing={
             <div className="composer-settings">

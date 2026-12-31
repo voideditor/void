@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Webhook, X } from "lucide-react";
 import { Fragment } from "react";
 import { nextRun } from "../shared/schedule";
 import { ruleText, type NewTrigger, type Trigger } from "../shared/triggers";
@@ -88,6 +88,25 @@ export const scheduleEntry = (chat: Pick<ThreadInfo, "id">, key?: string): MenuE
   label: SCHEDULE,
   ...(key ? { key } : { icon: <ScheduleIcon size={14} /> }),
   opens: <SessionSchedule chatId={chat.id} />,
+});
+
+/** What's coming to set a session off by itself besides its schedule, said as it was before Dec 31. */
+const COMING = "Slack, Datadog and webhooks are coming soon.";
+
+/**
+ * A session's Triggers, beside its Schedule wherever that is (its row's menu, T; its chat's + and the box's): what sets it off besides
+ * the clock, nothing to set yet, so what it opens in the menu's place says what's coming, a quiet line (Mathew's call, Dec 31: "the
+ * triggers thing for sessions should still exist but be different from schedule, and they should just say coming soon"). Never pull
+ * requests: those are PR bots'.
+ */
+export const triggersEntry = (key?: string): MenuEntry => ({
+  label: "Triggers",
+  ...(key ? { key } : { icon: <Webhook size={14} /> }),
+  opens: (
+    <div className="menu-item empty">
+      <span className="label">{COMING}</span>
+    </div>
+  ),
 });
 
 /** The box's, for the session it makes: when it'll run, "Starts when sent, then tomorrow at 9:00 AM". */

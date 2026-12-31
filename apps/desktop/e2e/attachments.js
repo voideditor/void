@@ -536,7 +536,7 @@ function launch() {
   const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  check(same(offered.map((t) => t.trim()), [...(process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "Schedule"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), or its schedule", offered);
+  check(same(offered.map((t) => t.trim()), [...(process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "Schedule", "Triggers"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), its schedule, or its triggers (what's coming)", offered);
   await page.mouse.move(0, 0);
   // More than a line (Shift+↩), as the board's box (the user's call, Dec 19: "the chatbars in projectboard and chats should
   // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole

@@ -972,10 +972,12 @@ click with neither opens the task; right-clicking it, or its ⋯, gives its menu
 Mark as unread (U; one whose own chat finished something: new to you again, its blue dot back; while it's unread, Mark as
 read; its own chat alone, each tab its own state; none on one with nothing finished yet), Merge branches (while its agents' branches have work it hasn't),
 Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never
-the system's default app), Copy worktree name, then Rename (its name typed in place), then Group › (yours alone; under
-Rename: the user's call, Dec 22, "put group below rename"; G, its groups by their numbers' keys, 1 to 9 in order; Dec 26, back
-after a day out of the menus), then Schedule (S; its schedule's fields in the menu's place: Triggers), then Archive, Delete…; a chat's with no worktree has
-Mark as unread, Rename, Group ›, Schedule, Archive (its chat closed) and Delete…. No Priority or Status anywhere (the
+the system's default app), Copy worktree (W: its name copied; Copy worktree name till Mathew's call of Dec 31, "so the menu can be
+smaller width"), then Rename (its name typed in place), then Group › (yours alone; under Rename: the user's call, Dec 22, "put group
+below rename"; no letter, as a › entry has none: its groups by their numbers' keys, 1 to 9 in order; Dec 26, back after a day out of the
+menus), then Schedule (S; its schedule's fields in the menu's place) and Triggers (T; what's coming, a line in the menu's place:
+Triggers), then Archive, Delete…; a chat's with no worktree has Mark as unread, Rename, Group ›, Schedule, Triggers, Archive (its chat
+closed) and Delete…. No Priority or Status anywhere (the
 user's call, Dec 21). Every row of yours has Archive (his call, Dec 25: "add it back"; till then none on one working in the
 repository's own checkout, or in a worktree the app didn't make) and Delete… (the user's call, Dec 19: "u should always have the ability to delete
 a row if it belongs to you"): its chats (its own and its tabs, and theirs: side chats, background agents) and the folders
@@ -1032,7 +1034,8 @@ picker (`LabelPicker`) under it, its first look (the blank tag) right under the 
 fully haligned with the tag buton"), as a menu from a row's start is lined up with it; modal, as a menu is: a click outside
 only shuts it, nothing under it clicked (the user's call, Dec 23: "clicking outside of it closes it but doesnt immeditately clcik
 on the thing u clicked on"). A row's menu's Group › is the same picker, under Rename, in its ⋯, its right-click menu and the menu
-for several picked (G, then a look's number: the user's call, Dec 22; Dec 26, back in the menus, over Andrew's tag alone).
+for several picked (→, then a look's number: the user's call, Dec 22; Dec 26, back in the menus, over Andrew's tag alone; G, not →, till
+Mathew's call of Dec 31 that an entry with › has no letter).
 
 The group picker is no list (Dec 23: "not be a dropdown row-like menu"; no search, no New, nothing to delete): every look at
 once, in two rows, the blank tag (none: the user's call, Dec 23, "blank tag sohuld be the 0th option yeah? no none butotn") and
@@ -1479,8 +1482,8 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items, dense, 24
 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's: "the size/spacing in the menu ... are
 better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it;
-a submenu's entry's key, if it has one, just before its chevron, as Effort's level is: pressed, it opens its
-submenu, the focus in it on its first entry, as → does. Every menu, select and list
+an entry with a submenu, its › at its right, never has a letter (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be
+allowed to have a letter too"; the code has no `key` for one): → opens it, the focus in it on its first entry, as a pointer on it does. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
 stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it (one of more than 60 entries, 360: only those near its view are drawn, Nothing freezes); longer than 420, or than the room there is
 (Radix's available height), it scrolls inside its border, never past the window's edge nor over most of the window: a list
@@ -1595,8 +1598,8 @@ A folder contributes only its path.
 Under them Schedule (its repeat, `ScheduleIcon` 14; the user's calls, Dec 26: "can we make the + menu have add trigger"; Dec 27: "so the
 user can add triggers before they even created the chat, and edit them from the existing chat"; Triggers ›, a submenu, till Mathew's call
 of Dec 31): chosen, its fields in the menu's place, as a session's row's Schedule is: in the task box, the schedule of the session it
-makes; in the chat of any session of yours that can have one, its session's, the same fields as its mark's (Triggers). Not in a side
-chat's box.
+makes; in the chat of any session of yours that can have one, its session's, the same fields as its mark's (Triggers). Then Triggers
+(`Webhook` 14): chosen, what's coming, a line in the menu's place (Triggers). Not in a side chat's box.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -2224,7 +2227,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   clears what's in the row's way there (a session it's under folded there too), scrolls to it and flashes it blue (Rows gone
   to; an agent's, its own, under its session's). Then a local chat's menu is its board row's (Task row): Mark as read or
-  unread, Open in, Copy worktree name, Rename, Group ›, Schedule, Archive and Delete… (an agent's, it and the agents under it). A remote session also offers
+  unread, Open in, Copy worktree, Rename, Group ›, Schedule, Triggers, Archive and Delete… (an agent's, it and the agents under it). A remote session also offers
   Open pull request (P) when available.
   All projects offers the same remote actions as the sidebar. On a project board, show Open pull request
   when available. Otherwise show the disabled note “This is someone else's session” (`UsersRound`) for a teammate,
@@ -2634,6 +2637,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   files), and the task box's +, for the session it makes (The board). **Schedule, never a submenu** (Mathew's call, Dec 31: "no nested
   hierarchy in menu, it should just say Schedule instead of Triggers"): an entry whose fields take its menu's own place as it's chosen
   (a menu's `opens`: Menu), its other entries gone till the menu's opened again.
+  **Triggers**, right after Schedule wherever it is (its row's menu, T; its chat's + and the box's, `Webhook` 14, the hooks that set one
+  off: neither the old signal nor Fast's bolt): what sets a session off besides the clock, nothing to set yet, so what it opens in the
+  menu's place, as Schedule does, is one quiet line, what's coming: "Slack, Datadog and webhooks are coming soon." (`.menu-item.empty`;
+  Mathew's call, Dec 31: "the triggers thing for sessions should still exist but be different from schedule, and they should just say
+  coming soon"). Never pull requests: those are PR bots'.
   **Its mark** (`TriggerMark`, `.trigger-mark`), only with a schedule: its repeat (`ScheduleIcon`, Bot icon), 12, in `--muted` as a row's
   buttons' icons are (`--faint` till Dec 31), in a button (Hover buttons): on its board row one 20 square,
   5 after its name, the arrow's background 5 after it (the user's call, Dec 29: "everything needs consistent margin"), as a PR bot's is after its own (Andrew's call, Dec 29: "put it between the text and the
@@ -2647,8 +2655,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in a menu 354 wide, till then): How often, at Never with none, a way picked making one (every day at 9:00 AM till it's changed, as that
   way has it), Never taking one off; its other fields as its way has them; under them all, when it next runs ("Next run tomorrow at 9:00
   AM", "Next run Mon at 9:00 AM", "Next run Jan 4 at 9:00 AM"). Each change is saved as it's made, shown at once as it'll come back (a
-  schedule changed counts from now). No words on what a schedule is, nor on what's coming (Slack, Datadog and webhooks: Dec 24 to Dec 31
-  a line of words under what added one), and nothing else: nothing runs one now, and what it says isn't there to write ("*never* show Run
+  schedule changed counts from now). No words on what a schedule is, nor on what's coming (Triggers says that; Dec 24 to Dec 31 a line
+  of words under what added one), and nothing else: nothing runs one now, and what it says isn't there to write ("*never* show Run
   now and don't show the customizable inputs like It's time for your next run"). Several (an agent can add more), each its own fields,
   a line between them; from here, one: what makes one is How often, and a session has one place for it.
   The task box's is the same fields for the one schedule of the session it makes (one a box), under them "Starts when sent, then
@@ -3391,7 +3399,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
-  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Schedule under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
+  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Schedule and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.
   A folder picked or dropped has a `Folder` 16 icon and carries only its path. Its contents stay on disk.

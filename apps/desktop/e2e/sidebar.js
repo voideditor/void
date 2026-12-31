@@ -625,12 +625,12 @@ const savedThreads = () => savedChats(DATA);
   const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
   await page.locator(".kanban .new-chat .composer-add").click();
   await page.getByRole("menuitem", { name: "Schedule" }).waitFor();
-  noProjectBox.adds = (await page.locator(".menu").last().locator("[role=menuitem] .label").allInnerTexts()).slice(-1);
+  noProjectBox.adds = (await page.locator(".menu").last().locator("[role=menuitem] .label").allInnerTexts()).slice(-2);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 0, adds: ["Schedule"] }),
-    "No project's box has the same Schedule as a project board's, and no group picker",
+    same(noProjectBox, { group: 0, adds: ["Schedule", "Triggers"] }),
+    "No project's box has the same Schedule and Triggers as a project board's, and no group picker",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
@@ -663,7 +663,7 @@ const savedThreads = () => savedChats(DATA);
     await page.getByRole("menu").waitFor();
     if (title === "Sketch an idea") {
       const looseMenu = await menuEntries();
-      check(same(looseMenu, ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Schedule, Archive and Delete in its menu, as a project board's rows do", looseMenu);
+      check(same(looseMenu, ["Rename R", ...(GROUPS_ON ? ["Group"] : []), "Schedule S", "Triggers T", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Schedule, Triggers, Archive and Delete in its menu, as a project board's rows do", looseMenu);
     }
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
@@ -917,7 +917,7 @@ const savedThreads = () => savedChats(DATA);
   await page.getByRole("menu").waitFor();
   // No Priority or Status (the user's call, Dec 21): Group under Rename.
   const outlineMenu = await menuEntries();
-  check(same(outlineMenu, ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]), "a chat without a worktree offers Rename, Group, Schedule, Archive and Delete", outlineMenu);
+  check(same(outlineMenu, ["Rename R", ...(GROUPS_ON ? ["Group"] : []), "Schedule S", "Triggers T", "Archive A", "Delete… D"]), "a chat without a worktree offers Rename, Group, Schedule, Triggers, Archive and Delete", outlineMenu);
   await away();
   // Its background is its ::before's, 1 in from its top and bottom.
   const rowLook = await outline.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
@@ -1101,16 +1101,16 @@ const savedThreads = () => savedChats(DATA);
   // After a reply, the read action first (no Priority or Status: the user's call, Dec 21), before the worktree's.
   const dbMenu = await menuItems();
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]),
+    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree W", "Rename R", ...(GROUPS_ON ? ["Group"] : []), "Schedule S", "Triggers T", "Archive A", "Delete… D"]),
     "a task's menu shows the read action first, before worktree actions",
     dbMenu,
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));
   check(worktreeLook.background !== "rgba(0, 0, 0, 0)" && worktreeLook.buttons === "visible", "the task keeps its hover look while its menu is open", worktreeLook);
   check((await highlighted()).every((label) => label === "Refactor the DB"), "and no other row has it", await highlighted());
-  await page.getByRole("menuitem", { name: "Copy worktree name" }).click();
+  await page.getByRole("menuitem", { name: "Copy worktree", exact: true }).click();
   await page.getByRole("menu").waitFor({ state: "detached" });
-  check(JSON.stringify(await page.evaluate(() => window.copied)) === '["db-refactor"]', "Copy worktree name copies its worktree's name, not its chat's", await page.evaluate(() => window.copied));
+  check(JSON.stringify(await page.evaluate(() => window.copied)) === '["db-refactor"]', "Copy worktree copies its worktree's name, not its chat's", await page.evaluate(() => window.copied));
   await dbRow.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await alert.waitFor({ timeout: 5000 });

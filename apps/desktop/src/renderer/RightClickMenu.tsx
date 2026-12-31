@@ -11,9 +11,9 @@ import { Keys } from "./ui/Keys";
 /**
  * `detail`: what it's on, at its right, faint (a commit's hash and when, a file's folder and lines); `id`, its own when
  * its label may not be (two commits of one subject) or changes while it's shown (a trigger's).
- * `key`: pressed while its menu's open (a submenu too), it's chosen; a submenu's entry's opens its submenu, the focus in it,
- * as → gives (Group's G, then a group's number: the user's call, Dec 22). `keep`: chosen, the menu stays open, its entries
- * changed in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it
+ * `key`: pressed while its menu's open (a submenu too), it's chosen. Never on an entry with a submenu, which has a › and no letter
+ * (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be allowed to have a letter too"; Group's G till then): → opens it, as
+ * a pointer on it does. `keep`: chosen, the menu stays open, its entries changed in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it
  * shows, read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of
  * the group under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in
  * its first entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick
@@ -24,7 +24,7 @@ import { Keys } from "./ui/Keys";
  */
 export type MenuEntry =
   | ({ label: string; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; tag?: ReactNode; id?: string; read?: () => void } & ({ run: () => void; opens?: undefined } | { opens: ReactNode; run?: undefined }))
-  | { label: string; submenu: MenuEntry[]; key?: string; icon?: ReactNode; id?: string }
+  | { label: string; submenu: MenuEntry[]; key?: never; icon?: ReactNode; id?: string }
   // Fields of its own in the menu (a trigger's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
   | { heading: string }
@@ -192,8 +192,8 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
 }
 
 /**
- * A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at. Its key, if
- * it has one, before its chevron.
+ * A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at, or by →. Its chevron
+ * at its right, and never a key's letter (MenuEntry's `key`).
  */
 function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { submenu: MenuEntry[] }>; kit: Kit; level: Way; render: (level: Way) => (entry: MenuEntry, i: number) => ReactNode }) {
   const bounds = usePopupBounds();
@@ -201,10 +201,9 @@ function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { s
   const sub = useInstantSub(level);
   return (
     <kit.Sub open={sub.open} onOpenChange={sub.onOpenChange}>
-      <kit.SubTrigger className="menu-item" data-key={entry.key} aria-keyshortcuts={entry.key?.toUpperCase()} {...sub.trigger}>
+      <kit.SubTrigger className="menu-item" {...sub.trigger}>
         {entry.icon}
         <span className="label">{entry.label}</span>
-        {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
         <ChevronRight size={12} className="menu-sub-chevron" />
       </kit.SubTrigger>
       <kit.Portal>

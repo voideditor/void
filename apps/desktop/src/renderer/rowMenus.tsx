@@ -8,7 +8,7 @@ import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { markRead, markUnread } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import { canTrigger, scheduleEntry } from "./Triggers";
+import { canTrigger, scheduleEntry, triggersEntry } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
@@ -27,7 +27,8 @@ export function renameMenu(chat: ThreadInfo, context: MenuContext): MenuEntry[] 
 }
 
 function worktreeMenu(worktree: Worktree, { openIn }: MenuContext): MenuEntry[] {
-  return [openIn(worktree.path), { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) }];
+  // Copy worktree, its name copied: shorter, so the menu's narrower (Mathew's call, Dec 31; Copy worktree name till then).
+  return [openIn(worktree.path), { label: "Copy worktree", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) }];
 }
 
 /** A menu's parts, those with something in them, a line between each (never one at its top or its end). */
@@ -126,8 +127,9 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  // Its schedule's fields, right there in the menu, no submenu (Mathew's call, Dec 31: "it should just say Schedule instead of Triggers").
-  const schedule: MenuEntry[] = canTrigger(chat, context.accountId) ? [scheduleEntry(chat, "s")] : [];
+  // Its schedule's fields, right there in the menu, no submenu (Mathew's call, Dec 31: "it should just say Schedule instead of Triggers");
+  // then its Triggers, what's coming besides, said there too.
+  const schedule: MenuEntry[] = canTrigger(chat, context.accountId) ? [scheduleEntry(chat, "s"), triggersEntry("t")] : [];
   const group = GROUPS_ON && ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
   return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...schedule], awayOf(row, context));

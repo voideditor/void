@@ -214,7 +214,8 @@ const shooter = (app, page) => async (name) => {
  * team's (board-lists); its filter open, two people picked (board-filter), then two statuses instead, shut (board-filtered);
  * every project's (board-all); a session's schedule from its mark, its fields right there (schedule; how often, its choices:
  * schedule-how-often; every week: schedule-weekly; every 3 months, Custom's: schedule-custom); a row's menu, Schedule in it (schedule-row-menu),
- * chosen with none yet, How often at Never in the menu's place (schedule-none); the box's + (box-schedule-menu), then its schedule's pill, its
+ * chosen with none yet, How often at Never in the menu's place (schedule-none), its Triggers chosen, what's coming (schedule-triggers); the
+ * box's + (box-schedule-menu), then its schedule's pill, its
  * menu open (box-schedule); a session with a schedule, its mark in its title bar, and its agents' tabs (schedule-session); a PR bot's page:
  * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
  * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a PR bot's pull request mark on the board,
@@ -295,6 +296,15 @@ async function boardScreens() {
   await rest();
   await sleep(300);
   await shot("schedule-none");
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  // Its Triggers, beside Schedule: chosen, what's coming, a quiet line in the menu's place.
+  await row("Round totals to cents").click({ button: "right" });
+  await entry("Triggers").click();
+  await page.locator(".menu .menu-item.empty").waitFor();
+  await rest();
+  await sleep(300);
+  await shot("schedule-triggers");
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
   // The box's: what can be added, then its Schedule, Every day picked, then its pill's menu.

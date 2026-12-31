@@ -1,8 +1,8 @@
 // Triggers (docs/design.md, Triggers; main/triggers.ts, main/oldBots.ts): what sends a session messages by itself, a session's own or an
 // agent's. A schedule due says its own words, or that it's time (the first message again, once the chat's been compacted); one due as the chat's
 // at work waits, once. Only PR bots run on pull requests (Mathew's call, Dec 31): a session takes no pull request trigger, and one it had before isn't
-// run. Set in the row menu's Schedule, by the mark after a session's name, in the box a session's made in, or added by its agent, another session's only
-// as the user says so; taken off by either. Archived, a session's don't run; an agent
+// run. Set in the row menu's Schedule (its Triggers beside it saying what's coming), by the mark after a session's name, in the box a session's made in,
+// or added by its agent, another session's only as the user says so; taken off by either. Archived, a session's don't run; an agent
 // can archive its own. The bots and repeating sessions of earlier versions are sessions with them.
 // Usage: node e2e/triggers.js
 const { randomUUID } = require("node:crypto");
@@ -208,6 +208,16 @@ const [RAN, NEVER, BLANK, REPEAT] = ["1", "2", "3", "4"].map((n) => `${n.repeat(
   check(!!weekdays && same((await inLast()).names, ["How often", "Time"]), "Weekdays picked: Monday to Friday, only its time left to set", weekdays);
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
+  // Beside it, its Triggers: what's coming, a quiet line in the menu's place, nothing to set (Mathew's call, Dec 31: "the triggers thing
+  // for sessions should still exist but be different from schedule, and they should just say coming soon").
+  await row("Compacted").click({ button: "right" });
+  const order = await page.locator(".menu").last().locator(":scope > [role=menuitem] .label").allInnerTexts();
+  await item("Triggers").click();
+  await page.locator(".menu .menu-item.empty").waitFor();
+  const coming = await page.locator(".menu").last().evaluate((m) => ({ words: m.querySelector(".menu-item.empty")?.textContent ?? null, entries: m.querySelectorAll("[role=menuitem]").length, fields: m.querySelectorAll("input, button").length }));
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  check(order.indexOf("Triggers") === order.indexOf("Schedule") + 1 && same(coming, { words: "Slack, Datadog and webhooks are coming soon.", entries: 0, fields: 0 }), "its Triggers, right after Schedule: chosen, what's coming in the menu's place, nothing to set", { order, coming });
   // From its mark, now it has one: the same fields; Never takes it off, its mark gone, its menu with it.
   await row("Compacted").locator(".trigger-mark").click();
   await panel.waitFor();

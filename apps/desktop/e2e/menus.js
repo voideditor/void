@@ -198,14 +198,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const capped = await page.evaluate(() => ((m) => m && { max: getComputedStyle(m).maxHeight, scroll: getComputedStyle(m).overflowY })(document.querySelector(".menu")));
   check(capped?.max === "420px" && capped.scroll === "auto", "a menu's at most 420 tall, scrolled inside past that", capped);
   check(
-    same(frontMore, ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
-    "⋯ and right-click show the same menu (no Status or Priority: Group › under Rename, then Schedule)",
+    same(frontMore, ["Open in", "Copy worktree W", "Rename R", ...(GROUPS_ON ? ["Group"] : []), "Schedule S", "Triggers T", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
+    "⋯ and right-click show the same menu (no Status or Priority: Group › under Rename, then Schedule and Triggers)",
     { frontMore, frontRight },
   );
   const sections = await menu.evaluate((el) => [...el.children].map((c) => (c.classList.contains("menu-separator") ? "—" : c.querySelector(".label")?.textContent)));
   check(
-    same(sections, ["Open in", "Copy worktree name", "—", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Schedule", "—", "Archive", "Delete…"]),
-    "worktree actions have the first section, followed by Rename, Group and Schedule, then Archive and Delete",
+    same(sections, ["Open in", "Copy worktree", "—", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Schedule", "Triggers", "—", "Archive", "Delete…"]),
+    "worktree actions have the first section, followed by Rename, Group, Schedule and Triggers, then Archive and Delete",
     sections,
   );
   // Its entries light as the pointer reaches them, however fast: none kept dark for an open submenu but by a pointer heading
@@ -250,7 +250,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.mouse.move(rename.x, rename.y, { steps: 6 });
   await sleep(150);
   const passed = (await litSince(t0)).map((l) => l.label);
-  check(passed.includes("Copy worktree name") && passed.at(-1) === "Rename", "down from Open in, its submenu open, to Rename: the entry passed lights as it's passed", passed);
+  check(passed.includes("Copy worktree") && passed.at(-1) === "Rename", "down from Open in, its submenu open, to Rename: the entry passed lights as it's passed", passed);
   if (GROUPS_ON) {
   await page.mouse.move(group.x, group.y, { steps: 4 });
   await groupShown();
@@ -331,8 +331,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       check(got.open === 1 && !!got.first && same(got.lit, [got.first]), `a row's Open in, its menu opened at the row's ${where}, reached off Group from its ${from}: its own submenu opens (at its ${got.side}) and stays open all the way to its first entry, which lights`, got);
     }
   check(
-    same(await rightClickMenu(task("Jot it down")), ["Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]),
-    "a chat without a worktree offers Rename, Group, Schedule, Archive and Delete (no Status or Priority)",
+    same(await rightClickMenu(task("Jot it down")), ["Rename R", ...(GROUPS_ON ? ["Group"] : []), "Schedule S", "Triggers T", "Archive A", "Delete… D"]),
+    "a chat without a worktree offers Rename, Group, Schedule, Triggers, Archive and Delete (no Status or Priority)",
     await entries(),
   );
   check((await menu.locator(".menu-separator").count()) === 1, "with a line above Archive and Delete…");
@@ -341,8 +341,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // "add it back", and Dec 19: "u should always have the ability to delete a row if it belongs to you"); each does it to its
   // chat and never the checkout.
   check(
-    same(await rightClickMenu(task("Tidy the readme")), ["Open in", "Copy worktree name W", "Rename R", ...(GROUPS_ON ? ["Group G"] : []), "Schedule S", "Archive A", "Delete… D"]),
-    "a session in the repository's own checkout offers Group, Schedule, Archive and Delete…",
+    same(await rightClickMenu(task("Tidy the readme")), ["Open in", "Copy worktree W", "Rename R", ...(GROUPS_ON ? ["Group"] : []), "Schedule S", "Triggers T", "Archive A", "Delete… D"]),
+    "a session in the repository's own checkout offers Group, Schedule, Triggers, Archive and Delete…",
     await entries(),
   );
   await menu.getByRole("menuitem", { name: "Delete…" }).click();

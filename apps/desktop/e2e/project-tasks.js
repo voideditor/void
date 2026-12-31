@@ -261,14 +261,14 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Schedule", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
+  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Schedule", "Triggers", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board, then its board row's menu", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
   const status = await page.evaluate(() => document.querySelector('.kanban .task-row[data-title="Task 3"] .task-state > .task-status')?.getAttribute("aria-label") ?? null);
   check(
-    same(boardMenu, ["Mark as unread", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Schedule", "Archive", "Delete…"]) && status === null,
+    same(boardMenu, ["Mark as unread", "Rename", ...(GROUPS_ON ? ["Group"] : []), "Schedule", "Triggers", "Archive", "Delete…"]) && status === null,
     "the task's board menu: Mark as unread, Rename, Group, Archive, Delete… (no Priority), and no Status button on its row",
     { boardMenu, status },
   );

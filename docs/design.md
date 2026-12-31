@@ -1437,8 +1437,10 @@ a separator between one provider's and the next's. Always (one provider too, so 
 icon) in a card of their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
 its search) down only as far as its icons go, never past its bottom (scrolled then): All providers (`LayoutGrid`) first,
 with two or more only (with one it'd list the same: that one's on instead, even if All providers was clicked last, which
-is kept for when there's a second), then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
-level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one.
+is kept for when there's a second), then each provider's, and last + (`Plus`), its tooltip Add provider at its left as the
+others' are: clicked, it shuts the model menu and opens Settings on Providers, their list to add one from open, its search
+focused (the user's call, Dec 31: "it should just be this plus button and then a tooltip and then you click it"; a menu of
+one, Add provider, opened from it till then).
 
 Each provider button has a tooltip on the left. A provider with several accounts has a button for each, numbered at its corner
 (`--text-2xs`), whose it is in its tooltip and over its models (a `.menu-label`). A lost provider's (Providers, One that's lost)
@@ -1453,12 +1455,18 @@ starts on the active model. Search applies within the visible list. Typing in
 search keeps the selected model and switching providers keeps the query. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
 separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
 (`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's
-levels, opening upward, its last level with Effort, the one picked by its background; then Fast, a checkbox item with a
+levels beside the menu, 4 off its edge as its providers' card is at its other side (never over it: the user's call, Dec 31,
+"should be a little to the right so that it doesn't overlap with the main menu"), its first level level with Effort, as a
+submenu's first entry is with its own; where that would run past the window's foot, up a whole level at a time till it
+fits, so a level's always level with Effort (the last, at most). The way from Effort to it has nothing else to point at: its
+near side bridges the gap to Effort's row (`.effort-menu::before`), so the entry lit is always the one under the pointer's
+tip (the user's call, Dec 31: "the hitbox is off"). The one picked by its background; then Fast, a checkbox item with a
 lightning bolt (`Zap`, 12) at its right end (`.menu-icon`, `--muted`), filled while it's on. Both are the chat's own, by
 its model (A chat's settings), and its pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt,
 filled, while Fast's on: "Claude Opus 5.5 High ⚡". It lines up with its pill's right edge, as every menu from a button at
 the right of what it's in, its Effort levels at its right where there's room, else at its left, outside it, as every
-submenu. The levels stay open while the pointer travels toward them and close when it leaves them.
+submenu, past its providers' card where that reaches down beside them. The levels stay open while the pointer travels toward
+them, and back onto Effort, and close when it leaves them for anywhere else.
 Picking a model, a level or Fast keeps the model menu open until a click outside or Escape.
 
 After another separator, how much of the picked model's account's plan is used, where its agent says: its 5-hour and weekly

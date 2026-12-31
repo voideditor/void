@@ -56,6 +56,8 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 }
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
+// Ask picked, for the approvals it allows and denies: a new install starts with Full access.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: false }));
 // An earlier chat, for list_chats and read_chat.
 const otherId = randomUUID();
 fs.writeFileSync(
@@ -267,7 +269,7 @@ const mutedNow = (page) => page.evaluate(() => {
       await pickAccess("Full access");
     },
   });
-  check(wasAsking, "a chat asks first by default");
+  check(wasAsking, "a new chat asks first, Ask picked for new tasks");
   check(inRepo("mid-1.txt") && inRepo("mid-2.txt") && (await page.locator(".asks").count()) === 0, "turning asking off mid-reply runs the call that was waiting, and the reply's later calls");
   const own = () => threads().find((t) => t.id === threadId)?.autoApprove;
   const latest = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).autoApprove;

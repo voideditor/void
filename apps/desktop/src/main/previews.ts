@@ -350,14 +350,16 @@ export const previewHandlers = {
     // One still being made (not saved yet) has said nothing: not waited for.
     const thread = (await store.has(chat)) ? await store.whole(chat) : null;
     const replies = thread?.messages.filter((m) => m.role === "assistant") ?? [];
-    const said = [...replies.map((m) => (m.parts ? textOf(m.parts) : m.text)), textOf(liveReply(chat)?.parts)];
+    const said = [...replies.map((m) => ({ text: m.parts ? textOf(m.parts) : m.text, at: m.createdAt })), { text: textOf(liveReply(chat)?.parts), at: Date.now() }];
+    // By each one's last message.
+    const links = new Map(said.flatMap(({ text, at }) => previewsIn(text).map((id) => [id, at] as const)));
     const all = new Map((await saved.read()).map((p) => [p.id, p]));
-    const linked = [...new Set(said.flatMap(previewsIn).reverse())].flatMap((id) => all.get(id) ?? []);
+    const linked = [...new Set(said.flatMap(({ text }) => previewsIn(text)).reverse())].flatMap((id) => all.get(id) ?? []);
     const offered = linked.map(async ({ id, title, threadId, file }): Promise<LinkedPreview[]> => {
       const from = await store.info(threadId);
       // One that wouldn't open isn't offered: its chat's gone, or its file, or the worktree its server runs in.
       if (!from || !existsSync(file ?? from.worktreePath ?? "")) return [];
-      return [{ id, title, ...(threadId !== chat && { by: from.title }) }];
+      return [{ id, title, at: links.get(id) ?? 0, ...(threadId !== chat && { by: from.title }) }];
     });
     return (await Promise.all(offered)).flat();
   },

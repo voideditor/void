@@ -2,6 +2,8 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { AppWindow } from "lucide-react";
 import { api } from "./api";
 import { isHeld } from "./chatMessages";
+import { useNow } from "./clock";
+import { ago } from "./time";
 import { Tip } from "./Tip";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
@@ -18,16 +20,19 @@ export const useLinkedPreviews = (chat: string | null) =>
 /**
  * What an empty browser tab (`tab`) has in its middle (docs/design.md, A preview): the previews the chat it's beside links,
  * as a new tab has its choices, one picked opening in this tab; with none, that it's empty. One another chat made is that
- * chat's name › its own, as its link says it.
+ * chat's name › its own, as its link says it. At its right, how long ago the last message to link it was, as every list's rows have it (Andrew's
+ * call, Dec 31).
  */
 export function LinkedPreviews({ tab, chat }: { tab: string; chat: string | null }) {
   const data = useLinkedPreviews(chat);
+  // Each's age goes on while it's shown.
+  useNow();
   if (!data?.length) return <EmptyState>No page open</EmptyState>;
   const open = (id: string) => void api.previewOpen(id, chat, tab).catch((err: unknown) => showError("Couldn’t open the preview", err));
   return (
     <div className="side-new">
       <div className="side-new-group linked-previews" role="group" aria-label="Previews">
-        {data.map(({ id, title, by }) => (
+        {data.map(({ id, title, by, at }) => (
           <Tip key={id} label={by === undefined ? title : <><bdi>{by}</bdi><CrumbSeparator /><bdi>{title}</bdi></>} cut>
             <button type="button" className="list-item large" onClick={() => open(id)}>
               <AppWindow size={16} />
@@ -38,6 +43,7 @@ export function LinkedPreviews({ tab, chat }: { tab: string; chat: string | null
                 </>
               )}
               <span className="label">{title}</span>
+              <span className="list-time">{ago(at, true)}</span>
             </button>
           </Tip>
         ))}

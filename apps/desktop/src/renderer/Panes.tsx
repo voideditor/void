@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
 import type { Pane } from "../shared/types";
-import { api } from "./api";
+import { api, platform } from "./api";
 import { isAttachment } from "./attachmentFiles";
 import { BrowserView } from "./BrowserView";
 import { CiView, ciQuery } from "./CiView";
@@ -18,7 +18,7 @@ import { RunningTab } from "./RunningTab";
 import type { SideActions } from "./shellActions";
 import type { Column, KeptTabs } from "./SideChats";
 import { DropZone, NAMES, SideDrag, SideTabs, useDragging, type Kind } from "./SideTabBar";
-import { chooseRunning, chooseSide, choosePullRequest, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, showSource, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
+import { chooseRunning, chooseSide, choosePullRequest, runningBehind, sideBehind, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, showSource, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
 import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
 
@@ -168,10 +168,10 @@ function SideBrowser({ id, chat, find }: { id: string; chat: string | null; find
   return <BrowserView id={id} chat={chat} visible={!dragging} find={find} />;
 }
 
-/** A choice of the New tab's: a large list item, its icon and name, then its `count`; what it shows read as the pointer (or the focus) comes to it. */
-function Choice({ icon: Icon, label, count, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; read?: () => void; onChoose: () => void }) {
+/** A choice of the New tab's (`behind`: with ⌘ or ⇧ held, its tab made behind this one, which stays: sideTabs.ts addBehind): a large list item, its icon and name, then its `count`; what it shows read as the pointer (or the focus) comes to it. */
+function Choice({ icon: Icon, label, count, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; read?: () => void; onChoose: (behind: boolean) => void }) {
   return (
-    <button type="button" className="list-item large side-new-option" onPointerEnter={read} onFocus={read} onClick={onChoose}>
+    <button type="button" className="list-item large side-new-option" onPointerEnter={read} onFocus={read} onClick={(e) => onChoose(e.shiftKey || (platform === "darwin" ? e.metaKey : e.ctrlKey))}>
       <Icon size={16} />
       <span className="label">{label}</span>
       {count}
@@ -195,9 +195,10 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
     browser: previews ? <span className="count" role="img" aria-label={`${previews} ${previews === 1 ? "preview" : "previews"}`}>{previews}</span> : undefined,
   };
   const read = (kind: Kind) => KINDS[kind].read?.(cwd, projectId);
-  const choose = (kind: Kind) => {
+  const choose = (kind: Kind, behind: boolean) => {
     void api.trackPane(KINDS[kind].pane);
-    if (kind === "browser") return actions.openBrowser(tabKey);
+    if (kind === "browser") return actions.openBrowser(tabKey, behind);
+    if (behind) return actions.update((p) => sideBehind(p, tabKey, kind), column);
     const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind), column);
     const reading = read(kind);
     if (!reading) return chosen();
@@ -205,24 +206,25 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
     // long for a slow read (a big diff), which then comes in after.
     void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
-  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} count={counts[kind]} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
+  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} count={counts[kind]} read={() => void read(kind)?.catch(() => {})} onChoose={(behind) => choose(kind, behind)} />;
   const can = (kind: Kind) => cwd !== null || coming || kind === "browser" || kind === "pr";
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
-  const running = () => {
+  const running = (behind: boolean) => {
     void api.trackPane("running");
-    actions.update((p) => chooseRunning(p, tabKey));
+    actions.update((p) => (behind ? runningBehind(p, tabKey) : chooseRunning(p, tabKey)));
   };
   // A side chat asked for before its chat's worktree is made: made as soon as it can be.
-  const asked = useRef(false);
+  const asked = useRef<{ behind: boolean } | null>(null);
   useEffect(() => {
     if (!canChat || !asked.current) return;
-    asked.current = false;
-    actions.newChat(tabKey);
+    const { behind } = asked.current;
+    asked.current = null;
+    actions.newChat(tabKey, behind);
   }, [canChat, actions, tabKey]);
-  const newChat = () => {
+  const newChat = (behind: boolean) => {
     void api.trackPane("side_chat");
-    if (canChat) actions.newChat(tabKey);
-    else asked.current = true;
+    if (canChat) actions.newChat(tabKey, behind);
+    else asked.current = { behind };
   };
   return (
     <div className="side-new">

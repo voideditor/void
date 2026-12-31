@@ -248,7 +248,10 @@ const saved = (id) => threads().find((t) => t.id === id);
   const counted = await browser.locator(".count").textContent({ timeout: 8000 }).catch(() => null);
   await browser.click();
   await page.locator(".side .browser-view .linked-previews").waitFor({ timeout: 8000 });
-  const offered = await page.locator(".linked-previews .list-item").allTextContents();
+  const offered = await page.locator(".linked-previews .list-item > .label").allTextContents();
+  // Each with how long ago the last message to link it was, at its right (Andrew's call, Dec 31).
+  const ages = await page.locator(".linked-previews .list-item > .list-time:last-child").allTextContents();
+  check(ages.length === offered.length && ages.every((age) => /^(just now|\d+m ago)$/.test(age)), "each says how long ago it was last linked, at its right", ages);
   check(JSON.stringify(offered) === JSON.stringify(["Demo app", "Pricing cards", "Outside notes", "Work page", "Peek"]), "an empty browser tab offers the previews its chat's replies linked: each once, the last linked first, none this computer doesn't have", offered);
   check(counted === String(offered.length), "the new tab said how many after Browser", counted);
   const tabCount = await page.locator(".side .side-tab").count();
@@ -277,7 +280,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
   const crumb = previewLinks().last();
   /** What names a preview: its words, and its icons as they come. */
-  const naming = (el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) });
+  const naming = (el) => ({ text: [...el.childNodes].filter((n) => !(n instanceof Element && n.matches(".list-time"))).map((n) => n.textContent).join(""), icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) });
   const parts = await crumb.evaluate(naming);
   check(parts.text === "Add pricingPricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is (its session's name) › the preview, no bot icon", parts);
   const sep = await crumb.evaluate((el) => ({ sep: getComputedStyle(el.querySelector(".crumb-sep")).color, words: getComputedStyle(el).color }));

@@ -31,4 +31,6 @@ export interface LinkedPreview {
   id: string;
   title: string;
   by?: string;
+  /** When the last message to link it was written. */
+  at: number;
 }

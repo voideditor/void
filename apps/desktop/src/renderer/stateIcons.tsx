@@ -33,15 +33,6 @@ export const DiscardIcon = createLucideIcon("Discard", [
 ]);
 
 /**
- * A plan's current step while its reply waits on the user or has stopped: lucide's CircleDot, its dot filled and twice as wide,
- * 8 of its 24 across (the user's call, Dec 22: "the dot needs to be bigger"; lucide's is 4).
- */
-export const StepDotIcon = createLucideIcon("StepDot", [
-  ["circle", { cx: "12", cy: "12", r: "10", key: "ring" }],
-  ["circle", { cx: "12", cy: "12", r: "4", fill: "currentColor", stroke: "none", key: "dot" }],
-]);
-
-/**
  * A plan's step that's done: a solid disc, its check cut out of it in the page's color (`.step-done-check`), never a ring (the
  * user's call, Dec 22: "it shoud have solid checkmarks not hollow").
  */

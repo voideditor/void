@@ -1178,11 +1178,11 @@ scrolls internally above 70% of the window's height (the user's call, Dec 20: "a
 Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
 "it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec
 22: "make them ... solid rings"; till then dashed, a call from Andrew's branch, Dec 22: "incomplete items are dashed circles
-instead of being closed circles"). The active step's
-`LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply ends with the plan
-unfinished (not stopped: a stopped turn shows none), `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
-paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,
-twice lucide's (Dec 22: "the dot needs to be bigger"). Replacing or
+instead of being closed circles"). The active step is
+`LoaderCircle`, a ring with a gap in it, turning clockwise (`PlanSteps`), whether the reply works, waits for the user or has ended with the plan
+unfinished (not stopped: a stopped turn shows none; the user's call, Dec 31: "this target symbol should be a solid line with a hole in it
+spinning like we had before"; a circled dot while it waited, from Dec 22), on the page's clock, so a plan drawn again in another place (its
+reply's end, then the chat's) turns on, never starting over; still for reduced motion, and in an earlier version of the plan. Replacing or
 completing a plan puts it back in its reply, folded, without closing an open tool group. Once every step is done,
 there's no plan at the bottom until the agent writes a new one.
 

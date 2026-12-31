@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Archive, Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Archive, Blocks, BookOpen, Camera, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactNode } from "react";
@@ -15,7 +15,8 @@ import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
-import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
+import { BotIcon } from "./stateIcons";
+import { PlanSteps } from "./PlanSteps";
 import { asideOf, imagesOf, RunBody, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
@@ -502,10 +503,12 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
-/** A checklist an agent keeps, as a reply wrote it (an earlier version of the plan): a line saying how far it's got, which opens to its steps. */
+/** Where the chat's current plan is (ChatPlan placePlan): its reply working, waiting on the user, or over. */
 export type PlanState = "working" | "waiting" | "paused";
-export const TodoList = ({ part, open = false, state = "paused" }: { part: Part; open?: boolean; state?: PlanState }) => (
-  <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
+
+/** A checklist an agent keeps, as a reply wrote it (an earlier version of the plan): a line saying how far it's got, which opens to its steps as they were, none turning. */
+export const TodoList = ({ part, open = false }: { part: Part; open?: boolean }) => (
+  <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps todos={todosOf(inputOf(part))} turns={false} /></Fold>
 );
 
 /**
@@ -513,33 +516,9 @@ export const TodoList = ({ part, open = false, state = "paused" }: { part: Part;
  * shown under it, nothing to fold (the user's calls, Dec 22: "Plan 4 of 7 done shouldnt be collapsible", "dont say plan5 of 8
  * done leave that off just say plan").
  */
-export const PlanBox = ({ part, state = "paused" }: { part: Part; state?: PlanState }) => (
+export const PlanBox = ({ part }: { part: Part }) => (
   <div className="todo plan-box">
     <div className="tool-call-head"><span className="tool-call-title">Plan</span></div>
-    <PlanSteps part={part} state={state} />
+    <PlanSteps todos={todosOf(inputOf(part))} turns />
   </div>
 );
-
-const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: StepDoneIcon, in_progress: StepDotIcon, cancelled: CircleX };
-
-/**
- * Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). One not
- * started is a plain, solid ring (the user's call, Dec 22: "make them ... solid rings"; dashed till then).
- */
-function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
-  return (
-    <ul className="todo-list">
-      {todosOf(inputOf(part)).map((todo, i) => {
-        const turning = state === "working" && todo.status === "in_progress";
-        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? Circle;
-        return (
-          <li key={i} className={clsx("todo-step", todo.status)}>
-            <Icon size={14} className={clsx(turning && "spin")} />
-            <span>{todo.content}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-

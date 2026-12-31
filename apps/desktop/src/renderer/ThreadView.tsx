@@ -518,7 +518,7 @@ const MessageItem = memo(function MessageItem(props: ItemProps) {
   }
   flush(true);
   end(shown);
-  if (workingPlan) shown.push(<ChatPlan key="plan" part={workingPlan} state="working" />);
+  if (workingPlan) shown.push(<ChatPlan key="plan" part={workingPlan} />);
   shown.push(...afterPlan);
   if (edits) shown.push(<TurnEditsBlock key="edits" edits={edits} />);
   // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,

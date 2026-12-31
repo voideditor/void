@@ -126,15 +126,15 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const commandLine = lines.find((l) => l.work === command);
   check(lines.length === 2 && lines.every((l) => !l.spins && l.arrow && !l.agent && !l.command) && commandLine?.text === "Running printf",
     "their lines in the chat: their words first, no icon before them, an arrow for the page and only the program for the command", lines);
-  // Each goes to the Background tab: a line's fill as it's pointed at, close round its words, as the line counting them has.
+  // Each goes to the Background tab: a button's fill as it's pointed at, as the line counting them has.
   const fillOf = async (line) => {
     await line.hover();
-    return line.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
+    return line.evaluate((el) => getComputedStyle(el).backgroundColor);
   };
   const fills = [await fillOf(chatPane.locator(".tool-call[data-work] > .tool-call-head").last()), await fillOf(strip.locator(".running-line"))];
   await page.mouse.move(0, 0);
-  const unfilled = await strip.locator(".running-line").evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
-  check(fills.every((fill) => fill !== "rgba(0, 0, 0, 0)" && fill === fills[0]) && unfilled === "rgba(0, 0, 0, 0)", "pointed at, their lines and the one counting them fill as every line a click opens does", { fills, unfilled });
+  const unfilled = await strip.locator(".running-line").evaluate((el) => getComputedStyle(el).backgroundColor);
+  check(fills.every((fill) => fill !== "rgba(0, 0, 0, 0)" && fill === fills[0]) && unfilled === "rgba(0, 0, 0, 0)", "pointed at, their lines and the one counting them fill as a button does", { fills, unfilled });
 
   // A long checklist scrolls internally, while its turn runs (held here by a question that waits: once a turn's over there's no
   // plan box, the user's call, Dec 31). The Background link below it scrolls with the chat.

@@ -21,16 +21,15 @@
 }
 
 button:is(.tool-call-head, .tool-group-head),
-.chat-message-head.opens,
-.tool-group-body :is(.tool-call-head, .chat-message-head) {
+.chat-message-head:has(.chat-message-toggle) {
   position: relative;
   isolation: isolate;
 }
 
 /*
  * A tool's line is the app's, not text (the user's call, Dec 22: "dont want the normal plain toolcalls to appear as
- * selectable text ... cursor default"): never the text cursor, and a drag picks out none of its words. Its right-click menu
- * copies its input and output. What it opens to (a command's output, a report) is text.
+ * selectable text ... cursor default"): the arrow over it, never the hand nor the text cursor, and a drag picks out none of
+ * its words. Its right-click menu copies its input and output. What it opens to (a command's output, a report) is text.
  */
 .tool-call-head,
 .tool-group-head {
@@ -39,61 +38,46 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * A line a click does something on (it opens, or goes to a file, a change or the Background tab) is all a click, the whole
- * width of its column, wherever it's pointed at (the user's call, Dec 31: "the whole line should be hoverable ... equate BG
- * hover to interaction events"), with the hand over it, as over every row a click does something on, so it reads apart from
- * one that does nothing (Dec 31: "the ones that are interactable should have a cursor effect"). One with nothing to open has
- * none of it, out of a box.
+ * Pointed at, a line a click does something on has --hover behind it, as every row that folds has, its words, icons and caret as
+ * they were (Andrew's call, Dec 28: "nothing should have color change on hover"; a step less dim with no background from Dec 27).
+ * Its words stay where every line's are: the fill goes 6 past them and 1 over and under. That room's a click too (::after; a
+ * message's, its toggle's), all the fill shows and no more: a click on it, never past it, nor anywhere else on its line (the user's
+ * call, Dec 31: "just remove this weird whole row behavior i added do it the way before where u have to click on it no weird
+ * cursor or bg, not whole row, just fix the hitbox since it was broken and u need to be precise click not whole row"; a click in
+ * the fill past its words and caret went nowhere till then). One with nothing to open stays as it is.
  */
-:is(button.tool-call-head, button.tool-group-head):not(:disabled),
-.chat-message-head.opens {
-  width: 100%;
-  cursor: pointer;
-}
-
-.chat-message-head.opens .chat-message-toggle {
-  cursor: inherit;
-}
-
-/*
- * Pointed at, --hover behind it, close round all that's on it (Dec 31: "the BG should wrap the things tightly"): 6 before its
- * words, as far past its last mark's ink (a caret's or an arrow's, `--ink-in` in from its box), 1 over and under; its words,
- * icons and caret as they were (Andrew's call, Dec 28: "nothing should have color change on hover"). Its words stay where every
- * line's are, the fill outside them, within a reply's box (styles.css). The fill's own room is a click too (::after, a
- * message's on its toggle: styles.css), so nothing shown pointed at is dead (Dec 31: "my mouse is in the BG hover area, but
- * it's not showing the BG hover").
- */
-:is(button.tool-call-head, button.tool-group-head):not(:disabled):hover::before,
-.chat-message-head.opens:hover::before {
+button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
+.chat-message-head:has(.chat-message-toggle):hover::before {
   content: "";
   position: absolute;
-  inset: -1px auto -1px -6px;
-  right: calc(anchor(--line-end right, 0px) - 6px + var(--ink-in, 0px));
+  inset: -1px -6px;
   z-index: -1;
   border-radius: var(--radius-sm);
   background: var(--hover);
   pointer-events: none;
 }
 
-:is(button.tool-call-head, button.tool-group-head):not(:disabled):hover > :last-child,
-.chat-message-head.opens:hover > :last-child {
-  anchor-name: --line-end;
-}
-
-:is(button.tool-call-head, button.tool-group-head):not(:disabled)::after {
+button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::after {
   content: "";
   position: absolute;
-  inset: -1px 0 -1px -6px;
+  inset: -1px -6px;
   z-index: -1;
 }
 
-/* A caret's ink is 8 of its 24 in from its box's right (3.33 of its 10); a line's arrow's, 6 of 24 (3 of its 12). */
-:is(.tool-call-head, .tool-group-head, .chat-message-head):has(> .caret:last-child) {
-  --ink-in: 3.33px;
+/*
+ * A background agent's or command's line, and the one that counts those running, go to the Background tab: a button's, filled
+ * as it's pointed at (Andrew's call, Dec 27: "show bg color in the bg when hovered like a button"). Its words stay where every
+ * line's are: the fill goes 6 past them and 1 over and under, all a reply's box draws (styles.css).
+ */
+.tool-call-button {
+  max-width: calc(100% + 12px);
+  margin: -1px -6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
 }
 
-.tool-call-head:has(> .tool-call-away:last-child) {
-  --ink-in: 3px;
+.tool-call-button:hover {
+  background: var(--hover);
 }
 
 :is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),
@@ -227,8 +211,9 @@ button:is(.tool-call-head, .tool-group-head),
 /*
  * An opened run of calls in a box, never along a rule (the user's calls, Dec 22: "for dropdown subitems never use quote lines |;
  * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): in it, whatever draws one (a call's line, an
- * earlier plan's, a report's, a message's), each as it is in a reply, as far from the next, each a row filled across as it's pointed at
- * (below).
+ * earlier plan's, a report's, a message's), each as it is in a reply, as far from the next, but with nothing behind it pointed at (Andrew's
+ * call, Dec 29: "the sub tool items should not get a bg when hovered. they should basically appear ... the same way they appear
+ * ooutside it"; rows filled across from Dec 23), and so no room round it a click: its words and caret alone.
  */
 .tool-group-body {
   display: flex;
@@ -237,54 +222,30 @@ button:is(.tool-call-head, .tool-group-head),
   max-height: min(360px, 50vh);
   overflow-y: auto;
   margin: 4px 0 2px;
-  padding: 8px 8px 8px 12px;
+  padding: 8px calc(12px - var(--scrollbar-size)) 8px 12px;
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);
-}
-
-/* Its scrollbar in the 4 between its rows' fills and its edge (its rows 12 in from both sides, the fills 8 out from them),
-   so a row's fill is as far in on the right as on the left and never runs past what it scrolls (no sideways scroll). */
-.tool-group-body::-webkit-scrollbar {
-  width: 4px;
-}
-
-.tool-group-body::-webkit-scrollbar-thumb {
-  border: 0;
-  border-radius: var(--radius-xs);
 }
 
 .tool-group-body > * {
   flex: none;
 }
 
-/*
- * Each of its rows' lines across the whole row, filled as it's pointed at, whatever it is, one that does nothing clicked too
- * (the user's call, Dec 31: "every row should have the bg if one row has bg hover ... the ones that are interactable should have
- * a cursor effect so that when you hover over the elements which are not interactive and do have BG hover, it's clear that they
- * are not interactive"; none from Andrew's call of Dec 29, rows filled across from Dec 23): the hand only over one a click does
- * something on (above). Its fill 4 in from the box's edge (8 out from its words), as far up and down as halfway to the rows
- * before and after it, so one row's meets the next's, as a turn's edits' rows do (TurnEdits.css), and all of it a click.
- * What a row opens to, under its line, has none.
- */
-.tool-group-body :is(.tool-call-head, .chat-message-head) {
-  width: 100%;
+.tool-group-body button:is(.tool-call-head, .tool-group-head):hover::before,
+.tool-group-body .chat-message-head:hover::before,
+.tool-group-body button:is(.tool-call-head, .tool-group-head)::after {
+  content: none;
 }
 
-.tool-group-body :is(button.tool-call-head, div.tool-call-head, button.tool-group-head, div.chat-message-head):hover::before {
-  content: "";
-  position: absolute;
-  inset: -4px -8px;
-  z-index: -1;
-  border-radius: var(--radius-md);
-  background: var(--hover);
-  pointer-events: none;
+/* With nothing behind it here, it goes no further than its words, which a narrow chat's group would scroll across to. */
+.tool-group-body .tool-call-button {
+  max-width: 100%;
+  margin: 0;
+  padding: 1px 0;
 }
 
-.tool-group-body :is(button.tool-call-head, div.tool-call-head:not(.opens), button.tool-group-head)::after {
-  content: "";
-  position: absolute;
-  inset: -4px -8px;
-  z-index: -1;
+.tool-group-body .tool-call-button:hover {
+  background: none;
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */

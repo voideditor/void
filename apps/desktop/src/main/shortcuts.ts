@@ -9,7 +9,7 @@ const mod = process.platform === "darwin" ? "meta" : "ctrl";
  * chat, as VS Code's secondary side bar (no board beside a chat: ⌘B is nothing here). By physical key, so they
  * work on any keyboard layout; "mod" is ⌘ on macOS, Ctrl elsewhere; modifiers in the order ctrl, meta, alt, shift.
  * The column's own (renderer/sideKeys.ts shows them; the user's call, Dec 31: "use the typical keyboard shortcuts"): ⌥⌘T a new
- * tab at its end, wherever the focus is (⌘T is always the chat's), ⌘; a side chat (his), ⇧⌘E Files and ⌃⇧G Changes as VS Code's
+ * tab at its end, wherever the focus is (⌘T is always the chat's), ⌘; a side chat (his), ⇧⌘E Files and ⌃⇧G Changes as an editor's
  * Explorer and Source Control (on a Mac alone: elsewhere ⌃⇧G is Find previous), ⇧⌘U Background as its Output, ⇧⌘B Browser,
  * ⌥⌘P PR and ⌥⌘C CI.
  */

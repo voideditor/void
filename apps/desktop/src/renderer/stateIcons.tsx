@@ -18,7 +18,7 @@ export const ScheduleIcon = createLucideIcon("Schedule", [
 ]);
 
 /**
- * A bot's robot, our own, drawn as Claude's icons are: a squircle head (15.5 by 12, between a square and an oval, curved all
+ * A bot's robot, our own, drawn in the app's icon style: a squircle head (15.5 by 12, between a square and an oval, curved all
  * the way round: the user's pick, Dec 20, robot 20 of the icon gallery, made taller), an ear on each side, a short antenna with a
  * dot on it, two round eyes; round caps and joins, lucide's weight. Ears and round eyes so it reads as a robot's head at 14 (the
  * user's call, Dec 31: "the bot icon looks like shit"; a wide head on its stick, its eyes two short strokes, read as a power

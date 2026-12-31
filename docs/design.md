@@ -942,9 +942,9 @@ agents none): each a level in for each level down, at any depth, in their bar's 
 and every other column where it is; a row with agents under it has the sidebar's arrow right after its name, folding them away
 there alone, the sidebar's as they are (`foldedSessions.ts`; Andrew's call, Dec 29: "the expansion state of the sessions need to be independent
 between left sidebar and board"; both at once till then); no branch drawn to them on the board; in the sidebar, while a session's rows
-are pointed at, VS Code's indent guides: a hairline (`--border`) down each level its agents are in, under where the title of the one they
+are pointed at, a file tree's indent guides: a hairline (`--border`) down each level its agents are in, under where the title of the one they
 report to starts, through all under it, nothing at rest (the user's call, Dec 31: "if I hover over an agent with a parent, show dimly the
-vertical line(s), however VS Code does this ... subtle"). One with a schedule, an agent's too, has its icon after
+vertical line(s) ... subtle"). One with a schedule, an agent's too, has its icon after
 its name, before its arrow (Triggers), on the board alone. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Yours (on your other computers too) are under Sessions; your teammates' under Team, each one's
 together, A–Z by name, no headings of their own nor extra indent (the user's call, Dec 25: "Sessions should be my sessions,
@@ -3010,7 +3010,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
   from the top, scrolled (a short half). At each one's right, its key, as a menu's entry has its own (`.side-new-key`, Keys;
   `sideKeys.ts`, `main/shortcuts.ts`; the user's call, Dec 31: "use the typical keyboard shortcuts"): Side Chat ⌘; (his), Background
-  ⇧⌘U (VS Code's Output), Changes ⌃⇧G (VS Code's Source Control; a Mac's alone, Find previous's elsewhere), Files ⇧⌘E (its
+  ⇧⌘U (an editor's Output), Changes ⌃⇧G (an editor's Source Control; a Mac's alone, Find previous's elsewhere), Files ⇧⌘E (its
   Explorer), Terminal ⌃` (its terminal; ⌘J too), Browser ⇧⌘B, PR ⌥⌘P, CI ⌥⌘C. Pressed anywhere on a chat's page, a key does what
   its choice does: one of a kind there already comes to the front, a side chat, a browser tab and a pull request's are new at the
   column's end, the column shown; Terminal's alone, with it in front, hides the column again.

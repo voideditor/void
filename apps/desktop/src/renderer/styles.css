@@ -470,10 +470,10 @@ svg {
 }
 
 /*
- * Indent guides, as VS Code's tree draws them on hover: while a session's rows are pointed at, a hairline (--border) down each
+ * Indent guides, as a file tree draws them on hover: while a session's rows are pointed at, a hairline (--border) down each
  * level its agents are in, under where the title of the chat they report to starts, through the rows of all under that one;
  * nothing at rest, nothing moved (the user's call, Dec 31: "if I hover over an agent with a parent, show dimly the vertical
- * line(s), however VS Code does this ... subtle").
+ * line(s) ... subtle").
  */
 .project-tasks .row.sub::after {
   content: "";

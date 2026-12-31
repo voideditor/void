@@ -5,11 +5,13 @@ import { providerWanted, signedOut } from "../shared/settingsWords";
  * links). "new-team", Team's New team, its field open (Invite people…'s); "add-provider", Providers' list to add one from,
  * open, its search focused (the model menu's +, the input box's Add provider; an error that asks for a provider); "sign-in", a
  * coding agent's Sign in, its row's, or its form's, opened, where it has none (an error saying it's signed out; the model
- * menu's Sign in); "team-members", a team's members (the team limit's View team); "team-billing", its plan, lit, come back to
- * from billing on the web.
+ * menu's Sign in); "team-members", a team's members (the team limit's View team); "team-project", a project's row in Team's
+ * list, lit, which opens its settings (a project's menus' Project settings); "team-billing", its plan, come back to from
+ * billing on the web.
  */
 export type SettingsLink =
   | { to: "team-members"; teamId: string }
+  | { to: "team-project"; projectId: string }
   | { to: "team-billing" }
   | { to: "new-team" }
   | { to: "add-provider" }

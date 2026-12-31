@@ -1105,16 +1105,29 @@ async function teamScreens() {
     await shot(name);
     await find.press("Escape");
   };
-  // Open Project settings from the board's ⋯ menu: its own page, at once, alone.
+  // Open Project settings from the board's ⋯ menu: Settings › Team, the project's row ringed (`ringShot`, a shot of it, its
+  // ring held on for both color schemes), then its link there.
   const projectSettings = page.locator(".page.project-settings");
-  const openProjectSettings = async () => {
+  const openProjectSettings = async (ringShot) => {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-    await projectSettings.waitFor();
+    const row = page.locator('.page.settings [data-section="share"] .team-projects[data-current] .team-project-row[data-linked]');
+    const label = await row.locator('.project-settings-link[aria-label$=" settings"]').getAttribute("aria-label");
+    if (ringShot) {
+      await page.mouse.move(0, 0);
+      await row.evaluate((el) => el.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
+      await shot(ringShot);
+      await row.evaluate((el) => el.getAnimations().forEach((a) => a.finish()));
+    }
+    await page.locator(".page.settings .team-projects[data-current]").getByRole("button", { name: label, exact: true }).click();
   };
-  const returnToBoard = () => projectSettings.waitFor({ state: "detached" });
-  if (!ONLY.length || ONLY.includes("project-settings")) {
-    await openProjectSettings();
+  const returnToBoard = async () => {
+    await projectSettings.waitFor({ state: "detached" });
+    await page.keyboard.press("Escape");
+    await page.locator(".page.settings").waitFor({ state: "detached" });
+  };
+  if (!ONLY.length || ONLY.includes("project-settings") || ONLY.includes("settings-project-ringed")) {
+    await openProjectSettings("settings-project-ringed");
     await projectSettings.locator(".project-settings-title").waitFor();
     await shot("project-settings");
     await page.keyboard.press("Escape");

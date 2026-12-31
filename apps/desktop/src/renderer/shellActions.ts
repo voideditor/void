@@ -5,7 +5,7 @@ import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
 import { openChatRequest } from "./ChatRequests";
-import { archivedActions, inviteActions, projectPageActions } from "./archivedActions";
+import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
 import { makeTask } from "./boxTasks";
 import { draftKey, draftOf, setDraft } from "./composerDrafts";
 import { WHY } from "./ConnectGitHub";
@@ -163,14 +163,16 @@ function projectActions(s: Shell) {
     newReview: (projectId: string) => s.setNewReviewFor(projectId),
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
+    // A project's menus' Project settings: Settings › Team, its row lit, which opens its settings (the user's call, Dec 31).
+    showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
     openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
-    // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
-    // list's search).
+    // Add provider (the model menu's +, the input box's): Settings › Providers, their list to add one from open, its search
+    // focused.
     openApiKeys: () => s.settingsAt({ to: "add-provider" }),
     ...inviteActions(s),
     openChatRequests: () => void openChatRequest(s).catch(report),
     reviewRequest: (id: string) => void openChatRequest(s, id).catch(report),
-    /** Invite people…'s New team: Settings › Team, its New team lit. */
+    /** Invite people…'s New team: Settings › Team, its New team's field open, focused. */
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
     openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
@@ -385,7 +387,7 @@ export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's
   // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
-  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...archivedActions(s), ...projectPageActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id) });
+  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...archivedActions(s), ...projectDeleteActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id) });
   // ⌘← and ⌘→: back and forward, wherever the keys aren't a field's or a menu's.
   useBackKeys(s);
   const sideActions = useStableCallbacks({

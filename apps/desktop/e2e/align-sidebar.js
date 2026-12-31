@@ -1097,7 +1097,7 @@ function checkSettings(theme, page, s) {
     await page.locator('.connect-head button[aria-label="Back to providers"]').click();
     await page.locator('.connect-list .command-search button[aria-label="Cancel"]').click();
     await page.locator(".settings-nav-item", { hasText: "Archived sidebar items" }).click();
-    await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
+    await page.locator('.settings-page .settings-section[data-state="active"] .archived li').first().waitFor();
     checkSettings(theme, "archived sidebar items", (await page.evaluate(dialogs)).settings);
     const gaps = await page.locator('.page.settings [data-section="archived"] li:not(.empty)').evaluateAll((rows) => rows.map((row) => {
       const title = document.createRange();

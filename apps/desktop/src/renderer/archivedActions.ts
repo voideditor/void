@@ -49,32 +49,29 @@ export function inviteActions(s: Shell) {
 }
 
 /**
- * A project's own settings, from its menus (the sidebar's, its board's), alone: no Settings under them (opened with it,
- * Settings took the focus and clicks, and its Team showed a frame first), so Back goes back to where the user was (the user's
- * call, Dec 31: "project settings, that should link you to the project settings ... it shouldn't link you to this page"; it
- * lit the project's row in Settings › Team till then). Project settings opens them at their top; Delete project…, at their
- * end, Delete project lit there (the user's call, Dec 20: delete is "in that project's settings and at the bottom").
+ * Delete project… (a project's menu): its own settings, alone (no Settings under them: opened with it, Settings took the
+ * focus and clicks, and its Team showed a frame first), at their end, what Delete project asks open over them (the user's
+ * call, Dec 20: delete is "in that project's settings and at the bottom"; it lit the project's row in Team, its trash there,
+ * till then).
  */
-export function projectPageActions(s: Shell) {
+export function projectDeleteActions(s: Shell) {
   // Read the project's environment variable names and skills first, so its settings open whole.
   const read = (projectId: string) => {
     const project = s.state.projects.find((p) => p.id === projectId);
     return project ? readProjectSettings(queryClient, project, s.state.cloud) : undefined;
   };
-  const show = (projectId: string, deleting: boolean) =>
-    whenSettingsRead(() => {
-      s.setInviting(false);
-      if (deleting) lightDeleteOf(projectId);
-      s.setProjectSettingsFor(projectId);
-    }, read(projectId));
   return {
     /**
-     * Either reached (pointed at, or come to by the keyboard): all it waits on as it's picked, read now. Its menu shuts the
-     * moment it's picked, so its settings must be there in that frame: read only then, they came a frame or more after
-     * (slower Macs, CI's), the menu gone and nothing in its place meanwhile.
+     * Delete project… reached (pointed at, or come to by the keyboard): all it waits on as it's picked, read now. Its menu
+     * shuts the moment it's picked, so its settings must be there in that frame: read only then, they came a frame or more
+     * after (slower Macs, CI's), the menu gone and nothing in its place meanwhile.
      */
-    reachProjectSettings: (projectId: string) => void Promise.allSettled([readSettings(), read(projectId)]),
-    showProjectInSettings: (projectId: string) => show(projectId, false),
-    showProjectDelete: (projectId: string) => show(projectId, true),
+    reachProjectDelete: (projectId: string) => void Promise.allSettled([readSettings(), read(projectId)]),
+    showProjectDelete: (projectId: string) =>
+      whenSettingsRead(() => {
+        s.setInviting(false);
+        lightDeleteOf(projectId);
+        s.setProjectSettingsFor(projectId);
+      }, read(projectId)),
   };
 }

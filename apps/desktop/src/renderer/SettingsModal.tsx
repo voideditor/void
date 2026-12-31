@@ -71,10 +71,11 @@ type ProjectSection = "general" | "env-vars" | "memories" | "skills" | "delete";
 
 /**
  * Where a link goes (SettingsLink): its section, and the part it points at there (Part), brought in sight where it's out of
- * it. What it asks for is ready there, never a ring round it (the user's call, Dec 31: "we way overuse that"): Add provider's
+ * it. What it asks for is ready there, not a ring round it (the user's call, Dec 31: "we way overuse that"): Add provider's
  * list open, its search focused (ProviderSettings); New team's field, focused (CreateTeam); a coding agent's Sign in, focused
  * (its row's, or its form's, opened, where it has none). A team's members show its card from its name; billing's return from
- * the web, its plan, the plan itself saying what came of it.
+ * the web, its plan, the plan itself saying what came of it. A project's menus' Project settings, its row in Team's list, in
+ * its middle, lit, which opens them.
  */
 function placeOf(link: SettingsLink): { section: SettingsSection; part: Part } {
   switch (link.to) {
@@ -82,6 +83,10 @@ function placeOf(link: SettingsLink): { section: SettingsSection; part: Part } {
       return { section: "share", part: { selector: ".team-settings .setting-plan" } };
     case "team-members":
       return { section: "share", part: { selector: `.team-settings[data-team="${CSS.escape(link.teamId)}"]` } };
+    case "team-project":
+      // Its whole row lit, not only its name (the user's call, Dec 20: "it should blink the whole row"), as it was (Dec 31:
+      // "it should do what it did before with shwing the outline on the project in settings").
+      return { section: "share", part: { selector: `.team-projects[data-current] .team-project-row:has(> [data-project-id="${CSS.escape(link.projectId)}"])`, lit: true } };
     case "new-team":
       return { section: "share", part: { selector: ".share-new" } };
     case "add-provider":
@@ -149,10 +154,9 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
 }
 
 /**
- * A project's settings, a page of their own over the app: from its menus (the sidebar's, its board's), straight to them, Back
- * going back to where the user was (the user's call, Dec 31: "project settings, that should link you to the project
- * settings"); from Settings › Team's list, over Settings, kept as it was (its scroll, forms half done), Back to that list,
- * its row lit ("when you click back, you can show the indicator on it").
+ * A project's settings, a page of their own, opened from its row in Settings › Team's list (where its menus' Project settings
+ * go, the row lit), over Settings, kept as it was (its scroll, forms half done), Back to that list, its row lit (the user's
+ * call, Dec 31: "when you click back, you can show the indicator on it"); from its menus' Delete project…, alone, at its end.
  */
 export function ProjectSettingsPage({ project, cloud, onClose, onDelete, ...props }: ProjectSettingsProps & { cloud: AppState["cloud"]; onClose: () => void; onDelete?: (() => void) | undefined }) {
   // Opened from its menu's Delete project…: at its end, where Delete project is (the user's call, Dec 20: delete "in that

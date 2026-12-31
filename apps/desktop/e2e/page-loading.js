@@ -63,7 +63,12 @@ async function run(app, page) {
   const shown = await page.waitForFunction(() => document.querySelector(".team-switcher .label").textContent === "Side project" && !document.querySelector(".team-switcher .spin"), null, { timeout: 10000 }).then(() => true, () => false);
   check(spins && meanwhile === "Acme" && shown, "another team picked, slow to read: a spinner in the switcher, the team before there till it's shown", { spins, meanwhile, now: await team() });
 
-  await waits("Settings' plugins", "pluginRegistry", () => page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click(), ".plugins-part", ".plugins-part > .plugins-list");
+  // Plugins, a page of its own in Settings: its loader seen where it's shown.
+  const openPlugins = async () => {
+    await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+    await page.locator(".page.settings .settings-nav-item", { hasText: /^Plugins$/ }).click();
+  };
+  await waits("Settings' plugins", "pluginRegistry", openPlugins, ".plugins-part", ".plugins-part > .plugins-list");
 }
 
 (async () => {

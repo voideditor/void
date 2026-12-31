@@ -389,7 +389,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(
     same(repo, ["Name", "Folder", "Memories", "Delete project"]) &&
       (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment" &&
-      (await viewMemories.isVisible()) && (await viewMemories.isEnabled()) && !skills && (await page.locator(".page.settings").count()) === 0 &&
+      (await viewMemories.isVisible()) && (await viewMemories.isEnabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       !pickers && (await memories.getByRole("img", { name: "Only you" }).isVisible()),
     "16. Project settings show Memories (this computer's) after Folder without any memory choices",
     { repo, skills, pickers },

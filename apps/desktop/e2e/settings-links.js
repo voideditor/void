@@ -1,11 +1,12 @@
 // Links into Settings (docs/design.md, Lit), driven in the built app, hidden, with --mock-ai: each opens Settings on its page
-// with what it asks for ready there, focused, in the middle of the page (as near as the page scrolls), never ringed (the
+// with what it asks for ready there, focused, in the middle of the page (as near as the page scrolls), not ringed (the
 // user's call, Dec 31: "we way overuse that"). Every link there is: the model menu's + (Providers' list, open, its search
 // focused); Invite people…'s New team (Team's New team's field, open); an error's words that say where in Settings, a chat's
 // Interrupted line's or a popup's: a signed-out coding agent's "Settings › Providers", its Sign in (its row's; its form's,
 // opened, where it has none). With no provider: the input box's Add provider, a message sent, and a failed reply's "in
-// Settings": Providers' list, open. No frame on the way to one flashes or jumps (lib/frames.js). A project opened from
-// Settings' Team keeps its exact position on return, and rings that project's row there: the one ring left.
+// Settings": Providers' list, open. No frame on the way to one flashes or jumps (lib/frames.js). The rings left: a project's
+// menus' Project settings (the sidebar's ⋯, its board's) ring its row in Team's list, in the page's middle; a project opened
+// from there keeps Settings' exact position on return, and rings that project's row again.
 // Usage: node e2e/settings-links.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -139,9 +140,88 @@ async function projectLinks(page) {
     const lit = await settings.evaluate((el) => [...el.querySelectorAll("[data-linked]")].map((row) => row.matches(".team-project-row") && row.querySelector("[data-project-id]")?.getAttribute("aria-label")));
     check(before.top === after.top && before.section === after.section, exit + " returns to the exact position and selected section in Settings", { before, after });
     check(JSON.stringify(lit) === JSON.stringify([`Open ${name} settings`]), exit + ": the project's row lit there, alone", lit);
+    // Its ring out (3.2 s) before the next link's followed: a ring ending in the frames watched isn't that link's to show.
+    await page.waitForFunction(() => !document.querySelector("[data-linked]"), null, { timeout: 6000 });
   }
   await settings.locator(".page-back").click();
   await settingsShut(page);
+}
+
+/**
+ * In the page: what's ringed as a project's menus' Project settings is followed: how many things are, the section chosen,
+ * the ringed one's project (a row of Team's list), its middle's distance from the page's, and its ring's timing.
+ */
+function ringNow() {
+  const view = document.querySelector(".page.settings .settings-page");
+  const all = [...document.querySelectorAll("[data-linked]")];
+  const el = all[0];
+  if (!view || !el) return { count: all.length };
+  const box = el.getBoundingClientRect();
+  const port = view.getBoundingClientRect();
+  const timing = el.getAnimations().find((a) => a.animationName === "linked-in")?.effect.getComputedTiming();
+  return {
+    count: all.length,
+    chosen: document.querySelector(".page.settings .settings-nav-item[aria-current]")?.textContent,
+    section: el.closest("[data-section]")?.dataset.section,
+    row: el.matches(".team-projects[data-current] .team-project-row") && el.querySelector("[data-project-id]")?.getAttribute("aria-label"),
+    off: Math.round((box.top + box.height / 2 - (port.top + port.height / 2)) * 10) / 10,
+    scrolled: view.scrollTop,
+    max: view.scrollHeight - view.clientHeight,
+    times: timing?.iterations,
+    each: timing?.duration,
+  };
+}
+
+/**
+ * A project's menus' Project settings, the sidebar's ⋯ and its board's: Settings on Team, the project's row in its list in the
+ * page's middle (as near as it scrolls), ringed, nothing else (Mathew's call, Dec 31: "it should do what it did before with
+ * shwing the outline on the project in settings"), every frame on the way the one before or after; its link opens the
+ * project's settings over Settings, and Back rings the row again.
+ */
+async function projectMenus(page) {
+  const settings = page.locator(".page.settings");
+  const project = page.locator(".page.project-settings");
+  const row = (name) => page.locator(".tree .row:not(.project-tasks .row)", { has: page.locator(`.row-main .label:text-is("${name}")`) });
+  const ringOut = () => page.waitForFunction(() => !document.querySelector("[data-linked]"), null, { timeout: 6000 });
+  const menus = [
+    ["the sidebar's ⋯", "shop", async () => {
+      await row("shop").hover();
+      await row("shop").getByRole("button", { name: "More", exact: true }).click();
+    }],
+    ["the board's ⋯", "blog", async () => {
+      await row("blog").locator(".row-main").click();
+      await page.locator(".kanban .board-more").click();
+    }],
+  ];
+  for (const [menu, name, open] of menus) {
+    const what = `${menu}'s Project settings`;
+    await open();
+    const item = page.getByRole("menuitem", { name: /^Project settings/ });
+    await item.hover();
+    let at = null;
+    const frames = await watch(page, async () => {
+      await item.click();
+      await page.waitForFunction(() => !!document.querySelector(".page.settings .team-project-row[data-linked]"), null, { timeout: 5000 }).catch(() => {});
+      at = await page.evaluate(ringNow);
+    }, { hoverLag: true, timeout: 8000 });
+    check(!!at && at.count === 1 && at.chosen === "Team" && at.section === "share" && at.row === `Open ${name} settings`, `${what}: Settings on Team, ${name}'s row ringed, nothing else`, at);
+    check(!!at && at.times === 1 && at.each === 3200, `${what}: its ring once, 3.2 s in all`, at);
+    check(!!at && centered(at), `${what}: its row in the middle of the page, as near as it scrolls`, at);
+    check(frames.ok && frames.settled, `${what}: Settings shown at once, whole, nothing flashing or jumping`, frames.ok && frames.settled ? undefined : describe(frames));
+    await ringOut();
+    await settings.locator(".team-projects[data-current]").getByRole("button", { name: `Open ${name} settings`, exact: true }).click();
+    await project.waitFor({ timeout: 5000 });
+    const title = await project.locator(".project-settings-title").textContent();
+    check(title === name && (await settings.count()) === 1, `${what}: its row opens ${name}'s settings over Settings`, title);
+    await project.locator(".page-back").click();
+    await project.waitFor({ state: "detached", timeout: 5000 });
+    await page.waitForFunction(() => !!document.querySelector(".page.settings .team-project-row[data-linked]"), null, { timeout: 3000 }).catch(() => {});
+    const back = await page.evaluate(ringNow);
+    check(back.count === 1 && back.chosen === "Team" && back.row === `Open ${name} settings`, `${what}: Back returns to Team, ${name}'s row ringed again`, back);
+    await ringOut();
+    await settings.locator(".page-back").click();
+    await settingsShut(page);
+  }
 }
 
 /** With a provider, and in a team: the model menu's +, Invite people…'s New team, a signed-out agent's popup. */
@@ -149,6 +229,7 @@ async function connected(world, options) {
   const { app, page, errors } = await launch(world, options);
   await page.locator(".team-switcher").waitFor({ timeout: 20000 });
   await projectLinks(page);
+  await projectMenus(page);
   await openChat(page);
 
   // ---- a coding agent signed out: its chat says where to sign in again, those words a link there, to its Sign in, focused

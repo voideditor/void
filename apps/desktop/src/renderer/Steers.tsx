@@ -66,9 +66,9 @@ const mine = (s: Steer) => !s.inboxId && !s.viaChat && !s.fromAgent;
 /**
  * The chat's messages waiting to be sent, at its end, each a message of its own (docs/design.md, Steering a reply; the user's
  * calls, Dec 23): the send-now queue's (Enter: they go 10 s after the newest, never counted down here), then the later one's
- * (⌘↩: once the turn's ended), grayed a little, each queue in the order they came. Each message, pointed at, has its × at its
- * left (Cancel: back in the box) and its send (at once). Under each queue, for all that's above it, both queues' as far as
- * there: Cancel above and Send above (Cancel and Send with one message).
+ * (⌘↩: once the turn's ended), grayed (the later one's more), each queue in the order they came. Each message, pointed at, has
+ * its × at its left (Cancel: back in the box) and its send (at once). Under each queue, for that queue alone: Cancel queue and
+ * Send queue (Cancel and Send with one message).
  * Back in the box, above what's typed there, never over it (`restore`). A teammate's or an agent's, waiting too, as it was:
  * nothing to take back.
  */
@@ -91,8 +91,8 @@ export function useSteers(thread: Thread, messages: UIMessage[], restore: (words
   return (
     <div className="steers">
       {steers.filter((s) => !now.includes(s) && !later.includes(s)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}
-      {now.length > 0 && <Queue queue="now" steers={now} above={now} back={back} go={go} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
-      {later.length > 0 && <Queue queue="later" steers={later} above={[...now, ...later]} back={back} go={go} />}
+      {now.length > 0 && <Queue queue="now" steers={now} back={back} go={go} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
+      {later.length > 0 && <Queue queue="later" steers={later} back={back} go={go} />}
     </div>
   );
 }
@@ -108,9 +108,8 @@ function QueueButton({ label, onClick, children }: { label: string; onClick: () 
 
 interface QueueProps {
   queue: "now" | "later";
+  /** Its messages: what its buttons cancel and send, the other queue's never. */
   steers: Steer[];
-  /** All that's queued above its buttons, both queues' as far as it: what they cancel and send. */
-  above: Steer[];
   back: (ids: string[]) => void;
   go: (ids: string[]) => void;
   /** The queue first pointed at, once while it waits (its first message the same): the send-now one's wait begun again. */
@@ -119,13 +118,14 @@ interface QueueProps {
 
 /**
  * One of the user's queues, both alike (the user's calls, Dec 23: "visually sendnow stack buttons same as sendlater"): its
- * messages, a bubble each with its × and its send at its left, then what cancels or sends all that's above ("instead of edit
- * button should be x button", "instead of saying send all/cancel all it should say send/cancel above ... By above I mean the
- * whole stack").
+ * messages, a bubble each with its × and its send at its left ("instead of edit button should be x button"), then what cancels
+ * or sends all of it, it alone (Mathew's call, Dec 31: "instead of cancel above it should say cancel queue for queue and act
+ * accordingly and also send queue"; from Dec 23 till then, Cancel above and Send above, the later queue's taking the send-now
+ * one's with it).
  */
-function Queue({ queue, steers, above, back, go, onFirstPoint }: QueueProps) {
+function Queue({ queue, steers, back, go, onFirstPoint }: QueueProps) {
   const first = steers[0]?.id ?? null;
-  const ids = above.map((s) => s.id);
+  const ids = steers.map((s) => s.id);
   const pointed = useRef<string | null>(null);
   const point = () => {
     if (!onFirstPoint || pointed.current === first) return;
@@ -148,8 +148,8 @@ function Queue({ queue, steers, above, back, go, onFirstPoint }: QueueProps) {
       {/* Words, not icons, always shown (the user's calls, Dec 23: "should always be visible not just on hover and be buttons
           with bg hover effect"; one message, "just say send/cancel"). */}
       <div className="steer-queue-actions">
-        <button type="button" className="button small ghost" onClick={() => back(ids)}>{ids.length === 1 ? "Cancel" : "Cancel above"}</button>
-        <button type="button" className="button small ghost" onClick={() => go(ids)}>{ids.length === 1 ? "Send" : "Send above"}</button>
+        <button type="button" className="button small ghost" onClick={() => back(ids)}>{ids.length === 1 ? "Cancel" : "Cancel queue"}</button>
+        <button type="button" className="button small ghost" onClick={() => go(ids)}>{ids.length === 1 ? "Send" : "Send queue"}</button>
       </div>
     </div>
   );

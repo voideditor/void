@@ -1276,7 +1276,8 @@ const savedThreads = () => savedChats(DATA);
   const archiveAsk = await alertText();
   check(
     archiveAsk.title === "Archive “login-feature”?" &&
-      archiveAsk.detail === "This will archive the chat, but the +1 -0 changes will stay in the folder." &&
+      // Its lines as they're drawn, a side with none left out (docs/design.md, Line counts).
+      archiveAsk.detail === "This will archive the chat, but the +1 changes will stay in the folder." &&
       JSON.stringify(archiveAsk.buttons) === JSON.stringify(["Cancel", "Archive"]),
     "archiving a worktree with uncommitted changes asks first",
     archiveAsk,

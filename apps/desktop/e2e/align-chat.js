@@ -408,8 +408,8 @@ const HELPERS = () => {
         // Its pickers' icons on their words' lowercase letters' middle, and their words and its totals on the bar's middle.
         pills: pills.map((p) => a.off(q("svg", p), q(".pill-label", p))),
         middles: [...pills.map((p) => q(".pill-label", p)), q(".review-totals", bar)].map((el) => a.round(a.words(el).xMid - a.box(bar).mid)),
-        // Its totals at its end, 8 in.
-        end: a.round(a.box(bar).right - a.box(q(".review-totals .removed", bar)).right),
+        // Its totals at its end, 8 in (the last drawn: a side with none isn't, docs/design.md, Line counts).
+        end: a.round(a.box(bar).right - a.box(q(".review-totals > :last-child", bar)).right),
         header: [header.querySelector(".changed-file-name > .caret"), header.querySelector(".file-icon"), ...buttons.map((b) => q("svg", b))].map((icon) => a.off(icon, q(".changed-file-name", header))),
         // Its ⋯ (its last button) as far in from its end as from its top and bottom (docs/design.md, Hover buttons).
         headerEnd: (() => {

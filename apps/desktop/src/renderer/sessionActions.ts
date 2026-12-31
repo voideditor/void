@@ -2,6 +2,7 @@ import { chatFamily } from "../shared/newChat";
 import { agentsUnder, relink } from "../shared/sessions";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
+import { linesSaid } from "./LineCounts";
 import { startDeleting, whenMade } from "./making";
 import { closeQuestion } from "./MovePreview";
 import { putState, queryClient, stateKey, statusQuery, updateState } from "./queries";
@@ -34,7 +35,7 @@ async function archiveAsked(s: Shell, chat: ThreadInfo): Promise<boolean> {
   const folder = folderOf(s, chat);
   const status = chat.projectId && folder ? queryClient.getQueryData(statusQuery(chat.projectId).queryKey)?.[folder.path] : undefined;
   if (!folder || !status || status.added + status.removed === 0) return true;
-  const description = `This will archive the chat, but the +${status.added} -${status.removed} changes will stay in the folder.`;
+  const description = `This will archive the chat, but the ${linesSaid(status)} changes will stay in the folder.`;
   return s.confirm({ title: `Archive “${folder.label}”?`, description, action: "Archive" });
 }
 

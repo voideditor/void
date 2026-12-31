@@ -1447,6 +1447,14 @@ should all be consistent"; from Dec 15, its row had its agents' added up when th
 chat over it does has none: they're that one's.
 Uncommitted, in Changes' picker, still shows only what isn't committed.
 
+Wherever lines are counted (a row, a tab, a chat's line, a turn's files, Changes, a pull request's page, a menu, a sentence),
+a side with none isn't drawn: +5 alone, −3 alone, never +5 −0; with neither, nothing (his checklist: "if one of them is +0 or
+−0 the other should go towards the most natural place ... if both are +0 −0, it should not show anything"). The one left
+goes where it reads as the pair did: in words (a line, a tab, a pull request's header, a sentence), where the pair was, right
+after what's before it; at a row's or a bar's right end (the sidebar's and the board's rows, Changes' totals, its files'
+menu), ending where the pair would, so every row's count ends on one edge; in a turn's files, whose two kinds are a column
+each, in the middle of the two (A turn's edits).
+
 ### Link — `.link`
 
 Words in `--link` (a calm blue), underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22:

@@ -32,9 +32,12 @@ interface BarProps {
   onReadPr: (url: string) => Promise<unknown>;
 }
 
+/** Lines added and removed (+N −M), a side with none left out, the one left ending where the pair would (docs/design.md, Line counts). */
 const counts = (added: number, removed: number) => (
   <>
-    <span className="added">+{compact.format(added)}</span> <span className="removed">−{compact.format(removed)}</span>
+    {added > 0 && <span className="added">+{compact.format(added)}</span>}
+    {added > 0 && removed > 0 && " "}
+    {removed > 0 && <span className="removed">−{compact.format(removed)}</span>}
   </>
 );
 

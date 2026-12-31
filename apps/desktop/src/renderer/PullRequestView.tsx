@@ -139,7 +139,14 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
         <div className="pr-meta">
           <span className={clsx("pr-state", state)}><PullRequestIcon pr={pr} size={13} />{label}</span>
           <span className="pr-branches"><b>{pr.author}</b> · <code>{pr.headRefName}</code> → <code>{pr.baseRefName}</code></span>
-          <span className="pr-counts"><span className="added">+{pr.additions}</span> <span className="removed">−{pr.deletions}</span></span>
+          {/* Its lines, a side with none left out, the one left where the pair was; none, nothing (docs/design.md, Line counts). */}
+          {pr.additions + pr.deletions > 0 && (
+            <span className="pr-counts">
+              {pr.additions > 0 && <span className="added">+{pr.additions}</span>}
+              {pr.additions > 0 && pr.deletions > 0 && " "}
+              {pr.deletions > 0 && <span className="removed">−{pr.deletions}</span>}
+            </span>
+          )}
         </div>
       </header>
       {/* Where a review happens, as on GitHub: the files, with their comments; at first. */}

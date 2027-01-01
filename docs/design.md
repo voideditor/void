@@ -1730,7 +1730,7 @@ A chat's input box (“Send a message”; while a reply goes, “Send a message,
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20). An
-icon button (28, as big as the mic and Send), its `--hover` a rounded square as any icon button's (Andrew's call, Jan 1: "keep +'s bg squareish just like before"), 8 from the box's edge as Send is from the other (the user's
+icon button (28), a circle as the mic and Send are, 8 from the box's edge as Send is from the other (the user's
 call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel perfect"), its + drawn as the mic is (An input box's marks). Its menu
 opens 10 over it, 2 over the box, at its left edge.
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
@@ -1790,7 +1790,7 @@ Quiet, Send is never off (no control refuses its click): pressed then, it puts t
 saved (a Resume's, `/compact`), a `LoaderCircle` 16 turns in it, quiet. Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
 Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), in
-a board's box, a chat's and a side chat's: the +, the mic and Send one size, 28 (the mic and Send circles, the + a rounded square), their middles and Just me's on one
+a board's box, a chat's and a side chat's: the +, the mic and Send one shape, 28 circles, their middles and Just me's on one
 line, 22 from the box's bottom, every button and every mark's box in it on whole device pixels (checked so at 1x and at 2x: at 2x a
 half pixel is a whole one); the words' lowercase letters' middle on that line too (within half a pixel: the font's own); each
 mark centered in its button by its ink (the +, the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
@@ -1806,7 +1806,7 @@ messages' column, `--bar-past` in from its box at both sides to the pixel (check
 On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
 call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 8 left of Send (about as far as Send is from the box's
 edge; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?"), as big and of its shape (28, its `--hover` a
-circle, as Send's is: Andrew's call, Jan 1, "keep the circular backgrounds of the microphone and send buttons").
+circle, as Send's and the +'s are: Andrew's call, Jan 1, "keep the circular backgrounds of the microphone and send buttons").
 Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,
 a canvas as big as the button) in the mic's place; pressed again, it stops, the words kept. No other button for it (the
 user's call, Dec 31: "the person speaking indicator thing should go where the check mark currently goes, and clicking it
@@ -3644,7 +3644,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`PlusIcon` 16, its lines 2, `--muted`, on an
-  icon button, as big as the mic and Send: Add files) opens Add file or folder (`Paperclip` 14, ⌘U), and
+  icon button, a circle as the mic and Send are: Add files) opens Add file or folder (`Paperclip` 14, ⌘U), and
   Schedule and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.

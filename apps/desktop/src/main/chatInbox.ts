@@ -3,6 +3,7 @@ import { app } from "electron";
 import { randomUUID } from "node:crypto";
 import type { TeammateRequest, ThreadHead } from "../shared/types";
 import { currentAccount, ok, profileMessages, teammateMessages } from "./account";
+import { messageOf } from "./cli-agents/types";
 import { agentSource, type InboxRow } from "./cloudRows";
 import { afterProjectCutoff, availableWorktree, hostedHere, sharedTasks, why, type Session } from "./cloudSync";
 import { appWindow, emit, type Handlers } from "./ipc";
@@ -199,9 +200,55 @@ async function sharedSource(s: Host, teamId: string, source: ThreadHead) {
 
 /**
  * `held`: whether the user must allow it whatever their setting (a chat that can't message unasked: agent/messageChat.ts
- * senderFor), read just before it's asked or sent.
+ * senderFor), read just before it's asked or sent. `replaces`: the message still waiting that this one goes instead of.
  */
-type Sending = { source: ThreadHead; signal: AbortSignal; held?: () => Promise<boolean> };
+type Sending = { source: ThreadHead; signal: AbortSignal; held?: () => Promise<boolean>; replaces?: string | undefined };
+
+const RECEIPT = { pending: "requested", accepted: "sent", delivered: "sent", declined: "declined", revoked: "revoked" } as const;
+
+async function receiptOf(s: Host, inboxId: string) {
+  const row = ok(await s.client.from("chat_inbox").select("id, chat_id, status")
+    .eq("id", inboxId).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
+  if (s !== host) throw new Error("Your account changed.");
+  if (!row) throw new Error("Void couldn't find that message. Its chat may not be shared any more.");
+  return { id: row.chat_id, status: RECEIPT[row.status] };
+}
+
+/** What became of a message an agent of this account's sent a teammate's chat (agent/messageChat.ts). */
+export async function checkSent(inboxId: string) {
+  if (!host) throw new Error("Connect to your team to check a message to a teammate's chat.");
+  const s = host;
+  const receipt = await receiptOf(s, inboxId);
+  // Its row in the chat never says less than its agent was just told.
+  emit("cloud:receipt-changed", s.me.id, inboxId);
+  return receipt;
+}
+
+const SETTLED = {
+  sent: "That message was already sent, so it can't be changed. Send another one if it needs correcting.",
+  declined: "That message was declined, so it can't be changed.",
+  revoked: "That message was already revoked. Send this one as a new message.",
+};
+
+async function needWaiting(s: Host, inboxId: string, chat: string): Promise<void> {
+  const { id, status } = await receiptOf(s, inboxId);
+  if (id !== chat) throw new Error("The message to replace was sent to a different chat.");
+  if (status !== "requested") throw new Error(SETTLED[status]);
+}
+
+/**
+ * The message `inboxId` revoked, for the one that goes instead: a new request, never new words in the old one, which its
+ * recipient could be accepting. It goes first, so they never have both. The server refuses if they've answered it by now.
+ */
+async function revokeWaiting(s: Host, inboxId: string, { id: chat, teamId }: { id: string; teamId: string }, bearer: string): Promise<void> {
+  // At its limit, a free team couldn't send the other one: the old one's left waiting.
+  const seats = ok(await s.client.rpc("team_sync_limit", { org: teamId }).setHeader("Authorization", bearer));
+  if (seats > 0) throw new Error("This team has used its free messages, so the waiting message wasn't replaced. It's still waiting.");
+  const revoked = await s.client.rpc("revoke_chat_message", { request_id: inboxId }).setHeader("Authorization", bearer);
+  if (revoked.error?.code === "22023") await needWaiting(s, inboxId, chat);
+  ok(revoked);
+  emit("cloud:receipt-changed", s.me.id, inboxId);
+}
 
 /** The recipient’s inbox applies the same rules to a teammate and their AI. */
 export async function sendRemoteChat(
@@ -215,6 +262,7 @@ export async function sendRemoteChat(
   const body = messageBody(message);
   const recipient = await teamRecipient(s, id);
   const { id: chat, title, by, route } = recipient;
+  if (sending.replaces) await needWaiting(s, sending.replaces, chat);
   // Read the sender’s current choice for each teammate send. If it isn't available, ask.
   const own = route.expected_owner === s.me.id;
   const permission = own ? "immediate" : await profileMessages(s.client, s.me.id, "outgoing_agent_messages").catch(() => "ask");
@@ -227,7 +275,7 @@ export async function sendRemoteChat(
   return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId };
 }
 
-async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, body: string, { source, signal }: Sending) {
+async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, body: string, { source, signal, replaces }: Sending) {
   const origin = await sharedSource(s, teamId, source);
   // Supabase's client is shared between sign-ins. Pin the checked session to this request so even a
   // sign-in racing the client's asynchronous fetch cannot send the approved text under another account.
@@ -235,16 +283,23 @@ async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<Return
   signal.throwIfAborted();
   if (s !== host || session?.user.id !== s.me.id) throw new Error("Your account changed.");
   const args = { chat, body, request_id: randomUUID(), ...route };
-  const send = (from: typeof origin) => s.client.rpc("send_chat_message", { ...args, ...from })
-    .setHeader("Authorization", `Bearer ${session.access_token}`);
-  let response = await send(origin);
-  // Only a missing overload is safe to retry on an older server. Keep the same request and pinned route.
-  if (origin && response.error?.code === "PGRST202" && s === host) {
-    signal.throwIfAborted();
-    response = await send(null);
-  }
-  if (response.error?.code === "PGRST202") throw new Error("This server doesn’t support sending messages from another chat yet.");
-  return ok(response);
+  const bearer = `Bearer ${session.access_token}`;
+  const send = (from: typeof origin) => s.client.rpc("send_chat_message", { ...args, ...from }).setHeader("Authorization", bearer);
+  const sent = async () => {
+    let response = await send(origin);
+    // Only a missing overload is safe to retry on an older server. Keep the same request and pinned route.
+    if (origin && response.error?.code === "PGRST202" && s === host) {
+      signal.throwIfAborted();
+      response = await send(null);
+    }
+    if (response.error?.code === "PGRST202") throw new Error("This server doesn’t support sending messages from another chat yet.");
+    return ok(response);
+  };
+  if (!replaces) return sent();
+  await revokeWaiting(s, replaces, { id: chat, teamId }, bearer);
+  return sent().catch((err: unknown) => {
+    throw new Error(`The earlier message was revoked, but this one wasn't sent. To try again, send it as a new message. ${messageOf(err)}`);
+  });
 }
 
 export function registerInbox(need: () => Session) {

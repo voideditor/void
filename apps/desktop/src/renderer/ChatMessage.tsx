@@ -50,7 +50,7 @@ export function IncomingMessage({ viaChat, sender, ...props }: IncomingProps) {
  * controls. The tool input is never an authorization.
  */
 export function SendMessage({ request, answer }: { request: MessagePermission; answer: (send: boolean) => void }) {
-  const { chatId, by, title, text } = request;
+  const { chatId, by, title, text, replaces } = request;
   // A teammate's chat by its shared id and its owner; one of the user's own by its id, linked as a sent message's is.
   const destination = by ? { sharedId: chatId, sender: by } : { id: chatId };
   return (
@@ -58,7 +58,7 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
       <AskHead what="Needs your permission" />
       <div className="asks-box">
         <div className="asks-body">
-          <ChatMessage {...destination} title={title} text={text} status="confirm" defaultOpen hideCopy />
+          <ChatMessage {...destination} title={title} text={text} status={replaces ? "replace" : "confirm"} defaultOpen hideCopy />
         </div>
         <AskFoot>
           <button type="button" className="button" onClick={() => answer(false)}>Reject</button>
@@ -71,7 +71,7 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
 
 const sendHeadline = "Send a message to";
 const LABEL = {
-  confirm: sendHeadline, requested: `Requested · ${sendHeadline}`,
+  confirm: sendHeadline, replace: "Replace the waiting message to", requested: `Requested · ${sendHeadline}`,
   sending: "Sending a message to", waiting: "Waiting for you", sent: "Sent a message to", queued: "Queued a message for",
   declined: "Declined ·", revoked: "Revoked ·", failed: "Couldn’t send a message to", unknown: "Delivery unconfirmed ·",
 };

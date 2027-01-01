@@ -121,6 +121,9 @@ async function rejected(page) {
   const log = thread(page, source).locator(".messages:visible");
   assert.equal(await log.locator('.chat-message.outgoing[data-status="failed"]').count(), invalid.length);
   assert.equal(await log.locator('.chat-message.outgoing[data-status="sent"]').count(), 1);
+  const [replacing] = await turn(page, [tool("message_chat", { id: target.id, message: body, replaces: randomUUID() })]);
+  assert.equal(replacing.state, "output-error");
+  assert.match(replacing.errorText, /Only a message waiting for a teammate to accept it can be replaced/);
   assert.equal(saved(target).messages.length, 4);
   for (const chat of unavailable) assert.deepEqual(saved(chat).messages, []);
   console.log("ok   rejects self, blank, archived, other account and other device without sending");

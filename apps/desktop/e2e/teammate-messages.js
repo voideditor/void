@@ -310,19 +310,41 @@ async function caller(cloud, page, who) {
   const send = '.thread-composer button[aria-label="Send"]';
   const ask = thread.getByRole("group", { name: "Send message to Sam Rivera’s agent Review totals", exact: true });
   const attempts = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
-  return async (message, answer, beforeAnswer) => {
+  const settled = (tool, text, before, unasked) => until(async () => {
+    const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
+    if (unasked) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
+    if (!state.replying.length && log.length >= before + 2 && log.at(-2)?.text === text && log.at(-1).finished) {
+      return log.at(-1).parts.find((p) => p.type === "tool-" + tool);
+    }
+  }, tool + " result");
+  const length = async () => (await page.evaluate((chat) => window.api.readChat(chat), id)).messages.length;
+  const check = async (inboxId) => {
+    const text = "/tool check_message " + JSON.stringify({ inboxId });
+    const before = await length();
+    await box.fill(text);
+    await thread.locator(send + ":enabled").waitFor();
+    await box.press("Enter");
+    const { output } = await settled("check_message", text, before, true);
+    await thread.locator(send).waitFor();
+    // Its line says what it found.
+    const found = { requested: "still waiting", sent: "sent", revoked: "revoked" }[output.status];
+    const line = thread.locator(".messages:visible .tool-call-title", { hasText: "Checked on a message" }).last();
+    await until(async () => await line.textContent() === "Checked on a message: " + found, "the check's line: " + found);
+    return output;
+  };
+  const call = async (message, answer, beforeAnswer, replaces) => {
     const sent = attempts();
     const outgoingRows = thread.locator(".messages:visible .chat-message.outgoing");
     const next = await outgoingRows.count();
-    const text = "/tool message_chat " + JSON.stringify({ id: agent, message });
+    const text = "/tool message_chat " + JSON.stringify({ id: agent, message, ...(replaces && { replaces }) });
     // How long its chat is before: the same message sent again, its result's the new one's, never the last one's.
-    const before = (await page.evaluate((chat) => window.api.readChat(chat), id)).messages.length;
+    const before = await length();
     await box.fill(text);
     await thread.locator(send + "[data-ready]").waitFor();
     await box.press("Enter");
     if (answer) {
       const link = await linkedChat(ask, "Review totals");
-      assert.equal(await ask.locator(".chat-message-route").textContent(), "Send a message to Sam Rivera’s agent Review totals");
+      assert.equal(await ask.locator(".chat-message-route").textContent(), (replaces ? "Replace the waiting message to" : "Send a message to") + " Sam Rivera’s agent Review totals");
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
       // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, the orange dot and
@@ -355,13 +377,7 @@ async function caller(cloud, page, who) {
       await ask.getByRole("button", { name: answer, exact: true }).click();
       await ask.waitFor({ state: "hidden" });
     }
-    const call = await until(async () => {
-      const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
-      if (!answer) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
-      if (!state.replying.length && log.length >= before + 2 && log.at(-2)?.text === text && log.at(-1).finished) {
-        return log.at(-1).parts.find((p) => p.type === "tool-message_chat");
-      }
-    }, "message_chat result");
+    const call = await settled("message_chat", text, before, !answer);
     await thread.locator(send).waitFor();
     const status = call.state === "output-error" ? "failed" : call.output.status;
     const outgoing = outgoingRows.nth(next);
@@ -384,6 +400,7 @@ async function caller(cloud, page, who) {
     if (answer === "Reject") assert.equal(attempts(), sent, "reject never calls the RPC");
     return call;
   };
+  return Object.assign(call, { check });
 }
 
 const preferences = (page) => page.evaluate(() => Promise.all([
@@ -562,6 +579,63 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.equal(await outgoingRows.count(), next + 2);
   console.log("ok   sender tracks acceptance, decline and revocation independently for identical messages");
 
+  // Its agent checks a message still waiting, and changes it: the first withdrawn, the second asked of Sam on its own.
+  const first = (await call("Check the refund on gift cards.")).output.inboxId;
+  assert.deepEqual(await call.check(first), { id: agent, status: "requested" });
+  await item.locator(".chat-message-body", { hasText: "gift cards" }).waitFor();
+  const fuller = "Check the refund on vouchers instead.";
+  const second = (await call(fuller, undefined, undefined, first)).output.inboxId;
+  assert.notEqual(second, first);
+  await checkReceipt(outgoingRows.nth(next + 2), "revoked");
+  assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status, r.text]), [[first, "revoked", ""], [second, "pending", fuller]]);
+  assert.deepEqual(await call.check(first), { id: agent, status: "revoked" });
+  await item.locator(".chat-message-body", { hasText: fuller }).waitFor();
+  await accept.click();
+  await item.waitFor({ state: "hidden" });
+  await delivered(db.chat_inbox.at(-1), agent);
+  assert.deepEqual(await call.check(second), { id: agent, status: "sent" });
+  const late = await call("Too late.", undefined, undefined, second);
+  assert.equal(late.state, "output-error");
+  assert.match(late.errorText, /already sent/);
+  assert.equal(db.chat_inbox.at(-1).id, second, "one already accepted is left as it is, and nothing new is sent");
+  console.log("ok   an agent checks its message, and changes it only while it's waiting");
+
+  // What goes wrong as one's replaced: to another chat, nothing changes; at a free team's limit, the old one's left waiting;
+  // the new one refused once the old one's revoked, it's told so.
+  const kept = (await call("Check the exchange rate.")).output.inboxId;
+  const original = db.chat_inbox.at(-1);
+  const refused = async (why, left) => {
+    const count = db.chat_inbox.length;
+    const { state, errorText } = await call("Check both exchange rates.", undefined, undefined, kept);
+    assert.equal(state, "output-error");
+    assert.match(errorText, why);
+    assert.deepEqual([original.status, db.chat_inbox.length], [left, count]);
+  };
+  original.chat_id = task;
+  await refused(/sent to a different chat/, "pending");
+  original.chat_id = agent;
+  cloud.answering["rpc/team_sync_limit"] = 3;
+  await refused(/used its free messages.*still waiting/, "pending");
+  delete cloud.answering["rpc/team_sync_limit"];
+  cloud.refusing["rpc/send_chat_message"] = "Test connection failure";
+  await refused(/earlier message was revoked, but this one wasn't sent.*Test connection failure/, "revoked");
+  delete cloud.refusing["rpc/send_chat_message"];
+
+  // Accepted as the card that replaces it waits for an answer: the server refuses, and it's the one that stays.
+  await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
+  const raced = (await call("Check the invoice dates.", "Approve")).output.inboxId;
+  const before2 = db.chat_inbox.length;
+  const lost = await call("Check the invoice numbers.", "Approve", async () => {
+    await item.locator(".chat-message-body", { hasText: "invoice dates" }).waitFor();
+    await accept.click();
+    await delivered(db.chat_inbox.at(-1), agent);
+  }, raced);
+  assert.equal(lost.state, "output-error");
+  assert.match(lost.errorText, /already sent/);
+  assert.equal(db.chat_inbox.length, before2);
+  await viewer.evaluate(() => window.api.setTeammateMessages("immediate", "outgoing"));
+  console.log("ok   a replacement that can't go leaves one message, or says neither did, and its card says it replaces one");
+
   // Sam’s Allow also works on a server that accepts agent sends but lacks source links.
   await host.evaluate(() => window.api.setTeammateMessages("immediate", "incoming"));
   const followUp = "Confirm the refund total.";
@@ -595,7 +669,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   assert.equal((await call("Ask again.", "Reject")).output.status, "declined");
-  assert.equal(db.chat_inbox.length, before + 6);
+  assert.equal(db.chat_inbox.length, before + 10);
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 

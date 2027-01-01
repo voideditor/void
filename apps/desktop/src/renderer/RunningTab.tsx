@@ -129,6 +129,12 @@ function entriesOf(state: AppState, owner: string | null, runs: readonly ReviewR
   return [...chats.flatMap((chat) => (state.work[chat] ?? []).map((w) => workEntry(chat, w))), ...runs.map((run) => runEntry(run, state.repoReviewers))];
 }
 
+/** How many of them are going, as the list's Running heading counts them unfiltered: the New tab says it after Background. */
+export function useRunningCount(owner: string | null, runs: readonly ReviewRun[] | null): number {
+  const state = useAppState();
+  return useMemo(() => (state ? entriesOf(state, owner, runs ?? []).filter((e) => e.listed && e.going).length : 0), [state, owner, runs]);
+}
+
 /** Enter or Space on a card (not a button: Stop's in it), as a click. */
 const pressed = (open: () => void) => (e: KeyboardEvent) => {
   if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;

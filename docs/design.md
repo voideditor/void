@@ -2344,7 +2344,10 @@ the list (its header, its filters) stays. A menu's group with nothing in it (Cha
 the same, in its first entry's place (a menu's `empty` entry, `.menu-item.empty`), never a disabled entry. A setting's (no
 provider, no team) is a setting's row. The jitter sweeps check every one they come to, on each screen and in each menu.
 
-### Error popup — `ErrorPopups`, `showError`, `useErrorPopup` (`ui/ErrorPopups.tsx`)
+### Error popup — `ErrorPopups`, `showError`, `showErrorTill`, `useErrorPopup` (`ui/ErrorPopups.tsx`)
+
+One stays till it’s closed (`showError`), till what failed is over (`showErrorTill`, which gives back what closes it), or while an
+error stands (`useErrorPopup`).
 
 Errors appear 8 below the two bars and 16 from the window's right edge, above dialogs too. With a browser page beside
 the chat, they sit 16 to the left of that page so the error and the live page both stay clickable.
@@ -3867,7 +3870,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   whatever”). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
   it was folded (ten lines of them, then See more, as any). Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
   never one to the new, and one that comes as they’re edited says so: “The request was edited. Read the new words, then answer.”, till it’s
-  answered again or gone. Its sender’s view of the chat says when too, after “Pending”.
+  answered again. Its sender’s view of the chat says when too, after “Pending”.
   Accept starts a turn or steers the running agent. Decline leaves the text and initials visible to the team
   with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
   of the agent’s history. Leaving the chat keeps the request pending. Choosing Allow for **Teammates can message my AI** skips review for new messages.

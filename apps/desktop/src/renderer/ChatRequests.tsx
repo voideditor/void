@@ -79,18 +79,16 @@ export function ChatRequests({ chat, requests, shell }: { chat: Thread; requests
 function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLDivElement> }) {
   const [answered, setAnswered] = useState<string | null>(null);
   const justEdited = useJustEdited(request.id);
-  // Why it couldn't be answered, till it's answered again, or it's gone.
-  const popup = useRef(() => {});
-  useEffect(() => () => popup.current(), []);
   const respond = useMutation({
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) => api.respondTeammateMessage(id, accept, placeOf(request)),
     onMutate: ({ id }) => {
       setAnswered(id);
-      popup.current();
+      unanswered.get(placeOf(request))?.();
+      unanswered.delete(placeOf(request));
     },
     onError: (err, { id }) => {
       setAnswered((now) => (now === id ? null : now));
-      popup.current = showErrorTill("Couldn’t answer this request", err);
+      unanswered.set(placeOf(request), showErrorTill("Couldn’t answer this request", err));
     },
     onSettled: async (_, __, { accept }) => {
       await queryClient.invalidateQueries({ queryKey: stateKey });
@@ -116,6 +114,9 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
     </div>
   );
 }
+
+/** Why each request couldn't be answered, by its place: what closes that, as it's answered again, in this view of it or another. */
+const unanswered = new Map<string, () => void>();
 
 /** How long after its words change under the pointer a click is still one meant for those before. */
 const CHANGED_MS = 700;

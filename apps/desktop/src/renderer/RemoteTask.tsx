@@ -230,7 +230,7 @@ function OutboxRow({ entry, children }: { entry: OutgoingMessage; children: Reac
   const row = status === "pending" ? "message-row pending-request" : "message-row";
   const actions = (
     <div className="message-edit-buttons outgoing-actions">
-      <span className="field-about"><span role="status">{statusText[status]}</span>{edited && <> · <Edited at={edited.at} /></>}</span>
+      <span className="field-about"><span role="status">{statusText[status]}</span>{edited && status === "pending" && <> · <Edited at={edited.at} /></>}</span>
       {children}
     </div>
   );

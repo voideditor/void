@@ -228,7 +228,7 @@ async function receiptOf(s: Host, inboxId: string) {
   const row = ok(await s.client.from("chat_inbox").select("id, chat_id, status, text")
     .or(sentAs(inboxId)).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
   if (s !== host) throw new Error("Your account changed.");
-  if (!row) throw new Error("Void couldn’t find that message. If it came back unconfirmed, it was never sent, so you can send it again. Otherwise, its chat may not be shared any more.");
+  if (!row) throw new Error("Void couldn’t find that message. If it came back unconfirmed, it was never sent, so you can send it again, and if it was to replace a message, that one wasn’t replaced. Otherwise, its chat may not be shared any more.");
   return { inboxId: row.id, id: row.chat_id, status: RECEIPT[row.status], text: row.text };
 }
 
@@ -298,6 +298,8 @@ async function approveReplacing(s: Host, recipient: { id: string; title: string;
 
 /** No answer came from the server, asked twice: what it was asked may be done. */
 class Unanswered extends Error {}
+/** It never reached the server, either time. */
+class NeverLeft extends Error {}
 const UNCONFIRMED = "Void’s servers didn’t answer, so this may or may not have gone. Before you send it again, find out with check_message and this inboxId, as it could arrive twice.";
 /** How a request fails that never reached the server: its address not found, or nothing there to connect to. */
 const NEVER_LEFT = /\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ENETDOWN|EHOSTDOWN|UND_ERR_CONNECT_TIMEOUT|connect ETIMEDOUT)\b/;
@@ -316,7 +318,7 @@ async function answerTo<T>(ask: () => PromiseLike<PostgrestSingleResponse<T>>, s
   await delay(AGAIN_MS, undefined, { signal });
   const again = await ask();
   if (answered(again)) return again;
-  if ([first, again].every(({ error }) => NEVER_LEFT.test(error?.details ?? ""))) throw new Error("Void couldn’t reach its servers, so this wasn’t sent. You can send it again.");
+  if ([first, again].every(({ error }) => NEVER_LEFT.test(error?.details ?? ""))) throw new NeverLeft("Void couldn’t reach its servers, so this wasn’t sent. It’s safe to send again.");
   throw new Unanswered();
 }
 
@@ -328,7 +330,9 @@ type Replacement = { inboxId: string; chat: string; teamId: string; bearer: stri
  * fails), the old one's left as it was. Null: a database from before that.
  */
 async function replaceWaiting(s: Host, swap: () => PromiseLike<PostgrestSingleResponse<string>>, { inboxId, chat, signal }: Replacement): Promise<string | null> {
-  const response = await answerTo(swap, signal);
+  const response = await answerTo(swap, signal).catch((err: unknown) => {
+    throw err instanceof NeverLeft ? new Error("Void couldn’t reach its servers, so the waiting message wasn’t replaced. It’s still waiting.") : err;
+  });
   const { error } = response;
   if (!error) {
     emit("cloud:receipt-changed", s.me.id, inboxId);

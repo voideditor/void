@@ -228,6 +228,10 @@ async function fakeCloud(seed, options = {}) {
   }
 
   function read(table, params, who) {
+    // A column a migration hasn't added yet ("chat_inbox.original_id"), asked for by name.
+    for (const column of (params.get("select") ?? "").split(",")) {
+      if (missing.has(`${table}.${column}`)) throw Object.assign(new Error(`column ${table}.${column} does not exist`), { code: "42703", status: 400 });
+    }
     const tree = parseSelect(params.get("select") ?? "*");
     let rows = visible(table, who).map((r) => embedded(table, r, tree, who)).filter(Boolean);
     for (const [key, value] of params) {

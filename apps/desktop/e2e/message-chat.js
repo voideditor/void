@@ -206,21 +206,22 @@ async function openMessage(page, row, name, chat, takeShots) {
   assert.equal(await row.locator(".chat-message-body:visible, .message-copy:visible").count(), 0);
   if (takeShots) await capture(page, name, false);
 
-  // All its line opens the message, past the caret too (the user's call, Dec 31: "the whole line should be hoverable ... equate
-  // BG hover to interaction events"): pointed at anywhere on it, the hand, and a background behind its words, as dark as they were
-  // (Andrew's call, Dec 28: what folds has a row's background).
+  // Blank space beyond the caret doesn't open the message. The leading arrow does: pointed at, the arrow cursor, and a
+  // background behind the line, its words as dark as they were (Andrew's call, Dec 28: what folds has a row's background).
   const { width, height } = await row.boundingBox();
+  await row.click({ position: { x: width - 8, y: height / 2 } });
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   const look = () => head.evaluate((el, y) => {
     const { left, top } = el.getBoundingClientRect();
     return { fill: getComputedStyle(el, "::before").backgroundColor, color: getComputedStyle(el).color, cursor: getComputedStyle(document.elementFromPoint(left + 6, top + y)).cursor };
   }, height / 2);
   const rest = await look();
-  const past = { position: { x: width - 8, y: height / 2 } };
-  await row.hover(past);
+  const arrow = { position: { x: 6, y: height / 2 } };
+  await head.hover(arrow);
   const pointed = await look();
   assert.ok(rest.fill === "rgba(0, 0, 0, 0)" && pointed.fill !== rest.fill, JSON.stringify({ rest, pointed }));
-  assert.deepEqual(pointed, { ...rest, fill: pointed.fill, cursor: "pointer" });
-  await row.click(past);
+  assert.deepEqual(pointed, { ...rest, fill: pointed.fill, cursor: "default" });
+  await head.click(arrow);
   await text.waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   assert.equal(await text.innerText(), body);

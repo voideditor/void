@@ -1221,27 +1221,27 @@ Dec 22: "> often has way too much space to its left"), always the line's last ("
 rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
 `--radius-lg`, 8 over and under and 12 at its sides: "for dropdown subitems never use quote lines |"), each line in it as it is outside, as tall, as far
-from the next (8) and what it opens to under it, but each a row filled across with `--hover` as it's pointed at, whatever it does, one that
-opens nothing too (the user's call, Dec 31: "every row should have the bg if one row has bg hover ... the ones that are interactable should have
-a cursor effect so that when you hover over the elements which are not interactive and do have BG hover, it's clear that they are not
-interactive"; none from Andrew's call of Dec 29, filled across from Dec 22): its fill `--radius-md`, 4 in from the box's edge on both sides
-(its scrollbar, 4 wide, in that room) and halfway to the rows before and after it, so one row's meets the next's, as a turn's edits'
-rows do, all of it a click; the hand only over a row a click does something on; what a call, a report or a message opens to
+from the next (8) and what it opens to under it, but nothing behind one pointed at, nor any room round it a click (Andrew's call, Dec 29:
+"the sub tool items should not get a bg when hovered. they should basically appear in the tool group expansion the same way they
+appear ooutside it"; kept by the user's call of Dec 31 over that day's "every row should have the bg if one row has bg hover"; rows
+filled across from Dec 22); what a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). A line a click does something on (it opens, or goes to a file, a change, a picture or the Background
-tab) is all a click, the whole width of its column, wherever it's pointed at (the user's call, Dec 31: "the whole line should be hoverable ...
-equate BG hover to interaction events"): pointed at anywhere on it, `--hover` behind it close round what's on it (Dec 31: "the BG should wrap
-the things tightly"), `--radius-sm`, 6 before its words, as far past its last mark's ink (a caret's is 3.33 in from its box), 1 over and
-under, that room a click too, so nothing shown pointed at is dead; its words, icons and caret as they were (Andrew's call, Dec 28); the hand
-over it, as over a row in a box a click does something on. One with nothing to open stays as it is. A background agent's or command's line,
-and the one counting those running (Running), go to the Background tab: lines as any other, the same behind them (Andrew's call, Dec 27: "show bg color in the bg when
-hovered like a button") and the hand. A tool's
-line, its counts and a plan's steps are the app's, not text: never the text cursor, and a drag picks out none of their words (the user's
-call, Dec 22: "dont want the normal plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
+to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
+at, as every row that folds (Caret; Andrew's call, Dec 28; none from Dec 22, a step less dim from Dec 27), `--radius-sm`, 6 past its words and 1 over and under, its
+words, icons and caret as they were; and what it lights is what takes a click, all of it and no more: a click 5 past its caret opens it,
+one past its fill does nothing, nor does one anywhere else on its line (the user's call, Dec 31: "just remove this weird whole row
+behavior i added do it the way before where u have to click on it no weird cursor or bg, not whole row, just fix the hitbox since it
+was broken and u need to be precise click not whole row"; a click in its fill past its words and caret went nowhere till then, and that
+day's whole line, "the whole line should be hoverable", is gone). One with nothing to open stays as it is. A background agent's or
+command's line, and the one counting those running (Running), go to the Background tab, so they're buttons (`.tool-call-button`): the
+same behind them, their words staying in line with the others' (Andrew's call, Dec 27: "show bg color in the bg when hovered like a
+button"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never the hand nor the text
+cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal plain toolcalls to appear as
+selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
 opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
@@ -1325,16 +1325,17 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header is its line, as a tool group's is: the same height, alignment and background pointed at, close round its
-  words, and the hand over it. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
+- The header fits its contents like a tool group, with the same height, alignment and background pointed at, the
+  arrow over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
   before it (Tool activity); a report, “Received the result from Fix totals” or “Received a message from Fix totals”, how its
   turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; in older
   chats, whose agents ran reviews, “Received the PR reviews”. An underlined chat name opens that
   exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
   the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
   When the source is private or no longer available, stop at “Priya Shah’s agent”.
-- Click anywhere on its line to expand or collapse the message, past the caret too, but its chat's name, which opens
-  that chat (the user's call, Dec 31: "the whole line should be hoverable"). Only requests awaiting approval start open.
+- Click the arrow, words or caret to expand or collapse the message, or the fill round them pointed at (6 past them, 1 over and
+  under), all it lights and no more; its chat's name opens that chat. The blank space beyond does nothing (the user's call, Dec 31:
+  "just fix the hitbox since it was broken and u need to be precise click not whole row"). Only requests awaiting approval start open.
   Show the message in a box under its line, as what an opened run of calls opens to is, in `--text-lg`, selectable and wrapped
   exactly as sent. Show See more past ten lines. In the transcript, show Copy on the right for the full text. The chat name
   appears only in the header. No Edit or Remove.
@@ -1970,8 +1971,7 @@ pull requests its session opened, share a line ("2 background agents, 1 command 
 opens the Background tab in the side column, those reviews listed under Running with the others. A task's agents aren't counted: each
 tab shows its own at work (A task; the user's call, Dec 22: "remove '2 agents running'").
 The line uses the Background tab's static `Layers` icon before the text, with no spinner or trailing icon, is a button as it's
-pointed at a line as any other that goes somewhere (Tool activity): its whole width a click, its fill close round its words, the hand,
-and disappears when its count reaches zero.
+pointed at (`.tool-call-button`, Tool activity), and disappears when its count reaches zero.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) PR bots' reviews of its pull requests, in a column as a
@@ -3495,7 +3495,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   pointing down while open), folds all under the head away and back; only it does (the user's call, Dec 23: "a little
   dropdown arrow to the immediate right of modified N files text and clicking just that arrow should collapse/expand
   everything below it ... use same arrow we use type styles in sidebar"; its background from Dec 27, as every other's).
-  Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, the hand over it, filled across with `--hover` as it's
+  Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, filled across with `--hover` as it's
   pointed at ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"): its head, “Modified 3
   files” (what was done first, in `--text`, never bold; the user's call, Dec 23: "Changed X files -> Modified X files"), and the
   totals at its right, no See changes in it (the user's call,

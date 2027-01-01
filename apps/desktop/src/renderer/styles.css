@@ -2036,7 +2036,7 @@ svg.interrupted-icon {
   user-select: none;
 }
 
-/* As wide as what's on it; one that opens, the whole line, all of it its disclosure but its chat's name (ToolCall.css). */
+/* The row stays full width. Only its disclosure, from the arrow to the caret, takes hover and clicks. */
 .chat-message-head {
   width: fit-content;
 }
@@ -2066,24 +2066,27 @@ svg.interrupted-icon {
   color: var(--text);
 }
 
-/* Its hit area the whole line and its fill's room round it (ToolCall.css), behind the words, so the arrow, the caret and the
-   rest of the line open it too: all on it but the toggle and the chat's name let a click through to it. */
+/*
+ * Its hit area the whole line, behind the words, so the arrow and caret open it too; and the fill's room round it (ToolCall.css),
+ * all it lights and no more (the user's call, Dec 31: "just fix the hitbox since it was broken"). In a run's box, with no fill,
+ * the line alone. Its words but the toggle and the chat's name let a click through to it.
+ */
 .chat-message-toggle::after {
   position: absolute;
   z-index: -1;
-  inset: -1px 0 -1px -6px;
+  inset: -1px -6px;
   content: "";
 }
 
 .tool-group-body .chat-message-toggle::after {
-  inset: -4px -8px;
+  inset: 0;
 }
 
-.chat-message-head.opens > :is(.chat-message-route, .tool-call-end) {
+.chat-message-head:has(.chat-message-toggle) > :is(.chat-message-route, .tool-call-end) {
   pointer-events: none;
 }
 
-.chat-message-head.opens .chat-message-route > :is(.chat-message-toggle, .chat-link) {
+.chat-message-head:has(.chat-message-toggle) .chat-message-route > :is(.chat-message-toggle, .chat-link) {
   pointer-events: auto;
 }
 

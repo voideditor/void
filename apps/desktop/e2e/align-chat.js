@@ -226,9 +226,7 @@ const HELPERS = () => {
         icons: heads.flatMap((h) => [...h.querySelectorAll(":scope > svg:not(.caret)")].map((svg) => a.off(svg, label(h)))),
         chevrons: heads.flatMap((h) => [...h.querySelectorAll(".caret")].map((c) => a.off(c, label(h)))),
         narrow,
-        // Its header the whole line, all of it a click that opens the message (the user's call, Dec 31: "the whole line should be
-        // hoverable"), as tall as a tool group's line.
-        disclosure: [a.round(a.box(row).right - parseFloat(getComputedStyle(row).paddingRight) - a.box(message).right), message.offsetHeight - q(".tool-group-head", group).offsetHeight],
+        disclosure: [a.box(message).right - a.box(caret).right, message.offsetHeight - q(".tool-group-head", group).offsetHeight],
         // Opened, a run's lines in a box under its line, never along a rule (the user's call, Dec 22: "for dropdown subitems
         // never use quote lines |"): the box's edge where the line's words start; its lines 12 in from its hairline, as they are outside
         // it (Andrew's call, Dec 29), so all in one column.
@@ -268,7 +266,7 @@ const HELPERS = () => {
       return { off: a.round(a.box(document.querySelector(".thread-composer .send svg")).mid - xMid), inset: [send.top - box.top, box.bottom - send.bottom, box.right - send.right] };
     });
     check(got.first.length === 0 && near(got.icons) && near(got.chevrons), `${theme}: tool and message lines start with their words, no icon before them; a failed call's mark and carets centered on lowercase letters`, { first: got.first, icons: got.icons, chevrons: got.chevrons });
-    check(near(got.disclosure), `${theme}: a received message's header is its whole line, as tall as a tool group's`, got.disclosure);
+    check(near(got.disclosure), `${theme}: a received message's header stops at the caret and is as tall as a tool group's`, got.disclosure);
     check(got.narrow, `${theme}: the chat name truncates before its arrow and the caret in a narrow chat`);
     check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its lines 12 in, as tall as one outside it`, { runLines: got.runLines, box: got.box });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);

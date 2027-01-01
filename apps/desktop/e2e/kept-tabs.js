@@ -314,21 +314,53 @@ async function run(page, app) {
   await chat.evaluate((el) => (el.dataset.was = ""));
   for (const title of ["Fix totals", "Add a receipt page", "Write the docs", "Set up the repo", "Add the checkout flow"]) await openTask(title);
   await showBoard();
+  await page.evaluate(() => {
+    window.downFaded = false;
+    document.addEventListener("transitionrun", (e) => e.target.matches?.(".scroll-down") && (window.downFaded = true));
+  });
   await back("more chats shown since than are kept, then it again", page.locator('.kanban .task-row[data-title="Long talk"]'), chatPlace, chatWas);
+  check((await chat.evaluate((el) => !!el.closest(".thread").querySelector(".scroll-down.shown"))) && !(await page.evaluate(() => window.downFaded)), "its button back down there as it opens, no fade");
 
   // Partway up, a round button 8 over its box, in its middle (docs/design.md, Scrolled up), there from the frame it shows (above);
-  // clicked, the chat's at its end at once, the button gone with it, in the next frame already, never a slow scroll (the user's
+  // clicked, the chat's at its end at once, the button fading from the next frame already, never a slow scroll (the user's
   // call, Jan 1: "when click on downarrow make it happen instantly not slow scroll").
   const thread = page.locator(".chat-place .thread:visible");
-  const down = thread.locator(".scroll-down");
+  const down = thread.locator(".scroll-down.shown");
   const [button, field] = await Promise.all([down.boundingBox(), thread.locator(".composer-box").boundingBox()]);
   check(!!button && !!field && Math.abs(button.y + button.height + 8 - field.y) <= 1 && Math.abs(button.x + button.width / 2 - (field.x + field.width / 2)) <= 1, "partway up, a round button 8 over the box, in its middle", { button, field });
-  await down.click();
-  const ended = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
-    const el = document.querySelector(".chat-place .messages:not([hidden])");
-    done({ left: el ? Math.round(el.scrollHeight - el.clientHeight - el.scrollTop) : null, button: !!el?.closest(".thread")?.querySelector(".scroll-down") });
-  })));
-  check(ended.left !== null && ended.left <= 2 && !ended.button, "clicked, the chat at its end and the button gone, in the next frame: no slow scroll", ended);
+  // Whether the button fades is heard as it starts, not looked for after: a slow Mac is done fading by then.
+  const clickDown = async () => {
+    await thread.locator(".scroll-down").evaluate((el) => {
+      window.downFaded = false;
+      el.addEventListener("transitionrun", (e) => e.propertyName === "opacity" && (window.downFaded = true));
+    });
+    await down.click();
+    return page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = document.querySelector(".chat-place .messages:not([hidden])");
+      const button = el?.closest(".thread")?.querySelector(".scroll-down");
+      done({ left: el ? Math.round(el.scrollHeight - el.clientHeight - el.scrollTop) : null, shown: !!button?.matches(".shown"), faded: window.downFaded, hidden: !!button && getComputedStyle(button).visibility === "hidden" });
+    }))));
+  };
+  const ended = await clickDown();
+  check(ended.left !== null && ended.left <= 2 && !ended.shown && ended.faded, "clicked, the chat at its end at once, no slow scroll, and the button fading out", ended);
+  await thread.locator(".scroll-down").waitFor({ state: "hidden", timeout: 5000 });
+  // Scrolled up again, it fades in.
+  const words = await thread.locator(".messages").boundingBox();
+  await page.mouse.move(words.x + words.width / 2, words.y + words.height / 2);
+  await page.evaluate(() => (window.downFaded = false));
+  await page.mouse.wheel(0, -900);
+  await down.waitFor();
+  check(await page.waitForFunction(() => window.downFaded, null, { timeout: 5000 }).then(() => true, () => false), "scrolled up, the button fades in");
+  await clickDown();
+  await thread.locator(".scroll-down").waitFor({ state: "hidden", timeout: 5000 });
+  // With reduced motion, no fade: gone at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(words.x + words.width / 2, words.y + words.height / 2);
+  await page.mouse.wheel(0, -900);
+  await down.waitFor();
+  const still = await clickDown();
+  check(still.left !== null && still.left <= 2 && !still.faded && still.hidden, "with reduced motion, the button's gone at once, no fade", still);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // ---- the column full screen (docs/design.md, The side column): all of the chat's room, the chat put away; then beside it
   // again, the chat where it was scrolled, in the frame it's clicked, another task shown between or not

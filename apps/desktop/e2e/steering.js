@@ -289,7 +289,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await control.evaluate((c, id) => c.request(id), id);
   const card = log.locator(".messages-inner > .asks");
   await card.getByText("Run the checkout tests").waitFor();
-  assert.equal(await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count(), 0);
+  assert.equal(await page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").count(), 0);
   await capture(app, page);
   await card.getByRole("button", { name: "Deny" }).click();
   assert.equal(await control.evaluate((c) => c.answer), false);

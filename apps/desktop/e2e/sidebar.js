@@ -934,7 +934,7 @@ const savedThreads = () => savedChats(DATA);
     enter: [...document.querySelectorAll(".lucide-corner-down-left")].filter((icon) => !icon.closest(".composer-hint-keys")).length,
   }));
   // An arrow alone, no ring round it (the user's call, Dec 23: "the send button should just be a arrow no ... RING AROUND IT").
-  check(/\bsend-icon\b/.test(sendIcon.send ?? "") && sendIcon.enter === 0, "Send is an up arrow alone, with no enter icons anywhere but its hint's keys", sendIcon);
+  check(/\blucide-arrow-up\b/.test(sendIcon.send ?? "") && sendIcon.enter === 0, "Send is an up arrow alone, with no enter icons anywhere but its hint's keys", sendIcon);
   await shot("preview-kanban-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
   // ⌃Tab on a board (no tabs): nothing. In the task, a box having been on its worktree, its tabs still go around, never out to
   // the board's box: ⌃⇧Tab from its first, its last; ⌃Tab from its last, its first.
@@ -1154,7 +1154,7 @@ const savedThreads = () => savedChats(DATA);
   const openedByAction = await titleIs("Add login");
   const drawn = await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   await page.waitForTimeout(500);
-  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count();
+  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").count();
   check(
     openedByAction &&
       drawn &&

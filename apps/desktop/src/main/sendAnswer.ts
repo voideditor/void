@@ -37,8 +37,11 @@ export async function sending<T>(request: string, send: () => Promise<T>): Promi
   }
 }
 
-/** How a request fails that never reached the server: its address not found, or nothing there to connect to. */
-const NEVER_LEFT = /\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ENETDOWN|EHOSTDOWN|UND_ERR_CONNECT_TIMEOUT|connect ETIMEDOUT)\b/;
+/**
+ * How a request fails that never reached the server: its address not found, or no connection made. Only as it connects: one that's
+ * open can drop with the same codes (`read ENETDOWN`) once the request has gone.
+ */
+const NEVER_LEFT = /\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|UND_ERR_CONNECT_TIMEOUT|connect (?:ENETUNREACH|EHOSTUNREACH|ENETDOWN|EHOSTDOWN|ETIMEDOUT))\b/;
 /** The server said something: what was asked, or its own error, which has a code (a gateway's has none). */
 const answered = ({ error }: { error: { code: string } | null }) => error === null || !!error.code;
 /** Before it's asked again: a connection that dropped can be back. */

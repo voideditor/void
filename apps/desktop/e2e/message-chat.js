@@ -182,6 +182,13 @@ async function answered(page) {
   console.log("ok   a chat answers the chat that messaged it unasked; its other sends, and an answer's answer, ask the user");
 }
 
+/** Till the app's state is so (waitForFunction takes an async check's promise for a yes). */
+async function until(page, so) {
+  for (const end = Date.now() + 30_000; !so(await page.evaluate(() => window.api.getState())); await new Promise((resolve) => setTimeout(resolve, 50))) {
+    if (Date.now() > end) throw new Error("Timed out waiting for " + so);
+  }
+}
+
 // Stopped as its card's up, in a chat that must ask: nothing's sent, and nobody declined it.
 async function stoppedBefore(page) {
   const text = send(third, "Tidy them faster.");
@@ -189,9 +196,9 @@ async function stoppedBefore(page) {
   await box.fill(send(target, text));
   await thread(page, source).locator('.thread-composer button[aria-label="Send"][data-ready]').waitFor();
   await box.press("Enter");
-  await page.waitForFunction(async (id) => (await window.api.getState()).requests.some((r) => r.chatId === id), third.id);
+  await until(page, (state) => state.requests.some((r) => r.chatId === third.id));
   await page.evaluate((id) => window.api.stopReply(id), target.id);
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await until(page, (state) => !state.replying.length);
   const { messages } = await page.evaluate((id) => window.api.readChat(id), target.id);
   const call = messages.at(-1).parts.find((p) => p.type === "tool-send_message");
   assert.deepEqual([call.state, call.output], ["output-available", { ...third, status: "not-sent", note: "The user stopped this. It wasn’t sent." }]);
@@ -213,10 +220,10 @@ async function wroteInstead(page) {
   };
   await page.locator(`.project-tasks .row[data-title="${source.title}"]`).click();
   await enter(source, send(target, send(third, "Tidy them by Friday.")));
-  await page.waitForFunction(async (id) => (await window.api.getState()).requests.some((r) => r.chatId === id), third.id);
+  await until(page, (state) => state.requests.some((r) => r.chatId === third.id));
   await page.locator(`.project-tasks .row[data-title="${target.title}"]`).click();
   await enter(target, "Leave the notes as they are (quiet)");
-  await page.waitForFunction(async () => { const s = await window.api.getState(); return !s.replying.length && !s.requests.length; });
+  await until(page, (state) => !state.replying.length && !state.requests.length);
   const { messages } = await page.evaluate((id) => window.api.readChat(id), target.id);
   const call = messages.flatMap((m) => m.parts ?? []).findLast((p) => p.type === "tool-send_message");
   assert.deepEqual(call.output, { ...third, status: "not-sent", note: "The user wrote to you instead of answering. It wasn’t sent." });

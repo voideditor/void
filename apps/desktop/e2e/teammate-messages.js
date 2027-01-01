@@ -735,8 +735,9 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
       globalThis.hanging = true;
       await new Promise((resolve) => { globalThis.dropIt = resolve; });
       globalThis.hanging = false;
-      const code = what === "unreached" ? "ENETUNREACH" : "ECONNRESET";
-      throw Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(code), { code }) });
+      // As it's on an open connection, the network going down says nothing of whether the request had gone.
+      const [code, said] = what === "unreached" ? ["ENETUNREACH", "connect ENETUNREACH 127.0.0.1:443"] : ["ENETDOWN", "read ENETDOWN"];
+      throw Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(said), { code }) });
     };
     return globalThis.hanging === true;
   }, [act, rpc]);

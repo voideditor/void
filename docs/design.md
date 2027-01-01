@@ -2031,7 +2031,8 @@ A chat scrolled up from its end (a side chat, an agent's chat or a run's page to
 its messages' end where it has none), in the middle, on a whole pixel (an odd width's middle, rounded down: never half one in, which
 blurs its mark at 1x): `ScrollDownIcon` 16 (Send and dictation's marks) in `--text`, 24 across (`--control-sm`), as big as Send, in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
-stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
+stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
+"when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button's gone with it;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
 streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is
 measured before it's drawn), never a frame or two after. It's over the messages, never the box, from a place with no height between them that's

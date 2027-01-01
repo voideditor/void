@@ -80,8 +80,8 @@ export function whenDrawn(selector: string, show: (el: HTMLElement) => void): vo
   requestAnimationFrame(look);
 }
 
-/** A tab beside the chat lit where it is in its bar, scrolled to. */
-export const lightSide = (key: string): void => whenDrawn(`.side-tab[data-key="${CSS.escape(key)}"]`, lightTab);
+/** A tab lit where it is in its bar, scrolled to, in its own column (`column`, its key) alone: another chat's has a Files or a Background of the same key. */
+export const lightSide = (column: string, key: string): void => whenDrawn(`[data-column="${CSS.escape(column)}"] .side-tab[data-key="${CSS.escape(key)}"]`, lightTab);
 
 /** A row (`selector`) of the Background tab's list, come back to: scrolled to and flashing, once it's drawn. */
 export const revealRow = (selector: string): void => whenDrawn(selector, flash);

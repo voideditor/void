@@ -43,7 +43,7 @@ export function browserInto(s: Shell, key: string, behind = false): void {
   void api.browserOpen(s.shownKey).then((id) => {
     tabMade(id);
     s.updatePanes((p) => chooseBrowser(p, key, id, behind), owner);
-    if (behind) lightSide(`browser:${id}`);
+    if (behind) lightSide(owner, `browser:${id}`);
   }, report);
 }
 

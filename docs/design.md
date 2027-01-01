@@ -628,8 +628,16 @@ whatever"), and Back from a project's settings to that list rings it again ("whe
 indicator on it"); a board's row gone to (View on board, Back) and PR bots' + (its onboarding closed into it) ring the
 same, by the app (Rows gone to). A card's row lit, the card's whole width, has the ring inside it (the card's
 edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square").
-So does a tab beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Lit again,
+So does a tab beside the chat, in its own corners: its bar would clip one outside. Lit again,
 its light starts over; another lit, the one before is out at once.
+
+Whatever sends the user to a tab beside the chat that's open already lights it, in front or not, so a click always shows where
+it went (Andrew's call, Jan 1, of the chat's Background line, which didn't: "should highlight the tab if it's already open, like
+anything else"): a link, a file, a turn's changes, a background agent's or command's line, a command run in Terminal, a tab's key,
+a New tab's choice, and what one tab opens in another (Changes' Edit file). It's `openBeside`'s and `goToTab`'s own (shell.ts), never a
+caller's to remember. Not lit: a tab just made (but one made behind, with ⌘ or ⇧), one picked or dragged in the bar, one an agent brings to the
+front, what a tab shows within itself, nor the column shown by what also hides it (its button, Terminal's ⌃`) or with a page gone to for a side chat
+or a PR bot's run, whose row's ringed (`showBeside`). Another chat's page shown, it's out at once.
 
 A link into Settings (`SettingsLink`) opens it once it's read (as its row in the sidebar does: read as the link's reached,
 pointed at or come to by the keyboard) on its page, what it asks for ready there, not ringed (but a project's row, above):
@@ -1547,10 +1555,9 @@ A link to a comment on a pull request (a PR bot's) opens it on its Conversation,
 line's comment, on its Files changed (`openPrLink`).
 
 A site, a pull request or a preview open beside the chat already isn't opened again: its tab comes to the front (scrolled to
-in its bar, the column shown if it was hidden) and is lit, as what a link into Settings goes to is (Lit), so a click shows
+in its bar, the column shown if it was hidden) and is lit, as any tab gone back to is (Lit), so a click shows
 where it went even with that tab in front (the user's calls, Dec 23: "highlights the tab in a standard way"; Dec 24: "use the
-blink ring or whatever instead of the blue thing"). A tab the link has just made isn't lit, nor one picked in the bar, nor one
-an agent brings to the front.
+blink ring or whatever instead of the blue thing").
 
 ### Menu — `.menu`
 

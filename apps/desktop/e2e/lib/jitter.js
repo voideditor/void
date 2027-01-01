@@ -128,7 +128,11 @@ async function sweep(part, names, only = []) {
   const task = async (title) => {
     await board("shop");
     await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
-    await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread"), title);
+    await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
+    // Left full screen (its button, gone over), its column's beside it again.
+    const full = page.locator('.panel-toggles button[aria-label="Exit full screen"]');
+    if ((await full.count()) > 0) await full.click();
+    await page.waitForFunction(() => !!document.querySelector(".conversation .thread"));
   };
   const side = async (open) => {
     if ((await page.locator(".side").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Side panel"]');

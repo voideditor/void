@@ -16,6 +16,7 @@ import { sidebarProjects } from "./openProjects";
 import { usePageHistory, type Way } from "./pageHistory";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, editThread, putState, queryClient, statusQuery, useAgentThreads, useAiSettings } from "./queries";
+import { waitsOnYou } from "./sessionState";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
 import { useReadFirst } from "./readFirst";
@@ -23,7 +24,8 @@ import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, wentBack
 import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 import { steppedOff } from "./backKeys";
-import { userInChat, userWent } from "./userAt";
+import { focusSide } from "./sideFocus";
+import { stayInColumn, userInChat, userWent } from "./userAt";
 
 /** The board's task destination. What's typed and attached in its box is its draft, by that place (composerDrafts.ts). */
 export interface Box {
@@ -308,9 +310,13 @@ function useShellState(state: AppState) {
   useEffect(() => {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
+  const sideShown = side.open && panes.side.length > 0;
+  const sideFull = sideShown && side.full === true;
+  // Behind its column, full screen, the chat's out of sight: put away as any kept one is, and not seen (what it says is new).
+  const chatInSight = sideFull ? undefined : located.thread;
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newReviewFor, setNewReviewFor };
   const shown = { view, viewNow, ...pageHistory, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown: side.open && panes.side.length > 0 };
+  return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown, sideFull, chatInSight };
 }
 
 type ShellState = ReturnType<typeof useShellState>;
@@ -327,7 +333,14 @@ function sideColumn(s: ShellState) {
       return next.open === was.open && next.panes === was.panes ? all : { ...all, [key]: next };
     });
   /** A column as the user changes it, not an agent: in the one shown, they're in the half they change from then on (userAt.ts). */
-  const byUser = (change: (panes: Panes) => Panes, key = s.sideKey) => (key === s.sideKey ? (panes: Panes) => userWent(panes, change(panes)) : change);
+  const byUser = (change: (panes: Panes) => Panes, key = s.sideKey) => {
+    if (key !== s.sideKey) return change;
+    return (panes: Panes) => {
+      const next = userWent(panes, change(panes));
+      if (next !== panes) focusSide();
+      return next;
+    };
+  };
   /**
    * The user sent to a tab by anything but the tab itself (docs/design.md, Lit): one there already is lit, so the click shows
    * where it went even if that was in front; one it's just made isn't.
@@ -364,10 +377,17 @@ function sideColumn(s: ShellState) {
       const was = all[s.sideKey] ?? closedSide;
       return was.size === size ? all : { ...all, [s.sideKey]: { ...was, size } };
     });
-  return { updatePanes, byUser, goToTab, openBeside, showBeside, hideSide, toggleSide, closeSideTab, sizeSide };
+  /** A column made full screen, its chat put away as it is; or beside its chat again. */
+  const fillSide = (full: boolean, key = s.sideKey) =>
+    s.setSides((all) => {
+      const was = all[key];
+      if (!full) stayInColumn();
+      return !was || (was.full === true) === full ? all : { ...all, [key]: { ...was, full } };
+    });
+  return { updatePanes, byUser, goToTab, openBeside, showBeside, hideSide, toggleSide, closeSideTab, sizeSide, fillSide };
 }
 
-function pages(s: ShellState, { updatePanes, openBeside, showBeside }: ReturnType<typeof sideColumn>) {
+function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }: ReturnType<typeof sideColumn>) {
   const markBox = (target: Target, on: boolean) =>
     s.setBoxPlaces((all) => {
       const key = draftKey(target);
@@ -381,7 +401,8 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside }: ReturnTyp
   };
   /**
    * A chat shown, on its session's tab bar; a side chat, its chat, its column open on it (docs/design.md, A side chat); and what
-   * else it changes (`alongside`).
+   * else it changes (`alongside`). Another chat's column is as it was left, full screen too, unless the chat behind it has
+   * something for you; the chat shown, asked for again, is back from behind its own.
    */
   const openThread = (threadId: string, alongside?: () => void) => {
     userInChat();
@@ -390,6 +411,7 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside }: ReturnTyp
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
     // Its chat's page shown already, only its tab says where the user went: lit, as any gone back to.
     if (beside) (s.shownKey === beside ? openBeside : showBeside)((p) => openChat(p, threadId), beside);
+    else if (threadId === s.shownKey || waitsOnYou(s.state, threadId)) fillSide(false, threadId);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
   /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place). */

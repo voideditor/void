@@ -7,7 +7,7 @@ import { useStableCallbacks } from "./queries";
 import type { Shell } from "./shell";
 
 /** The input box of the page shown: its chat's, or its board's. */
-export const pageBox = () => document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`);
+export const pageBox = () => document.querySelector<HTMLElement>(`:is(.conversation, .kanban, .remote-task) ${WORDS}`) ?? document.querySelector<HTMLElement>(`[data-pane="side"] ${WORDS}`);
 
 let stepping = false;
 /** The page shown was come to by ⌘← or ⌘→, nothing clicked nor gone to otherwise since: with nothing focused, ↩ and Escape are its box's (toBox). */

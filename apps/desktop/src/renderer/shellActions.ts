@@ -280,6 +280,8 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       setDraft(key, { files: withFile(file)(draftOf(key).files) });
       s.startNew(s.at);
     },
+    /** A chat's column beside it again, if it was full screen. */
+    leaveFull: (threadId: string) => s.fillSide(false, threadId),
     command: (command: AppCommand, inBrowser: boolean) => commandsOf(s)[command](inBrowser),
   };
 }
@@ -289,8 +291,8 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
  * (a browser tab's page having the focus, the half showing a page); else, or with them elsewhere, the top half's.
  */
 const frontTab = (s: Shell, inBrowser: boolean): SideTab | undefined => shownIn((halfAt(s, inBrowser) === "low" && s.panes.low) || s.panes);
-/** Whether the user's in that column, or a browser tab's page in it. */
-const inColumn = (s: Shell, inBrowser: boolean) => (inBrowser || userAt() !== null) && s.sideShown;
+/** Whether the user's in that column, or a browser tab's page in it; full screen, there's nowhere else to be. */
+const inColumn = (s: Shell, inBrowser: boolean) => (inBrowser || userAt() !== null || s.sideFull) && s.sideShown;
 
 /** The tab beside the chat ⌘W and ⌘\ close: the one in front where the user is, if that's in the column (or a browser tab's page). */
 const tabToClose = (s: Shell, inBrowser: boolean) => (inColumn(s, inBrowser) ? frontTab(s, inBrowser) : undefined);
@@ -459,7 +461,8 @@ export function useShellActions(s: Shell) {
       // By the user: a preview's link, clicked.
       on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by)),
       on("browser:closed", (id) => actions.closeBrowser(id)),
-      on("chat:open", (threadId) => actions.openChat(threadId)),
+      // A notification's: the chat itself is asked for, never left behind its column, full screen.
+      on("chat:open", (threadId) => actions.openChat(threadId, () => actions.leaveFull(threadId))),
       on("chat:review", (id) => actions.reviewRequest(id)),
       on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),
@@ -476,7 +479,7 @@ export function useShellActions(s: Shell) {
         else actions.openUrl(href);
       }),
       listen("void:open-link", ({ detail }) => (detail.outside ? void api.openExternal(detail.url).catch(report) : actions.openUrl(detail.url))),
-      listen("void:open-chat", ({ detail }) => typeof detail === "string" ? actions.openChat(detail) : actions.openRemote(detail.taskId, detail.chatId)),
+      listen("void:open-chat", ({ detail }) => typeof detail === "string" ? actions.openChat(detail, () => actions.leaveFull(detail)) : actions.openRemote(detail.taskId, detail.chatId)),
     ];
     void api.settingsReady(true);
     void queryClient.invalidateQueries({ queryKey: stateKey });

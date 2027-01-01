@@ -35,6 +35,8 @@ fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 }
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
+fs.mkdirSync(path.join(REPO, "pages"));
+for (let i = 1; i <= 12; i++) fs.writeFileSync(path.join(REPO, "pages", `page-${i}.md`), `# Page ${i}\n`);
 git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
@@ -262,6 +264,66 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   check(same(now, [was.at(-1), ...was.slice(0, -1)]) && now[0] === "Terminal*", "the column's last tab, dragged first, goes first, still shown", { was, now });
   await drag(side.first(), side.last());
   check(same(await sideTabs(), was), "and back", { was, now: await sideTabs() });
+
+  // ---- more of the column's tabs than fit: they fade out at an edge with more past it, sharp at an end they're scrolled to
+  // (docs/design.md, Tabs); none while they fit
+  const sideList = page.locator('.side-tabs[data-place="top"] .side-tab-list');
+  const fades = (left, list = sideList) =>
+    list.evaluate(async (el, left) => {
+      el.scrollLeft = left ?? el.scrollWidth;
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      const style = getComputedStyle(el);
+      return { start: style.getPropertyValue("--fade-start"), end: style.getPropertyValue("--fade-end"), masked: style.maskImage !== "none" };
+    }, left);
+  const fitting = await fades(0);
+  for (let i = 0; i < 8; i++) await plus.click();
+  await until(async () => (await sideTabs()).length === was.length + 8);
+  const edges = { start: await fades(0), middle: await fades(100), end: await fades(null) };
+  check(
+    same(fitting, { start: "0px", end: "0px", masked: true }) &&
+      same(edges, { start: { start: "0px", end: "24px", masked: true }, middle: { start: "24px", end: "24px", masked: true }, end: { start: "24px", end: "0px", masked: true } }),
+    "more of the column's tabs than fit fade out at an edge with more past it, and only there",
+    { fitting, ...edges },
+  );
+  // As narrow as the column goes, too narrow for all the room round a tab: one picked with more after it has its end, its ×
+  // there, clear of the fade.
+  const pull = async (dx) => {
+    const handle = await page.locator(".main-split > .split-handle").boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + dx, handle.y + 200, { steps: 8 });
+    await page.mouse.up();
+  };
+  const wide = (await page.locator(".side").boundingBox()).width;
+  await pull(400);
+  const narrow = (await page.locator(".side").boundingBox()).width;
+  await side.nth(was.length + 3).locator(".side-tab-main").click();
+  const clear = await sideList.evaluate((el) => {
+    const [list, tab] = [el.getBoundingClientRect(), el.querySelector(".side-tab.selected").getBoundingClientRect()];
+    return { after: Math.round(list.right - tab.right), before: Math.round(tab.left - list.left), list: Math.round(list.width) };
+  });
+  check(narrow < 230 && clear.after >= 24 && clear.before >= 0, "the column at its narrowest: a tab picked has its end clear of the fade", { wide, narrow, ...clear });
+  await pull(narrow - wide);
+  for (let i = 0; i < 8; i++) {
+    await side.last().hover();
+    await side.last().locator(".side-tab-close").click();
+  }
+  await until(async () => (await sideTabs()).length === was.length);
+  // Its open files' tabs, the same.
+  await plus.click();
+  await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Files" }).click();
+  await page.locator('.file-node[data-path="pages"]').click();
+  const fileTabs = page.locator(".side-body .file-tabs");
+  await page.locator('.file-node[data-path="pages/page-1.md"]').click();
+  await fileTabs.locator(".file-tab").waitFor();
+  const oneFile = await fades(0, fileTabs);
+  for (let i = 2; i <= 12; i++) await page.locator(`.file-node[data-path="pages/page-${i}.md"]`).click();
+  await until(async () => (await fileTabs.locator(".file-tab").count()) === 12);
+  const fileEdges = { start: await fades(0, fileTabs), middle: await fades(100, fileTabs), end: await fades(null, fileTabs) };
+  check(same(oneFile, fitting) && same(fileEdges, edges), "more open files than fit fade the same", { oneFile, ...fileEdges });
+  await side.last().hover();
+  await side.last().locator(".side-tab-close").click();
+  await until(async () => (await sideTabs()).length === was.length);
 
   // ---- more tabs than fit: they scroll sideways in their bar (a scrollbar there), the page doesn't
   const tabTop = () => page.locator(".main-header .main-tab-item").first().evaluate((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);

@@ -158,7 +158,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await choose("Terminal");
   await page.locator(".side-body .xterm").waitFor({ timeout: 10000 });
   check(same(await sideTabs(), ["Changes", "Terminal"]) && (await page.locator(".terminal-pane, #terminal").count()) === 0, "the terminal is a tab in the column, with none under the chat", await sideTabs());
-  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Side panel"]), "the header's button is the side panel's alone (no board panel's)");
+  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Full screen", "Side panel"]), "the header's buttons are the side panel's alone, its Full screen first (no board panel's)");
   await shot("terminal");
 
   // ---- Files: the worktree's files, not ignored ones

@@ -6,7 +6,7 @@
 // Each interaction is timed a few times; its median and its slowest are under limits, with room for
 // other tests and builds running alongside: a switch at 100ms and 300ms (100ms is where it stops
 // feeling instant); a chat of 500 messages, or the 6000-line diff, drawn again (or laid out again,
-// the side panel shown or hidden beside the chat) at 250ms and 500ms (the chat lays out 9000
+// the side panel shown, hidden or full screen beside the chat) at 250ms and 500ms (the chat lays out 9000
 // elements), and the chat the first time, its text parsed, at 350ms and 600ms; making something at
 // 150ms and 400ms; and what waits on git (a new worktree, a new project) has its click answered (its page
 // there at once) within a switch's limits, then what's made within 3s and 8s. And find (⌘F) in the chat of 500 messages and
@@ -895,6 +895,24 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const [e] = await rounds(3, [[() => shortcut("J", "meta"), sideShown, "terminal"], [() => clickOn(sideTab("files")), sideShown, "files"]]);
     within("⌘J, the terminal", e, SWITCH);
   }
+  // ---- the column full screen, the chat of 500 messages put away, then beside it again: the chat laid out again, and the
+  // column at its new width each way, on the file of 6000 lines, then the changes' diffs
+  {
+    const button = (label) => () => clickOn(page.locator(`.side .panel-toggles button[aria-label="${label}"]`));
+    const full = () => !!document.querySelector('.side .panel-toggles button[aria-label="Exit full screen"]') && !document.querySelector(".main-pane");
+    const beside = () => !!document.querySelector(".side .side-tab") && !!document.querySelector(".main-pane .chat-place .messages:not([hidden]) .messages-inner > [data-message]");
+    for (const [what, kind] of [["a file of 6000 lines", "files"], ["the changes' diffs", "changes"]]) {
+      await click(sideTab(kind));
+      await page.waitForFunction(sideDrawn, kind);
+      await idle();
+      const [a, b] = await rounds(3, [[button("Full screen"), full], [button("Exit full screen"), beside]]);
+      within(`Full screen, ${what} beside a chat of 500 messages`, a, LONG);
+      within(`out of full screen, ${what} beside a chat of 500 messages again`, b, LONG);
+    }
+    await click(sideTab("files"));
+    await page.waitForFunction(sideShown, "files");
+    await idle();
+  }
   // ---- another chat, with the column open on a file beside it: Back to the Kanban, a short chat's row there, and Back again to
   // this one's
   {
@@ -959,6 +977,33 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
         within(`resizing beside a chat of 500 messages and ${beside}: ${what}, each frame`, gaps, FRAME);
       }
     }
+    // More of the column's tabs than fit, scrolled to their start and their end, a step a frame, fading at their edges.
+    const tabs = page.locator(".side-tab");
+    const had = await tabs.count();
+    for (let i = 0; i < 12; i++) await click(page.locator('.side-tabs button[aria-label="New tab"]'));
+    await page.waitForFunction((n) => document.querySelectorAll(".side-tab").length === n, had + 12);
+    await idle();
+    const bar = await page.locator(".side-tab-list").boundingBox();
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+    const scrolled = () => page.locator(".side-tab-list").evaluate((el) => ({ left: el.scrollLeft, room: el.scrollWidth - el.clientWidth }));
+    const from = await scrolled();
+    await start();
+    for (const dx of [-40, 40]) {
+      for (let i = 0; i < 20; i++) {
+        await page.mouse.wheel(dx, 0);
+        await frame();
+      }
+    }
+    const gaps = await stop();
+    check(from.room > 200, "more of the column's tabs than fit, to scroll", from);
+    within("the tabs beside a chat of 500 messages scrolled, each frame", gaps, FRAME);
+    while ((await tabs.count()) > had) {
+      await tabs.last().hover();
+      await click(tabs.last().locator(".side-tab-close"));
+    }
+    await click(sideTab("changes"));
+    await page.waitForFunction(sideDrawn, "changes");
+    await idle();
   }
 
   // ---- Settings: opened, its sections, closed

@@ -346,14 +346,15 @@ export function withoutBoard(panes: Panes): Panes {
   return joined(without({ side: panes.side, shown: panes.shown }, board), low);
 }
 
-/** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */
+/** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, its width once it's dragged (a percent), and whether it has all of the chat's room (Full screen). */
 export interface Side {
   open: boolean;
   panes: Panes;
   size?: number;
+  full?: boolean;
 }
 /** A column till it's first changed: hidden, with no tabs (docs/design.md, The side column). */
 export const closedSide: Side = { open: false, panes: noPanes };
 
-/** Closing the last tab hides the column. An explicit open can precede its first tab (a browser page being made). */
-export const withPanes = (side: Side, panes: Panes, open?: boolean): Side => ({ ...side, panes, open: open ?? (side.open && panes.side.length > 0) });
+/** Closing the last tab hides the column. An explicit open can precede its first tab (a browser page being made). Hidden, it's full screen no more: shown again, it's beside the chat. */
+export const withPanes = (side: Side, panes: Panes, open = side.open && panes.side.length > 0): Side => ({ ...side, panes, open, full: open && side.full === true });

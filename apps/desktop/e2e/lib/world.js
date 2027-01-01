@@ -245,15 +245,15 @@ function curated(world, registryUrl) {
 const STUBS = ["openExternal", "openInEditor", "signIn", "signUp", "verifyCode", "resendCode", "forgotPassword", "newPassword", "signInWithGoogle", "connectGitHub", "signInToGitHub", "signInPlugin", "reconnectPlugin", "installUpdate", "checkForUpdate", "browserNavigate", "previewOpen"];
 
 /**
- * The app on `world`, hidden, `width` by 800, its outside stubbed; `extra` env; `empty`, on a data folder of its own with nothing
+ * The app on `world`, hidden, `width` by 800, its outside stubbed; `extra` env, `flags` its arguments; `empty`, on a data folder of its own with nothing
  * in it (the first run: the Welcome screen). { app, page, errors }.
  */
-async function launch(world, { width = 1280, height = 800, registryUrl = null, extra = {}, empty = false, retina = false } = {}) {
+async function launch(world, { width = 1280, height = 800, registryUrl = null, extra = {}, empty = false, retina = false, flags = [] } = {}) {
   const data = empty ? path.join(world.WORK, "empty") : world.DATA;
   fs.mkdirSync(data, { recursive: true });
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai", ...(retina ? [RETINA] : [])],
+    args: [APP, "--hidden", "--mock-ai", ...(retina ? [RETINA] : []), ...flags],
     env: Object.fromEntries(
       // (Windows' own is Path: one of them alone, or which it takes is anyone's guess.)
       Object.entries({ ...Object.fromEntries(Object.entries(world.env).filter(([key]) => !/^path$/i.test(key))), PATH: `${world.BIN}${path.delimiter}${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: world.MODELS, VOID_PLUGIN_HOME: world.HOME, ...(registryUrl && { VOID_MCP_REGISTRY: registryUrl, VOID_CURATED_PLUGINS: curated(world, registryUrl) }), ...extra }).filter(

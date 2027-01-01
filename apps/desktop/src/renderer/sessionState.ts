@@ -39,6 +39,12 @@ export function chatState(chat: ThreadInfo, going: Going, settled = false): Chat
   return isNew(chat) ? "new" : null;
 }
 
+/** Whether a chat has something for you, whatever's going on beside it: a question, or a reply you haven't seen. */
+export function waitsOnYou(state: AppState, id: string): boolean {
+  const chat = state.threads.find((t) => t.id === id);
+  return !!chat && (isNew(chat) || asking(chat, goingOf(state)));
+}
+
 /**
  * How many sessions signing out would stop (Settings › Account): each with a reply going, one waiting on you too, or work beside
  * it. A side chat's or a background agent's is its session's.

@@ -1190,14 +1190,18 @@ svg {
   margin-bottom: 0;
 }
 
-/* The theme's one of its two drawings shown (.logo-light, .logo-dark: their display theirs, so none set here). */
+/* Its picture (BoardWelcome.tsx), the theme's one of its two (.logo-light, .logo-dark: their display theirs, so none set on
+   them here): --logo wide and as tall as the cube is for that (788 by 909), on whole pixels, held there whether it's drawn yet
+   or not. */
 .kanban-welcome-logo {
   display: flex;
+  user-select: none;
 }
 
-.kanban-welcome-logo > svg {
+.kanban-welcome-logo > img {
   width: var(--logo);
-  height: var(--logo);
+  height: round(calc(var(--logo) * 909 / 788), 1px);
+  -webkit-user-drag: none;
 }
 
 .kanban-welcome > h1 {

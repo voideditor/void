@@ -131,8 +131,9 @@
   /* An image a tool gave, as the chat shows it under its line: big enough to make out (the user's call, Dec 23: "the png things
      that appear should be several times larger"). */
   --thumbnail: 96px;
-  /* Void's own logo heading a page (an empty board's): big enough to make out its cube's faces and edges. */
-  --logo: 40px;
+  /* Void's own logo heading a page (an empty board's), how wide: its cube's grain, edges and asteroid made out, over its question
+     (40, the icon's small drawing, till Mathew's call, Jan 1: "the logo should be bigger"). */
+  --logo: 72px;
 
   /* Space: a pane's content in from its edges; a row's words in from its. */
   --scrollbar-size: 10px;

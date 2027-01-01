@@ -6,6 +6,7 @@ import { APP_NAME, APP_WEBSITE } from "../identity";
 import type { CatalogFast, CatalogModel, CatalogProvider } from "./catalog";
 import { awsRegion, azureToken, bedrockModels, vertexLocation, vertexProjectFromEnv, type Env } from "./cloud";
 import type { LocalRuntime } from "./local";
+import type { MistralModel } from "./mistral";
 import { ollama } from "./ollama";
 
 /** A provider's connection: the models it has now, and how they're made, signed in as it is (or, a coding agent's, run). */
@@ -438,6 +439,19 @@ export function fromAgent(agent: Agent, { found, models, usage }: Here): Connect
 export function asAccount(id: string, connected: Connected | null): Connected | null {
   if (!connected || !isAccount(id)) return connected;
   return { ...connected, status: { ...connected.status, id }, models: connected.models.map((m) => ({ ...m, option: { ...m.option, id: `${id}/${m.modelId || "default"}`, provider: id } })) };
+}
+
+/** A Mistral connection with the models its API lists added, after the catalog's (`fetch` given those it has). */
+export async function withFetched(connected: Connected, fetch: (known: ReadonlySet<string>, signIn: () => Promise<Settings>) => Promise<MistralModel[]>): Promise<Connected> {
+  const [first] = connected.models;
+  if (!("settings" in connected) || !first) return connected;
+  const { id } = connected.status;
+  const added = await fetch(new Set(connected.models.map((m) => m.modelId)), () => connected.settings(first));
+  const entries = added.map(({ id: modelId, window }): Entry => {
+    const entry = compatible(id, modelId, first.npm);
+    return window ? { ...entry, window } : entry;
+  });
+  return { ...connected, models: [...connected.models, ...entries] };
 }
 
 /** Packages only their clouds' own sign-ins make a provider with (Bedrock's, Vertex AI's), not an API key alone. */

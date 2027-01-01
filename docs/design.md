@@ -962,9 +962,11 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. No tooltip ("See history" for screen
 readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips", the trigger marks' kept so by Mathew's choice of
-Dec 31: Triggers), no background pointed at, the pointing hand alone,
-on the board and in the sidebar (the user's calls, Dec 31: "I really don't like these things having a hover effect", "they should just be
-clickable"; Andrew's `--selected` from Dec 26 till then), `--selected` behind it while its menu is open, as every menu button has. A push
+Dec 31: Triggers). Pointed at, its own fill, as a row's ⋯ has (Hover buttons: `--selected` in its box, `--radius-sm`), and the pointing
+hand, on the board and in the sidebar, as a trigger's mark has (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead
+of getting no bg when hovered", back in force: the user's call, Jan 1, "i take it back, things like this should get bg hover effect";
+none from Dec 31, "I really don't like these things having a hover effect"); `--selected` behind it while its menu is open, as every
+menu button has. A push
 shows a commit's icon, a dot on its line (`GitCommitHorizontal`, 14, `--muted`; the user's call, Dec 31: "dont make push an up icon
 make it a commit -0- icon u know what i mean"; before that an arrow up out of its line, `ArrowUpFromLine`, and Andrew's branch icon, the
 branch picker's `GitBranch`, from Dec 24), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged

@@ -1795,14 +1795,14 @@ svg.interrupted-icon {
   margin-right: 2px;
 }
 
-/* The mic's circle clear of Send's, pointed at too: 4 apart, as icon buttons are. */
+/* The mic's circle clear of Send's, pointed at too: 4 apart, as icon buttons are; 2 over and under, as Send has. */
 .composer-actions > .dictation {
-  margin-right: 4px;
+  margin: 2px 4px 2px 0;
 }
 
 /*
- * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle a large control
- * tall, its mark in the middle. Send and Stop filled with the text's color, their marks the page's, as a primary button, with
+ * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle an icon button's
+ * size (Andrew's call, Jan 1: "they are too big"; 32 for a day), 2 in from where a large one's would be, so the box is as tall as it was, its mark in the middle. Send and Stop filled with the text's color, their marks the page's, as a primary button, with
  * something to send or not (the user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent
  * background"); Resume, less than they are, a faint fill ("It needs a faint background at least"). Pointed at, what shows is
  * inside the circle (Send and Stop: ui.css, a filled button's film), never a ring round it.
@@ -1811,8 +1811,9 @@ svg.interrupted-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-lg);
-  height: var(--control-lg);
+  width: var(--control-md);
+  height: var(--control-md);
+  margin: 2px 2px 2px 0;
   border-radius: 50%;
   background-color: var(--accent);
   color: var(--on-accent);
@@ -1831,7 +1832,7 @@ svg.interrupted-icon {
 /*
  * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
  * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (its 28, 2 up from the
- * bottom where Send's 32 sits); the words 8 after it. Files picked show above, where dropped ones do.
+ * bottom, as Send's is); the words 8 after it. Files picked show above, where dropped ones do.
  */
 .composer-add {
   margin: 0 0 2px -8px;
@@ -2542,12 +2543,12 @@ svg.interrupted-icon {
 .scroll-down {
   position: absolute;
   bottom: 8px;
-  left: round(down, 50% - var(--control-lg) / 2, 1px);
+  left: round(down, 50% - var(--control-md) / 2, 1px);
   z-index: 1;
   display: grid;
   place-items: center;
-  width: var(--control-lg);
-  height: var(--control-lg);
+  width: var(--control-md);
+  height: var(--control-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--input);

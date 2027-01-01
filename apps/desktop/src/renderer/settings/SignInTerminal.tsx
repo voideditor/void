@@ -4,6 +4,7 @@ import "@xterm/xterm/css/xterm.css";
 import { useLayoutEffect, useRef } from "react";
 import { api, on } from "../api";
 import { themeFromPage, TERMINAL_FONT } from "../TerminalView";
+import { selectsAll } from "../textMenu";
 
 /** Its rows (the main process starts it with as many: signInTerminal.ts). */
 const ROWS = 12;
@@ -24,10 +25,11 @@ export function SignInTerminal() {
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, rows: ROWS, cursorBlink: true, scrollback: 1000, theme: themeFromPage("--bubble") });
+    const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, rows: ROWS, cursorBlink: true, scrollback: 1000, rightClickSelectsWord: false, theme: themeFromPage("--bubble") });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);
+    selectsAll(term);
     const size = () => {
       const cols = fit.proposeDimensions()?.cols;
       if (!cols || cols === term.cols) return;

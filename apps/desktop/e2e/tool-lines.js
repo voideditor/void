@@ -268,6 +268,8 @@ async function check(page) {
   await row.hover();
   const lit = await row.evaluate(behind);
   assert.ok(lit[0] === "BUTTON" && lit[1] && lit[1] !== "rgba(0, 0, 0, 0)" && lit[2] === still[2], JSON.stringify({ still, lit }));
+  // Its box 6 past its words, the run never scrolls sideways for it: nothing in it does (what's opened wraps).
+  assert.deepEqual(await group.locator(".tool-group-body").evaluate((el) => [getComputedStyle(el).overflowX, el.scrollWidth <= el.clientWidth]), ["hidden", true]);
   await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");

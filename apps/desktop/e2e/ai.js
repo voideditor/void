@@ -508,10 +508,16 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   const resumeLook = await page.locator(resumeButton).evaluate((button) => {
     const [b, icon] = [button.getBoundingClientRect(), button.querySelector("svg").getBoundingClientRect()];
     const tenth = (n) => Math.round(n * 10) / 10;
-    return { button: [tenth(b.width), tenth(b.height)], icon: [tenth(icon.width), tenth(icon.height)], off: [tenth(icon.left + icon.width / 2 - (b.left + b.width / 2)), tenth(icon.top + icon.height / 2 - (b.top + b.height / 2))] };
+    // Its faint circle (--selected, as a quiet Send's), its mark the text's color: less than Send and Stop's solid ones.
+    const probe = button.parentElement.appendChild(document.createElement("i"));
+    const color = (name) => ((probe.style.color = `var(${name})`), getComputedStyle(probe).color);
+    const [selected, text] = [color("--selected"), color("--text")];
+    probe.remove();
+    const style = getComputedStyle(button);
+    return { button: [tenth(b.width), tenth(b.height)], icon: [tenth(icon.width), tenth(icon.height)], off: [tenth(icon.left + icon.width / 2 - (b.left + b.width / 2)), tenth(icon.top + icon.height / 2 - (b.top + b.height / 2))], faint: style.backgroundColor === selected && style.color === text && style.borderRadius === "50%" };
   });
-  const resumeWell = resumeLook.button.join() === "26,26" && resumeLook.icon.join() === "12,12" && resumeLook.off.every((d) => Math.abs(d) <= 0.5);
-  check(resumeWell, "Resume: a 26 circle, its triangle 12, in its middle");
+  const resumeWell = resumeLook.button.join() === "26,26" && resumeLook.icon.join() === "12,12" && resumeLook.off.every((d) => Math.abs(d) <= 0.5) && resumeLook.faint;
+  check(resumeWell, "Resume: a faint 26 circle, its triangle 12, in its middle, in the text's color");
   if (!resumeWell) console.log(`       got: ${JSON.stringify(resumeLook)}`);
   check(threads()[0].failed?.why === "The mock request failed." && !threads()[0].failed.offline, "failed request: why kept with the chat", threads()[0].failed);
   await shot(app, "5-error.png");

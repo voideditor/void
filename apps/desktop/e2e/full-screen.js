@@ -110,9 +110,10 @@ async function run(page, app) {
   };
   const agents = (await page.evaluate(() => window.api.getState())).threads.length;
   await comeBack();
-  await command("new-agent");
+  // The column's own new tab is ⌥⌘T, as ⌘T is a new agent wherever the focus is (Mathew's call, Dec 31 and Jan 1).
+  await command("new-side-tab");
   const added = await until(tabs, (t) => t.length === 3);
-  check(same(added, ["Changes", "Terminal", "New tab*"]) && (await page.evaluate(() => window.api.getState())).threads.length === agents, "⌘T: a new tab in it, no agent", added);
+  check(same(added, ["Changes", "Terminal", "New tab*"]) && (await page.evaluate(() => window.api.getState())).threads.length === agents, "⌥⌘T: a new tab in it, no agent", added);
   await comeBack();
   await command("close-tab");
   const closed = await until(tabs, (t) => t.length === 2);

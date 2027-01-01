@@ -171,6 +171,33 @@ test("PR bots are waited on with CI: one not on GitHub yet, then what it found",
   }
 });
 
+test("a PR bot's warning is told apart from a pass and a failure: what it warns of, to be told to the user, not fixed; it never fails the wait", async () => {
+  const link = "https://github.com/acme/demo/pull/3#issuecomment-";
+  // This computer's own bot warned; on GitHub, a teammate's two: as Void's GitHub App ends one (neutral), and as their own account does
+  // (a success, statuses having no neutral), each saying "Warning: " first.
+  countReviews({ of: async (commit) => (commit === A ? { going: [], done: [{ name: "UI Review", state: "warned", said: "No test covers the rounding", url: `${link}11` }] } : { going: [], done: [] }), look: async () => {} });
+  try {
+    const app = (title) => ({ status: "COMPLETED", conclusion: "NEUTRAL", updatedAt: AGO, workflowRun: null, checkRuns: { nodes: [{ databaseId: 900, name: "Docs", status: "COMPLETED", conclusion: "NEUTRAL", detailsUrl: `${link}12`, title }] } });
+    const security = { context: "Security", state: "SUCCESS", targetUrl: `${link}13`, createdAt: AGO, description: "Warning: A new endpoint has no rate limit" };
+    github({ "#3": { commit: A, suites: [suite({ build: "SUCCESS" }), app("Warning: The README says nothing of it")], statuses: [security] } });
+    const told = await watch(newChat(), ["3"]);
+    assert.deepEqual([told.finished, told.passed], [true, true], JSON.stringify(told));
+    assert.match(told.report, /^#3, commit aaaaaaaaa: 1 passed, 3 passed with a warning\n/);
+    for (const line of [
+      `- Docs passed with a warning: The README says nothing of it. [Its page](${link}12)`,
+      `- Security passed with a warning: A new endpoint has no rate limit. [Its page](${link}13)`,
+      `- UI Review passed with a warning: No test covers the rounding. [Its comment](${link}11)`,
+      "A warning isn't a failure: tell the user about it instead of changing code for it.",
+    ]) assert.ok(told.report.split("\n").includes(line), told.report);
+    // Another app's neutral check, saying no warning, is a pass as it always was.
+    github({ "#4": { commit: B, suites: [app("Nothing to lint")] } });
+    const plain = await watch(newChat(), ["4"]);
+    assert.match(plain.report, /^#4, commit bbbbbbbbb: 1 passed$/);
+  } finally {
+    countReviews({ of: async () => ({ going: [], done: [] }), look: async () => {} });
+  }
+});
+
 test("GitHub hanging on one holds up no call, no other chat, and no look after it", async () => {
   const state = { "#1": { commit: A, suites: [suite({ build: "going" })] }, "#2": { commit: B, suites: [suite({ build: "going" })] } };
   github(state);

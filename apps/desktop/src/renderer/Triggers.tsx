@@ -22,7 +22,7 @@ import { TriggerButton, TriggerSign } from "./ui/TriggerButton";
 
 /** As many as a session can have (main/triggers.ts). */
 const MOST = 20;
-/** A session's mark's tooltip and name, its Schedule's in its menus. */
+/** A session's mark's name (to a screen reader: it has no tooltip), its Schedule's in its menus. */
 const SCHEDULE = "Schedule";
 
 type Scheduled = Trigger & { kind: "schedule" };
@@ -146,8 +146,8 @@ export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChang
 }
 
 /**
- * A session's schedule's mark, wherever it's named (its board row, its title bar), only with one: its icon, its tooltip Schedule, when it
- * runs said to a screen reader; clicked, its schedule's fields, if they're yours to change (`canChange`).
+ * A session's schedule's mark, wherever it's named (its board row, its title bar), only with one: its icon, no tooltip (TriggerButton), what
+ * it is and when it runs said to a screen reader; clicked, its schedule's fields, if they're yours to change (`canChange`).
  */
 export function TriggerMark({ chat, canChange, align = "start" }: { chat: ThreadInfo; canChange: boolean; align?: Align }) {
   const schedules = schedulesOf(chat.triggers);
@@ -155,7 +155,7 @@ export function TriggerMark({ chat, canChange, align = "start" }: { chat: Thread
   const words = schedules.map(triggerText).join(", ");
   const icon = <ScheduleIcon size={12} />;
   if (!canChange) return <TriggerSign label={SCHEDULE} words={words} icon={icon} />;
-  return <Dropdown align={align} tip={SCHEDULE} entries={() => [{ id: "schedule", panel: <SessionSchedule chatId={chat.id} /> }]} trigger={<TriggerButton label={SCHEDULE} words={words} icon={icon} />} />;
+  return <Dropdown align={align} entries={() => [{ id: "schedule", panel: <SessionSchedule chatId={chat.id} /> }]} trigger={<TriggerButton label={SCHEDULE} words={words} icon={icon} />} />;
 }
 
 /** Whether a session's schedule is the user's to change: its own or an agent's, not a side chat's. */

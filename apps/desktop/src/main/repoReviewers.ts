@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ruleFrom, type PrRule } from "../shared/triggers";
+import { DEFAULT_PR_EVENTS, ruleFrom, type PrRule } from "../shared/triggers";
 import type { Effort, RepoReviewer } from "../shared/types";
 import { dataFile } from "./data";
 import * as team from "./teamPrBots";
@@ -54,9 +54,12 @@ export const find = async (id: string): Promise<RepoReviewer | undefined> => (aw
 
 type Made = Pick<RepoReviewer, "projectId" | "name" | "instructions" | "model" | "effort" | "fast"> & { rule?: PrRule | undefined };
 
-/** Saved, named (else by its instructions' first line, till the model names it: threads.ts): the team's, where its project's on a team's list. */
+/**
+ * Saved, named (else by its instructions' first line, till the model names it: threads.ts): the team's, where its project's on a team's
+ * list. Its rule given no events, a new bot's (DEFAULT_PR_EVENTS), whatever made it: its onboarding, Write my own, an agent.
+ */
 export async function add({ rule, ...given }: Made): Promise<RepoReviewer> {
-  const bot: RepoReviewer = { ...given, id: randomUUID(), name: given.name.trim() || (given.instructions.split("\n")[0] ?? "").slice(0, 60), rule: ruleFrom(rule), since: Date.now() };
+  const bot: RepoReviewer = { ...given, id: randomUUID(), name: given.name.trim() || (given.instructions.split("\n")[0] ?? "").slice(0, 60), rule: ruleFrom(rule, DEFAULT_PR_EVENTS), since: Date.now() };
   if (await team.add(bot)) return (await find(bot.id)) ?? bot;
   await file.change((all) => [...all, bot]);
   return bot;

@@ -117,12 +117,12 @@ export function ruleAbout({ types, paths, pathsIgnore, drafts }: PrRule): string
 
 type RuleMenuProps = { rule: PrRule; projectId?: string | null | undefined; align?: "start" | "end"; onChange: (rule: PrRule) => void };
 
-/** What a rule's menu is named: its pill's, and a PR bot's mark's tooltip (its pull request's icon after its name). */
+/** What a rule's menu is named: its pill's, and a PR bot's mark's (its pull request's icon after its name), to a screen reader. */
 export const PR_RULE = "Which pull requests";
 
-/** Which pull requests, changed in a menu from `trigger`; `tip`, its tooltip (a PR bot's mark's: PR_RULE). */
-export const PrRuleMenu = ({ rule, projectId, align = "end", trigger, tip, onChange }: RuleMenuProps & { trigger: ReactElement; tip?: string }) => (
-  <Dropdown align={align} tip={tip} entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} projectId={projectId} onChange={onChange} /> }]} trigger={trigger} />
+/** Which pull requests, changed in a menu from `trigger`. */
+export const PrRuleMenu = ({ rule, projectId, align = "end", trigger, onChange }: RuleMenuProps & { trigger: ReactElement }) => (
+  <Dropdown align={align} entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} projectId={projectId} onChange={onChange} /> }]} trigger={trigger} />
 );
 
 /** A pull request trigger's pill: a picker saying which (ruleText), its menu its fields. The task box's, and a PR bot's at its page's foot. */

@@ -58,6 +58,7 @@ import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
 import { sessionHandlers } from "./sessionMoves";
 import { startWaiting, threadHandlers } from "./threads";
+import { editMenu, textMenu } from "./textMenu";
 import { startTriggers } from "./triggers";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
@@ -248,8 +249,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
 }
 
 /**
- * Electron's default menus, with Settings… (⌘,) where the platform keeps it, Close Window on ⇧⌘W (⌘W closes a tab), and an
- * Actual Size (⌘0) that undoes a pinch in the browser pane too, as Chrome's does.
+ * Electron's default menus (Edit's Undo and Redo the app's own: textMenu.ts), with Settings… (⌘,) where the platform keeps it,
+ * Close Window on ⇧⌘W (⌘W closes a tab), and an Actual Size (⌘0) that undoes a pinch in the browser pane too, as Chrome's does.
  */
 function setMenu(): void {
   const settings: MenuItemConstructorOptions = { id: "settings", label: "Settings…", accelerator: "CmdOrCtrl+,", click: () => emit("settings:open") };
@@ -280,8 +281,8 @@ function setMenu(): void {
   };
   const template: MenuItemConstructorOptions[] =
     process.platform === "darwin"
-      ? [appMenu, { label: "File", submenu: [closeWindow] }, { role: "editMenu" }, viewMenu, { role: "windowMenu" }]
-      : [{ label: "File", submenu: [settings, separator, { role: "quit" }] }, { role: "editMenu" }, viewMenu, { label: "Window", submenu: [{ role: "minimize" }, closeWindow] }];
+      ? [appMenu, { label: "File", submenu: [closeWindow] }, editMenu(), viewMenu, { role: "windowMenu" }]
+      : [{ label: "File", submenu: [settings, separator, { role: "quit" }] }, editMenu(), viewMenu, { label: "Window", submenu: [{ role: "minimize" }, closeWindow] }];
   app.setAboutPanelOptions({ applicationName: NAME });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -332,14 +333,13 @@ function createWindow(): BrowserWindow {
   // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
   win.on("will-move", () => emit("window:drag-pressed"));
   // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
-  win.on("focus", () => emit("window:focus", true));
-  win.on("blur", () => emit("window:focus", false));
+  win.on("focus", () => emit("window:focus", true)).on("blur", () => emit("window:focus", false));
   // Said again as the page loads: it may be reloaded there.
   const full = () => emit("window:full-screen", win.isFullScreen());
-  win.on("enter-full-screen", full);
-  win.on("leave-full-screen", full);
+  win.on("enter-full-screen", full).on("leave-full-screen", full);
   win.webContents.on("did-finish-load", full);
   handleShortcuts(win.webContents, false);
+  textMenu(win.webContents, true);
   registerAttachmentLinks(win);
   dictationWindow.watch(win);
   void win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));

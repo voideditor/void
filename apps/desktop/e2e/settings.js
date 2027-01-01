@@ -241,14 +241,15 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await shot("providers");
 
   // ---- a folder's path (New projects' two, a project's): its words selectable, the text cursor over them, all of it by a
-  // double click (the user's call, Dec 31: "should be able to select it and copy it"); right-clicked, its own menu, as the
-  // Files tree's: Open in, then Copy path
+  // double click (the user's call, Dec 31: "should be able to select it and copy it"); right-clicked with none of them selected,
+  // its own menu, as the Files tree's: Open in, then Copy path (selected, text's: text-menu.js)
   await choose("New projects");
   const folderPath = page.locator('.page.settings [data-section="projects"] .folder-path').first();
   const whole = await folderPath.textContent();
   const pathLook = await folderPath.evaluate((el) => ({ select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
   await folderPath.dblclick();
   const selected = await page.evaluate(() => window.getSelection()?.toString());
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
   await folderPath.click({ button: "right" });
   const pathMenu = await page.locator('[role="menu"] [role="menuitem"]').evaluateAll((items) => items.map((i) => i.querySelector(".label")?.textContent));
   await page.keyboard.press("Escape");

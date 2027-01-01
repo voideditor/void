@@ -18,6 +18,7 @@ import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { installFreezeLog } from "./freezes";
 import { onGettingStarted } from "./gettingStarted";
+import { installTextMenu } from "./textMenu";
 import { installTextUndo } from "./textUndo";
 import { installScrollbars } from "./scroll";
 import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
@@ -49,6 +50,7 @@ new MutationObserver((changes) => {
 }).observe(document.body, { childList: true });
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
+installTextMenu();
 installScrollbars();
 installUserAt();
 // A press on a bar's empty room (the window's drag area, which the page never hears of) leaves the text field typed in, as

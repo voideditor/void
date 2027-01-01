@@ -126,13 +126,12 @@ export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: str
   return show(panes, open || tabOf(kind, url));
 }
 
-/** A pull request a link opens, in its one tab: by a link to a comment (a PR bot's), at it in its conversation; to a line's, on its files, where those are. */
+/** A pull request a link opens, in its one tab: by a link to a comment (a PR bot's), at it in its conversation (a line's opens on GitHub: shellActions.ts openUrl). */
 export function openPrLink(panes: Panes, link: string): Panes {
   const [url = link, at = ""] = link.split("#");
   const opened = openSide(panes, "pr", url);
   const tab = at && tabsOf(opened).find((t) => t.kind === "pr" && t.url === url);
   if (!tab) return opened;
-  if (at.startsWith("discussion")) return pickPrPart(opened, tab.key, "files");
   if (!at.startsWith("issuecomment")) return opened;
   return inHalf(opened, tab.key, (half) => ({ ...half, side: half.side.map((t) => (t.key === tab.key && t.kind === "pr" ? { ...t, part: "conversation", reveal: { comment: at } } : t)) }));
 }

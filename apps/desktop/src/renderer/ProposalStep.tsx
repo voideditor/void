@@ -1,4 +1,4 @@
-import { Archive, Merge } from "lucide-react";
+import { Archive } from "lucide-react";
 import type { ReactNode } from "react";
 import { ruleText } from "../shared/triggers";
 import type { Proposal } from "../shared/types";
@@ -33,7 +33,7 @@ function started({ title, into, trigger, prompt }: Of<"session">): Said {
 
 function moved(ask: Of<"merge">): Said {
   const under = ask.chats - 1;
-  const icon = <Merge {...ICON} />;
+  const icon = <SessionIcon {...ICON} />;
   if (ask.into !== null) return { icon, title: `Move ${q(ask.title)} under ${q(ask.into)}?`, what: under ? movedUnder(ask, under, { title: ask.into }) : undefined, yes: "Move" };
   return { icon, title: `Make ${q(ask.title)} its own session?`, what: under ? `With ${under === 1 ? "its child" : "its children"} nested under it.` : undefined, yes: "Move" };
 }

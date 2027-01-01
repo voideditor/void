@@ -1947,7 +1947,7 @@ that's over 30,000 characters, then what one takes (`main/plugins/listing.ts`; t
 were two thirds of what a chat started with, and few chats used one).
 
 What an agent would do outside its own session and those under it, or to a PR bot (`ProposalStep`; Agents), is laid out as a plugin's:
-its icon (16, `--muted`: `SessionIcon`, `Merge` for a move, `Radio` for a trigger, `Archive`, or the robot) and question, by name
+its icon (16, `--muted`: `SessionIcon`, a move's too (Andrew's call, Dec 31; `Merge` till then), `Radio` for a trigger, `Archive`, or the robot) and question, by name
 (“Start new session “CI watch”?”, or under another, “Start new session “CI watch” under “Fix totals”?”; “Move “Fix login” under “Plan the work”?”, “Make “Fix
 login” its own session?”; “Add a trigger to “Fix totals”?”, “Remove a trigger from “Fix totals”?”; “Archive “Fix totals”?”; “Add the
 PR bot “Docs”?”, “Change the PR bot “Code quality”?”), then what the question doesn't say, if anything (`--text-sm`, `--muted`: a

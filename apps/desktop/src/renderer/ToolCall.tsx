@@ -220,6 +220,7 @@ const TOOLS: [string, Describe][] = [
   ["update_memory", () => step(BookOpen, "Update", "a project memory")],
   ["delete_memory", () => step(BookOpen, "Delete", "a project memory")],
   ["read_skill", (i) => step(BookOpen, "Read", clip(`the ${str(i.name)} skill`, 60), `the project's ${str(i.name)} skill`)],
+  ["check_message", () => step(MessagesSquare, "Check", "on a message")],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search", clip(`${whose(i)}chats`, 60), `for "${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.

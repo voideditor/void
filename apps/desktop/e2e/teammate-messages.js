@@ -310,13 +310,31 @@ async function caller(cloud, page, who) {
   const send = '.thread-composer button[aria-label="Send"]';
   const ask = thread.getByRole("group", { name: "Send message to Sam Rivera’s agent Review totals", exact: true });
   const attempts = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
-  return async (message, answer, beforeAnswer) => {
+  const settled = (tool, text, before, unasked) => until(async () => {
+    const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
+    if (unasked) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
+    if (!state.replying.length && log.length >= before + 2 && log.at(-2)?.text === text && log.at(-1).finished) {
+      return log.at(-1).parts.find((p) => p.type === "tool-" + tool);
+    }
+  }, tool + " result");
+  const length = async () => (await page.evaluate((chat) => window.api.readChat(chat), id)).messages.length;
+  const check = async (inboxId) => {
+    const text = "/tool check_message " + JSON.stringify({ inboxId });
+    const before = await length();
+    await box.fill(text);
+    await thread.locator(send + ":enabled").waitFor();
+    await box.press("Enter");
+    const { output } = await settled("check_message", text, before, true);
+    await thread.locator(send).waitFor();
+    return output;
+  };
+  const call = async (message, answer, beforeAnswer, replaces) => {
     const sent = attempts();
     const outgoingRows = thread.locator(".messages:visible .chat-message.outgoing");
     const next = await outgoingRows.count();
-    const text = "/tool message_chat " + JSON.stringify({ id: agent, message });
+    const text = "/tool message_chat " + JSON.stringify({ id: agent, message, ...(replaces && { replaces }) });
     // How long its chat is before: the same message sent again, its result's the new one's, never the last one's.
-    const before = (await page.evaluate((chat) => window.api.readChat(chat), id)).messages.length;
+    const before = await length();
     await box.fill(text);
     await thread.locator(send + ":enabled").waitFor();
     await box.press("Enter");
@@ -355,13 +373,7 @@ async function caller(cloud, page, who) {
       await ask.getByRole("button", { name: answer, exact: true }).click();
       await ask.waitFor({ state: "hidden" });
     }
-    const call = await until(async () => {
-      const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
-      if (!answer) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
-      if (!state.replying.length && log.length >= before + 2 && log.at(-2)?.text === text && log.at(-1).finished) {
-        return log.at(-1).parts.find((p) => p.type === "tool-message_chat");
-      }
-    }, "message_chat result");
+    const call = await settled("message_chat", text, before, !answer);
     await thread.locator(send).waitFor();
     const status = call.state === "output-error" ? "failed" : call.output.status;
     const outgoing = outgoingRows.nth(next);
@@ -384,6 +396,7 @@ async function caller(cloud, page, who) {
     if (answer === "Reject") assert.equal(attempts(), sent, "reject never calls the RPC");
     return call;
   };
+  return Object.assign(call, { check });
 }
 
 const preferences = (page) => page.evaluate(() => Promise.all([
@@ -562,6 +575,27 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.equal(await outgoingRows.count(), next + 2);
   console.log("ok   sender tracks acceptance, decline and revocation independently for identical messages");
 
+  // Its agent checks a message still waiting, and changes it: the first withdrawn, the second asked of Sam on its own.
+  const first = (await call("Check the refund on gift cards.")).output.inboxId;
+  assert.deepEqual(await call.check(first), { id: agent, status: "requested" });
+  await item.locator(".chat-message-body", { hasText: "gift cards" }).waitFor();
+  const fuller = "Check the refund on vouchers instead.";
+  const second = (await call(fuller, undefined, undefined, first)).output.inboxId;
+  assert.notEqual(second, first);
+  await checkReceipt(outgoingRows.nth(next + 2), "revoked");
+  assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status, r.text]), [[first, "revoked", ""], [second, "pending", fuller]]);
+  assert.deepEqual(await call.check(first), { id: agent, status: "withdrawn" });
+  await item.locator(".chat-message-body", { hasText: fuller }).waitFor();
+  await accept.click();
+  await item.waitFor({ state: "hidden" });
+  await delivered(db.chat_inbox.at(-1), agent);
+  assert.deepEqual(await call.check(second), { id: agent, status: "sent" });
+  const late = await call("Too late.", undefined, undefined, second);
+  assert.equal(late.state, "output-error");
+  assert.match(late.errorText, /already sent/);
+  assert.equal(db.chat_inbox.at(-1).id, second, "one already accepted is left as it is, and nothing new is sent");
+  console.log("ok   an agent checks its message, and changes it only while it's waiting");
+
   // Sam’s Allow also works on a server that accepts agent sends but lacks source links.
   await host.evaluate(() => window.api.setTeammateMessages("immediate", "incoming"));
   const followUp = "Confirm the refund total.";
@@ -595,7 +629,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   assert.equal((await call("Ask again.", "Reject")).output.status, "declined");
-  assert.equal(db.chat_inbox.length, before + 6);
+  assert.equal(db.chat_inbox.length, before + 8);
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 

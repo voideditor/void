@@ -610,7 +610,7 @@ test("API and CLI models get plain chat prompts and tool schemas", async () => {
     const schema = await asSchema(tool.inputSchema).jsonSchema;
     assert.doesNotMatch(JSON.stringify([name, tool.description, schema]), itemProtocol, name);
   }
-  for (const name of ["bash", "read_file", "todo_write", "show_widget", "ask_user_text", "ask_user_options", "ask_user_env_var", "message_chat"]) {
+  for (const name of ["bash", "read_file", "todo_write", "show_widget", "ask_user_text", "ask_user_options", "ask_user_env_var", "message_chat", "check_message"]) {
     assert.ok(chatTools[name], name);
   }
   const reader = createTools({ ...ctx, background: { readOnly: true } }, {});

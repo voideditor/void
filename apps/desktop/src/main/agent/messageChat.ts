@@ -3,7 +3,7 @@ import { z } from "zod";
 import { answerable } from "../../shared/messages";
 import { isHiddenChat, ownsSession, type Message, type Thread, type ThreadHead } from "../../shared/types";
 import { installId } from "../analytics";
-import { sendRemoteChat } from "../chatInbox";
+import { checkSent, sendRemoteChat } from "../chatInbox";
 import { cloudState } from "../cloud";
 import { availableWorktree, projectRepo } from "../cloudSync";
 import { serialized } from "../layout";
@@ -20,6 +20,7 @@ import { incomingSaved } from "./incoming";
 const inputSchema = z.strictObject({
   id: z.guid().describe("The chat's id, from list_chats or search_chats."),
   message: z.string().trim().min(1).max(16_000).describe("The message, exactly as it should be sent, in plain text."),
+  replaces: z.guid().optional().describe("To change a message that's still waiting for a teammate to accept it, its inboxId. It's withdrawn and this one is sent instead, so give the whole new text."),
 });
 
 /** The app supplies the destination. Full access and typed replies cannot approve a message. */
@@ -121,20 +122,31 @@ export function messageChatTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
       'Send a message to a chat outside your session, for example to hand something over or to let it know about a change. Unless the user tells you who to message, stick to the main chats of their own sessions in this project (list_chats with who: "me", kind: ["task"] and this project). For anyone in your own session, use message_agent.\n\n' +
-      "If that chat is busy, it reads your message as it works, without being interrupted. Messages to the user's own chats go straight through, with one exception: if the last message you got came from another chat, only your answer to that chat does, and anything you send elsewhere waits for the user to allow it. For a teammate's chat, Void follows the user's setting, so it may ask them first. The result tells you whether it was sent, queued, requested (a teammate has to accept it) or declined. That only means it was delivered, not that anyone has read it or acted on it. You won't get a report when it's done, so if you want to check, use read_chat later.",
+      "If that chat is busy, it reads your message as it works, without being interrupted. Messages to the user's own chats go straight through, with one exception: if the last message you got came from another chat, only your answer to that chat does, and anything you send elsewhere waits for the user to allow it. For a teammate's chat, Void follows the user's setting, so it may ask them first. The result tells you whether it was sent, queued, requested (a teammate has to accept it) or declined. That only means it was delivered, not that anyone has read it or acted on it. You won't get a report when it's done, so if you want to check, use read_chat later.\n\n" +
+      "A requested message also comes back with an inboxId. Until the teammate accepts it, you can change it by sending the new text with replaces set to that id. To see whether they've accepted it, use check_message.",
     inputSchema,
-    execute: async ({ id, message }, { toolCallId }) => {
+    execute: async ({ id, message, replaces }, { toolCallId }) => {
       const key = id.toLowerCase();
       if (key === ctx.threadId) throw new Error("Choose a different chat, not this one.");
       ctx.signal.throwIfAborted();
       const target = await store.thread(key);
       if (target && target.id !== key) throw new Error("Invalid chat id.");
+      if (target && replaces) throw new Error("Only a message waiting for a teammate to accept it can be replaced. This chat is on this computer, so its messages are delivered straight away.");
       if (target) return sendHere(ctx, store, target, { text: message, toolCallId });
       const { source } = await senderFor(ctx, store);
       // Whether it must ask, read again once its recipient's found, just before it's asked or sent (as sendHere's is just
       // before it's saved): a message from another chat may have come in meanwhile.
       const held = async () => (await senderFor(ctx, store)).held;
-      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, held });
+      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, held, replaces });
     },
+  });
+}
+
+export function checkMessageTool() {
+  return tool({
+    description:
+      "See what happened to a message you sent to a teammate's chat with message_chat. You get back its status: requested (still waiting for them to accept it), sent (they accepted it, or their settings let it through), declined, or withdrawn (taken back, for example because you replaced it). Sent only means it was delivered, so to see what their agent did with it, use read_chat.",
+    inputSchema: z.strictObject({ inboxId: z.guid().describe("The inboxId that message_chat gave you.") }),
+    execute: ({ inboxId }) => checkSent(inboxId.toLowerCase()),
   });
 }

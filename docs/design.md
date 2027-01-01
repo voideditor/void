@@ -1369,6 +1369,9 @@ report.
   “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
   “Declined” or “Revoked” without changing the fold or the chat link.
   Show “Delivery unconfirmed” when the request can’t be verified.
+  The agent can read the same status (`check_message`), and change a message no one has answered yet (`message_chat`’s
+  `replaces`): the old request is withdrawn, its row “Revoked”, and the new text goes as a request of its own, with the same
+  approval, so a teammate never accepts words that changed as they read them.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
   or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.

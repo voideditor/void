@@ -587,6 +587,7 @@ svg {
 .project-tasks .row > .line-counts,
 .side-new-option > :is(.count, .line-counts),
 .task-time,
+.asks-head > span:not(.activity-dot),
 .modal-title,
 .main-tab > .label,
 .side-tab-main > .label,

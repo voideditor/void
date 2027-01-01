@@ -1226,7 +1226,7 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height, alignment and background pointed at, the
+- The header fits its contents like a tool group, with the same height and alignment, a step less dim pointed at with nothing behind it, the
   arrow over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
   before it (Tool activity); a report, “Received the result from Fix totals” or “Received a message from Fix totals”, how its
   turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; in older
@@ -1270,7 +1270,8 @@ entry's own, to a submenu, is at its right, as every menu's is.
 **What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
 plugin, a skill, an internal prompt), its caret doing no more than the rest; pointed at, it has a row's `--hover` behind it, as any row a click
 does something on. Its words and caret stay as dark as they were: nothing changes color pointed at (Andrew's call, Dec 28: "the dropdown
-button and typically nothing should have color change on hover"). A row that does something else
+button and typically nothing should have color change on hover"), but a tool's line and a message's in a chat, which are words of the
+reply's: a step less dim, nothing behind them (his call, Dec 31; Tool activity). A row that does something else
 clicked folds by its arrow alone (`ExpandButton`, below), and that arrow, and a heading's, has a background of its own.
 In a menu, a line that folds is an entry of it (a trigger's row: Triggers): lit as every entry is, pointed at or come to by the keys.
 In a chat, what

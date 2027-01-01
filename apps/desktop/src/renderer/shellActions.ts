@@ -416,7 +416,8 @@ function newTabActions(s: Shell) {
         void api.previewOpen(preview, chat, id).catch((err: unknown) => {
           void api.browserClose(id);
           withoutBrowser(s, id);
-          showError("Couldn’t open the preview", err);
+          // Closed by the user as its server started: nothing went wrong (main/browser.ts tabOf).
+          if (!(err instanceof Error && err.message.endsWith("is closed."))) showError("Couldn’t open the preview", err);
         });
       }, report);
     },

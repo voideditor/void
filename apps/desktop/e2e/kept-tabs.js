@@ -317,18 +317,19 @@ async function run(page, app) {
   await back("more chats shown since than are kept, then it again", page.locator('.kanban .task-row[data-title="Long talk"]'), chatPlace, chatWas);
 
   // Partway up, a round button 8 over its box, in its middle (docs/design.md, Scrolled up), there from the frame it shows (above);
-  // clicked, the chat's at its end at once, the button gone with it, in the next frame already, never a slow scroll (the user's
+  // clicked, the chat's at its end at once, the button fading from the next frame already, never a slow scroll (the user's
   // call, Jan 1: "when click on downarrow make it happen instantly not slow scroll").
   const thread = page.locator(".chat-place .thread:visible");
-  const down = thread.locator(".scroll-down");
+  const down = thread.locator(".scroll-down.shown");
   const [button, field] = await Promise.all([down.boundingBox(), thread.locator(".composer-box").boundingBox()]);
   check(!!button && !!field && Math.abs(button.y + button.height + 8 - field.y) <= 1 && Math.abs(button.x + button.width / 2 - (field.x + field.width / 2)) <= 1, "partway up, a round button 8 over the box, in its middle", { button, field });
   await down.click();
   const ended = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
     const el = document.querySelector(".chat-place .messages:not([hidden])");
-    done({ left: el ? Math.round(el.scrollHeight - el.clientHeight - el.scrollTop) : null, button: !!el?.closest(".thread")?.querySelector(".scroll-down") });
+    done({ left: el ? Math.round(el.scrollHeight - el.clientHeight - el.scrollTop) : null, button: !!el?.closest(".thread")?.querySelector(".scroll-down.shown"), fading: !!el?.closest(".thread")?.querySelector(".scroll-down")?.getAnimations().some((a) => a.transitionProperty === "opacity") });
   })));
-  check(ended.left !== null && ended.left <= 2 && !ended.button, "clicked, the chat at its end and the button gone, in the next frame: no slow scroll", ended);
+  check(ended.left !== null && ended.left <= 2 && !ended.button && ended.fading, "clicked, the chat at its end in the next frame, no slow scroll, and the button fading out", ended);
+  await thread.locator(".scroll-down").waitFor({ state: "hidden", timeout: 5000 });
 
   // ---- the column full screen (docs/design.md, The side column): all of the chat's room, the chat put away; then beside it
   // again, the chat where it was scrolled, in the frame it's clicked, another task shown between or not

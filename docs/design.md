@@ -1730,7 +1730,7 @@ A chat's input box (“Send a message”; while a reply goes, “Send a message,
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20). An
-icon button (28), as the mic and Send are, 8 from the box's edge as Send is from the other (the user's
+icon button (28), a circle as the mic and Send are, 8 from the box's edge as Send is from the other (the user's
 call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel perfect"), its + drawn as the mic is (An input box's marks). Its menu
 opens 10 over it, 2 over the box, at its left edge.
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
@@ -1778,19 +1778,19 @@ another size: at 14 their lines would be 1.75, off the pixels they're drawn on.
 At an input box's bottom right, a mark alone, nothing behind it (Andrew's calls, Jan 1: "bring back the send button we had before
 which was jsut a plain arrow"; Dec 23: "the send button should just be a arrow no ... RING AROUND IT"; a solid circle from Dec 31
 to Jan 1, Mathew's: "It needs to be a solid circle"), in a button the mic's size and shape (Andrew's, Jan 1: "can u just make
-them the same size"): 28 (`--control-md`; 24 on main for a day), `--radius-sm`, its middle 22 in from the box's corner, level with the + and its line's
+them the same size"): 28 (`--control-md`; 24 on main for a day), a circle, its middle 22 in from the box's corner, level with the + and its line's
 middle. Send, lucide's `ArrowUp` 20; in its place while a reply goes and the box is empty, Stop, a filled square (`StopIcon`, 10:
 Andrew's call, Jan 1, "make the stop icon slightly larger"); after a reply's stopped or cut off, Resume (`Play` 16, filled:
 Interrupted). All in the text's color, but Send only when it can send: something in the box (words, or a file) and nothing
 holding it (a teammate's chat still sending the last, or a Resume's or `/compact`'s spinner); else it's quiet (`.quiet`), its
 arrow in `--faint` (the user's call, Jan 1: "why does send button look prominent when no text and cannot send, fix"), in the
 text's color from the frame it can send and quiet again the frame it can't, at once, nothing moving or resizing; dictating into
-an empty box too. Pointed at, `--hover` behind it, as an icon button's; none while it's quiet. Pressed, it looks as pointed at.
+an empty box too. Pointed at, `--hover` behind it, a circle; none while it's quiet. Pressed, it looks as pointed at.
 Quiet, Send is never off (no control refuses its click): pressed then, it puts the cursor in the box. While what's sent is
 saved (a Resume's, `/compact`), a `LoaderCircle` 16 turns in it, quiet. Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
 Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), in
-a board's box, a chat's and a side chat's: the +, the mic and Send one shape, 28 squares with `--radius-sm` corners, their middles and Just me's on one
+a board's box, a chat's and a side chat's: the +, the mic and Send one shape, 28 circles, their middles and Just me's on one
 line, 22 from the box's bottom, every button and every mark's box in it on whole device pixels (checked so at 1x and at 2x: at 2x a
 half pixel is a whole one); the words' lowercase letters' middle on that line too (within half a pixel: the font's own); each
 mark centered in its button by its ink (the +, the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
@@ -1805,9 +1805,8 @@ messages' column, `--bar-past` in from its box at both sides to the pixel (check
 
 On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
 call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 8 left of Send (about as far as Send is from the box's
-edge; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?"), as big and of its shape (28, its `--hover` an
-icon button's: Andrew's call, Jan 1, "make the mic button button shaped when hover instead of circular"; a circle from Dec 31
-till then, as Send was).
+edge; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?"), as big and of its shape (28, its `--hover` a
+circle, as Send's and the +'s are: Andrew's call, Jan 1, "keep the circular backgrounds of the microphone and send buttons").
 Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,
 a canvas as big as the button) in the mic's place; pressed again, it stops, the words kept. No other button for it (the
 user's call, Dec 31: "the person speaking indicator thing should go where the check mark currently goes, and clicking it
@@ -2073,12 +2072,13 @@ its messages' end where it has none), in the middle, on a whole pixel (an odd wi
 blurs its mark at 1x): `ScrollDownIcon` 16 (An input box's marks) in `--text`, 24 across (`--control-sm`), in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
 stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
-"when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button's gone with it;
+"when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button fades out;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
 streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is
-measured before it's drawn), never a frame or two after. It's over the messages, never the box, from a place with no height between them that's
-there only while it shows (none of it at the chat's end: nothing between the messages and the box), and comes and goes at once, so
-nothing moves (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
+measured before it's drawn), never a frame or two after. It's over the messages, never the box, from a place with no height between them, so
+nothing moves as it comes and goes (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
+It fades in and out where it is, over 0.2s (Andrew's call, Jan 1: "smoothly fades in/out instead of abruptly
+appearing/disappearing"; at once till then), at once with reduced motion; faded out, it's hidden, out of reach.
 
 ### Running — `Running`, `RunningTab`
 
@@ -3644,7 +3644,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`PlusIcon` 16, its lines 2, `--muted`, on an
-  icon button, as the mic and Send are: Add files) opens Add file or folder (`Paperclip` 14, ⌘U), and
+  icon button, a circle as the mic and Send are: Add files) opens Add file or folder (`Paperclip` 14, ⌘U), and
   Schedule and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.

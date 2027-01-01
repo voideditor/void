@@ -175,7 +175,7 @@ const ROUND = ([boxes, chat]) => {
   }
   const got = { round };
   if (chat) {
-    const inner = q(".main-pane .messages:not([hidden]) .messages-inner"), down = q(".main-pane .scroll-down"), box = q(boxes.chat);
+    const inner = q(".main-pane .messages:not([hidden]) .messages-inner"), down = q(".main-pane .scroll-down.shown"), box = q(boxes.chat);
     Object.assign(drawn, { panes: [...document.querySelectorAll(".main-split > [data-panel]")], column: [inner], down: [down, q("svg", down)] });
     Object.assign(got, { down: [rect(down).width, rect(down).height], column: [rect(inner).left - rect(box).left, rect(box).right - rect(inner).right] });
   }
@@ -229,10 +229,10 @@ async function boxButtons(app, page, scale) {
     const chat = await scroller.boundingBox();
     await page.mouse.move(chat.x + chat.width / 2, chat.y + chat.height / 2);
     await page.mouse.wheel(0, -1000);
-    await page.locator(".main-pane .scroll-down").waitFor();
+    await page.locator(".main-pane .scroll-down.shown").waitFor();
     const boxes = { chat: ".main-pane .thread-composer .composer-box", ...(beside && { "side chat": '[data-pane="side"] .thread-composer .composer-box' }) };
     const got = await page.evaluate(ROUND, [boxes, true]);
-    await page.locator(".main-pane .scroll-down").click();
+    await page.locator(".main-pane .scroll-down.shown").click();
     checked(`${scale}, at ${width} wide${beside ? ", a side chat beside it" : ""}`, got, beside ? 6 : 3);
   }
   await project.click();

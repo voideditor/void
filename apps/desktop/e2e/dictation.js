@@ -169,11 +169,11 @@ async function check(app) {
     // 8 apart (the user's call, Jan 1: "spacing between dictate and send is too small i think?"), and Send on the same pixel in a
     // board's box and a chat's ("need these buttons to be very perfectly aligned nothing weird, pixel perfect").
     assert.equal(sends.x - (voice.x + voice.width), 8, JSON.stringify({ voice, sends }));
-    // Send its arrow alone, nothing behind it, and the two buttons one shape, never circles (Andrew's call, Jan 1: "just a plain
-    // arrow and make the mic button button shaped when hover instead of circular").
+    // Send its arrow alone, nothing behind it, and the two buttons circles pointed at (Andrew's calls, Jan 1: "just a plain
+    // arrow", "keep the circular backgrounds of the microphone and send buttons").
     const look = (el) => ((s) => ({ corner: s.borderRadius, fill: s.backgroundColor, film: s.backgroundImage }))(getComputedStyle(el));
     const [voiceLook, sendLook] = [await stop.evaluate(look), await send.evaluate(look)];
-    assert.deepEqual(sendLook, { corner: "6px", fill: "rgba(0, 0, 0, 0)", film: "none" });
+    assert.deepEqual(sendLook, { corner: "50%", fill: "rgba(0, 0, 0, 0)", film: "none" });
     assert.equal(voiceLook.corner, sendLook.corner);
     sendAt[box] = sends;
     if (sendAt.task && box !== "task") assert.deepEqual(sends, sendAt.task, "Send where it is in the board's box");

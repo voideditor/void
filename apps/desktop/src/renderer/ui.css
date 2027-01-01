@@ -254,6 +254,11 @@
   color: var(--faint);
 }
 
+/* The mic: a circle, as Send beside it is (Andrew's call, Jan 1: "keep the circular backgrounds of the microphone and send buttons"). */
+.dictation {
+  border-radius: 50%;
+}
+
 /* No movement or active color until the microphone is ready: the mic's own --muted till then. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */

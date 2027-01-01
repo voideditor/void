@@ -174,7 +174,7 @@ function recordShared() {
         scroll: chat?.scrollTop ?? null,
         bubble: more?.closest(".message")?.getBoundingClientRect().top ?? null,
         open: more?.getAttribute("aria-expanded") ?? null,
-        down: !!chat?.parentElement.querySelector(":scope > .scroll-down-place .scroll-down"),
+        down: !!chat?.parentElement.querySelector(":scope > .scroll-down-place .scroll-down.shown"),
       });
     });
     observer.observe(probe);
@@ -207,7 +207,7 @@ async function teammatesWayDown(page, cloud, showKanban) {
     const el = document.querySelector(".remote-task .messages:not([hidden])");
     return !!el?.querySelector(".message-more") && el.scrollHeight - el.clientHeight - el.scrollTop <= 1;
   }, null, { timeout: 20000 });
-  const down = shared.locator(".scroll-down");
+  const down = shared.locator(".scroll-down.shown");
   check((await down.count()) === 0, "a teammate's long chat, shown at its end: no ↓");
 
   // Scrolled up: the ↓. Left so for his agent's tab and come back to: where it was, the ↓ from the first frame it's shown in.
@@ -228,7 +228,7 @@ async function teammatesWayDown(page, cloud, showKanban) {
   await down.click();
   const clicked = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
     const el = document.querySelector(".remote-task .messages:not([hidden])");
-    done({ gap: el.scrollHeight - el.clientHeight - el.scrollTop, down: !!el.parentElement.querySelector(":scope > .scroll-down-place .scroll-down") });
+    done({ gap: el.scrollHeight - el.clientHeight - el.scrollTop, down: !!el.parentElement.querySelector(":scope > .scroll-down-place .scroll-down.shown") });
   })));
   check(clicked.gap <= 1 && !clicked.down, "its ↓ clicked: the chat at its end in the next frame, the ↓ gone", clicked);
 

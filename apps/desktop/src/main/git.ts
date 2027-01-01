@@ -251,7 +251,8 @@ export async function createWorktree(
     .then(() => mkdir(dir))
     .catch((err: unknown) => {
       const errno = err instanceof Error && "errno" in err && typeof err.errno === "number" ? err.errno : 0;
-      if (!existsSync(dir)) throw new Error(`Couldn’t make ${dir}: ${errno ? getSystemErrorMessage(errno) : String(err)}.`);
+      const why = err instanceof Error ? err.message : String(err);
+      if (!existsSync(dir)) throw new Error(`Couldn’t make ${dir}: ${errno ? getSystemErrorMessage(errno) : why}.`);
     });
   const to = path.join(dir, branch.replaceAll("/", "-"));
   // Being made, its files half there: no status of it's read till it's whole (isMaking).

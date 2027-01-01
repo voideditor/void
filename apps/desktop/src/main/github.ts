@@ -40,7 +40,7 @@ async function gh(args: string[], { cwd, input, timeout = 30_000, partly = false
       release(child.pid);
       if (!err || (partly && stdout.startsWith('{"data":{'))) resolve(stdout);
       else if (SPENT.test(stderr)) reject(new Error(LIMIT_SPENT));
-      else reject(missing(err) ? new Error(NOT_INSTALLED) : execError({ file: "gh", args, cwd, timeout }, err, stdout, stderr));
+      else reject(missing(err) && (cwd === undefined || existsSync(cwd)) ? new Error(NOT_INSTALLED) : execError({ file: "gh", args, cwd, timeout }, err, stdout, stderr));
     });
     adopt(child.pid, false);
     child.stdin?.end(input);

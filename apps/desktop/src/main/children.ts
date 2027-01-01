@@ -2,6 +2,7 @@ import { execFile, spawn, spawnSync, type ChildProcess, type ExecFileException, 
 import { existsSync } from "node:fs";
 import { setPriority } from "node:os";
 import path from "node:path";
+import { getSystemErrorMessage } from "node:util";
 import type { Writable } from "node:stream";
 import { isProgram, pathDirs } from "./which";
 
@@ -105,37 +106,57 @@ export class ExecError extends Error {
   }
 }
 
-/** What a program said of its failing, without its hints and "fatal: " prefixes. */
-const saidIn = (stderr: string) => stderr.split("\n").filter((line) => line.trim() && !line.startsWith("hint:")).join("\n").replace(/^(fatal|error|cow_worktree): /gm, "").trim();
+/** A line said on the way, not why it failed: a hint, a warning (the copy-on-write tool's too). */
+const ASIDE = /^(?:cow_worktree: )?(?:hint|warning):/;
 
-/** A command as it's named to the user: its program, and what git or gh was asked to do ("git fetch"). */
+/**
+ * What a program said of its failing, without its "fatal: " prefixes, nor its hints and warnings where it said more; a Python one
+ * that crashed, its last line, the error's.
+ */
+function saidIn(stderr: string): string {
+  const lines = stderr.split("\n").filter((line) => line.trim());
+  if (lines.some((line) => line.startsWith("Traceback ("))) return (lines.at(-1) ?? "").replace(/^[\w.]+(?:Error|Exception|Interrupt): (?:\[(?:Errno|WinError) \d+\] )?/, "").trim();
+  const why = lines.filter((line) => !ASIDE.test(line));
+  return (why.length > 0 ? why : lines.filter((line) => !line.startsWith("hint:"))).join("\n").replace(/^(?:(?:fatal|error|cow_worktree): )+/gm, "").trim();
+}
+
+const programOf = (file: string) => path.basename(file).replace(/\.exe$/i, "");
+
+/** A command as it's named to the user: its program, and what git or gh was asked to do ("git fetch", "gh repo clone"). */
 function nameOf(file: string, args: readonly string[]): string {
-  const program = path.basename(file).replace(/\.exe$/i, "");
-  const asked = program === "git" || program === "gh" ? args.find((arg, i) => /^[a-z][a-z-]*$/.test(arg) && !["-c", "-C"].includes(args[i - 1] ?? "")) : undefined;
-  return asked ? `${program} ${asked}` : program;
+  const program = programOf(file);
+  const words = { git: 1, gh: 2 }[program] ?? 0;
+  const from = args.findIndex((arg, i) => !arg.startsWith("-") && !["-c", "-C"].includes(args[i - 1] ?? ""));
+  const asked = from < 0 ? [] : args.slice(from, from + words);
+  const end = asked.findIndex((arg) => !/^[a-z][a-z-]*$/.test(arg));
+  return [program, ...(end < 0 ? asked : asked.slice(0, end))].join(" ");
 }
 
 /** What execFile says of a failure, as far as it's used. */
-type Failed = Pick<ExecFileException, "killed" | "code" | "message">;
-
+type Failed = Pick<ExecFileException, "killed" | "code" | "message" | "errno">;
 /** What was run, as execFile has it. */
 type Ran = Pick<ExecFileOptions, "cwd" | "timeout"> & { file: string; args: readonly string[] };
 
 /** What became of one that failed with nothing said. */
-function becameOf({ file, args, cwd }: Ran, { code, message }: Failed): string {
+function becameOf({ file, args, cwd }: Ran, { code, errno, message }: Failed): string {
   const name = nameOf(file, args);
   // Its folder gone, execFile says the same as with no such program.
   if (code === "ENOENT" && cwd !== undefined && !existsSync(cwd)) return `${String(cwd)} isn’t there any more.`;
-  if (code === "ENOENT") return `${name} isn’t installed, or Void can’t find it.`;
-  if (typeof code === "string") return `${name} failed: ${message}`;
+  if (code === "ENOENT") return `${programOf(file)} isn’t installed, or Void can’t find it.`;
+  if (code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return `${name} printed more than Void can read.`;
+  if (code === "ABORT_ERR") return `${name} was stopped.`;
+  if (typeof code === "string") return `${programOf(file)} couldn’t start: ${errno ? getSystemErrorMessage(errno) : message}.`;
   return typeof code === "number" ? `${name} failed (exit code ${code}).` : `${name} failed.`;
 }
+
+/** A limit, as it's said: in minutes past 2. */
+const limitOf = (ms: number) => (ms > 120_000 && ms % 60_000 === 0 ? `${ms / 60_000} minutes` : `${ms / 1000} s`);
 
 /** Why one run through execFile failed: what it said; else what became of it. */
 export function execError(ran: Ran, err: Failed, stdout: string, stderr: string): ExecError {
   const command = [ran.file, ...ran.args].join(" ");
   // Killed by execFile: only past its timeout. Without what it printed, which isn't why.
-  if (err.killed) return new ExecError(`${nameOf(ran.file, ran.args)} timed out after ${(ran.timeout ?? 0) / 1000} s.`, command, { code: "ETIMEDOUT", stdout: "", stderr: "" });
+  if (err.killed) return new ExecError(`${nameOf(ran.file, ran.args)} timed out after ${limitOf(ran.timeout ?? 0)}.`, command, { code: "ETIMEDOUT", stdout: "", stderr: "" });
   return new ExecError(saidIn(stderr) || becameOf(ran, err), command, { code: err.code ?? undefined, stdout, stderr });
 }
 

@@ -58,8 +58,8 @@ const { webTools } = require("../dist/main/agent/web");
 const { newestOf } = require("../dist/main/branches");
 const { checkpoint } = require("../dist/main/checkpoints");
 const { Cdp } = require("../dist/main/browserCdp");
-const { exec } = require("../dist/main/children");
-const { git, hasCommit, isRepository, worktreesOf } = require("../dist/main/git");
+const { exec, execError } = require("../dist/main/children");
+const { git, hasCommit, isRepository, slowGit, worktreesOf } = require("../dist/main/git");
 const { repoOf } = require("../dist/main/gitHubRepos");
 const { serialized } = require("../dist/main/layout");
 const { PluginHub } = require("../dist/main/plugins/hub");
@@ -174,19 +174,30 @@ test("git that's stuck", QUICK, async (t) => {
   assert.equal(await checkpoint(dir, "chat"), null);
 });
 
-test("a command that failed says why in its program's words, never the command", QUICK, async (t) => {
+test("a command that failed says why in its program's words, never the command", async (t) => {
   const does = fakeGit(t);
-  /** Why git failed, asked to fetch. */
-  const why = (cwd = dir) => git(cwd, "fetch", "--quiet", "origin", "refs/pull/7/head").then(() => assert.fail("it didn't fail"), (err) => err);
-  does("echo 'hint: try again' >&2; echo \"fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com\" >&2; exit 128");
+  /** Why git failed, asked to fetch (as long as it takes: how soon isn't what's checked). */
+  const why = (cwd = dir) => slowGit(cwd, "-c", "a.b=c", "fetch", "--quiet", "origin", "refs/pull/7/head").then(() => assert.fail("it didn't fail"), (err) => err);
+  const says = (stderr, code = 1) => does(`cat >&2 <<'SAID'\n${stderr}\nSAID\nexit ${code}`);
+  says("hint: try again\nwarning: redirecting\nfatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com", 128);
   const offline = await why();
   assert.equal(offline.message, "unable to access 'https://github.com/a/b/': Could not resolve host: github.com");
   // What ran is kept for the log, and its exit code and words for what reads them.
-  assert.ok(offline.command.endsWith("git fetch --quiet origin refs/pull/7/head") && offline.code === 128 && offline.stderr.includes("hint:"), offline.command);
+  assert.ok(offline.command.endsWith("fetch --quiet origin refs/pull/7/head") && offline.code === 128 && offline.stderr.includes("hint:"), offline.command);
+  says("cow_worktree: warning: doing a regular checkout\ncow_worktree: fatal: 'main' is already used by worktree at '/a'");
+  assert.equal((await why()).message, "'main' is already used by worktree at '/a'");
+  says("Traceback (most recent call last):\n  File \"cow_worktree.py\", line 1, in <module>\nOSError: [Errno 28] No space left on device: '/a'");
+  assert.equal((await why()).message, "No space left on device: '/a'");
+  says("warning: only this");
+  assert.equal((await why()).message, "warning: only this");
   does("exit 3");
   assert.equal((await why()).message, "git fetch failed (exit code 3).");
   assert.equal((await why(path.join(dir, "gone"))).message, `${path.join(dir, "gone")} isn’t there any more.`);
+  // No such program: it alone is named, not what it was asked.
   await assert.rejects(exec("void-no-such-program", ["--version"]), { message: "void-no-such-program isn’t installed, or Void can’t find it.", code: "ENOENT" });
+  await assert.rejects(exec("git", ["init"], { env: { PATH: path.join(dir, "gone") } }), { message: "git isn’t installed, or Void can’t find it." });
+  const late = execError({ file: "/opt/homebrew/bin/gh", args: ["repo", "clone", "acme/shop", "/a"], timeout: 30 * 60_000 }, { killed: true, message: "" }, "", "");
+  assert.equal(late.message, "gh repo clone timed out after 30 minutes.");
 });
 
 test("the board, with git stuck in one project", QUICK, async (t) => {

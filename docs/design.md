@@ -2053,7 +2053,8 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 
 ### Scrolled up — `ScrollDown`, `.scroll-down`
 
-A chat scrolled up from its end (a side chat, an agent's chat or a run's page too) has a round button 8 over its input box (over
+A chat scrolled up from its end, or away from it by what's opened there (Space; a side chat, an agent's chat, a run's page and a
+teammate's too: every chat that can be left away from its end has its way back), has a round button 8 over its input box (over
 its messages' end where it has none), in the middle, on a whole pixel (an odd width's middle, rounded down: never half one in, which
 blurs its mark at 1x): `ScrollDownIcon` 16 (Send and dictation's marks) in `--text`, 24 across (`--control-sm`), as big as Send, in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it

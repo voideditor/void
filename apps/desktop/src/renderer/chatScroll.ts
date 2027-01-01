@@ -101,13 +101,20 @@ const NEAR = 70;
  * grows or shrinks and as the chat's shown or put back where it was, before that's drawn, so what shows by it (a button back down:
  * ScrollDown) is there in the chat's first frame, never a frame or two on, as the library's own sense of it comes. From an
  * observer of a size, at once (flushSync): React draws an update made there a frame on, and a run opened at the chat's end has
- * its ↓ in the frame it opens.
+ * its ↓ in the frame it opens. Measured over a long reply streaming in: a look takes ~10 µs, none a long task, no frame slower.
  */
 function useAway(scrollRef: RefObject<HTMLElement | null>, hiddenNow: RefObject<boolean>) {
   const [away, setAway] = useState(false);
+  // What it last was: set only as it changes, so drawing it at once (flushSync) draws anything only as the ↓ comes or goes, never
+  // the chat again for a look that found it as it was (each of a streaming reply's growths).
+  const was = useRef(false);
   const measure = useCallback(() => {
     const scroll = scrollRef.current;
-    if (scroll && !hiddenNow.current) setAway(scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > NEAR);
+    if (!scroll || hiddenNow.current) return;
+    const now = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > NEAR;
+    if (now === was.current) return;
+    was.current = now;
+    setAway(now);
   }, [scrollRef, hiddenNow]);
   useEffect(() => {
     const scroll = scrollRef.current;

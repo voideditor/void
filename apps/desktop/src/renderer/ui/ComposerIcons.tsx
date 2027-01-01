@@ -4,13 +4,12 @@ import type { ComponentProps } from "react";
 /**
  * An input box's own marks, its +, Stop's square and dictation's microphone (docs/design.md, An input box's marks), and the
  * chat's way back down: ours, not lucide's (the user's call, Dec 31: "this icon looks really shitty ... custom make those").
- * Send's arrow is lucide's again (Andrew's call, Jan 1). Each for 16, in a button 24 across (--control-sm), a unit of their grid
- * a pixel, their lines 2 wide with round caps and joins: the one width whose edges fall on whole pixels at 1x and at 2x, its
- * straight lines on whole pixels of the 16. Each about its box's middle, 9 or 10 across, so they sit level, side by side. Drawn
- * at another size, their lines scale with them.
+ * Send's arrow is lucide's again (Andrew's call, Jan 1). Each for 16, its box, in a button 28 across (the mic for 20; the ↓'s is
+ * 24), a unit of their grid a pixel, their lines 2 wide with round caps and joins: the one width whose edges fall on whole pixels
+ * at 1x and at 2x. Each about its box's middle, so they sit level, side by side. Drawn at another size, their lines scale with them.
  */
 type IconProps = Omit<ComponentProps<"svg">, "children"> & {
-  /** Its box, in pixels: 16, what it's drawn for. */
+  /** Its box, in pixels: what it's drawn for, unless given. */
   size?: number | string;
 };
 
@@ -30,22 +29,23 @@ export function PlusIcon({ size = 16, className, ...props }: IconProps) {
 }
 
 /**
- * Dictation's microphone: its capsule solid (4 by 7, its ends round), as Stop's square and Resume's triangle are, so
- * it's a microphone at a glance; its cradle a half circle about the capsule's lower end's middle, 1 clear of it
- * all the way round, its arms a half up; a stem. 10 across and 12 tall.
+ * Dictation's microphone, drawn for 20 (Andrew's call, Jan 1: "keep the same size mic butotn we have before, it is very small"; a
+ * 16 for a day): its capsule solid (5 by 9, its ends round), as Stop's square and Resume's triangle are, so it's a microphone at a
+ * glance; its cradle a half circle about the capsule's lower end's middle, 1.5 clear of it all the way round, its arms a half up; a
+ * stem. 12 across and 15 tall.
  */
-export function MicIcon({ size = 16, className, ...props }: IconProps) {
+export function MicIcon({ size = 20, className, ...props }: IconProps) {
   return (
-    <svg className={clsx("mic-icon", className)} width={size} height={size} viewBox="0 0 16 16" aria-hidden {...LINES} {...props}>
-      <rect x="6" y="2" width="4" height="7" rx="2" fill="currentColor" stroke="none" />
-      <path d="M4 6.5V7a4 4 0 0 0 8 0v-.5M8 11v2" />
+    <svg className={clsx("mic-icon", className)} width={size} height={size} viewBox="0 0 20 20" aria-hidden {...LINES} {...props}>
+      <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" fill="currentColor" stroke="none" />
+      <path d="M5 8.5V9a5 5 0 0 0 10 0v-.5M10 14v2.5" />
     </svg>
   );
 }
 
 /**
- * Stop, in Send's place while a reply goes: a square 10 across, its corners soft, on whole pixels; as large in its 24 as lucide's
- * Square 12 was in 28 (Andrew's call, Jan 1: "make the stop icon slightly larger").
+ * Stop, in Send's place while a reply goes: a square 10 across, its corners soft, on whole pixels; lucide's Square 12 till
+ * then (Andrew's call, Jan 1: "make the stop icon slightly larger").
  */
 export function StopIcon({ size = 16, className, ...props }: IconProps) {
   return (

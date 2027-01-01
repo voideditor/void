@@ -187,7 +187,7 @@ async function check(app) {
         return color === getComputedStyle(el).getPropertyValue("--muted").trim() ? el.toDataURL() : null;
       });
       assert.ok(still, "the opening meter is in the mic's gray");
-      // Four bars (five crowded a 24: the user's call, Jan 1), each 2 wide and 4 from the next, in the button's middle, solid
+      // Four bars, each 2 wide and 4 from the next, in the button's middle, solid
       // across whole pixels through their middles; the still wave half their height (4, 6, 6, 4), about the button's middle,
       // their ends on whole device pixels (Dictation.tsx, onPixels). Their ends are round, so only where a bar starts and stops
       // is read there.

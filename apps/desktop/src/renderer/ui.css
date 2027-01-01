@@ -254,15 +254,6 @@
   color: var(--faint);
 }
 
-/*
- * The mic: Send's size and shape beside it (24), its --hover an icon button's (Andrew's call, Jan 1: "make the mic button button
- * shaped when hover instead of circular"; a circle from Dec 31, as Send was, till then); dictating, pressed (.on), the voice's meter in its place.
- */
-.dictation {
-  width: var(--control-sm);
-  height: var(--control-sm);
-}
-
 /* No movement or active color until the microphone is ready: the mic's own --muted till then. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */

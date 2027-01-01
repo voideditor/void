@@ -1654,14 +1654,13 @@ svg.interrupted-icon {
 /*
  * Its + (AddFiles), the grid's first column: on one line, before the words; stacked, at the bottom left, as Send is at the
  * bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
- * bars ... also projectboard"). 8 before what follows it, the grid having no gaps: its +'s room to the words the same as to
- * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left"); the words where a 28's
- * 6 had them.
+ * bars ... also projectboard"). 6 before what follows it, the grid having no gaps: its +'s room to the words the same as to
+ * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left").
  */
 .composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
-  margin-right: 8px;
+  margin-right: 6px;
 }
 
 .composer.stacked .composer-box > .composer-add {
@@ -1749,22 +1748,22 @@ svg.interrupted-icon {
  * larger place: .send; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?").
  */
 .composer-actions > .dictation {
-  margin-right: calc(8px - (var(--control-lg) - var(--control-sm)) / 2);
+  margin-right: calc(8px - (var(--control-lg) - var(--control-md)) / 2);
 }
 
 /*
  * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a mark alone, no fill behind
  * it (Andrew's call, Jan 1: "bring back the send button we had before which was jsut a plain arrow"; a solid circle from Dec 31
- * till then), in a button the mic's size and shape (24, rounded), pointed at --hover (ui.css), in a large control's place: its
+ * till then), in a button the mic's size and shape (28, rounded), pointed at --hover (ui.css), in a large control's place: its
  * middle 22 in from the box's corner, level with the + and the line's middle.
  */
 .send {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
-  margin: calc((var(--control-lg) - var(--control-sm)) / 2);
+  width: var(--control-md);
+  height: var(--control-md);
+  margin: calc((var(--control-lg) - var(--control-md)) / 2);
   border-radius: var(--radius-sm);
 }
 
@@ -1774,16 +1773,12 @@ svg.interrupted-icon {
 }
 
 /*
- * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, a button as
- * big and as far in (24, 10 from the box's edge), its middle as far in from the box's edge (22: 6 into the words' 15) and on
- * one line's middle as Send's (4 up from the bottom, as Send is); the words 8 after it (the user's call, Jan 1: "need
- * these buttons to be very perfectly aligned nothing weird, pixel perfect"; a 28 till then).
- * Files picked show above, where dropped ones do.
+ * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
+ * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (2 up from the bottom, as
+ * Send is); the words 6 after it. Files picked show above, where dropped ones do.
  */
 .composer-add {
-  width: var(--control-sm);
-  height: var(--control-sm);
-  margin: 0 0 4px -6px;
+  margin: 0 0 2px -8px;
 }
 
 /* Thread */
@@ -2486,7 +2481,7 @@ svg.interrupted-icon {
 /*
  * A chat scrolled up from its end (ScrollDown): a round button 8 over the end of its messages (over its input box, in a chat),
  * in the middle, over the messages, from a place of no height between them and the box, so it never covers the box nor moves a
- * thing; as big as Send (24), the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` in
+ * thing; 24 across, the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` in
  * --text; pointed at, --hover over its color, so it stays solid.
  */
 .scroll-down-place {

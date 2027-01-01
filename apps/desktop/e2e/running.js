@@ -205,6 +205,26 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     "Background lists agents and commands under Running in adjacent 36px rows, newest first, with only the program in monospace, duration, Stop, then a status icon at its right end. Past shows 0.",
     now,
   );
+  // Clicked with its tab open already, in front or behind another: that tab's lit, as any that's gone back to (docs/design.md, Lit).
+  // Just made, or picked in the bar, it isn't.
+  const litTab = () => page.evaluate(() => document.querySelector(".side-tab[data-linked]")?.dataset.sideTab ?? null);
+  const madeLit = await litTab();
+  await page.click('.side-tabs button[aria-label="New tab"]');
+  await page.locator('.side-tab.selected[data-side-tab="new"]').waitFor({ timeout: 5000 });
+  await page.locator('.side-tab[data-side-tab="running"] .side-tab-main').click();
+  await runningTab.waitFor({ timeout: 5000 });
+  const picked = await litTab();
+  await background.click();
+  const inFront = await until(litTab, 3000);
+  await page.locator('.side-tab[data-side-tab="new"] .side-tab-main').click();
+  // Out now, so what's lit next is the next click's.
+  await page.evaluate(() => document.querySelector(".side-tab[data-linked]")?.removeAttribute("data-linked"));
+  await background.click();
+  await runningTab.waitFor({ timeout: 5000 });
+  const wasBehind = await until(litTab, 3000);
+  await page.locator('.side-tab[data-side-tab="new"]').hover();
+  await page.locator('.side-tab[data-side-tab="new"] .side-tab-close').click();
+  check(madeLit === null && inFront === "running" && picked === null && wasBehind === "running", "the line clicked with Background open already, in front or behind: its tab's lit; just made, or picked in the bar, it isn't", { madeLit, inFront, picked, wasBehind });
   // The task's agent stopped (its turn: interrupt_agent), so its count goes and the Background link is the line left.
   await ask(tool("interrupt_agent", { agent: branch.id }));
   // Its heading: its name, how many, its caret turned down (open).
@@ -405,6 +425,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- the New tab offers Running; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option", { hasText: "Background" }).click();
+  check((await until(litTab, 3000)) === "running", "picked in a New tab with one open: that one's lit");
   check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Background"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
 
   // ---- a short command: the whole command after a prompt (the user's call, Dec 22), what it printed, Done icon; its box only

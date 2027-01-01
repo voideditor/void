@@ -36,7 +36,7 @@ export function light(el: HTMLElement): null {
   return null;
 }
 
-/** A tab beside the chat a link goes back to (shell.ts, openLinked): scrolled to in its bar if it's out of it, and lit. */
+/** A tab beside the chat the user's sent back to (shell.ts, goToTab): scrolled to in its bar if it's out of it, and lit. */
 export function lightTab(tab: HTMLElement): void {
   tab.scrollIntoView({ block: "nearest", behavior: "instant" });
   light(tab);

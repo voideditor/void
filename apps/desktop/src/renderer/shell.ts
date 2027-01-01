@@ -19,7 +19,7 @@ import { aiSettingsKey, chatOriginQuery, editThread, putState, queryClient, stat
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
 import { useReadFirst } from "./readFirst";
-import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes } from "./sideTabs";
+import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, wentBackTo, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes } from "./sideTabs";
 import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 import { steppedOff } from "./backKeys";
@@ -328,23 +328,29 @@ function sideColumn(s: ShellState) {
     });
   /** A column as the user changes it, not an agent: in the one shown, they're in the half they change from then on (userAt.ts). */
   const byUser = (change: (panes: Panes) => Panes, key = s.sideKey) => (key === s.sideKey ? (panes: Panes) => userWent(panes, change(panes)) : change);
-  const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(byUser(change, key), key, true);
   /**
-   * What a link clicked opens beside a chat, in front (docs/design.md, Link). Its tab there already is lit, as what a link into
-   * Settings goes to is (Lit), so the click shows where it went even if that was in front; one it's just made isn't.
+   * The user sent to a tab by anything but the tab itself (docs/design.md, Lit): one there already is lit, so the click shows
+   * where it went even if that was in front; one it's just made isn't.
    */
-  const openLinked = (change: (panes: Panes) => Panes, key = s.sideKey) => {
-    const was = (s.sides[key] ?? closedSide).panes;
-    const next = change(was);
-    const tab = (next.at === "low" ? next.low : next)?.shown;
-    openBeside(change, key);
-    if (tab && tabsOf(was).some((t) => t.key === tab)) lightSide(tab);
+  const goToTab = (change: (panes: Panes) => Panes, key = s.sideKey, open?: boolean) => {
+    const went: { to: string | null } = { to: null };
+    const going = (was: Panes) => {
+      const next = change(was);
+      went.to = wentBackTo(was, next);
+      return next;
+    };
+    updatePanes(byUser(going, key), key, open);
+    if (went.to !== null) lightSide(key, went.to);
   };
+  /** What the user opens beside a chat, from anywhere: its tab in front (goToTab), the column shown. */
+  const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => goToTab(change, key, true);
+  /** The column shown with no tab lit: by a key or button that shows and hides it, or with a page gone to, which shows where the user went. */
+  const showBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(byUser(change, key), key, true);
   const hideSide = () => {
     userInChat();
     updatePanes((p) => p, s.sideKey, false);
   };
-  const toggleSide = () => (s.sideShown ? hideSide() : openBeside((p) => withFirstTab(s.cwd === null ? withoutFolder(p) : p)));
+  const toggleSide = () => (s.sideShown ? hideSide() : showBeside((p) => withFirstTab(s.cwd === null ? withoutFolder(p) : p)));
   const closeSideTab = (key: string) => {
     const tab = tabsOf(s.panes).find((t) => t.key === key);
     if (tab?.kind === "browser") void api.browserClose(tab.id);
@@ -358,10 +364,10 @@ function sideColumn(s: ShellState) {
       const was = all[s.sideKey] ?? closedSide;
       return was.size === size ? all : { ...all, [s.sideKey]: { ...was, size } };
     });
-  return { updatePanes, byUser, openBeside, openLinked, hideSide, toggleSide, closeSideTab, sizeSide };
+  return { updatePanes, byUser, goToTab, openBeside, showBeside, hideSide, toggleSide, closeSideTab, sizeSide };
 }
 
-function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sideColumn>) {
+function pages(s: ShellState, { updatePanes, showBeside }: ReturnType<typeof sideColumn>) {
   const markBox = (target: Target, on: boolean) =>
     s.setBoxPlaces((all) => {
       const key = draftKey(target);
@@ -382,7 +388,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     steppedOff();
     alongside?.();
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
-    if (beside) openBeside((p) => openChat(p, threadId), beside);
+    if (beside) showBeside((p) => openChat(p, threadId), beside);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
   /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place). */

@@ -111,6 +111,12 @@ function show(panes: Panes, tab: SideTab): Panes {
   return inHalf(panes, tab.key, (half) => (half.shown === tab.key ? half : { ...half, shown: tab.key }));
 }
 
+/** The tab a change brought to the front (`next`, from `was`), if it was there already: lit, so the click shows where it went (shell.ts goToTab). None if it's new. */
+export function wentBackTo(was: Panes, next: Panes): string | null {
+  const front = (next.at === "low" && next.low ? next.low : next).shown;
+  return front !== null && tabsOf(was).some((t) => t.key === front) ? front : null;
+}
+
 /** The tab `key` shown, in its half. */
 export const showKey = (panes: Panes, key: string): Panes => inHalf(panes, key, (half) => (half.shown === key ? half : { ...half, shown: key }));
 

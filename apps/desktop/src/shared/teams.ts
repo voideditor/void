@@ -95,7 +95,12 @@ export interface TeammateRequest {
   senderName: string;
   text: string;
   viaChat?: TeammateSource;
+  /** Changed as it waited: when, and the request it was at first, whose place it has (placeOf). */
+  edited?: { at: number; original: string };
 }
+
+/** One request through its edits, each a request of its own: the one it was at first. */
+export const placeOf = (request: Pick<TeammateRequest, "id" | "edited">): string => request.edited?.original ?? request.id;
 
 export type OutgoingMessage = {
   id: string;

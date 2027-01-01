@@ -57,8 +57,9 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
     <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={`${replaces === undefined ? "Send" : "Replace"} message to ${by ? `${by}’s agent ` : ""}${title}`}>
       <AskHead what="Needs your permission" />
       <div className="asks-box">
+        {/* Over what scrolls, so it's in sight however long the new words are. */}
+        {replaces !== undefined && <Tip cut label={<bdi>{replaces.slice(0, 600)}</bdi>}><p className="asks-about">Waiting now: “{replaces}”</p></Tip>}
         <div className="asks-body">
-          {replaces !== undefined && <Tip cut label={<bdi>{replaces.slice(0, 600)}</bdi>}><p className="asks-about">Waiting now: “{replaces}”</p></Tip>}
           <ChatMessage {...destination} title={title} text={text} status={replaces === undefined ? "confirm" : "replace"} defaultOpen hideCopy />
         </div>
         <AskFoot>

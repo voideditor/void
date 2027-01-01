@@ -907,7 +907,7 @@ const savedThreads = () => savedChats(DATA);
   // row you're selecting in the left sidebar"): wrapped round to its last, Set up payments.
   check(same(await selected(), ["Set up payments"]), "whichever of its chats shows, its row in its project's list the selected one, as its tab is", await selected());
   const newKeys = await page.locator(".sidebar-top kbd.keys.row-keys").evaluateAll((els) => els.map((el) => [el.textContent, el.querySelectorAll(".key-drawn svg").length]));
-  check(same(newKeys, [["⌘N", 1]]), "New's row has its shortcut as every other's drawn (Keys): ⌘N, its ⌘ drawn", newKeys);
+  check(same(newKeys, [process.platform === "darwin" ? ["⌘N", 1] : ["Ctrl+N", 0]]), "New's row has its shortcut as every other's drawn (Keys): ⌘N, its ⌘ drawn", newKeys);
   await shortcut("N", "meta");
   const boxFocused = await boxReady();
   const boardTitle = await page.locator(".kanban .board-title").textContent().catch(() => null);

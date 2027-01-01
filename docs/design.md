@@ -929,8 +929,9 @@ button (Andrew's call, Dec 28: "just put the number 18 to the immediate right");
 readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"; a schedule's mark has one again: Schedule), no background pointed at, the pointing hand alone,
 on the board and in the sidebar (the user's calls, Dec 31: "I really don't like these things having a hover effect", "they should just be
 clickable"; Andrew's `--selected` from Dec 26 till then), `--selected` behind it while its menu is open, as every menu button has. A push
-shows an arrow up out of its line (`ArrowUpFromLine`, 14, `--muted`; the user's call, Dec 31, of the branch picker's `GitBranch` from Dec 24:
-"doesn't look like the symbol for push"), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+shows a commit's icon, a dot on its line (`GitCommitHorizontal`, 14, `--muted`; the user's call, Dec 31: "dont make push an up icon
+make it a commit -0- icon u know what i mean"; before that an arrow up out of its line, `ArrowUpFromLine`, and Andrew's branch icon, the
+branch picker's `GitBranch`, from Dec 24), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s own current and earlier
 branches together, newest first, with the age on the right; its agents' are on their own rows (the user's call, Dec 25: "yes per

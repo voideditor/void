@@ -2,6 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { platform } from "./api";
 import { themeFromPage, TERMINAL_FONT } from "./TerminalView";
 import { selectsAll } from "./textMenu";
 
@@ -40,6 +41,8 @@ export function CommandTerminal({ command, output }: { command: string; output: 
     term.loadAddon(fit);
     term.open(el);
     selectsAll(term);
+    // Off a Mac, Ctrl+C copies what's selected: there's no shell here for it to stop, as xterm would have it do.
+    term.attachCustomKeyEventHandler((e) => platform === "darwin" || !e.ctrlKey || e.shiftKey || e.altKey || e.key.toLowerCase() !== "c");
     const made: Shown = { term, fit, written: "" };
     shown.current = made;
     size(made);

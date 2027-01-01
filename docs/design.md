@@ -1680,11 +1680,14 @@ names the new branch, as it reads the worktree's own.
 Text right-clicked has the menu a browser gives it for editing, which Electron has none of (Andrew's call, Dec 31). It's
 the system's own, not `.menu`, as it's drawn over a browser tab's page. In a field: a misspelled word's guesses and Learn
 Spelling, then Undo and Redo, Cut, Copy, Paste, Select All, each off when it'd do nothing (Undo and Redo by the field's
-own steps: Undo in text; a terminal's always, what's typed there being its shell's,
-as is its Cut, and off a Mac no keys are shown there, ^C being its shell's); Paste and Match Style only where
-text can be styled, so only on a browser tab's page. On words selected: Copy; on a link, Copy Link Address. The same on a
-browser tab's page and in a terminal. No Look Up, no Search, and none of what macOS would add (Ask Siri, Writing Tools,
-Services): "i really just want the copy/paste/whatever" (his call, Dec 31).
+own steps: Undo in text); Paste and Match Style only where text can be styled, so only on a browser tab's page. On words
+selected: Copy; on a link, Copy Link Address. The same on a browser tab's page. No Look Up, no Search, and none of what
+macOS would add (Ask Siri, Writing Tools, Services): "i really just want the copy/paste/whatever" (his call, Dec 31).
+
+In a terminal: Copy, Paste, Select All, and no more (his call, Jan 1), as what's typed there is its shell's, with nothing to
+undo or cut; a background command's, only to read, has no Paste. Off a Mac no keys are shown beside them, ^C being its
+shell's; in a background command's, which has no shell, Ctrl+C copies. Every terminal made calls `selectsAll` and has
+`rightClickSelectsWord: false`. The Edit menu's Select All picks out all of a terminal's text too.
 
 A right-click selects nothing ("i dont like right click selecting a word in general": his call, Dec 31), as Chromium does on a
 Mac: what was selected stays so, and with nothing selected, words have no menu, and a field's Cut and Copy are off.

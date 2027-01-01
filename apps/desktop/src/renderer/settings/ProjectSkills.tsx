@@ -134,12 +134,12 @@ function SkillList({ scope }: { scope: MemoryScope }) {
  * "everything (memories, skills, chats) should be local until the user joins/creates a team"). No project has none.
  */
 export function ProjectSkills({ scope }: { scope: MemoryScope | null }) {
-  // None, greyed, as Environment's with none: No project, or a team's project out of reach (the user's call, Dec 20:
-  // the line saying so was "a bit wordy").
+  // None, as Environment's with none, in --muted as every empty line is (docs/design.md, Empty), never faded: No project, or a
+  // team's project out of reach (the user's call, Dec 20: the line saying so was "a bit wordy").
   if (!scope) {
     return (
       <div className="settings-card">
-        <div className="setting" aria-disabled="true">
+        <div className="setting">
           <span className="setting-value">None</span>
         </div>
       </div>

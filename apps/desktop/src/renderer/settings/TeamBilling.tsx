@@ -27,6 +27,14 @@ export function useBilling(cloud: CloudState) {
 
 type Review = { action: "approve" | "decline"; userId: string; seats: number };
 
+/** Why a join request can't be approved now, by the team's plan (as its billing page says it): every other but an active one. */
+const NOT_APPROVABLE: Record<Exclude<BillingTeam["status"], "active">, (team: string) => string> = {
+  free: (team) => `${team} isn’t on the Team plan. Upgrade it in Manage billing first.`,
+  checkout: (team) => `${team}’s checkout isn’t finished. Finish it in Manage billing first.`,
+  attention: (team) => `${team}’s plan has a payment issue. Review your payment details in Manage billing first.`,
+  manual: (team) => `${team}’s billing is managed separately, so its seats can’t be added here.`,
+};
+
 function Requests({ team }: { team: BillingTeam }) {
   const confirm = useConfirm();
   const client = useQueryClient();
@@ -37,7 +45,12 @@ function Requests({ team }: { team: BillingTeam }) {
       await Promise.all([client.invalidateQueries({ queryKey: billingKey }), client.invalidateQueries({ queryKey: ["team-members", team.id] })]);
     },
   });
+  // Never dimmed or disabled (Mathew's call, Dec 31: "in place never disabled"): while one's answered, a click on either does
+  // nothing more; the plan not active, Approve says why.
+  const decline = (person: BillingTeam["requests"][number]) => !review.isPending && review.mutate({ action: "decline", userId: person.userId, seats: team.seats });
   const approve = async (person: BillingTeam["requests"][number]) => {
+    if (review.isPending) return;
+    if (team.status !== "active") return showError(`Couldn’t add ${person.name} to ${team.name}`, NOT_APPROVABLE[team.status](team.name));
     const yes = await confirm({
       title: `Add ${person.name} to ${team.name}?`,
       description: `This will increase your bill from ${monthlyTeamPrice(team.seats)}/mo to ${monthlyTeamPrice(team.seats + 1)}/mo.`,
@@ -56,8 +69,8 @@ function Requests({ team }: { team: BillingTeam }) {
               <Avatar name={person.name} />
               <span className="share-name">{person.name}</span>
             </span>
-            <button type="button" className="button ghost" disabled={review.isPending} onClick={() => review.mutate({ action: "decline", userId: person.userId, seats: team.seats })}>Decline</button>
-            <button type="button" className="button" disabled={review.isPending || team.status !== "active"} onClick={() => void approve(person)}>Approve</button>
+            <button type="button" className="button ghost" aria-busy={review.isPending || undefined} onClick={() => decline(person)}>Decline</button>
+            <button type="button" className="button" aria-busy={review.isPending || undefined} onClick={() => void approve(person)}>Approve</button>
           </li>
         ))}
       </ul>
@@ -76,7 +89,7 @@ export function TeamBilling({ teamId, billing }: { teamId: string; billing: Retu
   });
   if (!team || billing.isError) return (
     <Setting label="Plan" className="setting-plan" value={billing.isPending ? undefined : "Billing unavailable"}>
-      {!billing.isPending && <button type="button" className="button" onClick={() => void billing.refetch()} disabled={billing.isFetching}>Retry</button>}
+      {!billing.isPending && <button type="button" className="button" aria-busy={billing.isFetching || undefined} onClick={() => !billing.isFetching && void billing.refetch()}>Retry</button>}
     </Setting>
   );
   const free = team.status === "free" || team.status === "checkout";

@@ -311,7 +311,7 @@ function InviteLink({ team, shared, link, onCreate, onReset }: { team: Team; sha
   };
   return (
     <Setting label="Invite link">
-      {shared && owner && <IconAction label="Reset link" disabled={!link} onClick={onReset}><DiscardIcon size={14} /></IconAction>}
+      {shared && owner && <IconAction label="Reset link" busy={!link} onClick={onReset}><DiscardIcon size={14} /></IconAction>}
       {shared && owner && <IconAction label={locked ? "Unlock link" : "Lock link"} onClick={lock}>{locked ? <Lock size={14} /> : <LockOpen size={14} />}</IconAction>}
       {shared && !owner && locked && (
         <Tip label="Locked by an owner">
@@ -382,7 +382,7 @@ function CreateTeam({ asked }: { asked: object | null }) {
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && !field.current?.value.trim() && setNaming(false)}
         >
           <input ref={field} className="input" aria-label="Team name" placeholder="Team name" autoFocus readOnly={creating} onKeyDown={(e) => e.key === "Escape" && setNaming(false)} />
-          <button type="submit" className="button primary" disabled={creating}>Create team</button>
+          <button type="submit" className="button primary" aria-busy={creating || undefined}>Create team</button>
         </form>
       ) : (
         // Under the teams' cards, not in one: a button of its own, as an Add looks (Settings.css).

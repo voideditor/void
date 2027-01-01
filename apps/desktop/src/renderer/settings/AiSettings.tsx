@@ -13,6 +13,7 @@ import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
 import { ProviderIcon } from "../ProviderIcon";
 import { aiSettingsKey, aiSettingsQuery, removeProvider, setAutoApprove, setDefaultModel, showAiSettings, useAiSettings, useDrawnWithChanges } from "../queries";
+import { followLink } from "../settingsLinks";
 import { SearchField } from "../ui/SearchField";
 import { Setting } from "./ProjectSettings";
 import { ProviderRow, SuggestedRow } from "./ProviderRows";
@@ -49,7 +50,7 @@ export type ProvidersLink = { to: "add-provider" } | { to: "sign-in"; agent: str
 
 /**
  * Settings › Providers: those replies can come from (connected here, found in the environment, or running on this
- * computer), those lost since among them, disabled; Claude Code and Codex, each with its Sign in, till they're connected; and
+ * computer), those lost since among them, faded, saying why; Claude Code and Codex, each with its Sign in, till they're connected; and
  * connecting another, as OpenCode does: any of models.dev's providers, each in its ways of signing in, or any
  * OpenAI-compatible API. `link`, each afresh as it comes: Add provider's (the model menu's +, the input box's, a reply that
  * needs one), their list open, its search ready to type in (the user's call, Dec 31: "the added provider thing should start
@@ -223,7 +224,9 @@ function ConnectForm({ choice, another, onConnect, onSignedIn, onBack, onUnsaved
   useEffect(() => onUnsavedChange(unsaved), [unsaved, onUnsavedChange]);
   // Gone (Settings closed, say), nothing of it is unsaved.
   useEffect(() => () => onUnsavedChange(false), [onUnsavedChange]);
-  const missing = option.fields.some((f) => !f.optional && !valueOf(f).trim());
+  // Connect's never off (Mathew's call, Dec 31: "in place never disabled"): pressed with a field missing, an error popup says
+  // what, its field focused, as signing up's does (Welcome); while it connects, a press does nothing more.
+  const missing = option.fields.find((f) => !f.optional && !valueOf(f).trim());
   const submit = () => {
     setBusy(true);
     setError(null);
@@ -241,7 +244,10 @@ function ConnectForm({ choice, another, onConnect, onSignedIn, onBack, onUnsaved
       aria-label={`Connect ${choice.name}`}
       onSubmit={(e) => {
         e.preventDefault();
-        if (!missing && !busy) submit();
+        if (busy) return;
+        if (!missing) return submit();
+        setError(`Enter the ${inSentence(missing.label)}.`);
+        e.currentTarget.querySelector<HTMLElement>(`[aria-label="${CSS.escape(`${fieldPrefix} ${missing.label}`)}"]`)?.focus();
       }}
     >
       <div className="connect-head">
@@ -274,7 +280,7 @@ function ConnectForm({ choice, another, onConnect, onSignedIn, onBack, onUnsaved
       {/* Its words, as a plugin's Connect: a + here read as Add provider while one's being added. */}
       {option.method !== "cli" && (
         <div className="connect-buttons">
-          <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
+          <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} aria-busy={busy || undefined}>
             Connect
           </button>
         </div>
@@ -282,6 +288,9 @@ function ConnectForm({ choice, another, onConnect, onSignedIn, onBack, onUnsaved
     </form>
   );
 }
+
+/** A field's name inside a sentence: its first letter small, but an acronym's (Region, “the region”; API key, “the API key”). */
+const inSentence = (label: string) => (/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label);
 
 /** A coding agent's Sign in (SignIn.tsx), its terminal over it where it signs in in one. */
 function AgentSignIn({ choice, another, onDone }: { choice: ProviderChoice; another: boolean; onDone: () => void }) {
@@ -311,7 +320,9 @@ const modelGroups = ({ providers, models, model }: Settings) =>
 
 /**
  * Settings › Toggles controls the default model and permissions for new tasks. Each choice shows at once and is
- * then saved (queries.ts's aiSetting).
+ * then saved (queries.ts's aiSetting). Never dimmed or disabled (Mathew's call, Dec 31: "in place never disabled"): with no
+ * provider, Default model goes to what's missing, Providers' list to add one (as Add provider does); till they're read, a
+ * click on either does nothing.
  */
 export function ChatSettings() {
   const settings = useAiSettings();
@@ -319,11 +330,12 @@ export function ChatSettings() {
   const permission = settings?.autoApprove ? "full" : "ask";
   return (
     <>
-      <Setting label="Default model" disabled={!hasModels}>
+      <Setting label="Default model">
         <Picker
           label="Default model"
           value={hasModels ? settings.model ?? "" : ""}
-          disabled={!hasModels}
+          waiting={!settings}
+          instead={settings && !hasModels ? () => followLink({ to: "add-provider" }) : undefined}
           placeholder={settings ? "No provider yet" : ""}
           groups={settings ? modelGroups(settings) : []}
           onChange={setDefaultModel}
@@ -331,8 +343,8 @@ export function ChatSettings() {
         />
       </Setting>
       {/* Picked as the input box's Permissions is, from the same two. */}
-      <Setting label="Permissions" className="setting-choice" disabled={!settings}>
-        <Picker label="Permissions" disabled={!settings} value={settings ? permission : ""} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
+      <Setting label="Permissions" className="setting-choice">
+        <Picker label="Permissions" waiting={!settings} value={settings ? permission : ""} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
       </Setting>
     </>
   );

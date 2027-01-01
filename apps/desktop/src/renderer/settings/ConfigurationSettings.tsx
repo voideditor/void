@@ -23,6 +23,7 @@ export function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T
   return { value, change };
 }
 
+/** A choice of a few, by its label; never dimmed or disabled: till it's read, a click does nothing. */
 function PickerSetting<T extends string>({ label, options, get, set }: { label: string; options: { value: T; label: string }[]; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
   const { value, change } = useSetting(label, get, set);
   const pick = (next: string) => {
@@ -30,8 +31,8 @@ function PickerSetting<T extends string>({ label, options, get, set }: { label: 
     if (picked) change(picked.value);
   };
   return (
-    <Setting label={label} className="setting-choice" disabled={!value}>
-      <Picker label={label} value={value ?? ""} disabled={!value} options={options} onChange={pick} align="end" />
+    <Setting label={label} className="setting-choice">
+      <Picker label={label} value={value ?? ""} waiting={!value} options={options} onChange={pick} align="end" />
     </Setting>
   );
 }
@@ -58,13 +59,14 @@ type Choice = { label: string; value: boolean };
 /**
  * Something on or off whose row's label doesn't name what's on (While agents are running), as a dropdown of the two, each by
  * what it does (docs/design.md, On or off): `tip` saying more. Its row from the first frame, picked once it's read: nothing under it moves as it comes.
+ * Never dimmed or disabled: till it's read, a click does nothing.
  */
 function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string; tip?: string; query: string; choices: [Choice, Choice]; get: () => Promise<boolean>; set: (value: boolean) => Promise<boolean> }) {
   const { value, change } = useSetting(query, get, set);
   const options = choices.map((choice) => ({ label: choice.label, value: String(choice.value) }));
   return (
-    <Setting label={label} tip={tip} className="setting-choice" disabled={value === undefined}>
-      <Picker label={label} value={value === undefined ? "" : String(value)} disabled={value === undefined} options={options} onChange={(next) => change(next === "true")} align="end" />
+    <Setting label={label} tip={tip} className="setting-choice">
+      <Picker label={label} value={value === undefined ? "" : String(value)} waiting={value === undefined} options={options} onChange={(next) => change(next === "true")} align="end" />
     </Setting>
   );
 }
@@ -121,8 +123,14 @@ export function TeammateSettings({ account }: { account: string | undefined }) {
 function MessagePermission({ account, direction, label, tip }: { account: string | undefined; direction: MessageDirection; label: string; tip: string }) {
   const client = useQueryClient();
   const query = teammateSettingsQuery(account, direction);
-  const { data, isError } = useQuery(query);
+  const { data, error, refetch } = useQuery(query);
   const [saving, setSaving] = useState<TeammateMessages>();
+  // Never dimmed or disabled (Mathew's call, Dec 31: "in place never disabled"): read or saved meanwhile, a click does nothing
+  // more; not read (Void's servers out of reach), clicked, an error popup says why, and it's read again.
+  const unavailable = (err: Error) => {
+    showError("Couldn’t load the setting", err);
+    void refetch();
+  };
   const change = async (next: TeammateMessages) => {
     setSaving(next);
     try {
@@ -140,8 +148,9 @@ function MessagePermission({ account, direction, label, tip }: { account: string
       <Picker
         label={label}
         value={saving ?? data ?? ""}
-        disabled={!data || !!saving}
-        placeholder={isError ? "Unavailable" : ""}
+        waiting={!!saving || (!data && !error)}
+        instead={!data && error ? () => unavailable(error) : undefined}
+        placeholder={error ? "Unavailable" : ""}
         options={[{ value: "ask", label: "Ask" }, { value: "immediate", label: "Allow" }]}
         onChange={(next) => void change(next === "immediate" ? "immediate" : "ask")}
         align="end"

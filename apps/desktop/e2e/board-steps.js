@@ -749,6 +749,23 @@ const bots = () => {
   await until(async () => !(await totalsReplying()), 10000);
   check(!!merging && beforeMerge === 1 && !!mergedIcon && goingOn, "a pull request its agent merges: Merged in the sidebar in seconds, its reply still going", { merging, beforeMerge, mergedIcon, goingOn });
 
+  // ---- folded on the board, its history its agent's too: its branch pushed after its merge, the push's icon and 1, though its
+  // agent's pull request is open, as that one hasn't this work (docs/design.md, History)
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
+  const totalsFold = row("Fix the totals").locator(".row-expand");
+  if ((await totalsFold.getAttribute("aria-expanded")) === "true") await totalsFold.click();
+  const foldedOpen = await prsOf("Fix the totals");
+  const pushed = git(REPO, "commit-tree", "in-pr^{tree}", "-p", "in-pr", "-m", "more");
+  execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/in-pr", pushed], {
+    cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt + 300} +0000` },
+  });
+  const foldedPushed = await until(async () => {
+    const got = await prsOf("Fix the totals");
+    return got.words === "1" && got.icon?.includes("lucide-git-commit-horizontal") && got;
+  }, 15000);
+  check(/\bopen\b/.test(foldedOpen.icon ?? "") && !!foldedPushed, "folded, its agent's pull request open: its agent's icon, then, pushed after its own merged, the push's icon and 1", { foldedOpen, foldedPushed, was: await prsOf("Fix the totals") });
+
   check(logs.length === 0, "no errors", logs);
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

@@ -980,8 +980,9 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing what's still open: an open PR's icon (a draft's too; the newest, if more) while there is one, as pushes
-after it are its own; otherwise the newest event's, as the menu's first line: a merged or closed PR's, or the pushes since it (or with none yet), how many right after
-their icon, 3 on (`--text-sm`, `--muted`), icon and number one
+to its branch are its own; but where the menu's first line is pushes and one of them went where no open PR has it (after a merge; an agent's, on a
+folded row, whose history is its agents' too), those, as work no PR has yet; with no open PR, the menu's first line: a merged or closed PR's icon, or
+the pushes since it (or with none yet). Pushes show how many right after their icon, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. The user's call,
 Jan 1, picking "what's still open" of four shown side by side ("should we show pushes if there are prior merges/prs?"): pushes to an open PR hid it, and
 work after a merge has to show as pushes, not as done (the newest event alone till then, a push even after a PR was opened: Andrew's call, Dec 20). No tooltip ("See history" for screen

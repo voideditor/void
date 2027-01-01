@@ -25,8 +25,11 @@ import { ExpandButton } from "./ui/ExpandButton";
 import { report } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 
-/** A pull request a task made (its branch's, its earlier branches'), as its row lists it: its lines too, where GitHub's said them. */
-export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state" | "isDraft" | "additions" | "deletions">;
+/**
+ * A pull request a task made (its branch's, its earlier branches'), as its row lists it: its branch (none, not known), and its
+ * lines too, where GitHub's said them.
+ */
+export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state" | "isDraft" | "headRefName" | "additions" | "deletions">;
 
 /**
  * What was done with a task's work, as its row's history lists it: a push (to which branch), or a pull request (opened, or merged
@@ -105,7 +108,7 @@ export function remoteHistory(task: RemoteTask, prs: ReadonlyMap<string, PullReq
   if (!task.prNumber || !task.prUrl) return [];
   const listed = prs.get(task.prUrl);
   if (listed) return [{ kind: "pr", at: prAt(listed), pr: listed }];
-  return [{ kind: "pr", at: null, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }];
+  return [{ kind: "pr", at: null, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false, headRefName: "" } }];
 }
 
 const prsByUrl = (lists: { data?: PullRequestSummary[] | undefined }[]): ReadonlyMap<string, PullRequestSummary> => new Map(lists.flatMap((q) => q.data ?? []).map((pr) => [pr.url, pr]));
@@ -271,11 +274,19 @@ function runsOf(history: RowEvent[]): EventRun[] {
 
 /**
  * What its button shows, what's still open (the user's call, Jan 1, of four shown: "should we show pushes if there are prior
- * merges/prs?"): an open pull request (a draft too; the newest, if more) while there's one, as pushes after it are its own;
- * else its newest, the menu's first line: a merged or closed one, or the pushes since (or with none yet). The newest alone
- * till then, pushes after an open one too (Andrew's call, Dec 20).
+ * merges/prs?"): an open pull request (a draft too; the newest, if more) while there's one, pushes to its branch being its own;
+ * but the menu's first line where that's pushes and one went where no open one has it (after a merge; an agent's, on a folded
+ * row: rowMenus.tsx rowDetails), as work no pull request has yet; with none open, the menu's first line, a merged or closed one
+ * or the pushes since. The newest alone till then, pushes to an open one too (Andrew's call, Dec 20).
  */
-const shownOf = (runs: EventRun[]): EventRun | undefined => runs.find(({ event }) => event.kind === "pr" && event.pr.state === "OPEN") ?? runs[0];
+function shownOf(history: RowEvent[], runs: EventRun[]): EventRun | undefined {
+  const [first] = runs;
+  const open = runs.find(({ event }) => event.kind === "pr" && event.pr.state === "OPEN");
+  if (!open || first?.event.kind !== "push") return open ?? first;
+  const branches = new Set(runs.flatMap(({ event }) => (event.kind === "pr" && event.pr.state === "OPEN" ? [event.pr.headRefName] : [])));
+  // The first line's pushes: the history's first events, as many.
+  return history.slice(0, first.pushes).some((event) => event.kind === "push" && !branches.has(event.branch)) ? first : open;
+}
 
 const pushesWord = (n: number) => (n === 1 ? "1 push" : `${n} pushes`);
 
@@ -325,7 +336,7 @@ export function RowHistory({ row, repo, onOpen }: { row: Row; repo: string | nul
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
   const runs = runsOf(history);
-  const shown = shownOf(runs);
+  const shown = shownOf(history, runs);
   if (!shown) return null;
   const entries = runs.map(({ event, pushes }, index): MenuEntry => {
     if (event.kind === "push") {

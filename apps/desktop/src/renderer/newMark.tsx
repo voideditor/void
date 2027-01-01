@@ -1,5 +1,5 @@
 import { isToolUIPart, type UIMessage } from "ai";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { savedPart } from "../shared/compacting";
 import type { SeenUpTo, ThreadHead } from "../shared/types";
 import { api, on } from "./api";
@@ -20,7 +20,6 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
-const useWindowFocused = () => useSyncExternalStore(subscribe, () => windowFocused);
 
 type Part = UIMessage["parts"][number];
 
@@ -75,21 +74,22 @@ export interface NewMark {
 
 /**
  * A chat's New line: set as it's put away, from where it was left, and kept as it's come back to (shown, in a window with the
- * focus) if anything's come since; where it's read up to, saved as it's left and as a reply ends while it's watched.
+ * focus) if anything's come since; where it's read up to, saved as it's left and as a reply ends while it's watched. The
+ * window's focus is heard, never kept as state: as state, each time the window was left or come back to, every chat drawn (those
+ * kept out of sight too) was drawn again whole, 500 messages each, which held the page 140 ms and more on CI's Mac just as the
+ * user was back (e2e/speed.js, the window back from the background). Only a line that comes or goes draws its chat.
  */
 export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenUpTo">): NewMark {
   const shown = useShown();
-  const focused = useWindowFocused();
-  const present = shown && focused;
   const { id, finishedAt, seenUpTo } = thread;
   const shownNow = useRef<{ shown: readonly UIMessage[]; replying: boolean }>({ shown: [], replying: false });
   // Where it was left, as saved as the app opened (lefts: as it's been left since).
   const saved = useRef(seenUpTo);
-  const watched = useRef(present);
+  const showing = useRef(shown);
   const [from, setFrom] = useState<{ id: string; upTo: SeenUpTo | null }>({ id, upTo: null });
   useLayoutEffect(() => {
     saved.current = seenUpTo;
-    watched.current = present;
+    showing.current = shown;
   });
   const save = useCallback(() => {
     const upTo = endOf(shownNow.current.shown, shownNow.current.replying);
@@ -101,12 +101,26 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
     void api.setSeen(id, upTo).catch(() => {});
   }, [id]);
   useLayoutEffect(() => {
-    if (!present) return;
-    const was = lefts.get(id) ?? saved.current;
-    const upTo = was && newLineIn(shownNow.current.shown, was) ? was : null;
-    setFrom((f) => (f.id === id && f.upTo === upTo ? f : { id, upTo }));
-    return save;
-  }, [present, id, save]);
+    if (!shown) return;
+    const back = () => {
+      const was = lefts.get(id) ?? saved.current;
+      const upTo = was && newLineIn(shownNow.current.shown, was) ? was : null;
+      setFrom((f) => (f.id === id && f.upTo === upTo ? f : { id, upTo }));
+    };
+    let present = false;
+    const look = () => {
+      if (present === windowFocused) return;
+      present = windowFocused;
+      if (present) back();
+      else save();
+    };
+    look();
+    const stop = subscribe(look);
+    return () => {
+      stop();
+      if (present) save();
+    };
+  }, [shown, id, save]);
   // Put away (after the effect above has saved where it was left): its line set now, out of sight, so showing it again moves
   // nothing (flicker.js, a running tab with a plan).
   useLayoutEffect(() => {
@@ -114,7 +128,7 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   }, [shown, id]);
   // A reply ended while it's watched: read so far, should the app quit before it's left.
   useLayoutEffect(() => {
-    if (watched.current && finishedAt) save();
+    if (showing.current && windowFocused && finishedAt) save();
   }, [finishedAt, save]);
   const upTo = from.id === id ? from.upTo : null;
   const mark = useMemo<NewMark>(() => ({ from: upTo, drawn: (messages, replying) => void (shownNow.current = { shown: messages, replying }) }), [upTo]);

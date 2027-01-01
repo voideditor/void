@@ -3,7 +3,7 @@
 // follows under it, and nowhere else. Fix totals, read through its first reply: the line over the next message, whole. The
 // checkout, left, saved read to its end; back to it, no line. The window left and come back to with nothing new: the line
 // gone, the chat saved read to its end. Left at its bottom with its reply going, and come back to once it's over: at its
-// bottom still, never past its line. Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
+// bottom still, never past its line. The window left mid-reply and come back to: the line over what came meanwhile. Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/new-line.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -137,6 +137,25 @@ async function run(page, app) {
   await page.locator(".chat-place .thread-composer [role=textbox]").press("Enter");
   await page.waitForFunction(() => document.querySelector(".chat-place .messages")?.textContent.includes("One more thing"));
   check((await lines(page)).length === 1, "a message sent: the New line stays");
+
+  // The window left mid-reply, its chat still shown, and come back to once that's over: the line over what came meanwhile, from
+  // then, not before.
+  const idle = () => page.waitForFunction(() => !document.querySelector('.chat-place .composer button[aria-label="Stop"]'), null, { timeout: 30000 });
+  await idle();
+  const other = Array.from({ length: 150 }, (_, i) => `other${i}`).join(" ");
+  await page.locator(".chat-place .thread-composer [role=textbox]").fill(other);
+  await page.locator(".chat-place .thread-composer [role=textbox]").press("Enter");
+  await page.waitForFunction(() => [...document.querySelectorAll(".chat-place .reply")].at(-1)?.textContent.includes("other20"));
+  await focus(false);
+  await page.waitForFunction(() => [...document.querySelectorAll(".chat-place .reply")].at(-1)?.textContent.includes("other149"), null, { timeout: 30000 });
+  await idle();
+  const overNew = (all) => all.length === 1 && (all[0].reply ? all[0].after : all[0].under).includes("other149");
+  const meanwhile = await lines(page);
+  check(meanwhile.length === 1 && !overNew(meanwhile), "the window left mid-reply: the line stays where it was till it's come back to", meanwhile);
+  await focus(true);
+  let since = [];
+  for (let i = 0; i < 100 && !overNew((since = await lines(page))); i++) await new Promise((r) => setTimeout(r, 50));
+  check(overNew(since), "the window come back to: the New line over what came while it was left", since);
 }
 
 (async () => {

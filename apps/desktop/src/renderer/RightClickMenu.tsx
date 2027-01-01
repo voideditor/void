@@ -196,7 +196,7 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
 
 /**
  * A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at, or by →. Its chevron
- * at its right, and never a key's letter (MenuEntry's `key`).
+ * right after its words (ui.css .menu-sub-chevron), and never a key's letter (MenuEntry's `key`).
  */
 function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { submenu: MenuEntry[] }>; kit: Kit; level: Way; render: (level: Way) => (entry: MenuEntry, i: number) => ReactNode }) {
   const bounds = usePopupBounds();

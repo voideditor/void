@@ -2146,6 +2146,7 @@ svg.group-icon {
   display: flex;
   align-items: center;
   gap: 8px;
+  --fold-gap: 8px;
   /* Dense, 24 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's menus: "the size/spacing in
      the menu ... are better"; 28 till then). A picked one as before: its background, a check where its key was. */
   height: var(--control-sm);
@@ -2160,11 +2161,14 @@ svg.group-icon {
   inset: 0;
 }
 
-/* An entry that opens more beside it. */
+/*
+ * An entry that opens more beside it: its chevron right after its words (or what's picked in it: Effort's level), 5 from them as
+ * a caret is (Caret), never out at the row's end (Mathew's call, Jan 1: "often the rightarrow is too far from text to its left in
+ * more options/effort and anything else check too"); nothing at its right, the whole row still its to point at and click.
+ */
 .menu-sub-chevron {
-  margin-left: auto;
-  padding-left: 16px;
-  box-sizing: content-box;
+  flex: none;
+  margin-left: calc(5px - var(--fold-gap, 0px));
 }
 
 /*
@@ -2207,10 +2211,11 @@ svg.group-icon {
   max-width: 140px;
 }
 
-/* Before a submenu's chevron, what's picked in it: the chevron right after it (an entry with a submenu has no key: Menu). */
-.menu-value + .menu-sub-chevron {
+/* Before a submenu's chevron, what's picked in it: right after the entry's words, the chevron right after it (an entry with a
+   submenu has no key: Menu), as one ("Effort Medium ›"). */
+.menu-value:has(+ .menu-sub-chevron) {
   margin-left: 0;
-  padding-left: 6px;
+  padding-left: 0;
 }
 
 /* An icon at an entry's right end, saying what it is: the model menu's Fast, its bolt (filled while it's on). */

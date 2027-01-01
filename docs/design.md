@@ -1403,8 +1403,11 @@ arrows is not consistent"; `.caret`: a line with a gap of its own gives it as `-
 before any detail that follows the name (a changed file's folder, a skill's description, a plugin's state), after a heading's count.
 Never before the name, nor at the row's end. A line that could fold but has nothing to open now (an added plugin not connected)
 has none, its room kept (`Caret room`), and isn't a button, never one that's off (Mathew's call, Dec 31: "in place never disabled"):
-nothing moves as it comes, as a tab that can't close has no ×. An arrow that opens a menu follows its words too (a pill's, the team switcher's); a menu's
-entry's own, to a submenu, is at its right, as every menu's is.
+nothing moves as it comes, as a tab that can't close has no ×. An arrow that opens a menu follows its words too (a pill's, the team switcher's), and so
+does a menu's entry's own, to a submenu: right after its words, or what's picked in it ("Effort Medium ›"), 5 from them as a
+caret is, nothing at its right, never out at the row's end with the keys (Mathew's call, Jan 1: "often the rightarrow is too far from text to its left in more options/effort and anything else check too"; at the row's
+right till then); More options' caret too, in a menu's entry (`.menu-item`'s `--fold-gap`). A field's own (a picker outlined in
+Fields in a menu) stays at its end: its outline holds its words and arrow together.
 **What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
 plugin, a skill, an internal prompt), its caret doing no more than the rest; pointed at, it has a row's `--hover` behind it, as any row a click
 does something on. Its words and caret stay as dark as they were: nothing changes color pointed at (Andrew's call, Dec 28: "the dropdown
@@ -1566,7 +1569,7 @@ every entry that's always there has one (his checklist: "menus should typically 
 options are always fixed"), a letter of the word that tells it apart, the same entry's the same wherever it is (Copy path C, Copy
 relative path R, Copy input I, Copy output O, Project settings S, Delete… D; Schedule S and Triggers T, in a row's menu and a + alike), or a number in a list of one kind (Open in's
 editors); entries listed from what there is (projects, pull requests, commits, a filter's choices), none;
-an entry with a submenu, its › at its right, never has a letter (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be
+an entry with a submenu, its › right after its words (Caret), never has a letter (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be
 allowed to have a letter too"; the code has no `key` for one): → opens it, the focus in it on its first entry, as a pointer on it does. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
 stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it (one of more than 60 entries, 360: only those near its view are drawn, Nothing freezes); longer than 420, or than the room there is
@@ -1588,7 +1591,7 @@ menu, 6 from its edge, at its right where there's room, else at its left, level 
 with one showing as without, and so with any tooltip in a menu (Fields in a menu). A menu can hold a thing's fields, entries of its
 own among them (`PanelItem`: More options), which leave it open. An item can lead to more in the menu's own place (its entries
 change, it stays open), as Existing GitHub Repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
-till it shuts),, or beside it (a submenu, a `ChevronRight` at its right), as New
+till it shuts),, or beside it (a submenu, a `ChevronRight` right after its words), as New
 project does in a menu of other things. A submenu can be a picker of its own instead of entries (Group ›: the group picker). A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
 tooltip stay in the chat's pane instead. One that removes or deletes (Remove…, Delete…) is in `--danger`, its icon too,
@@ -1621,8 +1624,8 @@ Clicking All providers shows the full list and keeps the active model. The menu 
 provider unless All providers was explicitly chosen. Only that preference carries across chats. The search list
 starts on the active model. Search applies within the visible list. Typing in
 search keeps the selected model and switching providers keeps the query. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
-separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
-(`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's
+separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level right after
+its name (`.menu-value`, 8 after it; Default where none's known, an agent's own), its › 5 after that, a small menu (`.effort-menu`, 112 wide) of the model's
 levels beside the menu, 4 off its edge as its providers' card is at its other side (never over it: the user's call, Dec 31,
 "should be a little to the right so that it doesn't overlap with the main menu"), its first level level with Effort, as a
 submenu's first entry is with its own; where that would run past the window's foot, up a whole level at a time till it

@@ -436,6 +436,13 @@ const threads = () => savedChats(DATA);
   const current = { provider: await pressed("Anthropic API"), headings: await headings(), checked: await menu.locator("[cmdk-item][data-checked]").allInnerTexts() };
   check(same(current, { provider: "true", headings: ["Anthropic API"], checked: ["Claude Opus 5.5"] }), "a chat opens on its own model and provider after OpenAI was picked on the board", current);
   check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "Effort: its name and its level, its menu beside it", await effortRow.innerText());
+  // Its level right after its name, its arrow right after that, 5 from it as a caret is, nothing at their right (Mathew's call,
+  // Jan 1: "often the rightarrow is too far from text to its left in more options/effort").
+  const effortGaps = await effortRow.evaluate((el) => {
+    const [name, level, arrow] = [".label", ".menu-value", ".menu-sub-chevron"].map((q) => el.querySelector(q).getBoundingClientRect());
+    return { level: Math.round(level.left - name.right), arrow: Math.round(arrow.left - level.right), after: Math.round(el.getBoundingClientRect().right - arrow.right) };
+  });
+  check(effortGaps.level === 8 && effortGaps.arrow === 5 && effortGaps.after > 20, "Effort: its level 8 after its name, its arrow 5 after that, the row's room past them", effortGaps);
   const opusLevels = await levels();
   check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
   check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());

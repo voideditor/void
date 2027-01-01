@@ -12,7 +12,7 @@ The code is in `apps/desktop/src/main/cli-agents/`. What the user sees is in the
 | Codex | Its app server (`codex.ts`) | It comes with Void |
 | Cursor, OpenCode, Gemini CLI, GitHub Copilot, Hermes and 24 others | The Agent Client Protocol, ACP (`acp.ts`, listed in `acp-specs.ts`) | The user installs it |
 
-Each reply is one turn of the agent (`reply.ts`). Void starts the program in the chat's folder, gives it the chat's instructions and tools, sends the prompt, shows what the agent says and does, and ends the program with the turn. The agent keeps its own record of the conversation. Void saves that record's ID with the chat, so the next turn goes on in it.
+Each reply is one turn of the agent (`reply.ts`). Void starts the program in the chat's folder, gives it the chat's instructions and tools, sends the prompt, shows what the agent says and does, and ends the program with the turn. The agent keeps its own record of the conversation. Void saves that record's ID with the chat, so the next turn goes on in it. If an ACP agent won't go on in one, Void starts another and tells it what's been said. OpenCode refuses a conversation that began in another folder, for example.
 
 Every agent gets Void's own tools through a small server on the same computer (`bridge.ts`), with a new password for each turn. Claude Code and Codex work with those tools and their own web search, and nothing else. ACP has no way to turn an agent's own tools off, so the other agents use theirs too, and Void shows the user whatever they ask permission for.
 
@@ -77,6 +77,8 @@ Void first starts it the normal way. If Cursor refuses because of trust, Void st
 
 Void's own empty folders are always trusted: the one it looks for the agent in, and the one a chat with no project works in.
 
+Those folders are in `~/.void` (`own-folders.ts`), and only the user can open them. **Never start an agent in the temp folder**, or in a new folder inside it. On Linux every account on the computer can write there, and an agent reads settings from its folder and the ones above it. OpenCode even runs the commands they name.
+
 For another agent that starts asking the same, set `trust` in its row of `acp-specs.ts`. The setting's name and its switch in `ConfigurationSettings.tsx` mention only Cursor today, so change those too.
 
 ## Adding an agent that speaks ACP
@@ -102,7 +104,7 @@ None of these call a real model or use anyone's account.
 | Check | What it covers |
 | --- | --- |
 | `send-now` | Every kind of agent, through the app's own buttons: Enter, ⌘↩, Send now, and Stop. Claude Code and Codex are the real programs. |
-| `acp-turn` | ACP agents step by step: which calls are Void's, messages that arrive at awkward moments, and trust |
+| `acp-turn` | ACP agents step by step: which calls are Void's, messages that arrive at awkward moments, trust, the folder a chat with no project works in, and a conversation the agent won't go on with |
 | `agent-programs` | Finding and starting the programs users install, which are `.cmd` files on Windows |
 | `codex-real`, `claude-code-steering` | The real Codex and Claude Code, with a stand-in model |
 | `codex-turn`, `claude-turn`, `cursor-turn` | How each one's events become a reply |

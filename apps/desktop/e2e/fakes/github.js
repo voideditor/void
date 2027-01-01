@@ -6,11 +6,36 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
+/** The file changed by `edit`, one process at a time (several gh's write it at once, and the check itself), and never seen half written. */
+const change = (db, edit) => {
+  const fs = require("fs");
+  const lock = db + ".lock";
+  for (let tries = 0; ; tries++) {
+    try {
+      fs.mkdirSync(lock);
+      break;
+    } catch (err) {
+      if (err.code !== "EEXIST" || tries > 2000) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+  try {
+    const now = JSON.parse(fs.readFileSync(db, "utf8"));
+    const said = edit(now);
+    fs.writeFileSync(db + ".new", JSON.stringify(now));
+    fs.renameSync(db + ".new", db);
+    return said;
+  } finally {
+    fs.rmdirSync(lock);
+  }
+};
+
 /** gh, run as its own program: `db`, the file its pull requests are in; `bare`, the repository. */
 const GH = (db, bare) => `#!/usr/bin/env node
 const fs = require("fs");
 const { execFileSync } = require("child_process");
 const db = ${JSON.stringify(db)};
+const change = ${change};
 const read = () => JSON.parse(fs.readFileSync(db, "utf8"));
 const args = process.argv.slice(2);
 const git = (...a) => execFileSync("git", ["-C", ${JSON.stringify(bare)}, ...a], { encoding: "utf8" }).trim();
@@ -32,22 +57,22 @@ else if (what === "pr" && how === "view") {
   say(execFileSync("git", ["-C", ${JSON.stringify(bare)}, "diff", pr.baseRefName + "..." + pr.headRefName], { encoding: "utf8" }));
 } else if (what === "api" && args.includes("graphql")) say("");
 else if (what === "api" && args.some((a) => a.includes("/statuses/"))) {
-  const now = read();
   const status = { ...JSON.parse(fs.readFileSync(0, "utf8")), sha: args.find((a) => a.includes("/statuses/")).split("/").at(-1) };
-  (now.statuses ??= []).push(status);
-  fs.writeFileSync(db, JSON.stringify(now));
+  change(db, (now) => void (now.statuses ??= []).push(status));
   say(status);
 } else if (what === "api") {
   const { body } = JSON.parse(fs.readFileSync(0, "utf8"));
   const where = args.find((a) => a.startsWith("repos/"));
-  const now = read();
-  now.comments ??= [];
   const over = /issues\\/comments\\/(\\d+)$/.exec(where);
-  let comment = over && now.comments.find((c) => c.id === Number(over[1]));
-  if (over && !comment) { process.stderr.write("HTTP 404"); process.exit(1); }
-  if (comment) Object.assign(comment, { body, edited: (comment.edited ?? 0) + 1 });
-  else now.comments.push((comment = { id: 9000 + now.comments.length, pr: Number(/issues\\/(\\d+)\\//.exec(where)[1]), by: "octo", body, at: new Date().toISOString() }));
-  fs.writeFileSync(db, JSON.stringify(now));
+  const comment = change(db, (now) => {
+    now.comments ??= [];
+    let comment = over && now.comments.find((c) => c.id === Number(over[1]));
+    if (over && !comment) return null;
+    if (comment) Object.assign(comment, { body, edited: (comment.edited ?? 0) + 1 });
+    else now.comments.push((comment = { id: 9000 + now.comments.length, pr: Number(/issues\\/(\\d+)\\//.exec(where)[1]), by: "octo", body, at: new Date().toISOString() }));
+    return comment;
+  });
+  if (!comment) { process.stderr.write("HTTP 404"); process.exit(1); }
   say({ id: comment.id, html_url: "https://github.com/REPO/pull/" + comment.pr + "#issuecomment-" + comment.id });
 } else { process.stderr.write("unknown command: " + args.join(" ")); process.exit(1); }
 `;
@@ -64,11 +89,9 @@ function fakeGitHub(work, repo) {
   fs.mkdirSync(bin, { recursive: true });
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", bare]);
   const read = () => JSON.parse(fs.readFileSync(db, "utf8"));
-  const save = (value) => fs.writeFileSync(db, JSON.stringify(value));
-  save({ prs: [], comments: [] });
+  fs.writeFileSync(db, JSON.stringify({ prs: [], comments: [] }));
   fs.writeFileSync(path.join(bin, "gh"), GH(db, bare).replaceAll("com/REPO/", `com/${repo}/`), { mode: 0o755 });
   fs.writeFileSync(path.join(bin, "ssh"), SSH(root), { mode: 0o755 });
-  const change = (number, to) => save({ ...read(), prs: read().prs.map((p) => (p.number === number ? { ...p, ...to } : p)) });
   return {
     bin,
     bare,
@@ -78,17 +101,17 @@ function fakeGitHub(work, repo) {
     /** A pull request opened, now unless it says when. */
     open: ({ number, title, branch, base = "main", draft = false, fork = false, state = "OPEN", at = Date.now(), ...more }) => {
       const pr = { number, title, url: `https://github.com/${repo}/pull/${number}`, state, isDraft: draft, author: { login: fork ? "stranger" : "octo" }, baseRefName: base, headRefName: branch, createdAt: new Date(at).toISOString(), isCrossRepository: fork, ...more };
-      save({ ...read(), prs: [...read().prs, pr] });
+      change(db, (now) => void now.prs.push(pr));
     },
-    change,
+    change: (number, to) => change(db, (now) => void Object.assign(now.prs.find((p) => p.number === number) ?? {}, to)),
     /** GitHub not reached, or reached again. */
-    down: (on) => save({ ...read(), down: on }),
+    down: (on) => change(db, (now) => void (now.down = on)),
     comments: () => read().comments,
     /** Each status put on a commit, first to last. */
     statuses: () => read().statuses ?? [],
     prs: () => read().prs,
     /** One already there. */
-    comment: (comment) => save({ ...read(), comments: [...read().comments, comment] }),
+    comment: (comment) => change(db, (now) => void now.comments.push(comment)),
   };
 }
 

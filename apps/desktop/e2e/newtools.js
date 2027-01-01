@@ -607,17 +607,17 @@ const server = http.createServer((req, res) => {
   // That reply, by its message (the last reply moves on).
   const withRefused = page.locator(`.messages:visible .reply[data-message="${message.id}"]`);
   await held([tool("todo_write", plan(["completed", "completed", "completed"]))], async () => {
-    // Done, it's still the turn's (the user's call, Dec 23: the latest a reply wrote since the last message sent, done or not): at
-    // the chat's end while its turn runs, every step checked; the earlier ones stay in their replies, none brought back. The one
-    // written with the refused call is in that reply's run of calls, one group as every run is, there once it's opened.
+    // Done, it's gone from the chat's end, its turn still running (Andrew's calls, Dec 23 and 31: "make finished plan leave"): a line
+    // in its reply, as the earlier ones are, none brought back. The one written with the refused call is in that reply's run of
+    // calls, one group as every run is, there once it's opened.
     await withRefused.locator(".tool-group-head").click();
     check(
-      (await planAtEnd(3)) && (await inline.count()) === 3 && (await inline.locator(".tool-call-title").allTextContents()).every((title) => title === "Updated the plan"),
-      "a completed plan stays at the chat's end while its turn runs, every step done, without bringing back an older plan",
+      !(await planBoxes()) && (await inline.locator(".tool-call-title").allTextContents()).every((title) => title === "Updated the plan"),
+      "a completed plan leaves the chat's end while its turn runs, without bringing back an older plan",
       await inline.locator(".tool-call-title").allTextContents(),
     );
   });
-  check(!(await planBoxes()) && (await inline.count()) === 4, "its turn over, even a completed plan's a line in its reply: no plan box once a turn's over");
+  check(!(await planBoxes()) && (await inline.count()) === 4, "its turn over, it's a line in its reply: no plan box once a turn's over");
   await app.evaluate((_electron, n) => void (globalThis.notes.length = n), notesBefore);
 
   // ---- notifications: when a chat waits on the user and they're in another app

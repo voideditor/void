@@ -1,4 +1,4 @@
-import { Archive, FilePen, Merge, type LucideIcon } from "lucide-react";
+import { Archive, FilePen, type LucideIcon } from "lucide-react";
 import type { NewTrigger } from "../shared/triggers";
 import { ScheduleIcon, SessionIcon } from "./stateIcons";
 import { triggerPhrase } from "./Triggers";
@@ -32,7 +32,7 @@ function movedTo(result: Fields): string {
 }
 
 const START: Act = { icon: SessionIcon, verb: ["Start", "Starting", "Started", "Skipped"], what: (i) => q(text(i.title)) };
-const MOVE: Act = { icon: Merge, verb: ["Move", "Moving", "Moved", "Skipped moving"], what: (_, r) => (text(r.session) ? `${q(text(r.session))} ${movedTo(r)}` : "a session") };
+const MOVE: Act = { icon: SessionIcon, verb: ["Move", "Moving", "Moved", "Skipped moving"], what: (_, r) => (text(r.session) ? `${q(text(r.session))} ${movedTo(r)}` : "a session") };
 const ADD: Act = { icon: ScheduleIcon, verb: ["Add", "Adding", "Added", "Skipped adding"], what: (_, r) => `${kindOf(r)}${other(r, "to")}${when(r)}` };
 const bot = (name: (i: Fields) => string): Act["what"] => (i) => `the PR bot ${q(name(i))}`;
 

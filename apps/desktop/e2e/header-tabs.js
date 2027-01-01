@@ -229,6 +229,30 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
 
   // ---- the column's tabs, dragged into another order
   await openByHand(page);
+  // With ⌘ or ⇧ held, what's picked in the New tab is a tab behind, and the New tab stays; one there already isn't made again. ⌘T with the
+  // user in the column is another New tab there, no agent (Andrew's calls, Dec 31).
+  const start = await sideTabs();
+  const choice = (label) => page.locator('.side-body[data-place="top"] .side-new-option', { hasText: label });
+  await choice("Files").click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
+  await choice("Browser").click({ modifiers: ["Shift"] });
+  await until(async () => (await sideTabs()).length === start.length + 2);
+  await choice("Files").click({ modifiers: ["Shift"] });
+  const lit = await until(() => page.evaluate(() => document.querySelector('.side-tabs [data-linked]')?.textContent === "Files"), 3000);
+  check(!!lit, "one that's open already is lit in the bar, so the click shows where it went", lit);
+  const behind = await sideTabs();
+  check(same(behind, [...start, "Files", "Browser"]), "⌘- or ⇧-clicked, a New tab's choice opens behind, once, the New tab still in front", { start, behind });
+  const agents = await page.locator(".main-header .main-tab-item").count();
+  const newTab = (inBrowser) => app.evaluate(({ BrowserWindow }, inBrowser) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "new-agent", inBrowser), inBrowser);
+  await newTab(false);
+  await until(async () => (await sideTabs()).length === behind.length + 1);
+  const added = await sideTabs();
+  check(added.at(-1) === "New tab*" && (await page.locator(".main-header .main-tab-item").count()) === agents, "⌘T in the column: a New tab there, not an agent", { added, agents });
+  for (const label of ["New tab", "Browser", "Files"]) {
+    await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: label }).last().hover();
+    await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: label }).last().locator(".side-tab-close").click();
+  }
+  await until(async () => (await sideTabs()).length === start.length);
+  await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: "New tab" }).last().click();
   await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Terminal" }).click();
   await until(async () => (await sideTabs()).includes("Terminal*"));
   const was = await sideTabs();

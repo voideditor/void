@@ -45,7 +45,7 @@ export function IncomingMessage({ viaChat, sender, ...props }: IncomingProps) {
 }
 
 /**
- * Your agent asking to message a teammate's (docs/design.md, Asks), as every ask is: over its box, Message permission; in it, the
+ * Your agent asking to message a teammate's (docs/design.md, Asks), as every ask is: over its box, Needs your permission; in it, the
  * line and its words opened; Reject and Approve in its last row, Approve last, filled. Only the checked request provides these
  * controls. The tool input is never an authorization.
  */
@@ -55,7 +55,7 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
   const destination = by ? { sharedId: chatId, sender: by } : { id: chatId };
   return (
     <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={by ? `Send message to ${by}’s agent ${title}` : `Send message to ${title}`}>
-      <AskHead what="Message permission" />
+      <AskHead what="Needs your permission" />
       <div className="asks-box">
         <div className="asks-body">
           <ChatMessage {...destination} title={title} text={text} status="confirm" defaultOpen hideCopy />

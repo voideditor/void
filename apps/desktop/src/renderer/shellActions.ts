@@ -20,11 +20,12 @@ import { archiveSession, closeTab, deleteSession } from "./sessionActions";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
 import { pageBox } from "./backKeys";
-import { revealRow } from "./moved";
+import { lightSide, revealRow } from "./moved";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { browserInto, sideCommands, tabMade } from "./sideKeys";
-import { closedSide, closeFile, closeSide, openBrowser, openFile, openPrLink, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
+import { previewFailed } from "./previewFailed";
+import { browserInto, halfAt, shownIn, sideCommands, tabMade } from "./sideKeys";
+import { addBehind, chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openNew, openPrLink, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 import { userAt, userInChat } from "./userAt";
@@ -288,15 +289,12 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
  * The column's tab in front where the user is (userAt.ts; docs/design.md, The side column): split, the one shown in their half
  * (a browser tab's page having the focus, the half showing a page); else, or with them elsewhere, the top half's.
  */
-function frontTab(s: Shell, inBrowser: boolean): SideTab | undefined {
-  const { low } = s.panes;
-  const shownIn = (half: { side: SideTab[]; shown: string | null }) => half.side.find((t) => t.key === half.shown);
-  const below = low && (inBrowser ? shownIn(low)?.kind === "browser" && shownIn(s.panes)?.kind !== "browser" : userAt() === "low");
-  return shownIn(below ? low : s.panes);
-}
+const frontTab = (s: Shell, inBrowser: boolean): SideTab | undefined => shownIn((halfAt(s, inBrowser) === "low" && s.panes.low) || s.panes);
+/** Whether the user's in that column, or a browser tab's page in it. */
+const inColumn = (s: Shell, inBrowser: boolean) => (inBrowser || userAt() !== null) && s.sideShown;
 
 /** The tab beside the chat ⌘W and ⌘\ close: the one in front where the user is, if that's in the column (or a browser tab's page). */
-const tabToClose = (s: Shell, inBrowser: boolean) => ((inBrowser || userAt()) && s.sideShown ? frontTab(s, inBrowser) : undefined);
+const tabToClose = (s: Shell, inBrowser: boolean) => (inColumn(s, inBrowser) ? frontTab(s, inBrowser) : undefined);
 
 /** Settings or a dialog is over the page (each put straight in <body>): nothing under it closes. */
 const covered = () => !!document.querySelector('body > :is([role="dialog"], [role="alertdialog"])');
@@ -313,7 +311,12 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     "toggle-side": s.toggleSide,
     "new-task": () => s.newTask(),
-    "new-agent": s.addAgent,
+    // Where the user is, as ⌘W closes: a new tab in the column beside the chat, else a new agent's.
+    "new-agent": (inBrowser) => {
+      if (covered()) return;
+      if (!inColumn(s, inBrowser)) return s.addAgent();
+      s.updatePanes(s.byUser((p) => openNew(p, halfAt(s, inBrowser))));
+    },
     // Where the user is: the main area, or the column beside it (docs/design.md, Find).
     find: (inBrowser) => findCommand("find", inBrowser),
     "find-next": (inBrowser) => findCommand("find-next", inBrowser),
@@ -383,6 +386,33 @@ const withoutBrowser = (s: Shell, id: string) =>
 export const renameReview = (id: string, name: string) =>
   void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report);
 
+/** What's picked in a New tab beside the chat, or in an empty browser tab there. */
+function newTabActions(s: Shell) {
+  return {
+    openBrowser: (key: string, behind = false) => browserInto(s, key, behind),
+    /** What's picked in the tab `key` with ⌘ or ⇧ held, in a tab behind (addBehind), lit, made now or there already, so the click shows where it went. */
+    behind: (key: string, tab: SideTab, column?: string) => {
+      s.updatePanes(s.byUser((p) => addBehind(p, key, tab), column), column);
+      lightSide(tab.key);
+    },
+    /** A preview picked so in the empty browser tab `from`: in a browser tab of its own. */
+    previewBehind: (preview: string, chat: string | null, from: string) => {
+      const owner = s.sideKey;
+      void api.browserOpen(s.shownKey).then((id) => {
+        tabMade(id);
+        s.updatePanes((p) => chooseBrowser(p, `browser:${from}`, id, true), owner);
+        lightSide(`browser:${id}`);
+        void api.previewOpen(preview, chat, id).catch((err: unknown) => {
+          void api.browserClose(id);
+          withoutBrowser(s, id);
+          previewFailed(err);
+        });
+      }, report);
+    },
+    newChat: (key: string, behind = false) => newSideChat(s, key, behind),
+  };
+}
+
 export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's
   // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
@@ -399,8 +429,7 @@ export function useShellActions(s: Shell) {
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
     update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(s.byUser(change, key), key),
     close: s.closeSideTab,
-    openBrowser: (key: string) => browserInto(s, key),
-    newChat: (key: string) => newSideChat(s, key),
+    ...newTabActions(s),
     /** A PR bot's page, from a review of its in the Background tab: on its Runs, that one's row flashing, as Jump to session's does. */
     openBot: (id: string, run: string) => {
       const bot = s.state.repoReviewers.find((b) => b.id === id);

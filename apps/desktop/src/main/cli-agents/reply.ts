@@ -1,7 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import type { ToolSet, UIMessageChunk } from "ai";
 import { savedLog } from "../../shared/messages";
 import type { ModelOption, ProjectSkill, Thread } from "../../shared/types";
@@ -13,6 +10,7 @@ import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
 import { Delivery } from "./delivery";
+import { noFolder } from "./own-folders";
 import { agentPrompt, askedIn, hadOf, sinceReply } from "./prompts";
 import { messageOf, StuckConversation, type AgentEvent, type AgentTurn, type Levels } from "./types";
 
@@ -245,13 +243,6 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, asked,
     served.stop();
   }
   return { session };
-}
-
-/** Where an agent works for a chat with no folder. */
-function noFolder(): string {
-  const dir = path.join(os.tmpdir(), "void-no-folder");
-  mkdirSync(dir, { recursive: true });
-  return dir;
 }
 
 /** A coding agent's model, never called (its replies are its turns), as a chat's tools need one. */

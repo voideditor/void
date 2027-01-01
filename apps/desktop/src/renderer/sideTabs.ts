@@ -265,17 +265,32 @@ export function chooseSide(panes: Panes, key: string, kind: SingleKind | "pr" | 
   return replace(panes, key, kind === "files" ? NO_FILES : tabOf(kind));
 }
 
+/**
+ * What's picked in the new tab `key` with ⌘ or ⇧ held, in a tab of its own at the end of its half, behind: the page in front stays, as a browser
+ * opens a link (Andrew's call, Dec 31). One of a kind that's open already is there.
+ */
+export const addBehind = (panes: Panes, key: string, tab: SideTab): Panes =>
+  tabsOf(panes).some((t) => t.key === tab.key) ? panes : inHalf(panes, key, (half) => ({ ...half, side: [...half.side, tab] }));
+/** A tab of `kind` as it first is. */
+export function firstOf(kind: SingleKind | "pr" | "files" | "running"): SideTab {
+  if (kind === "running") return { kind, key: RUNNING_KEY, pick: null };
+  return kind === "files" ? NO_FILES : tabOf(kind);
+}
+
 /** A new tab becomes the Background tab, on its list; one open already shows instead, and the new tab goes. */
 export function chooseRunning(panes: Panes, key: string): Panes {
   if (tabsOf(panes).some((t) => t.key === RUNNING_KEY)) return openRunning(closeSide(panes, key), null);
   return replace(panes, key, { kind: "running", key: RUNNING_KEY, pick: null });
 }
 
-export const chooseBrowser = (panes: Panes, key: string, id: string): Panes => replace(panes, key, { kind: "browser", key: `browser:${id}`, id });
+export function chooseBrowser(panes: Panes, key: string, id: string, behind = false): Panes {
+  const tab: SideTab = { kind: "browser", key: `browser:${id}`, id };
+  return behind ? addBehind(panes, key, tab) : replace(panes, key, tab);
+}
 
 /** A new tab becomes the side chat `id`'s; or, the chat couldn't be made, its tab a new tab again. */
-export const chooseChat = (panes: Panes, key: string, id: string): Panes => replace(panes, key, chatTab(id));
-export const unchooseChat = (panes: Panes, id: string): Panes => replace(panes, chatTab(id).key, tabOf("new"));
+export const chooseChat = (panes: Panes, key: string, id: string, behind = false): Panes => (behind ? addBehind(panes, key, chatTab(id)) : replace(panes, key, chatTab(id)));
+export const unchooseChat = (panes: Panes, id: string, behind: boolean): Panes => (behind ? closeSide(panes, chatTab(id).key) : replace(panes, chatTab(id).key, tabOf("new")));
 
 export const choosePullRequest = (panes: Panes, key: string, url: string): Panes =>
   inHalf(panes, key, (half) => ({ ...half, side: half.side.map((t) => (t.key === key && t.kind === "pr" ? { ...t, url } : t)) }));

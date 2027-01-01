@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { scrollQuietly, stopFollowing } from "./scroll";
+import { lightTab } from "./ui/light";
 
 /**
  * Back to a board: the board where it was left scrolled (useBoardScroll), the `row` of the page left revealed there (none, if it's
@@ -78,6 +79,9 @@ export function whenDrawn(selector: string, show: (el: HTMLElement) => void): vo
   };
   requestAnimationFrame(look);
 }
+
+/** A tab beside the chat lit where it is in its bar, scrolled to. */
+export const lightSide = (key: string): void => whenDrawn(`.side-tab[data-key="${CSS.escape(key)}"]`, lightTab);
 
 /** A row (`selector`) of the Background tab's list, come back to: scrolled to and flashing, once it's drawn. */
 export const revealRow = (selector: string): void => whenDrawn(selector, flash);

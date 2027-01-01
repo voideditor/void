@@ -11,14 +11,14 @@ import { DiffView, readChanges } from "./DiffView";
 import { FilesView } from "./FilesView";
 import { FindBar, FindPlace, useFind, type FindScope } from "./find/FindBar";
 import { KeptViews } from "./kept";
-import { useLinkedPreviews } from "./LinkedPreviews";
+import { isBehind, useLinkedPreviews } from "./LinkedPreviews";
 import { PullRequestView } from "./PullRequestView";
 import { filesQuery, openWhenRead, prsQuery, queryClient, useProjectStatus } from "./queries";
 import { RunningTab } from "./RunningTab";
 import type { SideActions } from "./shellActions";
 import type { Column, KeptTabs } from "./SideChats";
 import { DropZone, NAMES, SideDrag, SideTabs, useDragging, type Kind } from "./SideTabBar";
-import { chooseRunning, chooseSide, choosePullRequest, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, showSource, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
+import { chooseRunning, chooseSide, choosePullRequest, firstOf, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, showSource, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
 import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
 import { ariaKeys, SIDE_KEYS } from "./sideKeys";
@@ -105,7 +105,7 @@ function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner }, c
     case "terminal":
       return cwd !== null && <TerminalView key={cwd} cwd={cwd} />;
     case "browser":
-      return <SideBrowser key={tab.id} id={tab.id} chat={owner} find={find.state.open && <FindBar find={find} />} />;
+      return <SideBrowser key={tab.id} id={tab.id} chat={owner} onBehind={(preview) => actions.previewBehind(preview, owner, tab.id)} find={find.state.open && <FindBar find={find} />} />;
     case "chat":
       return chat(tab.id);
     case "new":
@@ -165,18 +165,19 @@ export function KeptTabViews({ kept: { kept, boxes, shown, tabOf }, at }: { kept
  * A browser tab's page: hidden while a tab's dragged, or it'd take the pointer from the drag (it's drawn over the app). Its
  * find's bar (`find`) under its toolbar.
  */
-function SideBrowser({ id, chat, find }: { id: string; chat: string | null; find: ReactNode }) {
+function SideBrowser({ id, chat, onBehind, find }: { id: string; chat: string | null; onBehind: (preview: string) => void; find: ReactNode }) {
   const dragging = useDragging();
-  return <BrowserView id={id} chat={chat} visible={!dragging} find={find} />;
+  return <BrowserView id={id} chat={chat} onBehind={onBehind} visible={!dragging} find={find} />;
 }
 
 /**
- * A choice of the New tab's: a large list item, its icon and name, then its `count`, and at its right its key (sideKeys.ts), as a
- * menu's entry has its own; what it shows read as the pointer (or the focus) comes to it.
+ * A choice of the New tab's (`behind`: with ⌘ or ⇧ held, its tab made behind this one, which stays: sideTabs.ts addBehind): a large
+ * list item, its icon and name, then its `count`, and at its right its key (sideKeys.ts), as a menu's entry has its own; what it
+ * shows read as the pointer (or the focus) comes to it.
  */
-function Choice({ icon: Icon, label, count, keys, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; keys: string | null; read?: () => void; onChoose: () => void }) {
+function Choice({ icon: Icon, label, count, keys, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; keys: string | null; read?: () => void; onChoose: (behind: boolean) => void }) {
   return (
-    <button type="button" className="list-item large side-new-option" aria-keyshortcuts={keys ? ariaKeys(keys) : undefined} onPointerEnter={read} onFocus={read} onClick={onChoose}>
+    <button type="button" className="list-item large side-new-option" aria-keyshortcuts={keys ? ariaKeys(keys) : undefined} onPointerEnter={read} onFocus={read} onClick={(e) => onChoose(isBehind(e))}>
       <Icon size={16} />
       <span className="label">{label}</span>
       {count}
@@ -201,9 +202,10 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
     browser: previews ? <span className="count" role="img" aria-label={`${previews} ${previews === 1 ? "preview" : "previews"}`}>{previews}</span> : undefined,
   };
   const read = (kind: Kind) => KINDS[kind].read?.(cwd, projectId);
-  const choose = (kind: Kind) => {
+  const choose = (kind: Kind, behind: boolean) => {
     void api.trackPane(KINDS[kind].pane);
-    if (kind === "browser") return actions.openBrowser(tabKey);
+    if (kind === "browser") return actions.openBrowser(tabKey, behind);
+    if (behind) return actions.behind(tabKey, firstOf(kind), column);
     const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind), column);
     const reading = read(kind);
     if (!reading) return chosen();
@@ -211,24 +213,26 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
     // long for a slow read (a big diff), which then comes in after.
     void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
-  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} count={counts[kind]} keys={SIDE_KEYS[kind]} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
+  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} count={counts[kind]} keys={SIDE_KEYS[kind]} read={() => void read(kind)?.catch(() => {})} onChoose={(behind) => choose(kind, behind)} />;
   const can = (kind: Kind) => cwd !== null || coming || kind === "browser" || kind === "pr";
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
-  const running = () => {
+  const running = (behind: boolean) => {
     void api.trackPane("running");
+    if (behind) return actions.behind(tabKey, firstOf("running"));
     actions.update((p) => chooseRunning(p, tabKey));
   };
   // A side chat asked for before its chat's worktree is made: made as soon as it can be.
-  const asked = useRef(false);
+  const asked = useRef<{ behind: boolean } | null>(null);
   useEffect(() => {
     if (!canChat || !asked.current) return;
-    asked.current = false;
-    actions.newChat(tabKey);
+    const { behind } = asked.current;
+    asked.current = null;
+    actions.newChat(tabKey, behind);
   }, [canChat, actions, tabKey]);
-  const newChat = () => {
+  const newChat = (behind: boolean) => {
     void api.trackPane("side_chat");
-    if (canChat) actions.newChat(tabKey);
-    else asked.current = true;
+    if (canChat) actions.newChat(tabKey, behind);
+    else asked.current = { behind };
   };
   return (
     <div className="side-new">

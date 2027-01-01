@@ -186,7 +186,7 @@ function ApprovalStep({ ask, onDone }: { ask: AskOf<"approval">; onDone: () => v
     </>
   );
   return (
-    <Shell what="Permission" about={ask.about} title={ask.outside ? <OutsideTitle {...ask.outside} /> : ask.title} onSubmit={() => answer(true)} buttons={buttons}>
+    <Shell what="Needs your permission" about={ask.about} title={ask.outside ? <OutsideTitle {...ask.outside} /> : ask.title} onSubmit={() => answer(true)} buttons={buttons}>
       {ask.input !== undefined && <pre className="code asks-input">{ask.input}</pre>}
     </Shell>
   );
@@ -237,7 +237,7 @@ function SecretStep({ ask, onDone }: { ask: AskOf<"secret">; onDone: () => void 
   );
   // Enter in the password field can save locally. Sharing requires activating Share.
   return (
-    <Shell what="Key needed" about={ask.about} title={ask.reason} onSubmit={() => scope === "local" && save()} buttons={buttons}>
+    <Shell what="Needs a key" about={ask.about} title={ask.reason} onSubmit={() => scope === "local" && save()} buttons={buttons}>
       <input ref={field} type="password" className="secret-input" aria-label={ask.name} placeholder={ask.name} value={value} autoComplete="off" spellCheck={false} onChange={(e) => setValue(e.target.value)} />
       {team && (
         <RadioGroup.Root className="segmented" orientation="horizontal" aria-label="Key access" value={scope} onValueChange={(next) => setScope(next === "shared" ? "shared" : "local")}>

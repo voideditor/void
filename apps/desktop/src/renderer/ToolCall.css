@@ -20,6 +20,7 @@
   text-align: left;
 }
 
+/* A layer of its own: a message's toggle has its hit area behind the line's words and caret (styles.css .chat-message-toggle::after). */
 button:is(.tool-call-head, .tool-group-head),
 .chat-message-head:has(.chat-message-toggle) {
   position: relative;
@@ -38,23 +39,14 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Pointed at, a line a click does something on has --hover behind it, as every row that folds has, its words, icons and caret as
- * they were (Andrew's call, Dec 28: "nothing should have color change on hover"; a step less dim with no background from Dec 27).
- * Its words stay where every line's are: the fill goes 6 past them and 1 over and under. That room's a click too (::after; a
- * message's, its toggle's), all the fill shows and no more: a click on it, never past it, nor anywhere else on its line (the user's
- * call, Dec 31: "just remove this weird whole row behavior i added do it the way before where u have to click on it no weird
- * cursor or bg, not whole row, just fix the hitbox since it was broken and u need to be precise click not whole row"; a click in
- * the fill past its words and caret went nowhere till then). One with nothing to open stays as it is.
+ * Pointed at, a line a click does something on is a step less dim, all of it that's gray, its words, icons and caret, with nothing behind it: a
+ * line of the reply, not a button, in an opened run as outside it (Andrew's call, Dec 31: "i made it get brighter and not have bg appear"; his,
+ * Dec 27, "Ran commands and its icon should all get slightly less dimm when hovered"; a fill from Dec 28). What takes the click goes 6 past its words and 1 over
+ * and under (::after; a message's, its toggle's), no more, and lights it too. One with nothing to open stays as it is.
  */
-button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
-.chat-message-head:has(.chat-message-toggle):hover::before {
-  content: "";
-  position: absolute;
-  inset: -1px -6px;
-  z-index: -1;
-  border-radius: var(--radius-sm);
-  background: var(--hover);
-  pointer-events: none;
+button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
+.chat-message-head:has(.chat-message-toggle):hover {
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::after {
@@ -231,8 +223,6 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
   flex: none;
 }
 
-.tool-group-body button:is(.tool-call-head, .tool-group-head):hover::before,
-.tool-group-body .chat-message-head:hover::before,
 .tool-group-body button:is(.tool-call-head, .tool-group-head)::after {
   content: none;
 }

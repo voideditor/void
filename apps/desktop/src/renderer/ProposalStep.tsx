@@ -1,4 +1,4 @@
-import { Archive, Merge } from "lucide-react";
+import { Archive } from "lucide-react";
 import type { ReactNode } from "react";
 import { ruleText } from "../shared/triggers";
 import type { Proposal } from "../shared/types";
@@ -27,13 +27,13 @@ type Of<K extends Proposal["kind"]> = Extract<Proposal, { kind: K }>;
 function started({ title, into, trigger, prompt }: Of<"session">): Said {
   const icon = <SessionIcon {...ICON} />;
   const runs = trigger && `Starts now, then ${triggerPhrase(trigger)}`;
-  if (into === null) return { icon, title: `Start ${q(title)}?`, what: "A new session of its own", runs, words: prompt, yes: "Start" };
-  return { icon, title: `Start ${q(title)} under ${q(into)}?`, runs, words: prompt, yes: "Start" };
+  if (into === null) return { icon, title: `Start new session ${q(title)}?`, runs, words: prompt, yes: "Start" };
+  return { icon, title: `Start new session ${q(title)} under ${q(into)}?`, runs, words: prompt, yes: "Start" };
 }
 
 function moved(ask: Of<"merge">): Said {
   const under = ask.chats - 1;
-  const icon = <Merge {...ICON} />;
+  const icon = <SessionIcon {...ICON} />;
   if (ask.into !== null) return { icon, title: `Move ${q(ask.title)} under ${q(ask.into)}?`, what: under ? movedUnder(ask, under, { title: ask.into }) : undefined, yes: "Move" };
   return { icon, title: `Make ${q(ask.title)} its own session?`, what: under ? `With ${under === 1 ? "its child" : "its children"} nested under it.` : undefined, yes: "Move" };
 }
@@ -93,7 +93,7 @@ export function ProposalStep({ ask, onDone }: { ask: AskOf<Proposal["kind"]>; on
     </>
   );
   return (
-    <Shell what="Permission" about={ask.about} title={<span className="asks-plugin-title">{icon}<span>{title}</span></span>} buttons={buttons}>
+    <Shell what="Needs your permission" about={ask.about} title={<span className="asks-plugin-title">{icon}<span>{title}</span></span>} buttons={buttons}>
       <div className="asks-plugin">
         {what && <span className="asks-plugin-source">{what}</span>}
         {runs && <span className="asks-plugin-source asks-runs"><ScheduleIcon size={14} aria-hidden />{runs}</span>}

@@ -625,6 +625,7 @@ svg {
 .project-tasks .row > .line-counts,
 .side-new-option > :is(.count, .line-counts),
 .task-time,
+.asks-head > span:not(.activity-dot),
 .modal-title,
 .main-tab > .label,
 .side-tab-main > .label,
@@ -2367,10 +2368,11 @@ svg.interrupted-icon {
 
 /*
  * The user's messages waiting to be sent (Steers.tsx useSteers; the user's calls, Dec 23): the send-now queue's, then the later
- * one's, each its own bubble at the column's right, a queue's 2 apart, almost on top of each other. Pointed at, a message's edit
- * and send show at its left; under each queue, always, its Edit all and Send all. Every queued bubble grayed: the send-now
+ * one's, each its own bubble at the column's right, 2 apart, almost on top of each other. Of several, pointed at, a message's Edit
+ * and Send show at its left; under all of them, always, one pair for the lot. Every queued bubble grayed: the send-now
  * queue's a little (--dimmed-less), the later one's clearly more (--dimmed-more), so it reads as sent later.
  */
+.steer-stack,
 .steer-queue {
   display: flex;
   flex-direction: column;
@@ -2399,12 +2401,12 @@ svg.interrupted-icon {
   opacity: 1;
 }
 
-/* Under each queue, its Edit all and Send all (Edit and Send with one): words, always shown. */
+/* Under them all, one Edit and one Send for the lot, always shown: icons, as far apart as a message's own. */
 .steer-queue-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 4px;
-  margin-top: 4px;
+  gap: 2px;
+  margin-top: 2px;
 }
 
 /* Every queued message grayed: the send-now queue's a little, the later one's clearly more (Mathew's call, Dec 31). */

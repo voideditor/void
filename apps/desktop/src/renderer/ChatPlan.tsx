@@ -1,7 +1,7 @@
 import { isToolUIPart, type UIMessage } from "ai";
 import { fieldsOf } from "../shared/messages";
 import type { PlanState } from "./PlanSteps";
-import { isTodo, PlanBox, showsToolCall, type Part } from "./ToolCall";
+import { isTodo, PlanBox, planDone, showsToolCall, type Part } from "./ToolCall";
 
 /** The current plan (latestPlan), shown only while its turn runs, and how its reply is: working, or waiting on the user's answer. */
 export interface ShownPlan {
@@ -32,15 +32,17 @@ function aTurnBegins(m: UIMessage): boolean {
 
 /**
  * The turn's checklist (the user's call, Dec 23): the latest its replies wrote since the last message a
- * person sent, done or not; none if they haven't written one, an earlier turn's left behind (its agent still has it, its own
- * calls: cli-agents/reply.ts agentPrompt quotes it when a conversation starts afresh). Shown only while the turn runs (ThreadView).
+ * person sent; none if they haven't written one, an earlier turn's left behind (its agent still has it, its own
+ * calls: cli-agents/reply.ts agentPrompt quotes it when a conversation starts afresh), nor once it's all done, never an older one
+ * brought back: it's in the reply that wrote it (Andrew's calls, Dec 23: "make it so a 100% finished plan doesnt get glued to the
+ * bottomo f the chat"; Dec 31: "make finished plan leave"). Shown only while the turn runs (ThreadView).
  */
 export function latestPlan(messages: UIMessage[]): Part | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (!m || aTurnBegins(m)) return null;
     const plan = planOf(m);
-    if (plan) return plan;
+    if (plan) return planDone(plan) ? null : plan;
   }
   return null;
 }

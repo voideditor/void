@@ -152,8 +152,7 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, a background behind it, its words and its counts in the colors they had (Andrew's call, Dec 28: "nothing should have
-  // color change on hover"); the arrow over it, and its words not text to select (the app's, not text: Dec 22).
+  // Pointed at, its words a step less dim, its counts in the colors they had, and nothing behind it (Andrew's call, Dec 31); the arrow over it, and its words not text to select (the app's, not text: Dec 22).
   const drawn = () => toggle.evaluate((el) => {
     const both = [el, el.querySelector(".tool-group-title")];
     const before = getComputedStyle(el, "::before");
@@ -166,14 +165,14 @@ async function check(page) {
   const rest = await drawn();
   await counts.hover();
   const pointed = await drawn();
-  assert.deepEqual([pointed.words, pointed.counts], [rest.words, rest.counts]);
-  assert.ok(rest.behind === null && pointed.behind !== null && pointed.behind !== "rgba(0, 0, 0, 0)", JSON.stringify({ rest, pointed }));
+  assert.deepEqual([pointed.behind, pointed.counts], [null, rest.counts]);
+  assert.ok(new Set(pointed.words).size === 1 && pointed.words[0] !== rest.words[0], JSON.stringify({ rest, pointed }));
   assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);
   await capture("folded");
   // What it lights a click, and no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
-  // click not whole row"): its fill goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
+  // click not whole row"): it goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
   // one 5 before its words shuts it. Where the line is, each time: opened, its run grows the chat, which keeps to its end, so the
   // line moves up (out of sight under the bar, in this short chat).
   const edge = async () => {
@@ -185,13 +184,13 @@ async function check(page) {
   };
   let at = await edge();
   await page.mouse.click(at.right + 8, at.y);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click past its fill does nothing");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click past it does nothing");
   at = await edge();
   await page.mouse.click(at.right + 5, at.y);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "true", "a click in its fill past its caret opens it");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true", "a click just past its caret opens it");
   at = await edge();
   await page.mouse.click(at.left - 5, at.y);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click in its fill before its words shuts it");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click just before its words shuts it");
   await page.mouse.move(0, 0);
 
   // Opened, each call's own; none for a read, nor a failed edit.
@@ -199,10 +198,10 @@ async function check(page) {
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
-  // As a line outside it is, but with nothing behind it pointed at (Andrew's call, Dec 29).
-  await calls.first().locator(".tool-call-head").hover();
-  const behind = (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").content];
-  assert.deepEqual(await calls.first().locator(".tool-call-head").evaluate(behind), ["rgba(0, 0, 0, 0)", "none"]);
+  // As a line outside it is: less dim pointed at, as that one was, nothing behind it (Andrew's calls, Dec 29 and 31).
+  const edit = calls.locator("button.tool-call-head").first();
+  await edit.hover();
+  assert.deepEqual(await edit.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").content, getComputedStyle(el).color]), ["rgba(0, 0, 0, 0)", "none", pointed.words[0]]);
   await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");

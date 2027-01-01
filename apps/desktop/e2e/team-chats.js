@@ -323,9 +323,10 @@ async function teammatesWayDown(page, cloud, showKanban) {
   // (the user's call, Jan 1: "pr/merge obviously"), nothing kept for one.
   await page.locator('.kanban .task-row[data-remote][data-title="Add dark mode"] .row-pr').click();
   await page.locator(".menu .menu-item").first().waitFor();
-  const unlisted = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((el) => ({ title: el.querySelector(".label")?.textContent, number: el.querySelector(".menu-tag")?.textContent, open: !!el.querySelector(".pr-icon.open"), end: el.querySelector(".menu-value")?.textContent ?? null })));
+  // Its title cut short at 140 already, as it will be once its lines and age are by it.
+  const unlisted = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((el) => ({ title: el.querySelector(".label")?.textContent, cut: el.querySelector(".label") && getComputedStyle(el.querySelector(".label")).maxWidth, number: el.querySelector(".menu-tag")?.textContent, open: !!el.querySelector(".pr-icon.open"), end: el.querySelector(".menu-value")?.textContent ?? null })));
   await page.keyboard.press("Escape");
-  check(same(unlisted, [{ title: "Add dark mode", number: "#13", open: true, end: null }]), "a teammate's pull request GitHub hasn't listed: open, as the team's cloud has it, with no age in its history", unlisted);
+  check(same(unlisted, [{ title: "Add dark mode", cut: "140px", number: "#13", open: true, end: null }]), "a teammate's pull request GitHub hasn't listed: open, as the team's cloud has it, with no age in its history, its title cut at 140 as it will be", unlisted);
   const expand = page.locator('.tree .row-expand[aria-description="demo"]');
   const highlighted = page.locator('.sidebar .row.selected .label, .sidebar-head-label[aria-pressed="true"]');
   const login = page.locator('.project-tasks .row[data-title="Login page"]');

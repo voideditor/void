@@ -2225,14 +2225,15 @@ svg.group-icon {
 }
 
 /* Right after an entry's words, faint: a pull request's number after its title, as its tab has it; the title cut short first: at
-   140 where its lines share the line (a row's history: the user's call, Dec 31, "the actual title ... can be significantly shorter
-   in this little display"), else at the menu's edge (Review PR's, the title all that tells them apart). */
+   140 in a row's history (`brief`), where its lines and age share the line, or will once GitHub lists it, so it's cut there
+   before then too (the user's call, Dec 31, "the actual title ... can be significantly shorter in this little display"), else at
+   the menu's edge (Review PR's, the title all that tells them apart). */
 .menu-tag {
   flex: none;
   color: var(--faint);
 }
 
-.menu-item:has(> .menu-tag ~ .menu-value) > .label {
+.menu-item > .label.brief {
   max-width: 140px;
 }
 

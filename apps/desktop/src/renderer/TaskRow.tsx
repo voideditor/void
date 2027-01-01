@@ -327,7 +327,7 @@ export function RowHistory({ row, repo, onOpen }: { row: Row; repo: string | nul
     const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);
     const icon = loading === url ? <LoaderCircle size={14} className="spin" aria-label="Loading" /> : <EventIcon event={event} />;
     const end = prEnd(event.pr, event.at);
-    return { id: url, label: title, tag: `#${number}`, icon, ...(end !== undefined && { detail: end }), ...pick };
+    return { id: url, label: title, tag: `#${number}`, brief: true, icon, ...(end !== undefined && { detail: end }), ...pick };
   });
   const button = (
     <button type="button" className="row-button row-pr" aria-label="See history" aria-description={newest.event.kind === "push" ? pushesWord(newest.pushes) : undefined}>

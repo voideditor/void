@@ -31,12 +31,6 @@ export const failing = <T>(answer: T) => (err: unknown): T => {
   return answer;
 };
 
-/** What git (or the copy-on-write tool) said, without its hints and "fatal: " prefixes. */
-function failure(err: unknown): Error {
-  const said = err instanceof ExecError ? err.stderr.split("\n").filter((line) => line.trim() && !line.startsWith("hint:")) : [];
-  return new Error(said.join("\n").replace(/^(fatal|error|cow_worktree): /gm, "") || String(err instanceof Error ? err.message : err));
-}
-
 type Answers<T> = Map<string, { signature: string; value: T }>;
 
 /**
@@ -156,16 +150,12 @@ export const projectRoot = async (dir: string): Promise<string> => (await mainWo
 export async function deleteWorktree(repo: string, worktree: Worktree): Promise<void> {
   // Out of the way at once (renamed, on its own volume) and forgotten by git; its files go after, however many there are.
   const away = path.join(path.dirname(archivedFrom(worktree.path) ?? worktree.path), `.deleting-${path.basename(worktree.path)}-${Date.now()}`);
-  try {
-    if (await rename(worktree.path, away).then(() => true, () => false)) {
-      await slowGit(repo, "worktree", "prune");
-      void rm(away, { recursive: true, force: true });
-    } else await slowGit(repo, "worktree", "remove", "--force", worktree.path);
-    await leftArchive(worktree.path);
-    if (worktree.branch) await slowGit(repo, "branch", "-D", worktree.branch);
-  } catch (err) {
-    throw failure(err);
-  }
+  if (await rename(worktree.path, away).then(() => true, () => false)) {
+    await slowGit(repo, "worktree", "prune");
+    void rm(away, { recursive: true, force: true });
+  } else await slowGit(repo, "worktree", "remove", "--force", worktree.path);
+  await leftArchive(worktree.path);
+  if (worktree.branch) await slowGit(repo, "branch", "-D", worktree.branch);
 }
 
 /** Where an archived worktree's folder goes: into .archived beside it, on its volume, so it's a rename. */
@@ -188,8 +178,7 @@ export async function moveWorktree(repo: string, from: string, to: string): Prom
   await rmdir(to).catch(() => {});
   if (existsSync(to)) throw new Error(`There’s already a folder at ${to}.`);
   await mkdir(path.dirname(to), { recursive: true })
-    .then(() => slowGit(repo, "worktree", "move", from, to))
-    .catch((err: unknown) => Promise.reject(failure(err)));
+    .then(() => slowGit(repo, "worktree", "move", from, to));
   await leftArchive(from);
 }
 
@@ -205,7 +194,7 @@ export async function renameBranch(worktree: Worktree, to: string): Promise<Work
     git(worktree.path, "for-each-ref", "--count=1", "--format=%(refname)", `refs/remotes/*/${from}`).then((out) => out.trim() !== "", () => true),
   ]);
   if (on !== from || pushed) return null;
-  await git(worktree.path, "branch", "--move", from, to).catch((err: unknown) => Promise.reject(failure(err)));
+  await git(worktree.path, "branch", "--move", from, to);
   return { ...worktree, label: to, branch: to };
 }
 
@@ -262,7 +251,7 @@ export async function createWorktree(
     .then(() => mkdir(dir))
     .catch((err: unknown) => {
       const errno = err instanceof Error && "errno" in err && typeof err.errno === "number" ? err.errno : 0;
-      if (!existsSync(dir)) throw new Error(`Couldn’t make ${dir}: ${errno ? getSystemErrorMessage(errno) : failure(err).message}.`);
+      if (!existsSync(dir)) throw new Error(`Couldn’t make ${dir}: ${errno ? getSystemErrorMessage(errno) : String(err)}.`);
     });
   const to = path.join(dir, branch.replaceAll("/", "-"));
   // Being made, its files half there: no status of it's read till it's whole (isMaking).
@@ -299,7 +288,7 @@ async function makeWorktree(branch: string, to: string, { from, base, mode, chan
         if (changes) await carryChanges(from, to);
         return { stdout: to };
       });
-  const where = (await run.catch((err: unknown) => Promise.reject(failure(err)))).stdout.trim().split("\n").pop()?.trim();
+  const where = (await run).stdout.trim().split("\n").pop()?.trim();
   if (!where) throw new Error("cow_worktree didn't print the new worktree's path.");
   return { path: where, label: branch, branch, isMain: false };
 }

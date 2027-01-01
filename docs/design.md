@@ -2364,6 +2364,10 @@ only when it fails again (what's polled stops polling while it fails); the same 
 just done that failed; `useErrorPopup(error, title, retry)` for one that stands (a load, a send). A reply that failed has
 none: its chat says why, Interrupted.
 
+Why a command Void ran failed (git, gh, any) is what the program said, without its "fatal: " and hints; having said nothing, what
+became of it ("git fetch timed out after 20 s.", "gh isn’t installed, or Void can’t find it."). Never the command itself (Andrew's
+call, Jan 1). Said so for all of them in one place (`ExecError`, `main/children.ts`), so nothing that shows an error cleans it up.
+
 ### Block — `.block`
 
 Content set apart in the page (a tool call, a todo list, a pull request's comment, what a PR bot found): outlined,

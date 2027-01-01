@@ -58,6 +58,7 @@ const { webTools } = require("../dist/main/agent/web");
 const { newestOf } = require("../dist/main/branches");
 const { checkpoint } = require("../dist/main/checkpoints");
 const { Cdp } = require("../dist/main/browserCdp");
+const { exec } = require("../dist/main/children");
 const { git, hasCommit, isRepository, worktreesOf } = require("../dist/main/git");
 const { repoOf } = require("../dist/main/gitHubRepos");
 const { serialized } = require("../dist/main/layout");
@@ -171,6 +172,21 @@ test("git that's stuck", QUICK, async (t) => {
   const asked = [git(dir, "status"), hasCommit(dir), isRepository(dir), worktreesOf(dir), repoOf(dir), listedIn("team", [{ id: "stuck", path: dir }]), newestOf(dir, "main"), diffSince(dir, "HEAD")];
   await Promise.all(asked.map((answer) => assert.rejects(answer, /git .* timed out after 120 s/)));
   assert.equal(await checkpoint(dir, "chat"), null);
+});
+
+test("a command that failed says why in its program's words, never the command", QUICK, async (t) => {
+  const does = fakeGit(t);
+  /** Why git failed, asked to fetch. */
+  const why = (cwd = dir) => git(cwd, "fetch", "--quiet", "origin", "refs/pull/7/head").then(() => assert.fail("it didn't fail"), (err) => err);
+  does("echo 'hint: try again' >&2; echo \"fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com\" >&2; exit 128");
+  const offline = await why();
+  assert.equal(offline.message, "unable to access 'https://github.com/a/b/': Could not resolve host: github.com");
+  // What ran is kept for the log, and its exit code and words for what reads them.
+  assert.ok(offline.command.endsWith("git fetch --quiet origin refs/pull/7/head") && offline.code === 128 && offline.stderr.includes("hint:"), offline.command);
+  does("exit 3");
+  assert.equal((await why()).message, "git fetch failed (exit code 3).");
+  assert.equal((await why(path.join(dir, "gone"))).message, `${path.join(dir, "gone")} isn’t there any more.`);
+  await assert.rejects(exec("void-no-such-program", ["--version"]), { message: "void-no-such-program isn’t installed, or Void can’t find it.", code: "ENOENT" });
 });
 
 test("the board, with git stuck in one project", QUICK, async (t) => {

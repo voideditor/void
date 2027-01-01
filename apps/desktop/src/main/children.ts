@@ -1,4 +1,5 @@
-import { execFile, spawn, spawnSync, type ChildProcess, type ExecFileOptions, type SpawnOptions } from "node:child_process";
+import { execFile, spawn, spawnSync, type ChildProcess, type ExecFileException, type ExecFileOptions, type SpawnOptions } from "node:child_process";
+import { existsSync } from "node:fs";
 import { setPriority } from "node:os";
 import path from "node:path";
 import type { Writable } from "node:stream";
@@ -83,16 +84,59 @@ export function spawnChild(program: string, given: readonly string[], options: S
   return child;
 }
 
-/** A command that failed: its exit code (or the error's, as ENOENT), and what it printed. */
+/**
+ * A command that failed: why, in the words of whatever ran (its message, which may be shown to the user, so never the command
+ * itself: Node's own starts with it, "Command failed: git fetch --quiet …", the cause after); its exit code (or the error's, as
+ * ENOENT), and what it printed. `command` is for the log.
+ */
 export class ExecError extends Error {
+  readonly code: number | string | undefined;
+  readonly stdout: string;
+  readonly stderr: string;
   constructor(
     message: string,
-    readonly code: number | string | undefined,
-    readonly stdout: string,
-    readonly stderr: string,
+    readonly command: string,
+    { code, stdout, stderr }: { code: number | string | undefined; stdout: string; stderr: string },
   ) {
     super(message);
+    this.code = code;
+    this.stdout = stdout;
+    this.stderr = stderr;
   }
+}
+
+/** What a program said of its failing, without its hints and "fatal: " prefixes. */
+const saidIn = (stderr: string) => stderr.split("\n").filter((line) => line.trim() && !line.startsWith("hint:")).join("\n").replace(/^(fatal|error|cow_worktree): /gm, "").trim();
+
+/** A command as it's named to the user: its program, and what git or gh was asked to do ("git fetch"). */
+function nameOf(file: string, args: readonly string[]): string {
+  const program = path.basename(file).replace(/\.exe$/i, "");
+  const asked = program === "git" || program === "gh" ? args.find((arg, i) => /^[a-z][a-z-]*$/.test(arg) && !["-c", "-C"].includes(args[i - 1] ?? "")) : undefined;
+  return asked ? `${program} ${asked}` : program;
+}
+
+/** What execFile says of a failure, as far as it's used. */
+type Failed = Pick<ExecFileException, "killed" | "code" | "message">;
+
+/** What was run, as execFile has it. */
+type Ran = Pick<ExecFileOptions, "cwd" | "timeout"> & { file: string; args: readonly string[] };
+
+/** What became of one that failed with nothing said. */
+function becameOf({ file, args, cwd }: Ran, { code, message }: Failed): string {
+  const name = nameOf(file, args);
+  // Its folder gone, execFile says the same as with no such program.
+  if (code === "ENOENT" && cwd !== undefined && !existsSync(cwd)) return `${String(cwd)} isn’t there any more.`;
+  if (code === "ENOENT") return `${name} isn’t installed, or Void can’t find it.`;
+  if (typeof code === "string") return `${name} failed: ${message}`;
+  return typeof code === "number" ? `${name} failed (exit code ${code}).` : `${name} failed.`;
+}
+
+/** Why one run through execFile failed: what it said; else what became of it. */
+export function execError(ran: Ran, err: Failed, stdout: string, stderr: string): ExecError {
+  const command = [ran.file, ...ran.args].join(" ");
+  // Killed by execFile: only past its timeout. Without what it printed, which isn't why.
+  if (err.killed) return new ExecError(`${nameOf(ran.file, ran.args)} timed out after ${(ran.timeout ?? 0) / 1000} s.`, command, { code: "ETIMEDOUT", stdout: "", stderr: "" });
+  return new ExecError(saidIn(stderr) || becameOf(ran, err), command, { code: err.code ?? undefined, stdout, stderr });
 }
 
 /** A command stopped for running past its `timeout`: it gave no answer, where failing often is one ("no such ref"). */
@@ -178,8 +222,8 @@ export function exec(file: string, args: readonly string[], options: ExecFileOpt
     startInTurn(() => {
       const PATH = options.env ? options.env.PATH : process.env.PATH;
       const { timeout = NO_LIMIT } = options;
-      // Without what it printed, which is said of a failure rather than its message (git.ts failure).
-      const late = () => reject(new ExecError(`${[file, ...args].join(" ")} timed out after ${timeout / 1000} s.`, "ETIMEDOUT", "", ""));
+      const fail = (err: Failed, stdout: string, stderr: string) => reject(execError({ file, args, cwd: options.cwd, timeout }, err, stdout, stderr));
+      const late = () => fail({ killed: true, message: "" }, "", "");
       let stuck: NodeJS.Timeout | undefined;
       try {
         const child = execFile(programFile(file, PATH), args, { windowsHide: true, ...options, encoding: "utf8" }, (err, stdout, stderr) => {
@@ -187,9 +231,7 @@ export function exec(file: string, args: readonly string[], options: ExecFileOpt
           clearTimeout(stuck);
           // Gone from where it was found (uninstalled, moved): looked for again next time.
           if (err?.code === "ENOENT") programs.delete(programKey(file, PATH));
-          // Killed by execFile: only past its timeout.
-          if (err?.killed) late();
-          else if (err) reject(new ExecError(err.message, err.code ?? undefined, stdout, stderr));
+          if (err) fail(err, stdout, stderr);
           else resolve({ stdout, stderr });
         });
         if (timeout > 0) stuck = setTimeout(late, timeout + ENDING_MS);

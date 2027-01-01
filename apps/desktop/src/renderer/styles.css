@@ -2172,7 +2172,7 @@ svg.interrupted-icon {
 
 /*
  * The user's message sits at the column's right, at most 85% of the column.
- * Reserve the row below it for when it was sent, Copy and Edit (a steer's × in place of Edit), even when hidden.
+ * Reserve the row below it for when it was sent, Copy and Edit, even when hidden.
  */
 .message-row {
   display: grid;
@@ -2388,6 +2388,11 @@ svg.interrupted-icon {
 
 .queued-row > .message {
   align-self: auto;
+}
+
+/* One alone keeps the room its own Edit and Send take once there are others (24 each, and their gaps): another queued never wraps it again. */
+.queued-row > .message:first-child {
+  max-width: min(85%, 100% - 54px);
 }
 
 .queued-actions {

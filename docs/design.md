@@ -3637,7 +3637,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and puts it back in the box, and **Send all now** (`ArrowUp`). Of several, each, pointed at, has its own pair at its left,
   **Edit** and **Send now**, it alone (Dec 31: "make it so individual ones can be sent now too, using icons on the left"). One
   message alone has just the pair under it, named **Edit** and **Send now**. Back in the box, it
-  goes above what's typed there, never over it (all of it in the order it came, a blank line between). Nothing to reorder.
+  goes above what's typed there, never over it (all of it in the order it's shown, a blank line between). Nothing to reorder.
   Sent, they keep their look: the user's messages one after another, sent, being sent or queued, sit 2 apart ("when a stack
   of messages in a queue sends it should appear ... with the same layout/spacing").
   A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (Ctrl+Enter off a Mac;

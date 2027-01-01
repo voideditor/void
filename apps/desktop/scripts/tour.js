@@ -381,7 +381,7 @@ async function boardScreens() {
   await sleep(300);
   await shot("pr-bot-rule");
   await shut();
-  // A PR bot's mark on the board (Security's, on every branch), no tooltip: its menu (its branches, All, and what starts a run), a branch added.
+  // A PR bot's mark on the board (Security's, on every branch), no tooltip: its menu (its branches, All branches, and what starts a run), a branch added.
   await board("shop");
   const bolt = page.locator('.kanban .review-row[data-bot="Security"] .trigger-mark');
   await bolt.click();

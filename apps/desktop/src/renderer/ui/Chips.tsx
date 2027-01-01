@@ -10,9 +10,9 @@ const valuesIn = (text: string) => text.split(/[\s,]+/).filter(Boolean);
  * it off; one more typed after them, made a chip by Enter, a comma or a space, or as the field's left (its menu shut too: gone
  * with no blur, so kept as it goes). Backspace in an empty field takes the last off (the keys' way: a chip's × is the pointer's).
  * `label` names the field. `suggest`: the value most would type (a project's main branch), offered at the field's end while it's empty: a
- * click adds it. `all`: what none means, said as a chip that's there while there are none (Branches' All: Mathew's call, Dec 31, "all
- * should come pre-selected ... and if something is added then it all gets removed"): faded, with no ×, so it's never taken for a value
- * of that name, and nothing takes it off but a value added.
+ * click adds it. `all`: what none means, said as a chip that's there while there are none (Branches' All branches: Mathew's calls, Dec 31,
+ * "all should come pre-selected ... and if something is added then it all gets removed"; Jan 1, All branches): faded, with no ×, so it's
+ * never taken for a value, and nothing takes it off but a value added.
  */
 export function Chips({ label, placeholder, value, suggest, all, onValue }: { label: string; placeholder: string; value: readonly string[]; suggest?: string | null | undefined; all?: string; onValue: (value: string[]) => void }) {
   const [typed, setTyped] = useState("");
@@ -36,7 +36,7 @@ export function Chips({ label, placeholder, value, suggest, all, onValue }: { la
     if (e.key === "Backspace" && typed === "" && value.length > 0) onValue(value.slice(0, -1));
   };
   return (
-    // A click on its room, not on a chip (All's is its room's: nothing to do to it): the field's.
+    // A click on its room, not on a chip (All branches' is its room's: nothing to do to it): the field's.
     <div className="chips" onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target instanceof Element && e.target.closest(".chip-all"))) { e.preventDefault(); field.current?.focus(); } }}>
       {all && value.length === 0 && (
         <span className="chip chip-all">
@@ -53,7 +53,7 @@ export function Chips({ label, placeholder, value, suggest, all, onValue }: { la
       ))}
       <input
         ref={field}
-        // Beside All, what to type is said only as it's typed in: All and what's offered say the rest.
+        // Beside All branches, what to type is said only as it's typed in: it and what's offered say the rest.
         className={clsx("chips-input", all && "hint")}
         aria-label={label}
         placeholder={value.length > 0 ? "" : placeholder}

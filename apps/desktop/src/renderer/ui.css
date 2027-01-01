@@ -1256,7 +1256,7 @@ svg.group-icon {
   cursor: default;
 }
 
-/* What none means (Branches' All): a chip as the others are, but its words --muted and no ×, so a value named all is never taken for it. */
+/* What none means (Branches' All branches): a chip as the others are, but its words --muted and no ×, so a value is never taken for it. */
 .chip.chip-all {
   padding-right: 6px;
   color: var(--muted);

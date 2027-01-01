@@ -253,9 +253,10 @@ screen reader hears a spin button). Outlined `--accent` while it's typed in, as 
 A few short values in one field (a rule's branches, its files' globs): each a chip (20 tall, on `--bubble`, `--radius-xs`, in the
 words' own font, `--text-sm`, as typed: never mono, Mathew's call, Dec 31: "branches shouldn't be in mono font"), its × (10, in 16)
 at its end, `--hover` behind it pointed at; after them, what's typed, as wide as it is, the field's placeholder there with none.
-What none means can be a chip of its own (`all`: Branches' All, Mathew's call, Dec 31: "all should come pre-selected ... and if
-something is added then it all gets removed"): there while there are none, as a chip is but its words `--muted` and no ×, so a value
-named all is never taken for it; nothing takes it off but a value added, and the last value taken off brings it back. Beside it the
+What none means can be a chip of its own (`all`: Branches' All branches, Mathew's calls, Dec 31: "all should come pre-selected ... and if
+something is added then it all gets removed"; Jan 1, All branches, All till then): there while there are none, as a chip is but its
+words `--muted` and no ×, so a value is never taken for it; nothing takes it off but a value added, and the last value taken off brings
+it back. Beside it the
 placeholder ("Add branch") shows only while the field's typed in, its room kept. Enter, a comma or a space makes what's typed a
 chip, as does leaving the field (or its menu shutting); Backspace in an empty field takes the last off (the keys' way: a chip's × is
 the pointer's); each once. 28 tall as any field (24 in a menu's fields), more lines as its chips need them. Outlined `--accent` while
@@ -449,7 +450,7 @@ short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; pa
 foot) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
 lines of icons and toggles, "too info dense"), as simple to follow as they can be (Mathew's calls, Dec 31: "extremely simple menu
 that's very easy to follow"; Into, When, Also and Drafts till then), what most rules go by there at once:
-- **Branches** (`branches`): chips, All (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
+- **Branches** (`branches`): chips, All branches (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
   most rules are into it, one click). Globs: `*` within a folder, `**` across them.
 - **Run when** (`types`): what starts a run, a choice each, in his words (Mathew's call, Dec 31: "on open, on new commit, on ready
   for review, on reopen"): On open (`opened`), On new commit (`synchronize`), On ready for review (`ready_for_review`), On reopen

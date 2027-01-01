@@ -11,7 +11,7 @@ import { CheckRow, FieldRow, FieldsHeading } from "./ui/Fields";
 /**
  * Which pull requests set off a PR bot (docs/design.md, Which pull requests), by what GitHub says of each (its base
  * branch, what happened to it, the files it changes: the user's call, Dec 26), as simply as it can be followed (Mathew's calls,
- * Dec 31: "extremely simple menu that's very easy to follow"): its branches, All till one's added; what starts a run, a choice
+ * Dec 31: "extremely simple menu that's very easy to follow"): its branches, All branches till one's added; what starts a run, a choice
  * each; the rest (the files it changes, drafts) under More options.
  */
 /** What starts a run, under Run when, in his words (Mathew's call, Dec 31: "on open, on new commit, on ready for review, on reopen"). */
@@ -76,7 +76,7 @@ export function PrRuleFields({ rule, projectId, onChange }: { rule: PrRule; proj
   return (
     <div className="fields pr-rule" role="group" aria-label="Which pull requests">
       <FieldRow label="Branches">
-        <Chips label="Branches" placeholder="Add branch" all="All" suggest={base} value={rule.branches} onValue={(branches) => change({ ...rule, branches })} />
+        <Chips label="Branches" placeholder="Add branch" all="All branches" suggest={base} value={rule.branches} onValue={(branches) => change({ ...rule, branches })} />
       </FieldRow>
       <FieldsHeading>Run when</FieldsHeading>
       {PR_EVENTS.map((event) => (

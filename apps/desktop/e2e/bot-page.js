@@ -440,7 +440,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "which pull requests: its branches and what starts a run at once, the rest under More options, each by name, each saved as it's changed, its pill saying which; changed back, as it was",
     { ruleShort, ruleFirst, ruleAfter, now: ruleOf() },
   );
-  // With no branch, All, faded, nothing to take off; a branch added takes its place, and gone, All's back.
+  // With no branch, All branches (Mathew's call, Jan 1; All till then), faded, nothing to take off; a branch added takes its place, and gone, it's back.
   await rulePill.click();
   await rule.waitFor();
   const allOf = () => rule.locator(".chips").evaluate((c) => ({ all: c.querySelector(".chip-all")?.textContent ?? null, removes: c.querySelectorAll(".chip-remove").length }));
@@ -456,7 +456,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
-  check(same(allNone, { all: "All", removes: 0 }) && same(allNamed, { all: null, removes: 1 }) && same(allAgain, allNone), "no branch: All, with no ×; a branch named all is a chip of its own, All gone; it taken off, All back", { allNone, allNamed, allAgain });
+  check(same(allNone, { all: "All branches", removes: 0 }) && same(allNamed, { all: null, removes: 1 }) && same(allAgain, allNone), "no branch: All branches, with no ×; a branch named all is a chip of its own, All branches gone; it taken off, All branches back", { allNone, allNamed, allAgain });
 
   // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model
   // picker every box has; the user's call, Dec 19): one made before bots had their own shows your default chat model (its

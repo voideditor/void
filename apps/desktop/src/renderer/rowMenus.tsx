@@ -6,7 +6,7 @@ import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu } from "./GroupMenu";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
-import { markRead, markUnread } from "./queries";
+import { deletionRead, markRead, markUnread, readDeletion } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
 import { canTrigger, scheduleEntries } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
@@ -107,7 +107,8 @@ export function readOf({ chat, unread }: Pick<LocalRow, "chat" | "unread">): Men
  */
 const awayOf = ({ chat }: LocalRow, { actions }: MenuContext): MenuEntry[] => [
   { label: "Archive", key: "a", run: () => actions.archiveSession(chat.id) },
-  { label: "Delete…", key: "d", danger: true, run: () => actions.deleteSession(chat.id) },
+  // What it asks read as it's reached, so the question shows as the menu shuts; chosen before (its key, at once), once it's read.
+  { label: "Delete…", key: "d", danger: true, read: () => void readDeletion(chat.id).catch(() => {}), wait: () => (deletionRead(chat.id) ? null : readDeletion(chat.id)), run: () => actions.deleteSession(chat.id) },
 ];
 
 /** Where a session's own chat works, opened or named. */

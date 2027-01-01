@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useImperativeHandle, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { runOnceRead } from "./menuWait";
 import { NearRows, NearView, runsOf, type Run } from "./near";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { Tip, tipTook } from "./Tip";
@@ -18,12 +19,13 @@ import { Keys } from "./ui/Keys";
  * the group under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in
  * its first entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick
  * (Empty). `note`: words with an icon, in --muted, nothing to pick (a task's history's pushes), its `detail` at its right too.
- * `tag`: right after its label, faint (a pull request's number, after its title), its label cut short first.
+ * `tag`: right after its label, faint (a pull request's number, after its title), its label cut short first. `wait`: what
+ * it shows read first (a session's Delete…'s question), none once read: chosen before, its menu shuts with it (menuWait.ts).
  * `opens`, in place of `run`: chosen, what it opens takes the menu's own place, its entries gone, the menu open till it shuts (a
  * session's Schedule: its fields, never a submenu, Mathew's call, Dec 31: "no nested hierarchy in menu"); opened again, its entries.
  */
 export type MenuEntry =
-  | ({ label: string; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; tag?: ReactNode; id?: string; read?: () => void } & ({ run: () => void; opens?: undefined } | { opens: ReactNode; run?: undefined }))
+  | ({ label: string; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; tag?: ReactNode; id?: string; read?: () => void; wait?: () => Promise<unknown> | null } & ({ run: () => void; opens?: undefined } | { opens: ReactNode; run?: undefined }))
   | { label: string; submenu: MenuEntry[]; key?: never; icon?: ReactNode; id?: string }
   // Fields of its own in the menu (a trigger's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
@@ -345,10 +347,12 @@ export function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const long = entries.length > LONG;
   const { reach, onKey } = useReach(entries);
   const chose = (entry: PlainEntry, event: Event) => {
-    if (entry.keep || entry.opens !== undefined) event.preventDefault();
+    const reading = entry.wait?.() ?? null;
+    if (entry.keep || entry.opens !== undefined || reading) event.preventDefault();
     else chosen.current = true;
     if (entry.opens !== undefined) setOpened(drawnAs(entry));
-    entry.run?.();
+    if (reading) runOnceRead(event.target, reading, chosen, () => entry.run?.());
+    else entry.run?.();
   };
   // Each menu's entries, with its own way to a submenu (`level`): a submenu's entries, its own.
   const render = (level: Way) => {

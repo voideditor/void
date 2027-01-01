@@ -5,7 +5,7 @@ import { api } from "./api";
 import { linesSaid } from "./LineCounts";
 import { startDeleting, whenMade } from "./making";
 import { closeQuestion } from "./MovePreview";
-import { putState, queryClient, stateKey, statusQuery, updateState } from "./queries";
+import { deletionRead, putState, queryClient, readDeletion, stateKey, statusQuery, updateState } from "./queries";
 import { showing, type Shell } from "./shell";
 import { boardTarget } from "./target";
 import { showError } from "./ui/ErrorPopups";
@@ -105,12 +105,13 @@ export async function closeTab(s: Shell, id: string): Promise<void> {
 
 /**
  * A session deleted (its row's Delete…), after asking what goes with it (unless `asked` already): its chats, its own and its
- * tabs, and the folders the app made that they work in and no other chat does. Gone at once.
+ * tabs, and the folders the app made that they work in and no other chat does. Gone at once. What it asks read as its Delete…
+ * was reached (readDeletion), it's asked in the click's own frame, as its menu shuts: nothing between.
  */
 export async function deleteSession(s: Shell, id: string, asked: boolean): Promise<void> {
   const chat = s.state.threads.find((t) => t.id === id);
   if (!chat) return;
-  const { detail, paths } = await api.sessionDeletion(id);
+  const { detail, paths } = deletionRead(id) ?? (await readDeletion(id));
   if (!asked && !(await s.confirm({ title: `Delete “${chat.title}”?`, description: detail, action: "Delete", danger: true }))) return;
   // A different session can still be open in the same worktree under Settings.
   if (!chat.archivedAt || s.taskRoot?.id === id || s.thread?.id === id) away(s, chat);

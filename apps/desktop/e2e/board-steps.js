@@ -271,6 +271,19 @@ const bots = () => {
   await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const tags = await page.locator(".menu .menu-item .menu-tag").allInnerTexts();
+  // Each line's age at its right, in one column and one look: a push's, and a pull request's after its lines, since it was merged or
+  // closed, else opened (the user's calls, Jan 1: "for pr like here include time too to right", "pr/merge obviously").
+  const ages = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((el) => {
+    const value = el.querySelector(".menu-value");
+    const when = value?.querySelector(":scope > .menu-when") ?? value;
+    const look = when && getComputedStyle(when);
+    return { age: when?.textContent ?? null, right: value && Math.round(value.getBoundingClientRect().right), last: !!when && (when === value || value.lastElementChild === when), look: look && `${look.color} ${look.fontSize}`, lines: !!value?.querySelector(":scope > .line-counts") };
+  }));
+  check(
+    ages.length === 3 && ages.every((a) => /^(now|\d+[ywdhm])$/.test(a.age ?? "") && a.last) && new Set(ages.map((a) => a.right)).size === 1 && new Set(ages.map((a) => a.look)).size === 1,
+    "history: every line's age at its right, in one column and one look, a pull request's after its lines",
+    ages,
+  );
   const openBackground = await background();
   check(openBackground !== plain, "its history's menu open: a pressed button's background", openBackground);
   // A push's line, its age at its right, opens its branch's pushes on GitHub (the user's call, Dec 31: "you should be able to click on it").

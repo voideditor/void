@@ -2217,6 +2217,12 @@ svg.group-icon {
   max-width: 140px;
 }
 
+/* A pull request's line in a row's history: 8 after its lines, when it was merged or opened, as a push's line has its time, in its
+   place and look (TaskRow.tsx PrEnd; the user's calls, Jan 1: "for pr like here include time too to right"). */
+.menu-value > .line-counts + .menu-when {
+  margin-left: 8px;
+}
+
 /* Before a submenu's chevron, what's picked in it: right after the entry's words, the chevron right after it (an entry with a
    submenu has no key: Menu), as one ("Effort Medium ›"). */
 .menu-value:has(+ .menu-sub-chevron) {

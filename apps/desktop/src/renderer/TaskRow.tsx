@@ -282,6 +282,20 @@ function PrLines({ pr: { additions = 0, deletions = 0 } }: { pr: RowPr }) {
 }
 
 /**
+ * A pull request's line's end in a row's history: its lines as GitHub counts them, then when it was merged (a closed one, when it
+ * closed; else when it was opened: its event's `at`, prAt), where a push's line has its time (the user's calls, Jan 1: "for pr
+ * like here include time too to right", "pr/merge obviously"; none from Dec 31 till then).
+ */
+function PrEnd({ pr, at }: { pr: RowPr; at: number }) {
+  return (
+    <>
+      <PrLines pr={pr} />
+      <span className="menu-when">{since(at)}</span>
+    </>
+  );
+}
+
+/**
  * Show the newest event's icon on the history button and, for pushes, how many right after it, both the button (Andrew's call,
  * Dec 28: "just put the number 18 to the immediate right"); a pull request's icon alone, as a number by it reads as its own. The menu
  * lists the same events in order: a pull request as its tab names it, its title cut short, its number after it, faint, and its lines
@@ -305,7 +319,7 @@ export function RowHistory({ row, repo, onOpen }: { row: Row; repo: string | nul
     const show = () => onOpen(url);
     const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);
     const icon = loading === url ? <LoaderCircle size={14} className="spin" aria-label="Loading" /> : <EventIcon event={event} />;
-    return { id: url, label: title, tag: `#${number}`, icon, detail: <PrLines pr={event.pr} />, ...pick };
+    return { id: url, label: title, tag: `#${number}`, icon, detail: <PrEnd pr={event.pr} at={event.at} />, ...pick };
   });
   const button = (
     <button type="button" className="row-button row-pr" aria-label="See history" aria-description={newest.event.kind === "push" ? pushesWord(newest.pushes) : undefined}>

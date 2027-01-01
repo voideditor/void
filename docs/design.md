@@ -979,9 +979,11 @@ are one line (“3 pushes”, the newest's age), picked, its branch's pushes on 
 (`/activity?ref=<branch>`), each push and what it sent, there still once the branch is merged and deleted (the user's call, Dec 31: "you
 should be able to click on it ... the most relevant place on GitHub"; only said from Dec 22, as Changes never shows what one push sent);
 a project not on GitHub's, only said (a menu note). A PR, as its tab names it: its title, cut short past 140, then its number (`#12`,
-`--faint`, `.menu-tag`), its lines at its right as GitHub counts them (the one alone where the other's none), no age (the user's call, Dec
-31: "see how the pull request is displayed here ... the title and then the number more dimly", "a bit big"), opens in a tab beside the
-chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
+`--faint`, `.menu-tag`), its lines at its right as GitHub counts them (the one alone where the other's none) (the user's call, Dec 31:
+"see how the pull request is displayed here ... the title and then the number more dimly", "a bit big"), then, 8 after them, its age,
+where a push's line has its own and as it looks: since it was merged, a closed one's since it closed, else since it was opened (the
+user's calls, Jan 1: "for pr like here include time too to right", "pr/merge obviously"; none from Dec 31 till then). Its title's
+cut first: its number, lines and age are whole. It opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
 the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`

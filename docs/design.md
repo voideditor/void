@@ -1824,7 +1824,7 @@ Quiet, Send is never off (no control refuses its click): pressed then, it puts t
 saved (a Resume's, `/compact`), a `LoaderCircle` 12 turns in it, its line the arrow's, quiet. Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
 Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), in
-a board's box, a chat's and a side chat's: the +, the mic and Send one shape, 28 circles, their middles and Just me's on one
+a board's box, a chat's and a side chat's: the +, the mic and Send one shape, 26 circles, their middles and Just me's on one
 line, 22 from the box's bottom, every button and every mark's box in it on whole device pixels (checked so at 1x and at 2x: at 2x a
 half pixel is a whole one); the words' lowercase letters' middle on that line too (within half a pixel: the font's own); each
 mark centered in its button by its ink (the +, the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
@@ -1839,8 +1839,10 @@ messages' column, `--bar-past` in from its box at both sides to the pixel (check
 
 On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
 call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 8 left of Send (about as far as Send is from the box's
-edge; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?"), as big and of its shape (28, its `--hover` a
-circle, as Send's and the +'s are: Andrew's call, Jan 1, "keep the circular backgrounds of the microphone and send buttons").
+edge; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?"), as big and of its shape (26, a
+circle, its `--hover` a circle, as the +'s is: Andrew's call, Jan 1, "keep the circular backgrounds of the microphone and send
+buttons"; Send's circle is its own, solid or faint, and pointed at it changes nothing but the pointing hand, which the mic shows
+too).
 Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,
 a canvas as big as the button) in the mic's place; pressed again, it stops, the words kept. No other button for it (the
 user's call, Dec 31: "the person speaking indicator thing should go where the check mark currently goes, and clicking it

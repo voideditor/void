@@ -174,16 +174,23 @@ async function check(page) {
   await capture("folded");
   // What it lights a click, and no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
   // click not whole row"): its fill goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
-  // one 5 before its words shuts it.
-  const edge = await toggle.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return { left: r.left, right: r.right, y: r.top + r.height / 2 };
-  });
-  await page.mouse.click(edge.right + 8, edge.y);
+  // one 5 before its words shuts it. Where the line is, each time: opened, its run grows the chat, which keeps to its end, so the
+  // line moves up (out of sight under the bar, in this short chat).
+  const edge = async () => {
+    await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    return toggle.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, y: r.top + r.height / 2 };
+    });
+  };
+  let at = await edge();
+  await page.mouse.click(at.right + 8, at.y);
   assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click past its fill does nothing");
-  await page.mouse.click(edge.right + 5, edge.y);
+  at = await edge();
+  await page.mouse.click(at.right + 5, at.y);
   assert.equal(await toggle.getAttribute("aria-expanded"), "true", "a click in its fill past its caret opens it");
-  await page.mouse.click(edge.left - 5, edge.y);
+  at = await edge();
+  await page.mouse.click(at.left - 5, at.y);
   assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click in its fill before its words shuts it");
   await page.mouse.move(0, 0);
 

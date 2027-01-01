@@ -10,6 +10,7 @@ import { serialized } from "../layout";
 import { currentSender } from "../origin";
 import { going } from "../replies";
 import { acceptIncoming } from "../steering";
+import { answerRequest } from "../requests";
 import type { Store } from "../store";
 import { listedIn } from "../teamProjects";
 import { rootOf } from "./agents";
@@ -17,9 +18,9 @@ import { tool, type ToolContext } from "./context";
 import { incomingSaved } from "./incoming";
 
 /** The app supplies the destination. Full access and typed replies cannot approve a message. */
-function confirm(ctx: ToolContext, toolCallId: string, text: string, replaces = false) {
-  return async ({ id, by, title }: { id: string; by?: string; title: string }) => {
-    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, ...(by && { by }), title, text, ...(replaces && { replaces }) });
+function confirm(ctx: ToolContext, toolCallId: string, text: string) {
+  return async ({ id, by, title, replaces }: { id: string; by?: string; title: string; replaces?: string }) => {
+    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, ...(by && { by }), title, text, ...(replaces !== undefined && { replaces }) });
     return answer === true && !ctx.signal.aborted;
   };
 }
@@ -125,7 +126,7 @@ export async function sendToChat(ctx: ToolContext, store: Store, { id, message, 
   // Whether it must ask, read again once its recipient's found, just before it's asked or sent (as sendHere's is just
   // before it's saved): a message from another chat may have come in meanwhile.
   const held = async () => (await senderFor(ctx, store)).held;
-  return sendRemoteChat(key, message, confirm(ctx, toolCallId, message, !!replaces), { source, signal: ctx.signal, held, replaces });
+  return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, held, replaces, putAway: () => answerRequest(toolCallId, false) });
 }
 
 export function checkMessageTool() {

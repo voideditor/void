@@ -78,10 +78,10 @@ export type TeammateMessages = "ask" | "immediate";
 
 /**
  * The destination and literal text verified by Void for a single outgoing send: to a teammate's chat (`by`, its owner), or
- * one of the user's own on this device that a chat can't message unasked (main/agent/messageChat.ts senderFor). `replaces`: it
- * goes instead of one still waiting there, which is revoked.
+ * one of the user's own on this device that a chat can't message unasked (main/agent/messageChat.ts senderFor). `replaces`: the
+ * words of the one still waiting there that it goes instead of, which is revoked.
  */
-export type MessagePermission = { kind: "message"; chatId: string; title: string; by?: string; text: string; replaces?: boolean };
+export type MessagePermission = { kind: "message"; chatId: string; title: string; by?: string; text: string; replaces?: string };
 
 /** Older or private sources are anonymous. A shared ID needs a fresh access check before showing its title. */
 export type TeammateSource = true | { sharedId: string };

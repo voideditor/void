@@ -308,7 +308,7 @@ async function caller(cloud, page, who) {
   const id = await thread.getAttribute("data-chat");
   const box = thread.locator(".thread-composer [role=textbox]");
   const send = '.thread-composer button[aria-label="Send"]';
-  const ask = thread.getByRole("group", { name: "Send message to Sam Rivera’s agent Review totals", exact: true });
+  const ask = thread.getByRole("group", { name: /^(Send|Replace) message to Sam Rivera’s agent Review totals$/ });
   const attempts = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
   const settled = (tool, text, before, unasked) => until(async () => {
     const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
@@ -374,7 +374,8 @@ async function caller(cloud, page, who) {
       assert.equal(await thread.getByRole("button", { name: "Submit", exact: true }).count(), 0);
       assert.equal(attempts(), sent, "nothing sent before approval");
       await beforeAnswer?.(link, ask);
-      await ask.getByRole("button", { name: answer, exact: true }).click();
+      // Gone: taken down by itself, as what it was to replace is answered.
+      if (answer !== "Gone") await ask.getByRole("button", { name: answer, exact: true }).click();
       await ask.waitFor({ state: "hidden" });
     }
     const call = await settled("send_message", text, before, !answer);
@@ -621,11 +622,12 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await refused(/earlier message was revoked, but this one wasn't sent.*Test connection failure/, "revoked");
   delete cloud.refusing["rpc/send_chat_message"];
 
-  // Accepted as the card that replaces it waits for an answer: the server refuses, and it's the one that stays.
+  // Replaced on Ask, its card says which; accepted as another card waits, that card goes, and it's the one that stays.
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   const raced = (await call("Check the invoice dates.", "Approve")).output.inboxId;
   const before2 = db.chat_inbox.length;
-  const lost = await call("Check the invoice numbers.", "Approve", async () => {
+  const lost = await call("Check the invoice numbers.", "Gone", async (_link, ask) => {
+    assert.equal(await ask.locator(".asks-about").textContent(), "Replaces “Check the invoice dates.”");
     await item.locator(".chat-message-body", { hasText: "invoice dates" }).waitFor();
     await accept.click();
     await delivered(db.chat_inbox.at(-1), agent);

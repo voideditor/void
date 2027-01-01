@@ -260,7 +260,8 @@ const MESSAGE_IS: Partial<Record<string, string>> = { requested: "still waiting"
 function otherCall(name: string, part: Part, view: View): Step {
   const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result, { waiting: view === "waiting", failed: part.state === "output-error" }));
-  if (name === "check_message") return step(MessagesSquare, "Check", ["on a message", MESSAGE_IS[str(result.status)]].filter(Boolean).join(": "));
+  // What it found, once it's found: never in the activity line, which says what it does ("Checking on a message").
+  if (name === "check_message") return step(MessagesSquare, "Check", ["on a message", view !== "doing" && MESSAGE_IS[str(result.status)]].filter(Boolean).join(": "));
   const requested = str(inputOf(part).name);
   if (name === "connect_plugin" || name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
   const plugin = pluginCall(name, part.title);

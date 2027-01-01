@@ -54,11 +54,12 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
   // A teammate's chat by its shared id and its owner; one of the user's own by its id, linked as a sent message's is.
   const destination = by ? { sharedId: chatId, sender: by } : { id: chatId };
   return (
-    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={by ? `Send message to ${by}’s agent ${title}` : `Send message to ${title}`}>
+    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={`${replaces === undefined ? "Send" : "Replace"} message to ${by ? `${by}’s agent ` : ""}${title}`}>
       <AskHead what="Needs your permission" />
       <div className="asks-box">
         <div className="asks-body">
-          <ChatMessage {...destination} title={title} text={text} status={replaces ? "replace" : "confirm"} defaultOpen hideCopy />
+          {replaces !== undefined && <p className="asks-about">Replaces “{replaces}”</p>}
+          <ChatMessage {...destination} title={title} text={text} status={replaces === undefined ? "confirm" : "replace"} defaultOpen hideCopy />
         </div>
         <AskFoot>
           <button type="button" className="button" onClick={() => answer(false)}>Reject</button>

@@ -1410,7 +1410,8 @@ report.
   Show “Delivery unconfirmed” when the request can’t be verified.
   The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words
-  in the old one. On Ask, its card says so: “Replace the waiting message to”. A free team at its limit keeps the old one waiting.
+  in the old one. On Ask, its card says so: “Replace the waiting message to”,
+  with the old words over the new, on one line, and goes as the old one’s answered. A free team at its limit keeps the old one waiting.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
   or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision

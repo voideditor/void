@@ -231,7 +231,7 @@ const bots = () => {
   // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "2" && prs.totals.icon?.includes("lucide-arrow-up-from-line") &&
+    prs.totals.label === "See history" && prs.totals.words === "2" && prs.totals.icon?.includes("lucide-git-commit-horizontal") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
     "history shows the push icon and how many pushes for those after a PR opens, and a merge icon alone for a subsequent merge",
     prs,

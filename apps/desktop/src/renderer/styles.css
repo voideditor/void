@@ -1829,7 +1829,17 @@ svg.interrupted-icon {
   color: var(--text);
 }
 
-.send.resume:hover {
+/*
+ * Send with nothing to send (no words, no files): quiet, Resume's faint circle, its arrow --muted (the user's call, Jan 1: "why
+ * does send button look prominent when no text and cannot send, fix"); solid again the frame something's in the box, at once,
+ * nothing moving. Still pressed as ever: it puts the cursor in the box.
+ */
+.send.quiet {
+  background-color: var(--selected);
+  color: var(--muted);
+}
+
+.send:is(.resume, .quiet):hover {
   background-image: linear-gradient(var(--hover), var(--hover));
 }
 

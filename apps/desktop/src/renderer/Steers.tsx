@@ -140,7 +140,7 @@ function Queues({ now, later, onEdit, onSend, onFirstPoint }: QueuesProps) {
       {later.length > 0 && <Queue queue="later" steers={later} several={several} onEdit={onEdit} onSend={onSend} />}
       <div className="steer-queue-actions">
         <QueueButton label={several ? "Edit all" : "Edit"} onClick={() => onEdit(ids)}><Pencil size={14} /></QueueButton>
-        <QueueButton label={several ? "Send all now" : "Send now"} onClick={() => onSend(ids)}><ArrowUp size={14} /></QueueButton>
+        <QueueButton label={several ? "Send all" : "Send now"} onClick={() => onSend(ids)}><ArrowUp size={14} /></QueueButton>
       </div>
     </div>
   );

@@ -403,7 +403,7 @@ color; where that would read as its negative or fade, its brand's own version fo
 its light one's place, `.logo-light`: `ui/logo.ts`'s `themed`), from its kit or site (`assets/logos/`) or drawn as its brand
 draws it, never the light one inverted or recolored: Hermes's girl on a disc, as Nous Research's seal for dark; Hugging
 Face's monochrome logo; Notion's block, Postman's astronaut, Zapier's wordmark and Datadog's Bits, white; Atlassian's blue
-for dark; Exa's logomark, white; Void's own cube, its outline light (an empty board's, `BoardWelcome`). Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
+for dark; Exa's logomark, white; Void's own cube, as its site has it, and for dark its brand's own, the cube outlined and its faces lifted, so its dark top doesn't sink into the page (an empty board's, `BoardWelcome`). Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
 (`.logo-ink`). A server's icon from the registry: its own for dark, where its icons have one.
 
 ### Option — `.option`
@@ -2329,12 +2329,17 @@ box had only the question, nothing to answer in (the user: "this image attached 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
 it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
 instead, if there are any (A preview). A board with no session on it and no PR bot (`BoardWelcome`): in its middle, over its box,
-Void's logo, the app icon's cube (`--logo`, 40 square), and 12 under it “What should we work on?” (`--text-2xl` 500), nothing
-more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there; Mathew's, Dec 31: "should say What
-should we work on?", "the logo ... should be the standard logo", not the one-color line glyph that followed the words). The
-cube is its brand's drawing for small sizes (`brand/void-logo/svg/favicon.svg`, its edges on whole pixels; `assets/logos/void.svg`),
-and on dark its brand's own for dark, the same cube with its outline light (`void-dark.svg`), so its dark top doesn't sink
-into the page (Logo); not where its folder's disconnected, with no box to start one in. Behind it, and behind every board, the page's
+Void's logo, 72 wide (`--logo`; as tall as its cube is for that, 83, on whole pixels), and 12 under it “What should we work
+on?” (`--text-2xl` 500), nothing more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there;
+Mathew's, Dec 31: "should say What should we work on?", "the logo ... should be the standard logo", not the one-color line glyph
+that followed the words). The logo is its cube as voideditor.com has had it from the start (Feb 2025, `logo_cube_noshadow.png`,
+whose picture the site's header has), cut to the cube and drawn at twice its size (`assets/void-cube.webp`; Mathew's call, Jan 1:
+"the logo looks like the temu void logo - use the one on the site should be like the legacy version on the website ~ year ago",
+"the logo should be bigger"; the app icon's small drawing, 40 square, from Dec 31 till then). On dark, where its top face is
+the page's color and its outline too faint to hold it, its brand's own for dark: the same cube outlined, its faces lifted
+(`brand/void-logo/master/png/void-dark-2048.png`, cut to the cube the same way: `assets/void-cube-dark.webp`; Logo). Both are
+read as the app loads, so the theme's is whole in the first frame it's in; not where its folder's disconnected, with no box to
+start one in. Behind it, and behind every board, the page's
 own background alone (Andrew's call, Jan 1: "mathew added some bg patters. pls remove them for now"; a dotted pattern for a day,
 `VoidArrival`, from #1159). Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
@@ -3739,7 +3744,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
-  - Sent now, by a message's **Send now** or the pair's **Send all now** (below), or by Stop, which sends all that's queued, and
+  - Sent now, by a message's **Send now** or the pair's **Send all** (below), or by Stop, which sends all that's queued, and
     what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
     Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
     providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). The same for every agent
@@ -3761,7 +3766,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   buttons (`.icon-button.small`, 2 apart, their words their tooltips) for all that's queued, both queues' (Andrew's calls, Dec 23:
   "just have 1 pair of buttons that appears after all the queued messages", "icons with tooltips"; Dec 31: "queued messages
   go with the 2 icons", over a Cancel above and Send above in words under each queue): **Edit all** (`Pencil`), which takes all of it out
-  and puts it back in the box, and **Send all now** (`ArrowUp`). Of several, each, pointed at, has its own pair at its left,
+  and puts it back in the box, and **Send all** (`ArrowUp`; Mathew's call, Jan 1: "it should say Edit all or Send all"; Send all
+  now from Dec 31 till then). Of several, each, pointed at, has its own pair at its left,
   **Edit** and **Send now**, it alone (Dec 31: "make it so individual ones can be sent now too, using icons on the left"). One
   message alone has just the pair under it, named **Edit** and **Send now**. Back in the box, it
   goes above what's typed there, never over it (all of it in the order it's shown, a blank line between). Nothing to reorder.

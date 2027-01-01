@@ -6,7 +6,7 @@ import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMem
 import { flushSync } from "react-dom";
 import { Tree, type NodeApi, type NodeRendererProps, type RowRendererProps } from "react-arborist";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { Panel, Separator } from "react-resizable-panels";
 import type { FileUIPart } from "ai";
 import type { FileContents } from "../shared/types";
 import { api, errorMessage, platform } from "./api";
@@ -24,6 +24,7 @@ import { isMarkdown } from "./markdownPieces";
 import { RightClickMenu } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { Caret } from "./ui/Caret";
+import { Split } from "./ui/Split";
 import { TabClose } from "./ui/TabClose";
 import type { FilesTab } from "./sideTabs";
 import "./FilesView.css";
@@ -152,13 +153,13 @@ export function FilesView({ cwd, tab, onOpen, onShow, onSource, onClose }: Files
   if (cwd === null) return <div className="files file-editor-pane" onKeyDown={onKeyDown}>{open}</div>;
   return (
     <div className="files" onKeyDown={onKeyDown}>
-      <Group orientation="horizontal" className="files-split">
+      <Split orientation="horizontal" className="files-split">
         <Panel id="file-tree" defaultSize="36%" minSize="120px" className="file-tree-pane">
           {files.isLoading ? <PageLoading label="Listing the files" /> : <Explorer cwd={cwd} entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`, null)} />}
         </Panel>
         <Separator className="split-handle" />
         <Panel id="file-editor" minSize="160px" className="file-editor-pane">{open}</Panel>
-      </Group>
+      </Split>
     </div>
   );
 }

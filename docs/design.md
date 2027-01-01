@@ -1787,7 +1787,11 @@ a board's box and a chat's: the +, the mic and Send one shape, 24 circles, their
 box's bottom, the words' lowercase letters' middle on it too (within half a pixel: the font's own); every circle, and every mark
 in it, on whole device pixels; each mark centered in its circle by its ink (the +, the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
 middle and its weight's, as a triangle is; and nothing moving between idle, pointed at, dictating, Stop, Resume and the quiet
-Send.
+Send. So with the column beside the chat too, at any width, while its line's dragged: every split's panes (the sidebar's, the
+chat and its column's, the column's two halves) are on whole pixels (`Split`: the pane after a line its share of the split
+rounded to a whole pixel, the one before it the rest; the shares themselves kept as they were, in percents, so the column's
+share stays its own as the window's resized), as a side chat's box and everything in it then are, and a chat's messages'
+column, `--bar-past` in from its box at both sides to the pixel.
 
 ### Dictation — `Dictation`, `.dictation`
 
@@ -3071,7 +3075,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   No board beside a chat (the user's call, Dec 16: a board is its own page; the sidebar lists a project's tasks). Every tab of a task's (Main
   agent, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of
   it its own: shown or hidden; its tabs and the one in front; its files open, its terminal and browser tabs; its width
-  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 220 at the least); and its folder,
+  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 220 at the least; drawn that share
+  rounded to a whole pixel, so it and the chat start on whole pixels: Aligned to the pixel); and its folder,
   that tab's worktree (an agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one,
   whichever tab shows it).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's, and each of its tabs as

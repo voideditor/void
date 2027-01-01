@@ -1,6 +1,6 @@
 import { Layers, MessageSquare, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
 import type { Pane } from "../shared/types";
 import { api } from "./api";
@@ -23,6 +23,7 @@ import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
 import { ariaKeys, SIDE_KEYS } from "./sideKeys";
 import { Keys } from "./ui/Keys";
+import { Split } from "./ui/Split";
 
 /**
  * Each kind of tab's name and icon (SideTabBar's), its name in usage data, and what it reads before it's drawn (the
@@ -65,7 +66,7 @@ export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
   return (
     <section className="pane side" aria-label="Side panel" data-pane="side">
       <SideDrag panes={panes} chats={chats} actions={props.at.actions}>
-        <Group orientation="vertical" className="side-split">
+        <Split orientation="vertical" className="side-split">
           <Panel id="side-top" minSize="120px" className="side-half">
             <SideHalf place="top" panes={panes} chats={chats} toggles={toggles} {...props} />
           </Panel>
@@ -75,7 +76,7 @@ export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
               <SideHalf place="low" panes={panes} chats={chats} {...props} />
             </Panel>
           )}
-        </Group>
+        </Split>
       </SideDrag>
     </section>
   );

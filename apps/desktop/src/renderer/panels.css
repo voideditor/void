@@ -315,6 +315,29 @@
   background: var(--border);
 }
 
+/*
+ * Each split's panes on whole pixels (docs/design.md, Aligned to the pixel), so everything in them is: the pane after a line its
+ * share of the split (--share, Split's, as the library lays it out) rounded to a whole pixel, the line 1px, the pane before it
+ * the rest. Over the library's own min and max, hence !important; with no --share (till the split's laid out), they're its own.
+ * Not inherited, so a split in a pane never takes the pane's share for its own.
+ */
+@property --share {
+  syntax: "*";
+  inherits: false;
+}
+
+.split-handle + [data-panel] {
+  --whole: round(calc((100% - 1px) * var(--share) / 100), 1px);
+  min-width: var(--whole, 0px) !important;
+  max-width: var(--whole, 100%) !important;
+}
+
+.split-handle-row + [data-panel] {
+  --whole: round(calc((100% - 1px) * var(--share) / 100), 1px);
+  min-height: var(--whole, 0px) !important;
+  max-height: var(--whole, 100%) !important;
+}
+
 /* Easier to grab than the 1px lines. */
 .split-handle::after,
 .split-handle-row::after {

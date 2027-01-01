@@ -1297,12 +1297,16 @@ nothing under it, opens that file beside the chat clicked anywhere on its line, 
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on is a step less dim pointed
-at, its words, icons and caret together (`--muted` 35% of the way to `--text`), with nothing behind it: a line of the reply, not a button (Andrew's
-call, Dec 31: "i made it get brighter and not have bg appear"; his, Dec 27; a fill, as every row that folds elsewhere has, from Dec 28); what lights it is what takes a click, 6 past its words and 1 over and under, no more (the user's call, Dec 31: "just fix the hitbox since it
-was broken and u need to be precise click not whole row"); one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
-(Running), go to the Background tab, so they're buttons (`.tool-call-button`): `--hover` behind them too, but in an opened run, `--radius-sm`, 6 past their words and 1 over and under,
-their words staying in line with the others' (his call, Dec 27: "show bg color in the bg when hovered like a button"). A tool's line and its counts are the app's, not text: the arrow over them, never
+to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
+at, as every row that folds (Caret), `--radius-sm`, 6 past its words and 1 over and under, its words, icons and caret as they were: a
+background, never a change to its text's color (the user's call, Dec 31: "Background (your rule)", his own rule, "dont bold or darken
+text on hover ... instead have uniform bg way to indicate interactivity on hover", chosen over Andrew's of that day, "i made it get
+brighter and not have bg appear"; Andrew's, Dec 28, "nothing should have color change on hover"; a step less dim from Dec 27); what
+lights it is what takes a click, no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
+click not whole row"); one with nothing to open stays as it is. A background agent's or command's line, and the one counting those
+running (Running), go to the Background tab, so they're buttons (`.tool-call-button`): the same behind them, their own box's (none in
+an opened run, as every row there), their words staying in line with the others' (Andrew's call, Dec 27: "show bg color in the bg
+when hovered like a button"). A tool's line and its counts are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors, request text and a plan's steps can be selected and copied: the current
@@ -1393,7 +1397,7 @@ An agent’s message to a chat outside its session (`send_message`) gets its own
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height and alignment, a step less dim pointed at with nothing behind it, the
+- The header fits its contents like a tool group, with the same height, alignment and background pointed at, its words as they were, the
   arrow over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
   before it (Tool activity); a report, “Received the result from Fix totals” or “Received a message from Fix totals”, how its
   turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; in older
@@ -1448,8 +1452,9 @@ Fields in a menu) stays at its end: its outline holds its words and arrow togeth
 **What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
 plugin, a skill, an internal prompt), its caret doing no more than the rest; pointed at, it has a row's `--hover` behind it, as any row a click
 does something on. Its words and caret stay as dark as they were: nothing changes color pointed at (Andrew's call, Dec 28: "the dropdown
-button and typically nothing should have color change on hover"), but a tool's line and a message's in a chat, which are words of the
-reply's: a step less dim, nothing behind them (his call, Dec 31; Tool activity). A row that does something else
+button and typically nothing should have color change on hover"), a tool's line and a message's in a chat too, their `--hover` close
+round their words (the user's call, Dec 31: "Background (your rule)", over Andrew's of that day, "i made it get brighter and not have
+bg appear"; Tool activity). A row that does something else
 clicked folds by its arrow alone (`ExpandButton`, below), and that arrow has a background of its own and the hand; a heading's, which
 does what the rest of it does, neither.
 In a menu, a line that folds is an entry of it (More options: Fields in a menu): lit as every entry is, pointed at or come to by the keys.

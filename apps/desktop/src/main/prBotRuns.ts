@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { newSettings } from "../shared/chatSettings";
+import { reviewSaid } from "../shared/reviewRuns";
 import type { RepoReviewer, Review, ReviewRun, Thread, Worktree } from "../shared/types";
 import { aiSettings, interrupt, reply } from "./ai";
 import { learningHandlers } from "./botLearnings";
 import { countReviews, type Reviewed } from "./checks";
+import { messageOf } from "./cli-agents/types";
 import { store, dataFile } from "./data";
 import { createWorktree, deleteWorktree } from "./git";
 import { stillOpen, thisApp, type AppProcess } from "./instances";
@@ -67,7 +69,7 @@ async function reviewsOf(sha: string): Promise<Reviewed> {
   return {
     going: [...names.flatMap((name) => name ?? []), ...runs.flatMap((r) => (r.review.state === "running" ? [r.reviewer] : []))],
     done: runs.flatMap(({ review, reviewer, comment: said }) =>
-      review.state === "running" ? [] : [{ name: reviewer, state: review.state, said: "summary" in review ? review.summary : null, url: said && "url" in said ? said.url : null }]),
+      review.state === "running" ? [] : [{ name: reviewer, state: review.state, said: reviewSaid(review), url: said && "url" in said ? said.url : null }]),
   };
 }
 
@@ -224,15 +226,20 @@ async function begin({ project, pr, task }: Pick<Asked, "pr" | "task"> & { proje
     await reply(chat.id);
   } catch (err) {
     console.error(`couldn't review #${pr.number}:`, err);
-    if (take(run)) await finish(run, worktree);
+    if (take(run)) await finish(run, worktree, noVerdict(messageOf(err)));
   }
 }
+
+/** No verdict, and why: only for this computer, never GitHub's or the team's, as an error can say what's private (a path, an account). */
+const noVerdict = (why?: string): Review => ({ state: "none", ...(why && { why }) });
+
+const verdictOf = (chat: Thread | null): Review => (chat?.review && chat.review.state !== "running" ? chat.review : noVerdict(chat?.failed?.why));
 
 const worktreeOf = (chat: Thread | null): Worktree | null => (chat?.worktreePath ? { path: chat.worktreePath, label: chat.worktreeLabel, branch: chat.worktreeLabel || null, isMain: false } : null);
 
 /**
  * Done (its reply ended, it never started, or it's stopped), by what took it: its worktree gone, then its verdict, the one its chat
- * gave if it gave one, else `stopped` (canceled), else none; then its comment, unless it was stopped. Till then it's going, so one
+ * gave if it gave one, else `stopped` (canceled), else none, and why where its reply failed; then its comment, unless it was stopped. Till then it's going, so one
  * the app quits meanwhile is settled, its worktree with it, as it opens again.
  */
 async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<void> {
@@ -248,8 +255,7 @@ async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
 async function settle(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<void> {
   const repo = (await store.projects()).find((p) => p.id === run.projectId)?.path;
   if (repo && worktree) await deleteWorktree(repo, worktree).catch((err: unknown) => console.error("couldn't remove a review's worktree:", err));
-  const given = (await store.thread(run.chat))?.review;
-  const review: Review = stopped ?? (given && given.state !== "running" ? given : { state: "none" });
+  const review = stopped ?? verdictOf(await store.thread(run.chat));
   const done = (await reviewRuns.change(run.id, (r) => ({ ...r, review, ended: Date.now() }))) ?? { ...run, review };
   emit("state:changed");
   const claimed = done.claimed === true;

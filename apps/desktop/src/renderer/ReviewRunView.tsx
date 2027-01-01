@@ -3,6 +3,7 @@ import type { UIMessage } from "ai";
 import { Collapsible } from "radix-ui";
 import { useMemo } from "react";
 import { asTyped } from "../shared/instructions";
+import { reviewSaid } from "../shared/reviewRuns";
 import type { Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./reviewIcons";
@@ -111,18 +112,18 @@ function changedOf(asked: string): { name: string; added: number; removed: numbe
 const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: null, commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
 
 /** How each verdict came out, as its block says it. */
-const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled" };
+const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled", none: "No verdict" };
 
 /**
  * Its verdict, at the end of its chat, where the review ends (the user's call, Dec 17: "indicate it is the verdict"): a block
  * saying so (its verdict's magnifier, Verdict, and how it came out in its color), then what it found, a fail's all of it;
- * canceled, why. Still reviewing, nothing yet.
+ * canceled, or failed before it gave one, why. Still reviewing, or ended with nothing to say, nothing.
  */
 function Verdict({ review }: { review: Review }) {
   const outcome = OUTCOME[review.state];
-  if (!outcome) return null;
+  if (!outcome || (review.state === "none" && !review.why)) return null;
   const canceled = review.state === "canceled" && review.by === "you" ? "Canceled by you" : "Canceled due to a newer commit";
-  const said = review.state === "passed" || review.state === "failed" ? review.summary : canceled;
+  const said = review.state === "canceled" ? canceled : reviewSaid(review);
   return (
     <section className="review-verdict" data-verdict={review.state} aria-label="Verdict">
       {/* "Verdict:", then how it came out: its word and icon together, as a status is everywhere (the user's call, Dec 18), its

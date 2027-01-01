@@ -2484,7 +2484,8 @@ svg.interrupted-icon {
 }
 
 /* As long as a board's box (--bar-width; the user's call, Dec 19: "the chatbar seems slightly less long in session vs
-   projectboard fix"), wider than the messages' 720 once there's room: the same bar in both places, to the pixel: centered as
+   projectboard fix"; a board with nothing on it yet has a narrower one, .kanban.blank), wider than the messages' 720 once
+   there's room: the same bar in both places, to the pixel: centered as
    the board's is, its room at its left rounded down to a whole pixel (auto margins put it half a pixel off the board's
    whenever the room's odd: the user's call, Jan 1, "need these buttons to be very perfectly aligned nothing weird, pixel
    perfect"). */

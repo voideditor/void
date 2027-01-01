@@ -2534,8 +2534,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it (Dec 20: "too pronounced").
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
-  The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
-  (`--kanban-inset`, `--text-md`); with nothing on the board yet, 520 at most, its column with it (Empty). It makes a session, and only that: one that's to run by itself is a session given a
+  The task box stays at the bottom, as wide as the board's rows and at least 32px from each side
+  (`--kanban-inset`, `--text-md`); with nothing on the board yet, 520 at most, its column with it (Empty), and so is the notice
+  that stands in its place where the project's folder is disconnected, so the box that follows it is where it was. It makes a session, and only that: one that's to run by itself is a session given a
   trigger (below), and a PR bot is made from its section. Its placeholder says what to do in it, coding or chatting, nothing
   of its keys: "Ask or build anything" (Mathew's call, Dec 31: the empty board asks "What should we work on?" over it now, so
   the box doesn't too; a question from Dec 20 till then). Each board keeps its own draft, words and attachments, by team, project

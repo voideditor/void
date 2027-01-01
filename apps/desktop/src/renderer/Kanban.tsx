@@ -171,11 +171,13 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const filter = useFilter(scopeKey, useMemo(() => boardFacets(state, content), [state, content]));
   const drop = useDropTarget("board", BOARD);
   const board = { scope: scope.kind, scopeKey, rows, content, filter, context, drawer };
-  // Nothing on it yet, no session of anyone's and no PR bot: its welcome (not where its folder's disconnected: no box to start one in),
-  // its column and box narrower (.kanban.blank).
-  const blank = !project?.needsSetup && content.reviews.length + rows.length === 0;
+  // Nothing on it yet, no session of anyone's and no PR bot: its column and box narrower (.kanban.blank), and its welcome; not the
+  // welcome where its folder's disconnected (no box to start one in), though its notice stands in the box's narrower place, so the
+  // box that follows it is where it was.
+  const empty = content.reviews.length + rows.length === 0;
+  const blank = !project?.needsSetup && empty;
   return (
-    <div className={clsx("kanban", incognito && "incognito", blank && "blank")}>
+    <div className={clsx("kanban", incognito && "incognito", empty && "blank")}>
       <BoardHead project={project} menu={menu} filter={content.sessions.length + content.team.length > 0 && <FilterButton filter={filter} />} />
       <Find id={`board:${scopeKey}`} region="main" />
       <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu]}>

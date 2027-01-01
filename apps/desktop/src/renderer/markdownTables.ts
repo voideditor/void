@@ -10,20 +10,28 @@ const SHORT = 24;
 const LEAST = 18;
 const LONGEST = 42;
 
-/** A number, with its sign, its currency and its unit: −85%, $4.50, 1,240 ms. */
-const NUMBER = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?\d[\d,]*(?:\.\d+)?\s?(?:%|×|[a-zµ]{1,4})?$/i;
+/** A number, with its sign, its currency and its unit: −85%, $4.50, 1,240 ms, 3 hours. */
+const NUMBER = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?\d[\d,]*(?:\.\d+)?\s?(?:%|×|[a-zµ]+)?$/i;
+/** One still coming in: "$", "−", "4.". */
+const STARTED = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?(?:\d[\d,]*\.?)?$/;
 /** A cell with nothing to say. */
 const BLANK = /^(?:[-–—]|n\/a)?$/i;
+/** Where a line can break: at a space, and after a Chinese or Japanese character. */
+const BREAKS = /\s+|(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u;
 
 const isElement = (node: Parent["children"][number], ...names: string[]): node is Element => node.type === "element" && names.includes(node.tagName);
 
-/** What a cell says, each file it names as `shown` has it. */
-function wordsOf(node: Node, shown: (written: string) => string): string {
-  if (node.type === "text") return node.value;
+/** What a cell says, as written: HTML as it is, and an image by its words, else its address (Markdown.tsx's Img). */
+function wordsOf(node: Node): string {
+  if (node.type === "text" || node.type === "raw") return node.value;
   if (node.type !== "element") return "";
-  const words = node.children.map((child) => wordsOf(child, shown)).join("");
-  return isElement(node, "code", "a") ? shown(words) : words;
+  if (node.tagName === "img") return String(node.properties.alt || node.properties.src || "");
+  return node.children.map(wordsOf).join("");
 }
+
+/** Whether a cell names a file, which may show whole or as its name alone (`shown`), by where it's shown and what's there. */
+const namesFile = (node: Node, shown: (written: string) => string): boolean =>
+  node.type === "element" && ((isElement(node, "code", "a") && shown(wordsOf(node)) !== wordsOf(node)) || node.children.some((child) => namesFile(child, shown)));
 
 /** A table's rows, its head's first, each its cells. */
 const rowsOf = (table: Element): Element[][] =>
@@ -32,21 +40,28 @@ const rowsOf = (table: Element): Element[][] =>
     .flatMap((part) => part.children.filter((row) => isElement(row, "tr")))
     .map((row) => row.children.filter((cell) => isElement(cell, "th", "td")));
 
+/** Whether a column's `values` (its head's not one) are numbers: two at least, as one may start a sentence; its last may still be coming. */
+function areNumbers(values: readonly string[]): boolean {
+  const said = values.filter((value) => !BLANK.test(value));
+  return said.filter((value) => NUMBER.test(value)).length > 1 && said.every((value, i) => NUMBER.test(value) || (i === said.length - 1 && STARTED.test(value)));
+}
+
 /** Lays out a table's column by what's in it, its head's cell first. */
 function layOut(cells: readonly Element[], first: boolean, shown: (written: string) => string): void {
-  const [head, ...body] = cells;
+  const [head] = cells;
   if (!head) return;
-  const words = cells.map((cell) => wordsOf(cell, shown).trim());
-  const values = words.slice(1).filter((value) => !BLANK.test(value));
-  // Two at least: a reply's first row, still coming, may start with a number that turns out to start a sentence.
-  const numbers = !first && values.length > 1 && values.every((value) => NUMBER.test(value));
-  if (numbers && !head.properties.align) for (const cell of cells) cell.properties.align = "right";
-  if (words.every((value) => value.length <= SHORT)) {
-    for (const cell of body) cell.properties.className = ["short"];
-    return;
-  }
-  const longest = Math.max(...words.flatMap((value) => value.split(/\s+/)).map((word) => word.length + 2));
-  head.properties.style = `--least: ${Math.min(LONGEST, Math.max(LEAST, longest))}ch`;
+  const words = cells.map((cell) => wordsOf(cell).trim());
+  if (!first && !head.properties.align && areNumbers(words.slice(1))) for (const cell of cells) cell.properties.align = "right";
+  const wraps = words.some((value) => value.length > SHORT);
+  let least = LEAST;
+  cells.forEach((cell, i) => {
+    const value = words[i] ?? "";
+    if (!wraps || (cell === head && value.length <= SHORT)) cell.properties.className = ["short"];
+    // A file's name is as wide as it shows, which only the page knows: never broken there. Any other word's width is known here.
+    else if (namesFile(cell, shown)) cell.properties.className = ["whole"];
+    else least = Math.max(least, ...value.split(BREAKS).map((word) => word.length + 2));
+  });
+  if (wraps) head.properties.style = `--least: ${Math.min(LONGEST, least)}ch`;
 }
 
 /**

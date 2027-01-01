@@ -146,15 +146,28 @@
   min-width: calc(var(--least, 0px) + 28px);
   font-weight: var(--weight-bold);
   vertical-align: bottom;
-  white-space: nowrap;
+}
+
+.markdown th:last-child {
+  min-width: var(--least, 0);
 }
 
 .markdown td {
   border-top: 1px solid var(--border);
 }
 
-.markdown td.short {
+.markdown :is(th, td).short {
   white-space: nowrap;
+}
+
+/* A file's name or path, as wide as it shows: its column's never narrower. */
+.markdown :is(th, td).whole {
+  overflow-wrap: break-word;
+}
+
+/* In what scrolls, the keyboard's ring is inside its link (docs/design.md, Keyboard focus). */
+:root[data-tabbing] .table-scroll :focus-visible {
+  outline-offset: -2px;
 }
 
 .markdown hr {

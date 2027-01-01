@@ -360,8 +360,9 @@ column's words on the reply's own edge, 20 under it. Always as wide as the reply
 room, however few (the user's call, Jan 1: "make all tables go all the way across ... even if they only have a few columns").
 
 Its columns go by what's in them (`markdownTables.ts`): one of short cells (24 characters or fewer) stays on one line; one with
-longer ones wraps, never narrower than its longest word (18 characters at least, 42 at most), so no word breaks in its middle
-but one longer than that; one of numbers is at the right, its head too, unless the Markdown says where. Wider than the reply,
+longer ones (its head too) wraps, never narrower than its longest word (18 characters at least, 42 at most), so no word breaks in
+its middle but one longer than that, and a file's path only at a slash or a hyphen; one of numbers, with a unit or not ("3 hours"), is at
+the right, its head too, unless the Markdown says where. Wider than the reply,
 it scrolls sideways, its edges sharp, with a standard scrollbar under it all the while (`--scrollbar`; `--scrollbar-hover`
 pointed at or dragged), never a fade (the user's call, Jan 1: "dont give it fade if too wide just let it scroll and show the
 scroll").

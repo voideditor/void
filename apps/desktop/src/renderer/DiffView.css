@@ -57,7 +57,8 @@
   background-color: var(--selection);
 }
 
-.changes .diff td {
+/* Not a comment's table, in it. */
+.changes .diff td:where(:not(.markdown *)) {
   padding-block: 0;
   vertical-align: top;
 }

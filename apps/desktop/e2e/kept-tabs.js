@@ -344,9 +344,17 @@ async function run(page, app) {
   const ended = await clickDown();
   check(ended.left !== null && ended.left <= 2 && !ended.shown && ended.faded, "clicked, the chat at its end at once, no slow scroll, and the button fading out", ended);
   await thread.locator(".scroll-down").waitFor({ state: "hidden", timeout: 5000 });
+  // Scrolled up again, it fades in.
+  const words = await thread.locator(".messages").boundingBox();
+  await page.mouse.move(words.x + words.width / 2, words.y + words.height / 2);
+  await page.evaluate(() => (window.downFaded = false));
+  await page.mouse.wheel(0, -900);
+  await down.waitFor();
+  check(await page.waitForFunction(() => window.downFaded, null, { timeout: 5000 }).then(() => true, () => false), "scrolled up, the button fades in");
+  await clickDown();
+  await thread.locator(".scroll-down").waitFor({ state: "hidden", timeout: 5000 });
   // With reduced motion, no fade: gone at once.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const words = await thread.locator(".messages").boundingBox();
   await page.mouse.move(words.x + words.width / 2, words.y + words.height / 2);
   await page.mouse.wheel(0, -900);
   await down.waitFor();

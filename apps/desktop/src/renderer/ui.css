@@ -41,7 +41,7 @@
 .connect-method:hover,
 .question-option:hover,
 .run-button:hover,
-.send:not(.quiet):hover,
+.send:hover,
 .file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,

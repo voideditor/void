@@ -98,7 +98,7 @@ async function check(app) {
     assert.equal(ready, typed);
     assert.equal(await send.evaluate((el) => el.classList.contains("quiet")), !ready);
   };
-  /** Send pointed at: ready, its arrow in the text's color, --hover behind it; quiet, --faint and nothing behind it. */
+  /** Send pointed at: ready, its arrow in the text's color, quiet, --faint; --hover behind it either way. */
   const pointedAt = async (ready) => {
     await send.hover();
     const got = await send.evaluate((el) => {
@@ -109,7 +109,7 @@ async function check(app) {
       const style = getComputedStyle(el);
       return { mark: style.color, behind: style.backgroundColor, text, faint, hover };
     });
-    assert.deepEqual([got.mark, got.behind], ready ? [got.text, got.hover] : [got.faint, "rgba(0, 0, 0, 0)"], JSON.stringify(got));
+    assert.deepEqual([got.mark, got.behind], [ready ? got.text : got.faint, got.hover], JSON.stringify(got));
     await page.mouse.move(0, 0);
   };
   /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */

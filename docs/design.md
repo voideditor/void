@@ -1785,7 +1785,8 @@ Interrupted). All in the text's color, but Send only when it can send: something
 holding it (a teammate's chat still sending the last, or a Resume's or `/compact`'s spinner); else it's quiet (`.quiet`), its
 arrow in `--faint` (the user's call, Jan 1: "why does send button look prominent when no text and cannot send, fix"), in the
 text's color from the frame it can send and quiet again the frame it can't, at once, nothing moving or resizing; dictating into
-an empty box too. Pointed at, `--hover` behind it, a circle; none while it's quiet. Pressed, it looks as pointed at.
+an empty box too. Pointed at, `--hover` behind it, a circle, while it's quiet too: pressed, it still does something, and a message sent
+empties the box under the pointer, where the circle would blink. Pressed, it looks as pointed at.
 Quiet, Send is never off (no control refuses its click): pressed then, it puts the cursor in the box. While what's sent is
 saved (a Resume's, `/compact`), a `LoaderCircle` 16 turns in it, quiet. Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.

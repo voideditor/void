@@ -388,7 +388,11 @@ async function boxButtons(app, page, scale) {
       // its box: no padding, no border).
       const own = q(".question-option-other", shown);
       const place = (row) => a.box(q(".question-place", row));
+      // Over the box, what it waits for, then its orange dot right after the words (Mathew's call, Jan 1: "make orange dot goto
+      // immediate right of text, not to left"; before them from Andrew's call of Dec 31).
+      const head = q(".asks-head", shown), dot = q(":scope > .activity-dot", head), waits = q(":scope > span:not(.activity-dot)", head);
       return {
+        head: { last: head.lastElementChild === dot, at: [a.round(a.box(dot).left - a.box(waits).right - 7), a.off(dot, waits)] },
         middles: rows.map((row) => a.centered(row, q(".question-place", row))),
         columns: [
           ...rows.map((row) => a.round(place(row).left - title.left)),
@@ -402,6 +406,7 @@ async function boxButtons(app, page, scale) {
     check(got.middles.length === 3 && near(got.middles), `${theme}: a question's numbers, Something else's too, in the middle of their rows`, got.middles);
     check(got.last && near(got.columns), `${theme}: the numbers where the question's words start, 10 before their options' words; Something else the last, what's typed in it where an option's words are`, got);
     check(got.pager.length === 2 && near(got.pager), `${theme}: "‹ 1 of 2 ›" in the box's last row, its arrows on its words' lowercase letters' middle`, got.pager);
+    check(got.head.last && near(got.head.at), `${theme}: over the box, what it waits for, then its orange dot, 7 after the words, on their lowercase letters' middle`, got.head);
   });
   // Skip passes over the question shown; past the last, none's left, and the box goes.
   await page.locator('.asks button:text-is("Skip")').click();

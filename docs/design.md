@@ -1188,7 +1188,7 @@ of it is off.
 tried twice on Dec 26 and put back at the end each time (Andrew's calls), so off.
 
 Every status dot (and a state's icon in its place: a run's check, a review's verdict, Interrupted's triangle) is at the
-rightmost part of what it's in, never before its words but over an ask's box, where it's first (Asks: Andrew's call, Dec 31) (the user's calls, Dec 24: "status indicator dot everywhere should
+rightmost part of what it's in, never before its words; over an ask's box, right after them (Asks: Mathew's call, Jan 1; first there from Andrew's call of Dec 31) (the user's calls, Dec 24: "status indicator dot everywhere should
 ALWAYS be on rhs rightmost part whereever its used"; Dec 26: "make it so status dots always go on the right side in
 sidebar,projectboard,tabs etc", over Andrew's dots first): a session's row's (board and sidebar) and a tab's at its end, where
 its ⋯ or × shows as it's pointed at (an agent's row, at any depth, as a session's); a run's row in Running and a PR bot's Runs, after its time and
@@ -1431,8 +1431,8 @@ report.
   buttons, and a declined message its Declined label, outside the transcript.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
-Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
-“Needs your permission” come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
+Full access. “Send a message to” names the owner and destination above the literal text. “Needs your permission” and
+its orange dot come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
 every ask's are (Asks; the user's call, Dec 26; at its left, the main one first, from Dec 20). Only Approve sends. Folding the text leaves
 both buttons visible.
 Both agent permission cards omit Copy and its extra line below the message.
@@ -2187,12 +2187,14 @@ waits to have allowed, keys, plugins and a message its agent waits to send a tea
 then what's to be allowed (the user's calls, Dec 22: "dont show all the questions at once, make it shown one after the other,
 should have <n of N> to slide between them", "no horizontal slider to move between questions"). A box, as the chat's others
 are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained", "shouldnt have bg"), at most `--ask-width`
-(520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, the orange dot
-(first, its left edge the box's: Andrew's call, Dec 31: "the user reads the text here left to right, and its closer to the dots on the left sidebar"),
-8 before what the one shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like
-nromal text for this type of thing"), its start the box's: Needs an answer (a question, a reply in the user's words), Needs your permission
+(520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, what the one
+shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like nromal text for this
+type of thing"), its start the box's, and right after its words the orange dot: Needs an answer (a question, a reply in the user's words), Needs your permission
 (a tool to allow, a plugin, a session to start, move or archive, a schedule to add or remove, a PR bot to add or change, a message to send: Andrew's call, Dec 31; Permission, and Message permission, till then), Needs a key (a secret; Key needed till Dec 31) ("needs an answer should not be part
-of that box but floating above it freely"). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
+of that box but floating above it freely"). The dot is 7 after the words, as a tab's is after its own, on their lowercase letters'
+middle (Mathew's call, Jan 1: "for needs an answer and anything like it make orange dot goto immediate right of text, not to
+left"; first, its left edge the box's and 8 before the words, from Andrew's call of Dec 31, "the user reads the text here left
+to right, and its closer to the dots on the left sidebar"; at the head's right end from Dec 24). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
 around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
 it. A question's options (a take-an-action question's too: "typically 1 item per row"), a row each, as wide as the box (4 from
 its edge, 36 tall at least): its number (1, 2, 3…, `--text-sm`, `--muted`) on a round `--selected` circle, 20 across, in the
@@ -3870,8 +3872,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
   With Ask, each request has its text in `--text`, as a message's (the user's call, Dec 23: "chat request row text looks faded
   it should looj like nromal text for this type of thing"), the sender’s initials and its own Accept and Decline controls. Over it,
-  its orange dot and "Chat request" at the column's left, as everything waiting on the user shows (an ask's
-  head, 6 over it). Its message is where it'll be once it's accepted, so nothing goes across the chat then: a teammate's at
+  "Chat request" at the column's left and its orange dot right after it, as everything waiting on the user shows (an
+  ask's head, 6 over it). Its message is where it'll be once it's accepted, so nothing goes across the chat then: a teammate's at
   the column's right, as a message is; their agent's, its line and its words opened under it, at its left, as a message
   between sessions is (at the right too from Dec 23 to 25, where folding it moved its line). Under it, 8 down, Decline and
   Accept, the ask boxes' buttons (Decline words alone, Accept filled), lined up with its right edge, the main one last, as an

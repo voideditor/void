@@ -98,18 +98,29 @@ async function check(app) {
     assert.equal(ready, typed);
     assert.equal(await send.evaluate((el) => el.classList.contains("quiet")), !ready);
   };
-  /** Send pointed at: ready, its arrow in the text's color; quiet, --faint. --hover behind it either way. */
+  /**
+   * Send pointed at: nothing changes but the pointing hand (Mathew's call, Jan 1: "for send/dictate no color change, just cursor
+   * pointer thing"): ready, its arrow in the text's color; quiet, --faint; nothing behind it either way. The mic, the hand and its
+   * --hover circle ("dictate can get a bg on hover").
+   */
   const pointedAt = async (ready) => {
-    await send.hover();
-    const got = await send.evaluate((el) => {
+    const lookOf = (el) => {
       const probe = el.parentElement.appendChild(document.createElement("i"));
       const color = (name) => ((probe.style.color = `var(${name})`), getComputedStyle(probe).color);
       const [text, faint, hover] = ["--text", "--faint", "--hover"].map(color);
       probe.remove();
       const style = getComputedStyle(el);
-      return { mark: style.color, behind: style.backgroundColor, text, faint, hover };
-    });
-    assert.deepEqual([got.mark, got.behind], [ready ? got.text : got.faint, got.hover], JSON.stringify(got));
+      return { mark: style.color, behind: style.backgroundColor, film: style.backgroundImage, cursor: style.cursor, text, faint, hover };
+    };
+    await send.hover();
+    const got = await send.evaluate(lookOf);
+    assert.deepEqual([got.mark, got.behind, got.film, got.cursor], [ready ? got.text : got.faint, "rgba(0, 0, 0, 0)", "none", "pointer"], JSON.stringify(got));
+    const mic = page.locator(".composer:visible .dictation").first();
+    if (await mic.count()) {
+      await mic.hover();
+      const heard = await mic.evaluate(lookOf);
+      assert.deepEqual([heard.behind, heard.cursor], [heard.hover, "pointer"], JSON.stringify(heard));
+    }
     await page.mouse.move(0, 0);
   };
   /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */

@@ -1761,13 +1761,15 @@ svg.interrupted-icon {
  */
 .composer-actions > .dictation {
   margin-right: calc(8px - (var(--control-lg) - var(--control-md)) / 2);
+  cursor: pointer;
 }
 
 /*
  * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a mark alone, no fill behind
  * it (Andrew's call, Jan 1: "bring back the send button we had before which was jsut a plain arrow"; a solid circle from Dec 31
- * till then), in a button the mic's size and shape (28, a circle), pointed at --hover (ui.css), in a large control's place: its
- * middle 22 in from the box's corner, level with the + and the line's middle.
+ * till then), in a button the mic's size and shape (28, a circle), in a large control's place: its middle 22 in from the box's
+ * corner, level with the + and the line's middle. Pointed at, nothing changes but the pointing hand: no circle, no color (Mathew's
+ * call, Jan 1: "for send/dictate no color change, just cursor pointer thing"; --hover behind it till then). The mic keeps its.
  */
 .send {
   display: grid;
@@ -1777,6 +1779,7 @@ svg.interrupted-icon {
   height: var(--control-md);
   margin: calc((var(--control-lg) - var(--control-md)) / 2);
   border-radius: 50%;
+  cursor: pointer;
 }
 
 /* Send with nothing to send (no words, no files), and as what's sent is saved. Still pressed as ever: it puts the cursor in the box. */

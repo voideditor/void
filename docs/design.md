@@ -1306,8 +1306,9 @@ text on hover ... instead have uniform bg way to indicate interactivity on hover
 brighter and not have bg appear"; Andrew's, Dec 28, "nothing should have color change on hover"; a step less dim from Dec 27); what
 lights it is what takes a click, no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
 click not whole row"); one with nothing to open stays as it is. A background agent's or command's line, and the one counting those
-running (Running), go to the Background tab, so they're buttons (`.tool-call-button`): the same behind them, their own box's (none in
-an opened run, as every row there), their words staying in line with the others' (Andrew's call, Dec 27: "show bg color in the bg
+running (Running), go to the Background tab, so they're buttons (`.tool-call-button`): the same behind them, their own box's (in
+an opened run, the box every line there has pointed at: Mathew's call, Jan 1, "uniform bg way to indicate interactivity on hover";
+none there for a day, Andrew's of Dec 29, its words brighter instead), their words staying in line with the others' (Andrew's call, Dec 27: "show bg color in the bg
 when hovered like a button"). A tool's line and its counts are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a

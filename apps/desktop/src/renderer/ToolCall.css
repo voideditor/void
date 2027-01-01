@@ -50,6 +50,7 @@ button:is(.tool-call-head, .tool-group-head),
  * it was broken and u need to be precise click not whole row"). One with nothing to open stays as it is.
  */
 button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
+.tool-group-body button.tool-call-button:hover::before,
 .chat-message-head:has(.chat-message-toggle):hover::before {
   content: "";
   position: absolute;
@@ -224,11 +225,13 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
  * call, Dec 29: "the sub tool items should not get a bg when hovered. they should basically appear ... the same way they appear
  * ooutside it"; rows filled across from Dec 23), and so no room round it a click: its words and caret alone.
  */
+/* Nothing in it scrolls sideways (what's opened wraps): a long line's box, 6 past its words, stops at its edge. */
 .tool-group-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-height: min(360px, 50vh);
+  overflow-x: hidden;
   overflow-y: auto;
   margin: 4px 0 2px;
   padding: 8px calc(12px - var(--scrollbar-size)) 8px 12px;
@@ -240,8 +243,9 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
   flex: none;
 }
 
-.tool-group-body button:is(.tool-call-head, .tool-group-head):hover::before,
-.tool-group-body .chat-message-head:hover::before,
+/* In an opened run, a line that opens has its box behind it pointed at, as outside it (the user's call, Jan 1: "uniform bg way to
+   indicate interactivity on hover"; none for a day, Andrew's of Dec 29, with its words brighter), but no more takes its click
+   than its words: the run scrolls, and a reach past its edge would scroll it sideways. */
 .tool-group-body button:is(.tool-call-head, .tool-group-head)::after {
   content: none;
 }

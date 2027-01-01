@@ -100,21 +100,25 @@ async function check(app) {
   };
   /**
    * Send pointed at: nothing changes but the pointing hand (Mathew's call, Jan 1: "for send/dictate no color change, just cursor
-   * pointer thing"): ready, its arrow in the text's color; quiet, --faint; nothing behind it either way. The mic, the hand and its
-   * --hover circle ("dictate can get a bg on hover").
+   * pointer thing"): ready, its solid circle, the text's color, its arrow the page's; quiet, its faint circle (--selected), its arrow
+   * --muted; no film either way. The mic, the hand and its --hover circle ("dictate can get a bg on hover").
    */
   const pointedAt = async (ready) => {
     const lookOf = (el) => {
       const probe = el.parentElement.appendChild(document.createElement("i"));
       const color = (name) => ((probe.style.color = `var(${name})`), getComputedStyle(probe).color);
-      const [text, faint, hover] = ["--text", "--faint", "--hover"].map(color);
+      const [accent, onAccent, selected, muted, hover] = ["--accent", "--on-accent", "--selected", "--muted", "--hover"].map(color);
       probe.remove();
       const style = getComputedStyle(el);
-      return { mark: style.color, behind: style.backgroundColor, film: style.backgroundImage, cursor: style.cursor, text, faint, hover };
+      return { mark: style.color, behind: style.backgroundColor, film: style.backgroundImage, cursor: style.cursor, accent, onAccent, selected, muted, hover };
     };
+    await page.mouse.move(0, 0);
+    const rest = await send.evaluate(lookOf);
     await send.hover();
     const got = await send.evaluate(lookOf);
-    assert.deepEqual([got.mark, got.behind, got.film, got.cursor], [ready ? got.text : got.faint, "rgba(0, 0, 0, 0)", "none", "pointer"], JSON.stringify(got));
+    const [mark, fill] = ready ? [got.onAccent, got.accent] : [got.muted, got.selected];
+    assert.deepEqual([got.mark, got.behind, got.film, got.cursor], [mark, fill, "none", "pointer"], JSON.stringify(got));
+    assert.deepEqual([got.mark, got.behind], [rest.mark, rest.behind], "pointed at, Send as it was");
     // The mock's mic is always there (--mock-dictation).
     const mic = page.locator(".composer:visible .dictation").first();
     await mic.hover();

@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { AppState, Project } from "../shared/types";
 import { BoardReviews, newReviewEntry, reviewPlaces } from "./BoardReviews";
 import type { Choice, Facet, Facts, Filtering } from "./Filter";
-import { BoardSection, byTeammate, sectionOf, SeeMore, teammateOf, useGoneTo, useOpenAdded, useFoldedSections, usePages, type SectionId } from "./BoardSections";
+import { BoardSection, byTeammate, sectionOf, SeeMore, teammateOf, useBotGoneTo, useGoneTo, useOpenAdded, useFoldedSections, usePages, type SectionId } from "./BoardSections";
 import { useFoldedSessions } from "./foldedSessions";
 import type { BoardActions, Scope } from "./Kanban";
 import { labelsOf } from "./labels";
@@ -121,6 +121,7 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
     if (id !== "reviews") pages.show(id, { sessions, team }[id].findIndex((r) => r.key === row.key));
   };
   useGoneTo(rows, show);
+  useBotGoneTo(content.reviews, () => folded.open("reviews"));
   useOpenAdded(scopeKey, itemsOf(state, content, rows), ({ section, row }) => (row ? show(row, true) : folded.open(section)));
   const shown = { sessions: folded.has("sessions") ? [] : pages.shown("sessions", sessions), team: folded.has("team") ? [] : pages.shown("team", team) };
   const drawn = { sessions: nested(shown.sessions, under), team: nested(shown.team, under) };

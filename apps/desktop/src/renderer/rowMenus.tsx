@@ -38,8 +38,16 @@ const projectOf = (row: Row) => row.kind === "remote" ? row.task.projectId : row
 
 /** Reveal the session's row (an agent's, its own: folded away under no other there, as it's in sight here) on its project's board from the sidebar or All projects. */
 export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
-  return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
+  return viewOnBoardAt(row.key, projectOf(row), actions);
 }
+
+/** View on board for what has a row on its project's board by `key`: a session's, or a PR bot's (its row in the sidebar). */
+export const viewOnBoardAt = (key: string, projectId: string | null, actions: BoardActions): MenuEntry => ({
+  label: "View on board",
+  key: "v",
+  icon: <ArrowUpRight size={14} />,
+  run: () => revealOnBoard(key, () => actions.openKanban(projectId)),
+});
 
 /** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */
 export function openRow(row: Row, { accountId, actions }: MenuContext) {

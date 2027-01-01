@@ -2379,10 +2379,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   board order: newest written to first (the user's call, Dec 21). Teammates’ sessions stay on the board. Archived sessions
   are in Settings. Over the sessions, the project's PR bots (the user's calls, Dec 31: "all pr bots listed above al sessions for
   now", for "the page we current have for each bot"): all of them, the team's too, in its board's order, each a row as a
-  session's (32 tall, its background 30, where a session's title starts), its robot (Bot icon: 14, `--muted`) in the room a row
-  keeps for an icon, then its name, as New's + and its name are. Clicked, its page (A PR bot), as its board row opens it, on
-  Instructions; picked out while that's shown (its project folded, the project instead). Pointed at, its ⋯ at its end with its
-  board row's menu, as right-clicked: Rename (R; in place, as a double-click does) and Delete… (D). Right after its name, which
+  session's (32 tall, its background 30), its robot (Bot icon: 14, `--muted`) where a session's title starts, then its name 8
+  after it, as on its board row (so it reads as a session's peer, not as an agent under one). Clicked, its page (A PR bot), as its
+  board row opens it, on Instructions; picked out while that's shown (its project folded, the project instead). Pointed at, its ⋯
+  at its end, as right-clicked: View on board (V) first, as a session's menu has (its board, PR bots opened out there, its row
+  gone to), then its board row's menu: Rename (R; in place, as a double-click does, the field short of the ⋯'s room, as a
+  session's is) and Delete… (D). Right after its name, which
   pull requests it reviews, its mark as on its board row (Triggers). No rows for its reviews at work, and it doesn't drag. They
   fold with the sessions, under their
   project's arrow; a project with none looks as it did. They're in the app's state with its sessions, there from the first frame

@@ -18,6 +18,7 @@ const { askDeleteProject } = require("./lib/projectSettings");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
 const { quiet } = require("./lib/quiet");
+const { flashOf } = require("./lib/flash");
 const { GROUPS_ON, STATUS_FIRST } = require("../dist/shared/labels");
 const WORK = path.join(TMP, "sidebar");
 const DATA = path.join(WORK, "data");
@@ -617,7 +618,6 @@ const savedThreads = () => savedChats(DATA);
   await blogBot("Docs").waitFor({ timeout: 5000 });
   const blogList = await page.evaluate(() => {
     const group = [...document.querySelectorAll(".tree .group")].find((g) => g.querySelector(":scope > .row .label")?.textContent === "blog");
-    const newRow = [...document.querySelectorAll(".sidebar-top .row")].find((r) => r.querySelector(".label")?.textContent === "New");
     const x = (el) => Math.round(el.getBoundingClientRect().left);
     const probe = document.createElement("span");
     probe.style.color = "var(--muted)";
@@ -633,14 +633,14 @@ const savedThreads = () => savedChats(DATA);
       robots: bots.every((r) => r.querySelector(".row-main svg.bot-icon") && getComputedStyle(r.querySelector(".row-main svg.bot-icon")).color === muted),
       icons: [...new Set(bots.map((r) => x(r.querySelector(".row-main svg"))))],
       names: [...new Set(bots.map((r) => x(r.querySelector(".row-main > .label"))))],
-      newIcon: x(newRow.querySelector(".row-main svg")),
-      newName: x(newRow.querySelector(".row-main > .label")),
+      // Where a session's title starts.
+      title: x(rows.find((r) => !r.dataset.bot).querySelector(".row-main > .label")),
     };
   });
   check(
     same(blogList.rows, ["bot Code quality", "bot Docs", "Blog chat"]) && same(blogList.board, ["Code quality", "Docs"]) && blogList.heights.length === 1 && blogList.robots &&
-      same(blogList.icons, [blogList.newIcon]) && same(blogList.names, [blogList.newName]),
-    "a project's PR bots over its sessions, in its board's order, each a session's row in size, its robot (--muted) and its name where New's + and name are",
+      same(blogList.icons, [blogList.title]) && same(blogList.names, [blogList.title + 14 + 8]),
+    "a project's PR bots over its sessions, in its board's order, each a session's row in size, its robot (--muted) where a session's title starts, its name 8 after it, as on its board row",
     blogList,
   );
   // What triggers each, right after its name, as on its board row (the user's call, Jan 1: "the repeats/pr indicator thing isn't
@@ -674,8 +674,20 @@ const savedThreads = () => savedChats(DATA);
   await blogBot("Code quality").hover();
   await blogBot("Code quality").getByRole("button", { name: "More" }).click();
   const botEntries = await menuEntries();
+  check(same(botEntries, ["View on board V", "Rename R", "Delete… D"]), "a bot's row's ⋯: View on board first, as a session's, then its board row's menu, Rename and Delete…", botEntries);
+  await page.keyboard.press("v");
+  const botOnBoard = { board: await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent, null, { timeout: 5000 }).then((h) => h.jsonValue()), lit: await flashOf(page, '.kanban .review-row[data-bot="Code quality"]', 3000).catch(() => null) };
+  check(botOnBoard.board === "blog" && same(botOnBoard.lit, { duration: 3200, on: "::before", ringed: false }), "its View on board: its board, its row there gone to, as a session's is", botOnBoard);
+  // Renamed in place: its field short of the ⋯'s room, as a session's is.
+  await blogBot("Docs").locator(".row-main").dblclick();
+  const botField = await page.evaluate(() => {
+    const input = document.querySelector('.project-tasks .row[data-bot="Docs"] .row-input');
+    const row = input?.closest(".row");
+    const end = row?.querySelector(":scope > .row-end");
+    return input && end && { room: Math.round(end.getBoundingClientRect().left - input.getBoundingClientRect().right) >= 0, end: Math.round(end.getBoundingClientRect().width) };
+  });
   await page.keyboard.press("Escape");
-  check(same(botEntries, ["Rename R", "Delete… D"]), "a bot's row's ⋯: its board row's menu, Rename and Delete…", botEntries);
+  check(same(botField, { room: true, end: 24 }), "a bot's name typed over: its field short of the ⋯'s room", botField);
   await blogBot("Code quality").locator(".row-main").click();
   await page.locator(".bot-page .page-title .bar-title", { hasText: "Code quality" }).waitFor({ timeout: 5000 });
   const botShown = { selected: await selected(), tab: await page.locator('.bot-page .main-header .main-tab[data-state="active"]').textContent() };

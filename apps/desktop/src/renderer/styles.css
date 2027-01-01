@@ -556,6 +556,11 @@ svg {
   margin: 0 -3px 0 3px;
 }
 
+/* A PR bot's robot where a session's title starts, its name 8 after it, as on its board row (ui.css .task-lead): the gap's 9, less 1. */
+:is(.row-main, .row-edit) > .row-mark.bot-mark {
+  margin: 0 -1px 0 0;
+}
+
 .agent-icon {
   display: inline-flex;
   flex: none;

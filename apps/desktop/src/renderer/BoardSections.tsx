@@ -103,6 +103,12 @@ export function useGoneTo(rows: Row[], show: (row: Row, asked: boolean) => void)
   }, [revealing, row]);
 }
 
+/** A PR bot gone to on its board (View on board, from its row in the sidebar), till it's shown: PR bots opened (`open`) if they're folded. */
+export function useBotGoneTo(bots: readonly { id: string }[], open: () => void): void {
+  const revealing = useRevealing();
+  if (revealing?.asked && bots.some((bot) => bot.id === revealing.key)) open();
+}
+
 /**
  * Something added to the board (`show`n: its section opened, if it's folded; the user's call, Dec 17: "if something gets added to
  * a category ... it should always do this"): a bot, a session. Not as a board's first drawn, or another's shown in its place

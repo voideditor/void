@@ -12,7 +12,7 @@ import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
+import { menuOf, openRow, rowDetails, viewOnBoard, viewOnBoardAt } from "./rowMenus";
 import { seenBeside } from "./seen";
 import { dragFrom } from "./sessionDrag";
 import { dragOf, SessionDrop } from "./SessionDrop";
@@ -100,15 +100,16 @@ export function ProjectTasks({ board, project, rows, statuses, current, page, ac
 export const botsIn = (state: AppState, projectId: string) => state.repoReviewers.filter((bot) => bot.projectId === projectId);
 
 /**
- * A PR bot's row, a session's row in size and place, its robot in the room a row keeps for an icon, then its name, as New's + and
- * name are; clicked, its page, as its board row opens it (BotPage, on Instructions), marked while that's shown; pointed at, its ⋯
- * with its board row's menu (botMenu), as right-clicked; renamed in place as a session's is. Right after its name, which pull requests
+ * A PR bot's row, a session's row in size and place, its robot where a session's title starts, then its name 8 after it, as on its
+ * board row; clicked, its page, as its board row opens it (BotPage, on Instructions), marked while that's shown; pointed at, its ⋯
+ * with View on board first (its row there gone to), as a session's has, then its board row's menu (botMenu), as right-clicked;
+ * renamed in place as a session's is, its field short of the ⋯'s room. Right after its name, which pull requests
  * it reviews, its mark, as on its board row (BotPrMark; the user's call, Jan 1: "the repeats/pr indicator thing isn't showing for
  * some reason in left sidebar, make it"). It doesn't drag.
  */
 function BotItem({ bot, color, selected, renaming, setRenaming, actions }: { bot: RepoReviewer; color: string | undefined; selected: boolean; renaming: boolean; setRenaming: (key: string | null) => void; actions: BoardActions }) {
   const icon = (
-    <span className="row-mark">
+    <span className="row-mark bot-mark">
       <BotIcon color={color} />
     </span>
   );
@@ -118,13 +119,13 @@ function BotItem({ bot, color, selected, renaming, setRenaming, actions }: { bot
       if (name && name !== bot.name) actions.renameReview(bot.id, name);
     };
     return (
-      <RenameRow data-bot={bot.name}>
+      <RenameRow data-bot={bot.name} end={<span className="row-end" />}>
         {icon}
         <NameInput className="row-input" label="Name" value={bot.name} onDone={done} />
       </RenameRow>
     );
   }
-  const menu = botMenu(() => setRenaming(bot.id), () => actions.removeReview(bot));
+  const menu: MenuEntry[] = [viewOnBoardAt(bot.id, bot.projectId, actions), "separator", ...botMenu(() => setRenaming(bot.id), () => actions.removeReview(bot))];
   return (
     <RightClickMenu entries={menu}>
       <Row

@@ -324,7 +324,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     "find-previous": (inBrowser) => findCommand("find-previous", inBrowser),
     // ⌘K: the chats' search, or shut again.
     "search-chats": () => s.setSearching((open) => !open),
-    // The column's own: ⌥⌘T, ⌘; and each kind's.
+    // The column's own: ⌥⌘T and ⌘;.
     ...sideCommands(s),
     // The column beside the chat's tab in front, when the user's there.
     "close-pane": (inBrowser) => {

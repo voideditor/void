@@ -1,7 +1,7 @@
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { LoaderCircle, Play, Square } from "lucide-react";
+import { LoaderCircle, Play } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { AttachMenu } from "./AttachMenu";
@@ -16,7 +16,7 @@ import type { MenuEntry } from "./RightClickMenu";
 import { followLink } from "./settingsLinks";
 import { useSkillMenu } from "./SkillMenu";
 import { Tip } from "./Tip";
-import { SendIcon } from "./ui/ComposerIcons";
+import { SendIcon, StopIcon } from "./ui/ComposerIcons";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -72,9 +72,7 @@ export interface ComposerProps {
   onError: (message: string | null) => void;
   /** What its + adds besides files (AttachMenu). */
   adds?: MenuEntry[] | undefined;
-  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out). Just me, first of its buttons, opened out or not (`beside`). */
-  head?: ReactNode;
-  props?: ReactNode;
+  /** The board's box's Just me, first of its buttons. */
   beside?: ReactNode;
   /** Under the box, at its left (pickers) and at its right (the model's). */
   children?: ReactNode;
@@ -82,7 +80,7 @@ export interface ComposerProps {
 }
 
 /** What a click in an input box is left to: a control, a field, or a file's card. */
-const CONTROLS = "button, input, .cm-editor, select, a, [role=button], .file-card, .composer-head";
+const CONTROLS = "button, input, .cm-editor, select, a, [role=button], .file-card";
 
 /**
  * A click in an input box around its fields (its padding, the room between them, by its buttons): the cursor in the field
@@ -189,7 +187,7 @@ function edited(update: ViewUpdate, { onTextChange, onClearError }: ComposerProp
 
 export function Composer(composer: ComposerProps) {
   const { text, autoFocus = true, busy, onStop, error, files = [] } = composer;
-  const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
+  const { onRemoveFile, onAttach, onError, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<EditorView>(null);
   const voice = useDictation(input, composer);
@@ -219,11 +217,10 @@ export function Composer(composer: ComposerProps) {
     >
       <div
         ref={box}
-        className={clsx("composer-box", dropping && "dropping", props && "opened")}
+        className={clsx("composer-box", dropping && "dropping")}
         onMouseDown={(e) => focusNearest(e, input.current)}
         {...skills.on}
       >
-        {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         {/* Pressed while dictating, it takes the focus, which ends dictation, its words kept, as any control does. */}
         <AttachMenu box={box} disabled={busy} takesFiles={!!onAttach} adds={composer.adds} />
@@ -252,7 +249,6 @@ export function Composer(composer: ComposerProps) {
         />
         <Hint text={placeholder} empty={text === ""} />
         {skills.menu}
-        {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}
           {voice.button}
@@ -272,9 +268,10 @@ export function Composer(composer: ComposerProps) {
  * it nor a double-click's second stops the reply. Stopped, never a spinner (the user's call, Dec 23: "when I stop there's a
  * loading symbol fuck that"): the chat's shown as the stop leaves it from the frame it's pressed (ThreadView). Stop's and
  * Resume's clicks do nothing else: the button's drawn again as they're handled, Send by then if words are back in the box (a
- * reset's), and the click mustn't send them. Send's there as it is with nothing to send too, never dimmed or turned off (the
- * user's rule: no control refuses its click): pressed then, it puts the cursor in the box (`onIdle`). `data-ready`: something's
- * there to go.
+ * reset's), and the click mustn't send them. Solid only when it can send (`ready`: something in the box, and nothing holding it,
+ * as a teammate's chat does while its last is still sending); quiet otherwise, a faint circle (the user's call, Jan 1: "why does
+ * send button look prominent when no text and cannot send, fix"), the spinner of what's being sent too; never turned off (the
+ * user's rule: no control refuses its click): pressed then, it puts the cursor in the box (`onIdle`). `data-ready`: it can send.
  */
 /* Send and Stop a solid circle in the text's color, Resume a faint one, their marks inside, a play mark filled (docs/design.md,
    Send; the user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background", of
@@ -283,7 +280,7 @@ function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProp
   if (onStop && !busy) {
     return (
       <button type="button" className="send" aria-label="Stop" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onStop())}>
-        <Square size={12} fill="currentColor" strokeWidth={0} />
+        <StopIcon />
       </button>
     );
   }
@@ -291,7 +288,7 @@ function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProp
     return (
       <Tip label="Resume">
         <button type="button" className="send resume" aria-label="Resume" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onResume())}>
-          <Play size={14} fill="currentColor" />
+          <Play size={12} fill="currentColor" />
         </button>
       </Tip>
     );
@@ -301,8 +298,9 @@ function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProp
     if (e.detail <= 1 && !ready) onIdle();
   };
   return (
-    <button type="submit" className="send" aria-label="Send" data-ready={ready || undefined} onClick={onClick}>
-      {busy ? <LoaderCircle size={16} className="spin" /> : <SendIcon size={20} />}
+    <button type="submit" className={clsx("send", !ready && "quiet")} aria-label="Send" data-ready={ready || undefined} onClick={onClick}>
+      {/* Its line 2, as the marks beside it (ComposerIcons), not the 0.875 lucide's 1.75 of 24 comes to at 12. */}
+      {busy ? <LoaderCircle size={12} strokeWidth={2} absoluteStrokeWidth className="spin" /> : <SendIcon />}
     </button>
   );
 }

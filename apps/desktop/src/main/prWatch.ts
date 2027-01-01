@@ -13,9 +13,7 @@ import type { StoredProject } from "./store";
  * The pull requests opened from your sessions on this computer, watched for the PR bots that review them (docs/design.md, PR bots; the
  * user's call, Dec 26: "for now pr bots should be run on whoever's computer did the pr in void"): once a minute, and as a session's turn
  * ends, one request of GitHub's for each repository with a PR bot, none for the rest. A pull request is a session's as its branch is one a
- * session here works on, never a fork's: a stranger's is nobody's here, so nothing's ever triggered by one. Only PR bots run on pull
- * requests (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): a session's pull request trigger of
- * before then is kept with it, but nothing's told of one.
+ * session here works on, never a fork's: a stranger's is nobody's here, so nothing's ever triggered by one.
  *
  * What happened since the last look is worked out from where each was then, kept here, so what happens while the app's closed is seen as it
  * next opens: as GitHub Actions has it, but for several pushes between looks, which are one.
@@ -32,8 +30,8 @@ const file = dataFile<Watched>("pull-requests.json", () => ({ since: Date.now(),
 const checks = process.argv.includes("--mock-ai");
 const EVERY = (checks && Number(process.env.VOID_PRS_EVERY_MS)) || 60_000;
 
-/** A pull request one of your sessions opened: where that session's own chat works, and the chats that work on its branch. */
-export interface SessionPr { pr: OpenPr; task: string; chats: string[] }
+/** A pull request one of your sessions opened, and where that session's own chat works. */
+export interface SessionPr { pr: OpenPr; task: string }
 
 /** What's happened to one since it was last looked at. */
 export function eventsOf(was: Seen | undefined, now: Pick<OpenPr, "headRefOid" | "isDraft">): PrEvent[] {
@@ -51,7 +49,7 @@ async function sessionPrs(project: StoredProject & { path: string }, prs: readon
     const session = at && sessionAt(threads, at.path);
     if (!at || !session) return [];
     const task = threads.find((t) => t.id === session)?.worktreePath ?? at.path;
-    return [{ pr, task, chats: threads.filter((t) => t.worktreePath === at.path).map((t) => t.id) }];
+    return [{ pr, task }];
   });
 }
 

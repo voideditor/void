@@ -148,6 +148,13 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     "offering, all at once, a side chat and Background, then changes and files (no Board: the board's the sidebar's), the terminal and the browser, a PR review and CI Overview",
     options,
   );
+  // Side Chat and Terminal alone have a key at their right, said to a screen reader too (the user's call, Dec 31: "should just be
+  // cmd+; is ok ^` is ok").
+  const keyed = await page.locator(".side-new-option").evaluateAll((els) =>
+    els.filter((el) => el.querySelector(".side-new-key") || el.hasAttribute("aria-keyshortcuts")).map((el) => [el.querySelector(".label").textContent, el.querySelector(".side-new-key")?.textContent ?? null, el.getAttribute("aria-keyshortcuts")]),
+  );
+  const mac = process.platform === "darwin";
+  check(same(keyed, [["Side Chat", mac ? "⌘;" : "Ctrl+;", mac ? "Meta+;" : "Control+;"], ["Terminal", mac ? "⌃`" : "Ctrl+`", "Control+`"]]), "Side Chat and Terminal alone show a key: ⌘; and ⌃`", keyed);
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");

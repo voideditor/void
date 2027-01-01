@@ -7,7 +7,9 @@ import { showError } from "./ErrorPopups";
 /**
  * A value to copy (a team's invite link), as shadcn's input group with a copy button has it: in a field, cut short at its
  * end, Copy inside it at its right. A click on the field or on Copy copies it, nothing picked out: Copy a check and
- * "Copied" for 1.5s, and `onCopied` told. Never dimmed or disabled: till there's a value, a click does nothing.
+ * "Copied" for 1.5s, and `onCopied` told. Never dimmed or disabled: till there's a value, a click does nothing. All of it takes
+ * the click, edge to edge (its corners, past the field's round ones, too), as it has the hand all over (Mathew's call, Jan 1:
+ * "this whole field should get cursor pointer"); Copy's own press by the keys comes to it as a click.
  */
 export function CopyField({ value, label, onCopied }: { value: string | undefined; label: string; onCopied?: () => void }) {
   const [copied, setCopied] = useState(false);
@@ -27,10 +29,10 @@ export function CopyField({ value, label, onCopied }: { value: string | undefine
     );
   };
   return (
-    <div className="copy-field">
-      <input className="input" readOnly value={value ?? ""} aria-label={label} onClick={copy} onMouseDown={(event) => event.preventDefault()} />
+    <div className="copy-field" onClick={copy}>
+      <input className="input" readOnly value={value ?? ""} aria-label={label} onMouseDown={(event) => event.preventDefault()} />
       <Tip label={copied ? "Copied" : "Copy"}>
-        <button type="button" className={clsx("icon-button small", copied && "done")} aria-label={copied ? "Copied" : `Copy ${label.toLowerCase()}`} aria-busy={!value || undefined} onClick={copy}>
+        <button type="button" className={clsx("icon-button small", copied && "done")} aria-label={copied ? "Copied" : `Copy ${label.toLowerCase()}`} aria-busy={!value || undefined}>
           {copied ? (
             <>
               <Check size={14} />

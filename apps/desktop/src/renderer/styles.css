@@ -138,7 +138,7 @@ svg {
 }
 
 /* A row or tab can sit flush with its scrolling container, which clips an outside ring. */
-:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button):focus-visible {
+:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main):focus-visible {
   outline-offset: -2px;
 }
 
@@ -556,6 +556,11 @@ svg {
   margin: 0 -3px 0 3px;
 }
 
+/* A PR bot's robot where a session's title starts, its name 8 after it, as on its board row (ui.css .task-lead): the gap's 9, less 1. */
+:is(.row-main, .row-edit) > .row-mark.bot-mark {
+  margin: 0 -1px 0 0;
+}
+
 .agent-icon {
   display: inline-flex;
   flex: none;
@@ -808,7 +813,11 @@ svg {
   flex: none;
 }
 
-/* A history's button: its icon, then how many pushes, 3 after it, all of it the button. */
+/*
+ * A history's button: its icon, then how many pushes, 3 after it, all of it the button; pointed at, its own fill, as a row's ⋯ has,
+ * and pressed while its menu's open (Andrew's call, Dec 26, back: the user's call, Jan 1, "i take it back, things like this should get
+ * bg hover effect"; none from Dec 31).
+ */
 .row-button.row-pr {
   display: flex;
   flex: none;
@@ -816,15 +825,6 @@ svg {
   gap: 3px;
   width: auto;
   padding: 0 5px;
-}
-
-/*
- * Pointed at, the pointing hand alone, no background (the user's calls, Dec 31: "I really don't like these things having a hover
- * effect", "they should just be clickable"; Andrew's --selected from Dec 26 till then); pressed while its menu's open, as every menu
- * button is, so the menu's seen to be its.
- */
-.row-button.row-pr:hover:not([aria-expanded="true"]) {
-  background: none;
 }
 
 .row-pushes {
@@ -1526,8 +1526,6 @@ svg.interrupted-icon {
  * behaviors except the buttons they have in them"). Its + (where it takes files), its words and its buttons along one line,
  * ↵ at the bottom right as far in from the right as from the bottom; its words more than that line holds (Composer's
  * useStacked: a line break, or wider than the room), as wide as the box, its + and buttons a row of their own under them.
- * The board's box opened out: its title atop, its description the box's width, its choices along its bottom, nothing
- * jumping as it opens (only grows, up).
  */
 .composer-box {
   display: grid;
@@ -1596,15 +1594,6 @@ svg.interrupted-icon {
   grid-column: 1 / -1;
 }
 
-.composer-box > .composer-head {
-  grid-row: 1;
-  /* Extend the label through the box's padding. Keep the input aligned with the description. */
-  margin: -5px -5px 0 -15px;
-  padding: 5px 5px 0 15px;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  cursor: text;
-}
-
 .composer-box > .composer-files {
   grid-row: 2;
   margin-bottom: 8px;
@@ -1616,12 +1605,10 @@ svg.interrupted-icon {
 }
 
 /*
- * Opened out, the description as wide as the title, its scrollbar at the box's right (Send's under it, by the choices); and
- * with more words than a line beside its buttons hold, as wide as the box, its buttons a row of their own under it (the
+ * With more words than a line beside its buttons holds, as wide as the box, its buttons a row of their own under it (the
  * user's call, Dec 18: "if its multiline, there should be a footer row with all those buttons so they dont take up right
  * whitespace").
  */
-.composer-box.opened > .composer-words,
 .composer.stacked .composer-box > .composer-words {
   grid-column: 1 / -1;
 }
@@ -1648,7 +1635,6 @@ svg.interrupted-icon {
   font-size: var(--text-md);
 }
 
-.composer-box.opened > .composer-hint,
 .composer.stacked .composer-box > .composer-hint {
   grid-column: 1 / -1;
 }
@@ -1660,60 +1646,26 @@ svg.interrupted-icon {
   margin-left: 8px;
 }
 
-/*
- * Its words more than a line: its buttons a row of their own under them, at its right; opened out, that row's its choices'
- * too, so opening or folding it never moves them (the user's call, Dec 18: "if i have existing multiline and
- * expand/collapse it looks buggy": they were taken out of their row as it opened, over the words' last line, and the box
- * fell 32px before growing, and rose 32px as it folded).
- */
+/* Its words more than a line: its buttons a row of their own under them, at its right. */
 .composer.stacked .composer-box > .composer-actions {
   grid-row: 4;
 }
 
-.composer-box > .composer-props {
-  grid-row: 4;
-  grid-column: 2;
-}
-
 /*
- * Its + (AddFiles), the grid's first column: on one line, before the words; opened out or stacked, at the bottom left,
- * before the choices, as Send is at the bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
- * bars ... also projectboard"). 6 before what follows it, the grid having no gaps: its +'s room to the words the same as to
- * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left").
+ * Its + (AddFiles), the grid's first column: on one line, before the words; stacked, at the bottom left, as Send is at the
+ * bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
+ * bars ... also projectboard"). 8 before what follows it, the grid having no gaps: its +'s room to the words the same as to
+ * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left"); a circle as the mic's
+ * and Send's are, the words where a 28's 6 had them.
  */
 .composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
-  margin-right: 6px;
+  margin-right: 8px;
 }
 
-.composer-box.opened > .composer-add,
 .composer.stacked .composer-box > .composer-add {
   grid-row: 4;
-}
-
-/* Opened out, the choices after it: their first's icon 8 after it, as the words are after it folded (its pill's own 8 in). */
-.composer-box:has(> .composer-add) > .composer-props {
-  margin-left: -8px;
-}
-
-/* What grows in from nothing as the box is opened out (NewChat animates it then, and only then). */
-.composer-head,
-.composer-props {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.composer-props {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: -10px;
-}
-
-/* Its choices a gap under the description. */
-.composer-props > * {
-  margin-top: 8px;
 }
 
 /* Under the bar; the pills' text lines up with the bar's. */
@@ -1765,11 +1717,9 @@ svg.interrupted-icon {
   flex: none;
 }
 
-/* The box's pills in it (opened out, its Status, Priority and the rest), as quiet as those
-   under it: --muted (the user's call, Dec 20: "session/various buttons in chatbox when expanded aren't quite right color, too
-   pronounced"). */
-.composer-actions .pill,
-.composer-props .pill {
+/* The box's pills in it (Just me), as quiet as those under it: --muted (the user's call, Dec 20: "session/various buttons in
+   chatbox when expanded aren't quite right color, too pronounced"). */
+.composer-actions .pill {
   color: var(--muted);
 }
 
@@ -1781,8 +1731,7 @@ svg.interrupted-icon {
 }
 
 .composer-footer .pill-chevron,
-.composer-actions .pill-chevron,
-.composer-props .pill-chevron {
+.composer-actions .pill-chevron {
   display: none;
 }
 
@@ -1795,25 +1744,32 @@ svg.interrupted-icon {
   margin-right: 2px;
 }
 
-/* The mic's circle clear of Send's, pointed at too: 4 apart, as icon buttons are; 2 over and under, as Send has. */
+/*
+ * The mic's circle clear of Send's, pointed at and pressed too: 8 apart, about as far as Send is from the box's edge (Send's
+ * circle in its larger place: .send; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?").
+ */
 .composer-actions > .dictation {
-  margin: 2px 4px 2px 0;
+  margin-right: calc(8px - (var(--control-lg) - var(--control-sm)) / 2);
 }
 
 /*
- * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle an icon button's
- * size (Andrew's call, Jan 1: "they are too big"; 32 for a day), 2 in from where a large one's would be, so the box is as tall as it was, its mark in the middle. Send and Stop filled with the text's color, their marks the page's, as a primary button, with
- * something to send or not (the user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent
- * background"); Resume, less than they are, a faint fill ("It needs a faint background at least"). Pointed at, what shows is
- * inside the circle (Send and Stop: ui.css, a filled button's film), never a ring round it.
+ * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle 24 across, its
+ * mark in the middle (32, then 28, an icon button's size: Andrew's call, Jan 1, "they are too big"; 24 the user's calls, Dec 31:
+ * "the send button in the new version is way too big circle and probably mic too", Jan 1: "the 2 buttons sendbutton/dictate
+ * circle are still WAYYYYY too big in main"), in a large control's
+ * place: its middle 22 in from the box's corner, level with the + and the line's middle, where it was, so nothing else in the
+ * box moves. Send and Stop filled with the text's color, their marks the page's, as a primary
+ * button, with something to send or not (the user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a
+ * very prominent background"); Resume, less than they are, a faint fill ("It needs a faint background at least"). Pointed at,
+ * what shows is inside the circle (Send and Stop: ui.css, a filled button's film), never a ring round it.
  */
 .send {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-md);
-  height: var(--control-md);
-  margin: 2px 2px 2px 0;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin: calc((var(--control-lg) - var(--control-sm)) / 2);
   border-radius: 50%;
   background-color: var(--accent);
   color: var(--on-accent);
@@ -1825,17 +1781,32 @@ svg.interrupted-icon {
   color: var(--text);
 }
 
-.send.resume:hover {
+/*
+ * Send with nothing to send (no words, no files): quiet, Resume's faint circle, its arrow --muted (the user's call, Jan 1: "why
+ * does send button look prominent when no text and cannot send, fix"); solid again the frame something's in the box, at once,
+ * nothing moving. Still pressed as ever: it puts the cursor in the box.
+ */
+.send.quiet {
+  background-color: var(--selected);
+  color: var(--muted);
+}
+
+.send:is(.resume, .quiet):hover {
   background-image: linear-gradient(var(--hover), var(--hover));
 }
 
 /*
- * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
- * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (its 28, 2 up from the
- * bottom, as Send's is); the words 8 after it. Files picked show above, where dropped ones do.
+ * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, a circle as
+ * big and as far in (24, 10 from the box's edge), its middle as far in from the box's edge (22: 6 into the words' 15) and on
+ * one line's middle as Send's (4 up from the bottom, as Send's circle is); the words 8 after it (the user's call, Jan 1: "need
+ * these buttons to be very perfectly aligned nothing weird, pixel perfect"; a 28 rounded square till then, beside the round mic).
+ * Files picked show above, where dropped ones do.
  */
 .composer-add {
-  margin: 0 0 2px -8px;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin: 0 0 4px -6px;
+  border-radius: 50%;
 }
 
 /* Thread */
@@ -1885,6 +1856,10 @@ svg.interrupted-icon {
    the box is as wide as this column's room, --bar-width at most. A run's page, with no box, places them the same. */
 .thread .messages-inner {
   max-width: calc(min(var(--bar-width), 100%) - 2 * var(--bar-past));
+  /* Its room at its left rounded down to a whole pixel as its box's is (.thread-composer > *), so it's --bar-past in from the
+     box at both sides to the pixel, whatever the room. */
+  margin-right: auto;
+  margin-left: calc(max(0px, round(down, (100% - var(--bar-width)) / 2, 1px)) + var(--bar-past));
 }
 
 /*
@@ -2521,18 +2496,21 @@ svg.interrupted-icon {
 }
 
 /* As long as a board's box (--bar-width; the user's call, Dec 19: "the chatbar seems slightly less long in session vs
-   projectboard fix"), wider than the messages' 720 once there's room: the same bar in both places. */
+   projectboard fix"), wider than the messages' 720 once there's room: the same bar in both places, to the pixel: centered as
+   the board's is, its room at its left rounded down to a whole pixel (auto margins put it half a pixel off the board's
+   whenever the room's odd: the user's call, Jan 1, "need these buttons to be very perfectly aligned nothing weird, pixel
+   perfect"). */
 .thread-composer > * {
   max-width: var(--bar-width);
   margin-right: auto;
-  margin-left: auto;
+  margin-left: max(0px, round(down, (100% - var(--bar-width)) / 2, 1px));
 }
 
 /*
  * A chat scrolled up from its end (ScrollDown): a round button 8 over the end of its messages (over its input box, in a chat),
  * in the middle, over the messages, from a place of no height between them and the box, so it never covers the box nor moves a
- * thing; the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` 20 in --text; pointed at,
- * --hover over its color, so it stays solid.
+ * thing; as big as Send (24), the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` in
+ * --text; pointed at, --hover over its color, so it stays solid.
  */
 .scroll-down-place {
   position: relative;
@@ -2543,12 +2521,12 @@ svg.interrupted-icon {
 .scroll-down {
   position: absolute;
   bottom: 8px;
-  left: round(down, 50% - var(--control-md) / 2, 1px);
+  left: round(down, 50% - var(--control-sm) / 2, 1px);
   z-index: 1;
   display: grid;
   place-items: center;
-  width: var(--control-md);
-  height: var(--control-md);
+  width: var(--control-sm);
+  height: var(--control-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--input);

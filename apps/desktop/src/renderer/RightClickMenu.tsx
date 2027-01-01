@@ -20,13 +20,14 @@ import { Keys } from "./ui/Keys";
  * the group under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in
  * its first entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick
  * (Empty). `note`: words with an icon, in --muted, nothing to pick (a task's history's pushes), its `detail` at its right too.
- * `tag`: right after its label, faint (a pull request's number, after its title), its label cut short first. `wait`: what
+ * `tag`: right after its label, faint (a pull request's number, after its title), its label cut short first; `brief`, at 140,
+ * with its `detail` or without it yet (a row's history's pull requests, whose lines and age come once GitHub lists it). `wait`: what
  * it shows read first (a session's Delete…'s question), none once read: chosen before, its menu shuts with it (menuWait.ts).
  * `opens`, in place of `run`: chosen, what it opens takes the menu's own place, its entries gone, the menu open till it shuts (a
  * session's Schedule: its fields, never a submenu, Mathew's call, Dec 31: "no nested hierarchy in menu"); opened again, its entries.
  */
 export type MenuEntry =
-  | ({ label: string; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; tag?: ReactNode; id?: string; read?: () => void; wait?: () => Promise<unknown> | null } & ({ run: () => void; opens?: undefined } | { opens: ReactNode; run?: undefined }))
+  | ({ label: string; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; tag?: ReactNode; brief?: true; id?: string; read?: () => void; wait?: () => Promise<unknown> | null } & ({ run: () => void; opens?: undefined } | { opens: ReactNode; run?: undefined }))
   | { label: string; submenu: MenuEntry[]; key?: never; icon?: ReactNode; id?: string }
   // Fields of its own in the menu (a trigger's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
@@ -196,7 +197,7 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
 
 /**
  * A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at, or by →. Its chevron
- * at its right, and never a key's letter (MenuEntry's `key`).
+ * right after its words (ui.css .menu-sub-chevron), and never a key's letter (MenuEntry's `key`).
  */
 function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { submenu: MenuEntry[] }>; kit: Kit; level: Way; render: (level: Way) => (entry: MenuEntry, i: number) => ReactNode }) {
   const bounds = usePopupBounds();
@@ -327,7 +328,7 @@ function PlainItem({ kit, level, entry, chose }: { kit: Kit; level: Way; entry: 
       onSelect={(event) => chose(entry, event)}
     >
       {entry.icon}
-      <span className="label">{entry.label}</span>
+      <span className={clsx("label", entry.brief && "brief")}>{entry.label}</span>
       {entry.tag !== undefined && <span className="menu-tag">{entry.tag}</span>}
       {entry.detail !== undefined && <span className="menu-value">{entry.detail}</span>}
       {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}

@@ -209,6 +209,13 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "worktree actions have the first section, followed by Rename, Group, Schedule and Triggers, then Archive and Delete",
     sections,
   );
+  // An entry with a submenu: its arrow right after its words, 5 from them as a caret is, never out at the row's end with the
+  // keys (Mathew's call, Jan 1: "often the rightarrow is too far from text to its left ... anything else check too").
+  const arrows = await menu.evaluate((el) => [...el.querySelectorAll(".menu-item:has(> .menu-sub-chevron)")].map((item) => {
+    const [words, arrow] = [".label", ".menu-sub-chevron"].map((q) => item.querySelector(q).getBoundingClientRect());
+    return { entry: item.querySelector(".label").textContent, gap: Math.round(arrow.left - words.right), after: Math.round(item.getBoundingClientRect().right - arrow.right) };
+  }));
+  check(arrows.length > 0 && arrows.every((a) => a.gap === 5 && a.after > 20), "a submenu's arrow right after its entry's words, 5 from them", arrows);
   // Its entries light as the pointer reaches them, however fast: none kept dark for an open submenu but by a pointer heading
   // across to it (docs/design.md, Menus). Stopped on the entry above one whose submenu's open, it lights in a moment; down the
   // menu past one, the next lights as it's passed; heading across to Group's submenu, the entry crossed (Schedule, right

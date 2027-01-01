@@ -137,7 +137,7 @@ export function openPrLink(panes: Panes, link: string): Panes {
   return inHalf(opened, tab.key, (half) => ({ ...half, side: half.side.map((t) => (t.key === tab.key && t.kind === "pr" ? { ...t, part: "conversation", reveal: { comment: at } } : t)) }));
 }
 
-/** A new tab, its key its own: for what's made in one as it's added (a side chat or a browser tab, by its keys: sideKeys.ts). */
+/** A new tab, its key its own: for what's made in one as it's added (a side chat, by its key: sideKeys.ts). */
 export const newTab = (): SideTab => tabOf("new");
 
 /** A new tab (`tab`, else another) at the end of a half, shown (its + clicked, or ⌥⌘T). */
@@ -169,9 +169,6 @@ export const openFile = (panes: Panes, path: string, line: number | null, edit =
   });
 
 export const showSource = (panes: Panes, path: string, on: boolean): Panes => withFiles(panes, (tab) => ({ ...withSource(tab, path, on), line: null }));
-
-/** The Files tab, as it was, shown (added at the end if there's none): its key's (⇧⌘E). */
-export const openFiles = (panes: Panes): Panes => withFiles(panes, (tab) => tab);
 
 export const showFile = (panes: Panes, path: string): Panes => withFiles(panes, (tab) => ({ ...tab, active: path, line: null }));
 

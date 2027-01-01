@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { AppState, Project } from "../shared/types";
 import { BoardReviews, newReviewEntry, reviewPlaces } from "./BoardReviews";
 import type { Choice, Facet, Facts, Filtering } from "./Filter";
-import { BoardSection, byTeammate, sectionOf, SeeMore, teammateOf, useGoneTo, useOpenAdded, useFoldedSections, usePages, type SectionId } from "./BoardSections";
+import { BoardSection, byTeammate, sectionOf, SeeMore, teammateOf, useBotGoneTo, useGoneTo, useOpenAdded, useFoldedSections, usePages, type SectionId } from "./BoardSections";
 import { useFoldedSessions } from "./foldedSessions";
 import type { BoardActions, Scope } from "./Kanban";
 import { labelsOf } from "./labels";
@@ -13,7 +13,6 @@ import type { RowsContext } from "./rowMenus";
 import type { Drawer } from "./SessionRows";
 import { titleOf } from "../shared/labels";
 import { markOf, ScheduleIcon, SessionIcon, stateName, type SessionState } from "./stateIcons";
-import { schedulesOf } from "./Triggers";
 import { BOARD_SESSIONS, boardTarget, useDropTarget } from "./sessionDrag";
 import { agentsOf, doingOf, nested, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
@@ -61,7 +60,7 @@ const STATUS: Facet = {
 
 /** Whether a session, or an agent under it, has something that sends it messages (docs/design.md, Triggers): what bots and repeating sessions were found by. */
 const TRIGGER: Facet = { id: "trigger", name: "Schedule", choices: [{ key: "some", name: "Has a schedule", icon: <ScheduleIcon size={14} /> }] };
-const triggersIn = (row: Row): boolean => (row.kind === "local" && schedulesOf(row.chat.triggers).length > 0) || agentsOf(row).some(triggersIn);
+const triggersIn = (row: Row): boolean => (row.kind === "local" && !!row.chat.triggers?.length) || agentsOf(row).some(triggersIn);
 
 const NO_GROUP = "none";
 /** Whose it is, by the filter: a teammate's id; yours, this. */
@@ -122,6 +121,7 @@ export function BoardContent({ scope, scopeKey, rows, content, filter, context, 
     if (id !== "reviews") pages.show(id, { sessions, team }[id].findIndex((r) => r.key === row.key));
   };
   useGoneTo(rows, show);
+  useBotGoneTo(content.reviews, () => folded.open("reviews"));
   useOpenAdded(scopeKey, itemsOf(state, content, rows), ({ section, row }) => (row ? show(row, true) : folded.open(section)));
   const shown = { sessions: folded.has("sessions") ? [] : pages.shown("sessions", sessions), team: folded.has("team") ? [] : pages.shown("team", team) };
   const drawn = { sessions: nested(shown.sessions, under), team: nested(shown.team, under) };

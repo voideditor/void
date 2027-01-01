@@ -318,7 +318,7 @@ async function caller(cloud, page, who) {
     // How long its chat is before: the same message sent again, its result's the new one's, never the last one's.
     const before = (await page.evaluate((chat) => window.api.readChat(chat), id)).messages.length;
     await box.fill(text);
-    await thread.locator(send + ":enabled").waitFor();
+    await thread.locator(send + "[data-ready]").waitFor();
     await box.press("Enter");
     if (answer) {
       const link = await linkedChat(ask, "Review totals");

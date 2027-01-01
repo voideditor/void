@@ -450,7 +450,11 @@ function installRecorder() {
   };
   const openCount = () => page.evaluate(() => document.querySelectorAll('.messages-inner [aria-expanded="true"]').length);
 
-  /** Opens and then closes the line `selector` picks, checking each frame. */
+  /**
+   * Opens and then closes the line `selector` picks, checking each frame: it stays where it is in every one, at the chat's bottom
+   * too, what it opens growing down from it (the user's call, Jan 1: "when i expand a long menu it brings me to bottom instead of
+   * keeping me where i was").
+   */
   const toggle = async (what, selector, i, where) => {
     const head = await pick(selector, i, where);
     for (const action of ["opening", "closing"]) {
@@ -459,8 +463,8 @@ function installRecorder() {
       const odd = between(frames);
       const first = frames[0], last = frames.at(-1);
       check(odd.length === 0, `${action} ${what}: no frame in between`, short(odd.length ? [first, ...odd, last] : []));
-      if (where === "bottom") check(frames.every((f) => f.gap <= 1), `${action} ${what}: it follows the bottom`, short([first, last]));
-      else check(last.clicked === first.clicked, `${action} ${what}: it stays where it is`, short([first, last]));
+      const moved = frames.filter((f) => f.clicked !== first.clicked);
+      check(moved.length === 0, `${action} ${what}: it stays where it is`, short([first, ...moved.slice(0, 3)]));
       check(noBar(bars), `${action} ${what}: no scrollbar shows`, bars);
     }
   };
@@ -823,8 +827,16 @@ function installRecorder() {
       const at = opening.frames.findIndex((f) => f.open !== opening.frames[0].open);
       const after = opening.frames.slice(at);
       check(at > 0 && after.every((f) => f.open === after[0].open), "opening a group of tool calls while a reply streams: it opens once", short(opening.frames));
-      check(after.every((f) => f.gap <= 1), "opening a group of tool calls while a reply streams: the chat stays at the bottom", short(opening.frames.slice(at - 1)));
+      // Opened, the chat's no longer kept at its end, as when it's scrolled up (the user's call, Jan 1: "it brings me to bottom
+      // instead of keeping me where i was"): the line where it was from the frame before it opened on, the reply going on under it.
+      const from = opening.frames.slice(at - 1);
+      check(from.every((f) => f.clicked === from[0].clicked && f.top === from[0].top), "opening a group of tool calls while a reply streams: it stays where it is, the chat not taken down as the reply goes on", short(from));
       check(noBar(opening.bars), "opening a group of tool calls while a reply streams: no scrollbar shows", opening.bars);
+      // Back at its end by the ↓ (Scrolled up), it follows the reply again, in every frame from the one it's there in.
+      const shownDown = page.locator(".thread", { has: page.locator(".messages:not([hidden])") }).locator(".scroll-down");
+      const down = await record(await click(shownDown), () => !document.querySelector(".messages:not([hidden])").closest(".thread").querySelector(".scroll-down"));
+      const there = down.frames.findIndex((f) => f.gap <= 1);
+      check(there > 0 && down.frames.slice(there).every((f) => f.gap <= 1), "back by the ↓ while a reply streams: at the chat's end in every frame, following the reply again", short(down.frames.slice(Math.max(0, there - 1))));
   }
   await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'), null, { timeout: 60000 });
 

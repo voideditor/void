@@ -256,12 +256,13 @@
 }
 
 /*
- * The mic: Send's size and shape beside it, its --hover a circle as Send is (the user's call, Dec 31: "the dictation background
- * should be circular. Since the send button is circular"); dictating, pressed (.on), the voice's meter in its place.
+ * The mic: Send's size and shape beside it (24), its --hover a circle as Send is (the user's calls, Dec 31: "the dictation
+ * background should be circular. Since the send button is circular", "probably mic too"; Jan 1: "sendbutton/dictate circle are
+ * still WAYYYYY too big"); dictating, pressed (.on), the voice's meter in its place.
  */
 .dictation {
-  width: var(--control-md);
-  height: var(--control-md);
+  width: var(--control-sm);
+  height: var(--control-sm);
   border-radius: 50%;
 }
 
@@ -339,13 +340,19 @@
  * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
  * copies it, nothing picked out, Copy a check in --muted (its icon's color) for 1.5s; so over it, the hand, never the text
  * cursor, as nothing in it can be selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't
- * select it").
+ * select it"), all of it, edge to edge, Copy too, wherever it is (Mathew's call, Jan 1: "this whole field should get cursor
+ * pointer"; a button's own arrow, outside Settings, over Copy till then).
  */
 .copy-field {
   position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
+  cursor: pointer;
+}
+
+.copy-field > .icon-button {
+  cursor: inherit;
 }
 
 .copy-field > .input {
@@ -355,12 +362,22 @@
   cursor: pointer;
 }
 
-/* As a search's × is in it (.command-search). */
-.copy-field > .icon-button,
+/* As a search's × is in it. */
 .command-search > .icon-button {
   position: absolute;
   top: calc((var(--control-md) - var(--control-sm)) / 2);
   right: calc((var(--control-md) - var(--control-sm)) / 2);
+}
+
+/* Copy: 2 in from the field's end, top and bottom, square, whatever the field's height (20 in one 24 tall: Settings', Invite
+   people's), so it's in the field's middle, never past its edge (a small icon button's 24, 2 down, hung 2 under it there). */
+.copy-field > .icon-button {
+  position: absolute;
+  inset-block: 2px;
+  right: 2px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 /* Copied: a check, then "Copied", in --muted as its icon was, over the field's end (what's under it hidden), its background as the field's. */
@@ -369,6 +386,7 @@
   display: flex;
   gap: 4px;
   width: auto;
+  aspect-ratio: auto;
   padding: 0 6px;
   background: var(--input);
   color: var(--muted);
@@ -876,11 +894,13 @@
   flex: none;
 }
 
-/* Its triggers' button, 20 square, its background 5 from its name, and the arrow's 5 after that (styles.css .row-expand) (the user's call, Dec 29: "everything needs consistent margin"). */
-.task-title > .trigger-mark {
+/* Its triggers' button, 20 square, its background 5 from its name, and the arrow's 5 after that (styles.css .row-expand) (the user's call, Dec 29: "everything needs consistent margin");
+   in the sidebar as on the board (the user's call, Jan 1: "the repeats/pr indicator thing isn't showing for some reason in left sidebar, make it"). */
+.task-title > .trigger-mark,
+.project-tasks .row > .trigger-mark {
   width: 20px;
   height: 20px;
-  margin-left: calc(5px - var(--fold-gap));
+  margin-left: calc(5px - var(--fold-gap, 0px));
 }
 
 /*
@@ -1242,6 +1262,11 @@ svg.group-icon {
   border-color: var(--accent);
 }
 
+/* With none, one line whatever it offers (All branches, then + main): the offer's name cut short first, so nothing moves as it's typed in. */
+.chips.none {
+  flex-wrap: nowrap;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -1255,8 +1280,9 @@ svg.group-icon {
   cursor: default;
 }
 
-/* What none means (Branches' All): a chip as the others are, but its words --muted and no ×, so a value named all is never taken for it. */
+/* What none means (Branches' All branches): a chip as the others are, but its words --muted and no ×, so a value is never taken for it. */
 .chip.chip-all {
+  flex: none;
   padding-right: 6px;
   color: var(--muted);
   cursor: text;
@@ -1311,11 +1337,13 @@ svg.group-icon {
   color: transparent;
 }
 
-/* One offered, not there yet: outlined, a + before it, at the field's end. */
+/*
+ * One offered, not there yet: a + before it, at the field's end, with no outline of its own (one inside the field's read as a doubled
+ * edge: docs/design.md, Fields in a menu), --selected pointed at as a button in a row.
+ */
 .chip.suggested {
   gap: 4px;
   padding: 0 6px;
-  border: 1px solid var(--border);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -2143,6 +2171,7 @@ svg.group-icon {
   display: flex;
   align-items: center;
   gap: 8px;
+  --fold-gap: 8px;
   /* Dense, 24 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's menus: "the size/spacing in
      the menu ... are better"; 28 till then). A picked one as before: its background, a check where its key was. */
   height: var(--control-sm);
@@ -2157,11 +2186,14 @@ svg.group-icon {
   inset: 0;
 }
 
-/* An entry that opens more beside it. */
+/*
+ * An entry that opens more beside it: its chevron right after its words (or what's picked in it: Effort's level), 5 from them as
+ * a caret is (Caret), never out at the row's end (Mathew's call, Jan 1: "often the rightarrow is too far from text to its left in
+ * more options/effort and anything else check too"); nothing at its right, the whole row still its to point at and click.
+ */
 .menu-sub-chevron {
-  margin-left: auto;
-  padding-left: 16px;
-  box-sizing: content-box;
+  flex: none;
+  margin-left: calc(5px - var(--fold-gap, 0px));
 }
 
 /*
@@ -2193,21 +2225,29 @@ svg.group-icon {
 }
 
 /* Right after an entry's words, faint: a pull request's number after its title, as its tab has it; the title cut short first: at
-   140 where its lines share the line (a row's history: the user's call, Dec 31, "the actual title ... can be significantly shorter
-   in this little display"), else at the menu's edge (Review PR's, the title all that tells them apart). */
+   140 in a row's history (`brief`), where its lines and age share the line, or will once GitHub lists it, so it's cut there
+   before then too (the user's call, Dec 31, "the actual title ... can be significantly shorter in this little display"), else at
+   the menu's edge (Review PR's, the title all that tells them apart). */
 .menu-tag {
   flex: none;
   color: var(--faint);
 }
 
-.menu-item:has(> .menu-tag ~ .menu-value) > .label {
+.menu-item > .label.brief {
   max-width: 140px;
 }
 
-/* Before a submenu's chevron, what's picked in it: the chevron right after it (an entry with a submenu has no key: Menu). */
-.menu-value + .menu-sub-chevron {
+/* A pull request's line in a row's history: 8 after its lines, when it was merged or opened, as a push's line has its time, in its
+   place and look (TaskRow.tsx PrEnd; the user's calls, Jan 1: "for pr like here include time too to right"). */
+.menu-value > .line-counts + .menu-when {
+  margin-left: 8px;
+}
+
+/* Before a submenu's chevron, what's picked in it: right after the entry's words, the chevron right after it (an entry with a
+   submenu has no key: Menu), as one ("Effort Medium ›"). */
+.menu-value:has(+ .menu-sub-chevron) {
   margin-left: 0;
-  padding-left: 6px;
+  padding-left: 0;
 }
 
 /* An icon at an entry's right end, saying what it is: the model menu's Fast, its bolt (filled while it's on). */

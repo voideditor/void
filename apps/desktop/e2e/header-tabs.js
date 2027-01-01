@@ -166,7 +166,11 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   const field = page.locator(".main-tab-list .main-tab-input");
   await main.dblclick();
   await field.waitFor({ timeout: 3000 });
-  const opened = await field.evaluate((el) => ({ value: el.value, picked: el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length }));
+  // Focused, its words picked, a frame after it shows (NameInput: a closing menu would pull the focus back before then).
+  const opened = await field.evaluate(async (el) => {
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    return { value: el.value, picked: el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length };
+  });
   await field.fill("Renamed in its tab");
   await field.press("Enter");
   const kept = await until(async () => (await field.count()) === 0 && (await named()) === "Renamed in its tab" && (await page.locator('.project-tasks .row[data-title="Renamed in its tab"]').count()) === 1);
@@ -268,8 +272,11 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   // ---- more of the column's tabs than fit: they fade out at an edge with more past it, sharp at an end they're scrolled to
   // (docs/design.md, Tabs); none while they fit
   const sideList = page.locator('.side-tabs[data-place="top"] .side-tab-list');
+  // Scrolled once its tabs are drawn and settled: the tab shown is brought into view again as its list's size is first seen, a
+  // frame after it's shown (useShownTabInView), which would take a scroll made before that back to it.
   const fades = (left, list = sideList) =>
     list.evaluate(async (el, left) => {
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
       el.scrollLeft = left ?? el.scrollWidth;
       for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
       const style = getComputedStyle(el);

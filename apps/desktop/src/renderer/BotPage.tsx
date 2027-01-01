@@ -2,7 +2,7 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, GitPullRequest, Trash2 } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
 import { isSessionRoot } from "../shared/sessions";
 import type { RepoReviewer, Review, ReviewRun } from "../shared/types";
@@ -27,6 +27,7 @@ import { chatsIn } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { report, showError } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
+import { Split } from "./ui/Split";
 import { TabClose } from "./ui/TabClose";
 import { EmptyState } from "./ui/EmptyState";
 import "./reviews.css";
@@ -82,7 +83,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: BotView; c
         <NameIn id={bot.id} className="bar-title" text={bot.name} />
         <span className="bot-tools"><RunBot bot={bot} onRun={() => shell.setView(botPage(bot, "runs"))} onWrite={() => writeInstructions(bot, shell)} /></span>
       </header>
-      <Group orientation="horizontal" className="main-split">
+      <Split orientation="horizontal" className="main-split">
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
           <header className="bar main-header">
             <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
@@ -101,7 +102,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: BotView; c
             onClose={() => setOpen(null)}
           />
         )}
-      </Group>
+      </Split>
     </div>
   );
 }

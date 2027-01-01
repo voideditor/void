@@ -5,8 +5,7 @@ import type { Schedule } from "../../shared/types";
 
 /*
  * A session's schedule as an agent's tools take one (add_trigger, start_session) and say one (docs/design.md, Triggers). A schedule is
- * all a session runs on: only PR bots run on pull requests (Mathew's call, Dec 31), so a session's pull request trigger of before then
- * isn't said, as it never runs.
+ * all a session runs on: only PR bots run on pull requests (Mathew's call, Dec 31).
  */
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
@@ -45,21 +44,15 @@ function scheduleSaid({ every, interval = 1, days, hour, minute, date }: Schedul
   return `${often}${every === "month" ? ` on day ${date ?? 1}` : ""}${at}`;
 }
 
-type Scheduled = Trigger & { kind: "schedule" };
-/** A session's schedules: what it runs on (its pull request triggers of before Dec 31 never run, and aren't said). */
-export const schedulesOf = (triggers: readonly Trigger[] | null | undefined): Scheduled[] => (triggers ?? []).filter((t): t is Scheduled => t.kind === "schedule");
-
 /** One in a line, for an agent. */
-export const triggerSaid = (t: Scheduled): string => `${scheduleSaid(t.schedule)}, next at ${new Date(t.nextAt).toString()}`;
+export const triggerSaid = (t: Trigger): string => `${scheduleSaid(t.schedule)}, next at ${new Date(t.nextAt).toString()}`;
 
 /** A session's schedules, each with the id remove_trigger takes: what list_agents and list_chats say of them. None, nothing said. */
 export function triggersOf({ triggers }: { triggers?: readonly Trigger[] | null | undefined }): { triggers?: { id: string; when: string }[] } {
-  const schedules = schedulesOf(triggers);
-  return schedules.length ? { triggers: schedules.map((t) => ({ id: t.id, when: triggerSaid(t) })) } : {};
+  return triggers?.length ? { triggers: triggers.map((t) => ({ id: t.id, when: triggerSaid(t) })) } : {};
 }
 
 /** What its session's agent is told of its schedules: their messages come as the user's do, so it knows what one is. None, nothing said. */
 export function triggerLines(triggers: readonly Trigger[] | null | undefined): string[] {
-  const schedules = schedulesOf(triggers);
-  return schedules.length ? [`This session has a schedule, which sends it a message by itself at the times set. Its schedules are:\n${schedules.map((t) => `- (${t.id}) ${triggerSaid(t)}`).join("\n")}`] : [];
+  return triggers?.length ? [`This session has a schedule, which sends it a message by itself at the times set. Its schedules are:\n${triggers.map((t) => `- (${t.id}) ${triggerSaid(t)}`).join("\n")}`] : [];
 }

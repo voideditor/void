@@ -19,8 +19,8 @@ const FLASH = 3200;
 /** What `selector` names that's drawn and in sight, none while it isn't. */
 const inSight = (selector: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
 
-/** A session's row, or its bot's, as it's drawn on a board in sight; null while it isn't. */
-const rowOf = (key: string): HTMLElement | null => inSight(`.kanban :is(.task-row[data-key="${CSS.escape(key)}"], .bot-row[data-holds="${CSS.escape(key)}"])`);
+/** A session's row, or its bot's, or a PR bot's own (View on board, from its sidebar row), as it's drawn on a board in sight; null while it isn't. */
+const rowOf = (key: string): HTMLElement | null => inSight(`.kanban :is(.task-row[data-key="${CSS.escape(key)}"], .bot-row[data-holds="${CSS.escape(key)}"], .review-row[data-key="${CSS.escape(key)}"])`);
 
 /** When each row last flashed: one gone to twice at once flashes once. */
 const flashedAt = new WeakMap<HTMLElement, number>();

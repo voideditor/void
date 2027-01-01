@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
+import { Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
 import { NO_PROJECT, ownsSession, type AppState, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -43,6 +43,7 @@ import { chatRepo } from "./target";
 import { ChatTitle, Crumb } from "./ChatTitle";
 import { EmptyState } from "./ui/EmptyState";
 import { PageLoading } from "./ui/PageLoading";
+import { Split } from "./ui/Split";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { DragLook } from "./sessionDrag";
@@ -112,9 +113,9 @@ function Shell({ state }: { state: AppState }) {
   const page = { shell, actions };
   return (
     <OpeningRemote.Provider value={shell.openingRemote}>
-      <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
+      <Split orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.chatInSight ?? null} page={shell.thread?.id ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.chatInSight ?? null} page={shell.thread?.id ?? null} current={shell.row} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -131,7 +132,7 @@ function Shell({ state }: { state: AppState }) {
             <KeptSideTabs shell={shell} actions={actions} sideActions={sideActions} kept={tabsKept} />
           </main>
         </Panel>
-      </Group>
+      </Split>
       <Dialogs {...page} />
       <ImageViewer />
       <DragLook />
@@ -262,11 +263,11 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
     if (layout.side !== undefined) shell.sizeSide((100 * layout.side) / (layout.side + (layout.chat ?? 0)));
   };
   return (
-    <Group id={row} orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
+    <Split id={row} orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
       {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
       {!sideFull && <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
         <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
-          <Group orientation="vertical" className="chat-split">
+          <Split orientation="vertical" className="chat-split">
             <Panel id="conversation" minSize="160px" className="conversation">
               <header className="bar main-header">
                 <TaskTabs shell={shell} actions={actions} />
@@ -281,11 +282,11 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
                 </Suspense>
               )}
             </Panel>
-          </Group>
+          </Split>
         </PopupBoundary.Provider>
       </Panel>}
       {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
-    </Group>
+    </Split>
   );
 }
 

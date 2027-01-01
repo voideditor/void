@@ -1775,11 +1775,10 @@ svg.interrupted-icon {
 /*
  * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
  * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (2 up from the bottom, as
- * Send is), a circle as Send is; the words 6 after it. Files picked show above, where dropped ones do.
+ * Send is), pointed at a rounded square, as any icon button; the words 6 after it. Files picked show above, where dropped ones do.
  */
 .composer-add {
   margin: 0 0 2px -8px;
-  border-radius: 50%;
 }
 
 /* Thread */

@@ -15,7 +15,7 @@ import { groupLines } from "./groups";
 import { historyTools } from "./history";
 import { memoryLines, memoryTools } from "./memories";
 import { skillLines, skillTools } from "./skills";
-import { messageChatTool } from "./messageChat";
+import { checkMessageTool, messageChatTool } from "./messageChat";
 import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
@@ -96,6 +96,7 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
     ...previewTools(ctx),
     ...history,
     message_chat: messageChatTool(ctx, store),
+    check_message: checkMessageTool(),
     ...ctx.plugins,
   };
   if (ctx.background) return { ...tools, ...family };

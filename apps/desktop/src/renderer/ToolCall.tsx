@@ -254,9 +254,13 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
 /** How a call's words are asked for (describeCall). */
 type View = "short" | "whole" | "waiting" | "doing";
 
+/** What check_message found, on its line. */
+const MESSAGE_IS: Partial<Record<string, string>> = { requested: "still waiting", sent: "sent", declined: "declined", revoked: "revoked" };
+
 function otherCall(name: string, part: Part, view: View): Step {
   const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result, { waiting: view === "waiting", failed: part.state === "output-error" }));
+  if (name === "check_message") return step(MessagesSquare, "Check", ["on a message", MESSAGE_IS[str(result.status)]].filter(Boolean).join(": "));
   const requested = str(inputOf(part).name);
   if (name === "connect_plugin" || name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
   const plugin = pluginCall(name, part.title);

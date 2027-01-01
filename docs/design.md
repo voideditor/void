@@ -261,7 +261,8 @@ placeholder ("Add branch") shows only while the field's typed in, its room kept.
 chip, as does leaving the field (or its menu shutting); Backspace in an empty field takes the last off (the keys' way: a chip's × is
 the pointer's); each once. 28 tall as any field (24 in a menu's fields), more lines as its chips need them. Outlined `--accent` while
 it's typed in, as a field. While it's empty it can offer the value most would type (`suggest`: a project's main branch), a chip not
-there yet at its end (outlined, `--muted`, a `Plus` 10 before it, "Add main"): clicked, it's the field's.
+there yet at its end (no outline, `--muted`, a `Plus` 10 before it, "Add main"; outlined till Jan 1, its edge doubling the field's:
+Fields in a menu): clicked, it's the field's.
 
 ### Fields in a menu — `.fields`, `FieldRow`, `CheckRow` (`ui/Fields.tsx`)
 
@@ -276,7 +277,10 @@ names, till then):
   control's, as a label's is (a picker's list opens, a field takes the keys), but where its controls are several (a week's days, a
   count and what of: `several`). Its control pointed at is a button in a row (Hover buttons): its own room `--selected`, the row's
   `--hover` round it, the pointing hand; a field keeps the text cursor. What a field does, where its name can't say, under it in
-  `--text-sm` `--muted`.
+  `--text-sm` `--muted`. Pickers, fields, steppers and chips fields have one outline, `--border` on `--input`, their values `--text`,
+  so every menu's fields look alike (Mathew's call, Jan 1: "the colors in this menu look different color compared to repeats vs pr
+  trigger menu thing, pick whatever is right"; a schedule's were right). In a chips field its chips keep `--bubble`, what none means
+  its words `--muted`; what it offers is a button with no outline of its own, its Plus and words `--muted`, `--selected` only pointed at.
 - **A choice** (`CheckRow`), on or off: a menu's checkbox entry, 24, its bullet 8 before its words: off, a ring; on, a disc with its
   check cut out of it, as a plan's done step is, 14, `--muted` both (Mathew's call, Dec 31: "very nice looking bullet points ... the
   bullets should be like extremely subtle and small"); one target, one cursor (a menu's entry's arrow), toggled by a click anywhere

@@ -1312,11 +1312,13 @@ svg.group-icon {
   color: transparent;
 }
 
-/* One offered, not there yet: outlined, a + before it, at the field's end. */
+/*
+ * One offered, not there yet: a + before it, at the field's end, with no outline of its own (one inside the field's read as a doubled
+ * edge: docs/design.md, Fields in a menu), --selected pointed at as a button in a row.
+ */
 .chip.suggested {
   gap: 4px;
   padding: 0 6px;
-  border: 1px solid var(--border);
   background: none;
   color: var(--muted);
   cursor: pointer;

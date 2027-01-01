@@ -190,7 +190,7 @@ and hide it after 800 ms of inactivity, even when the pointer stays over the lis
 quietly keeps its thumb hidden. A chat's own scrollbar, up and down, is a standard one: its thumb (`--scrollbar`;
 `--scrollbar-hover` pointed at or dragged) is there all the while the chat's longer than its column, never faded in
 and out (the user's calls, Dec 22: "just use standard scrollbar", "i meant for the vertical scrolling behavior up down;
-the tab scrolling shouldnt change"); the tabs' and every other list's stay as they are.
+the tab scrolling shouldnt change"), and so is a table's, sideways (Table); the tabs' and every other list's stay as they are.
 
 A chat opens at the bottom and follows new content while the reader is there. Scrolling up stops that behavior.
 When the user opens or closes a tool group or a long message, follow the bottom only if they were already there.
@@ -349,6 +349,22 @@ and the copy button should be on the right side ... do whatever is standard / lo
 at the left, then the right, till then). A shell block (its fence's `bash`, `sh`, `zsh`…) has Run's room from its first frame, a
 second line or not, so Copy never moves as it streams in, nor once it's whole; Run shows only once it's whole (its closing fence
 come) and one line, never on a command still being written ("npm ").
+
+### Table — `.table-scroll`
+
+A reply's table, and a Markdown file's (`Markdown`'s `Table`): no box, no fill and no line between its columns, only a 1px
+`--border` between its rows, the same under its head (the user's calls, Dec 31: "they look horrible now", of a full grid with a
+gray head; "go with ruled but with a less pronounced separator horizontal line"). `--text-md` on `--leading-md`, a step under
+the reply's; its head in `--weight-bold`, as dark as its rows; 8 over and under each cell, 28 between columns, its first
+column's words on the reply's own edge, 20 under it. Always as wide as the reply, its columns sharing the
+room, however few (the user's call, Jan 1: "make all tables go all the way across ... even if they only have a few columns").
+
+Its columns go by what's in them (`markdownTables.ts`): one of short cells (24 characters or fewer) stays on one line; one with
+longer ones wraps, never narrower than its longest word (18 characters at least, 42 at most), so no word breaks in its middle
+but one longer than that; one of numbers is at the right, its head too, unless the Markdown says where. Wider than the reply,
+it scrolls sideways, its edges sharp, with a standard scrollbar under it all the while (`--scrollbar`; `--scrollbar-hover`
+pointed at or dragged), never a fade (the user's call, Jan 1: "dont give it fade if too wide just let it scroll and show the
+scroll").
 
 ### Logo — `.logo`
 

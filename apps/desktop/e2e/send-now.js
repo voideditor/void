@@ -204,7 +204,7 @@ async function kind(name) {
   const says = (text) => log.getByText(text, { exact: true }).waitFor().then(() => true, () => false);
   const idle = () => until(async () => (await page.evaluate(async () => (await window.api.getState()).replying.length)) === 0);
   const chat = () => savedChats(data)[0];
-  // All that's queued: the words under it, Send or Send above. One message's own is its Send now, as it's pointed at.
+  // All that's queued: the pair under it, Send now or Send all now. Of several, one's own is at its left, as it's pointed at.
   const sendAll = log.locator(".steer-queue-actions").last().getByRole("button", { name: /^Send/ });
   /** A reply going, a call that reads a page under way: that page. */
   const slow = async (ms) => {

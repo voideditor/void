@@ -1163,10 +1163,12 @@ the result and at most 168px of height.
 The turn's checklist is at the end of the scrolling chat, under all that's been said, above questions and what waits to be
 taken in, the activity line (Thinking, Running tools) under it (the user's call, Dec 22: "plan should stay at bottom ... Plan /
 Then thinking"). It's the turn's (the user's call, Dec 23): the latest a reply wrote since the last
-message a person sent (the user, or a teammate; not the app's words, an agent's report or another chat's), done or not; a
+message a person sent (the user, or a teammate; not the app's words, an agent's report or another chat's), till it's done; a
 message sent starts a turn, and a turn whose replies don't touch the plan shows none, the earlier one left behind. Its agent
-still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). As its turn ends
-with every step done but the last, still going, that one's shown done too. Stopped, the plan goes, from the frame Stop's
+still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). Every step
+done, it leaves the chat's end, its reply still going or not, into the reply that wrote it (Andrew's calls, Dec 23: "make it so
+a 100% finished plan doesnt get glued to the bottomo f the chat"; Dec 31: "make finished plan leave"); as its turn ends with every step
+done but the last, still going, that one counts as done too. Stopped, the plan goes, from the frame Stop's
 pressed (the user's call, Dec 23: "stop should make the plan disappear no?"); Resume starts a turn, which shows it again once
 it's updated. Till Dec 23 it stayed across turns
 till every step was done. Its line says Plan alone, never how far
@@ -3287,7 +3289,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
-  - Sent now, by a message's **Send now** or its queue's **Send above** (below), or by Stop, which sends all that's queued, and
+  - Sent now, by a message's **Send now** or the pair's **Send all now** (below), or by Stop, which sends all that's queued, and
     what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
     Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
     providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). The same for every agent
@@ -3304,14 +3306,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
   then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
-  (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Both queues alike ("visually sendnow stack
-  buttons same as sendlater"): each message, pointed at, has its × (`X`, Cancel) at its left, which takes it out of its queue
-  and puts it back in the input box, and its **Send now** (`ArrowUp`), which sends it now (above), it alone ("instead
-  of edit button should be x button"). Under each queue, always shown, words for all that's queued above them, both queues'
-  as far as there (small ghost buttons, `--hover` behind them pointed at): **Cancel above**, which takes all of it out and puts
-  it back in the box, and **Send above**, which sends all of it now; with one message above, **Cancel** and **Send**
-  ("instead of saying send all/cancel all it should say send/cancel above ... By above I mean the whole stack of sendnow then
-  sendlater queues", "should always be visible not just on hover and be buttons with bg hover effect"). Back in the box, it
+  (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Under them all, always shown, one pair of icon
+  buttons (`.icon-button.small`, 2 apart, their words their tooltips) for all that's queued, both queues' (Andrew's calls, Dec 23:
+  "just have 1 pair of buttons that appears after all the queued messages", "icons with tooltips"; Dec 31: "queued messages
+  go with the 2 icons", over a Cancel above and Send above in words under each queue): **Edit all** (`Pencil`), which takes all of it out
+  and puts it back in the box, and **Send all now** (`ArrowUp`). Of several, each, pointed at, has its own pair at its left,
+  **Edit** and **Send now**, it alone (Dec 31: "make it so individual ones can be sent now too, using icons on the left"). One
+  message alone has just the pair under it, named **Edit** and **Send now**. Back in the box, it
   goes above what's typed there, never over it (all of it in the order it came, a blank line between). Nothing to reorder.
   Sent, they keep their look: the user's messages one after another, sent, being sent or queued, sit 2 apart ("when a stack
   of messages in a queue sends it should appear ... with the same layout/spacing").

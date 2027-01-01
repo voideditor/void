@@ -16,7 +16,7 @@ async function enter(page, text) {
   await input.press("Enter");
 }
 
-/** All that's queued sent now, by the words under it (Send, or Send above): an agent that can't be cut into is stopped for it. */
+/** All that's queued sent now, by the pair under it (Send now, or Send all now): an agent that can't be cut into is stopped for it. */
 const sendNow = (page) => page.locator(".messages:not([hidden]) .steer-queue-actions").last().getByRole("button", { name: /^Send/ }).click();
 
 async function attach(page, name) {
@@ -393,12 +393,11 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await rows.nth(1).waitFor();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
-  // Done, it stays shown, checked off, till the next message the user sends (its turn's: the user's call, Dec 23); its earlier
-  // version leads the group, Updated the plan.
-  await log.locator(".chat-plan .todo-step.completed").nth(4).waitFor();
+  // Done, it's gone from the chat's end, its reply still going (Andrew's calls, Dec 23 and 31), into the group its earlier version leads.
+  await log.locator(".chat-plan").waitFor({ state: "detached" });
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
-  await rows.nth(2).waitFor();
-  assert.deepEqual(await rows.allTextContents(), ["Updated the plan", "Read fees.ts", "Read rates.ts"]);
+  await rows.nth(3).waitFor();
+  assert.deepEqual(await rows.allTextContents(), ["Updated the plan", "Read fees.ts", "Read rates.ts", "Updated the plan"]);
   await emit({ type: "compaction", state: "started" });
   await log.locator(".reply-pending").getByText("Compacting", { exact: true }).waitFor();
   assert.equal(await log.locator(".compacted:not(.tool-call)").count(), 0, "Compacting is the activity line's, not a line of its own");
@@ -482,7 +481,7 @@ test("before the first output, another sent now is a message of its own: the rep
   assert.deepEqual(errors, []);
 });
 
-test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s wait for its turn to end: each its own; × puts one back above what's typed, Send now sends one, Send above all", { timeout: 60000 }, async (t) => {
+test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s wait for its turn to end: each its own; Edit puts one back above what's typed, Send now sends one, the pair under them all of them", { timeout: 60000 }, async (t) => {
   const { app, page, errors } = await folderless(t, "--queue-wait=1500");
   const agent = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -532,7 +531,7 @@ test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s
   assert.deepEqual(await queued(), {});
   const users = (await savedChat(page, id)).messages.filter((m) => m.role === "user").map((m) => m.text);
   assert.deepEqual(users, ["Start", "Now one", "Now two", "Later one"]);
-  // A message's × (Cancel) takes it back, the queue's Cancel above all that's above it: above what's typed, never over it.
+  // A message's Edit takes it back, the pair's Edit all of them: above what's typed, never over it.
   const later = log.locator('.steer-queue[data-queue="later"]');
   for (const text of ["Later A", "Later B", "Later C"]) {
     await input.fill(text);
@@ -541,23 +540,30 @@ test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s
   assert.ok(await until(async () => (await queued()).later?.length === 3));
   await input.fill("typed already");
   await later.locator(".queued-row").first().hover();
-  // A later message's own: its × and its send (the user's call, Dec 23: "instead of edit button should be x button").
-  assert.deepEqual(await later.locator(".queued-row").first().locator(".queued-actions button").evaluateAll((els) => els.map((b) => b.getAttribute("aria-label"))), ["Cancel", "Send now"]);
-  await later.locator(".queued-row").first().getByRole("button", { name: "Cancel" }).click();
-  assert.ok(await until(async () => (await typedIn(input)) === "Later A\ntyped already"), "×: back in the box, above what's typed");
+  // A message's own, at its left (Andrew's call, Dec 31: "individual ones can be sent now too, using icons on the left").
+  assert.deepEqual(await later.locator(".queued-row").first().locator(".queued-actions button").evaluateAll((els) => els.map((b) => b.getAttribute("aria-label"))), ["Edit", "Send now"]);
+  await later.locator(".queued-row").first().getByRole("button", { name: "Edit" }).click();
+  assert.ok(await until(async () => (await typedIn(input)) === "Later A\ntyped already"), "Edit: back in the box, above what's typed");
   await later.hover();
-  // Under the queue, always shown, words for all that's above (the user's call, Dec 23: "send/cancel above"); one, Cancel and Send.
-  assert.deepEqual(await later.locator(".steer-queue-actions button").allTextContents(), ["Cancel above", "Send above"]);
-  await later.locator(".steer-queue-actions").getByRole("button", { name: "Cancel above" }).click();
-  assert.ok(await until(async () => (await typedIn(input)) === "Later B\n\nLater C\nLater A\ntyped already"), "Cancel above: all of it back, above what's typed");
+  // Under them, always shown, one pair of icons for all of them, whichever queue they're in (Andrew's calls, Dec 23 and 31).
+  const pair = log.locator(".steer-queue-actions");
+  const names = () => pair.locator("button").evaluateAll((els) => els.map((b) => [b.getAttribute("aria-label"), b.textContent]));
+  assert.deepEqual(await names(), [["Edit all", ""], ["Send all now", ""]]);
+  await pair.getByRole("button", { name: "Edit all" }).click();
+  assert.ok(await until(async () => (await typedIn(input)) === "Later B\n\nLater C\nLater A\ntyped already"), "Edit all: all of it back, above what's typed");
   assert.deepEqual(await queued(), {});
   assert.equal((await savedChat(page, id)).steers, undefined);
-  // A message's Send now sends it alone; Send above, both queues', in the order they're shown waiting: Enter's first, though typed last.
+  // A message's Send now sends it alone; Send all now, both queues', in the order they're shown waiting: Enter's first, though typed last.
   await input.fill("Later D");
   await input.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+  // One alone: the pair is its own, nothing at its left.
+  assert.ok(await until(async () => (await queued()).later?.length === 1));
+  assert.deepEqual(await names(), [["Edit", ""], ["Send now", ""]]);
+  assert.equal(await log.locator(".queued-actions").count(), 0);
   await enter(page, "Now three");
   await enter(page, "Now four");
   assert.ok(await until(async () => JSON.stringify(await queued()) === JSON.stringify({ now: ["Now three", "Now four"], later: ["Later D"] })));
+  assert.equal(await pair.count(), 1, "one pair under both queues");
   const four = log.locator(".queued-row", { hasText: "Now four" });
   await four.hover();
   await four.getByRole("button", { name: "Send now", exact: true }).click();

@@ -397,7 +397,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await prTab("Files changed");
 
   // ---- the branch has an open pull request: nothing over its input box for it (it's its Main agent's to merge)
-  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
+  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").evaluateAll((all) => all.map((el) => el.className));
   check((await page.locator(".thread:not([hidden]) .thread-composer [role=textbox]").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
   /**
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull

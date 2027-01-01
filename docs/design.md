@@ -2078,7 +2078,7 @@ streaming in at the end never shows it. Gone back to, a chat left scrolled up ha
 measured before it's drawn), never a frame or two after. It's over the messages, never the box, from a place with no height between them, so
 nothing moves as it comes and goes (the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up").
 It fades in and out where it is, over 0.2s (Andrew's call, Jan 1: "smoothly fades in/out instead of abruptly
-appearing/disappearing"; at once till then), at once with reduced motion; faded out, it's hidden, out of reach.
+appearing/disappearing"; at once till then), at once with reduced motion, and as a chat opens or is come back to (it's there in its first frame, as above); faded out, it's hidden, out of reach.
 
 ### Running — `Running`, `RunningTab`
 

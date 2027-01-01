@@ -1152,7 +1152,7 @@ const savedThreads = () => savedChats(DATA);
   const openedByAction = await titleIs("Add login");
   const drawn = await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   await page.waitForTimeout(500);
-  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count();
+  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").count();
   check(
     openedByAction &&
       drawn &&

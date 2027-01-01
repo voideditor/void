@@ -98,6 +98,20 @@ async function check(app) {
     assert.equal(ready, typed);
     assert.equal(await send.evaluate((el) => el.classList.contains("quiet")), !ready);
   };
+  /** Send pointed at: ready, its arrow in the text's color, --hover behind it; quiet, --faint and nothing behind it. */
+  const pointedAt = async (ready) => {
+    await send.hover();
+    const got = await send.evaluate((el) => {
+      const probe = el.parentElement.appendChild(document.createElement("i"));
+      const color = (name) => ((probe.style.color = `var(${name})`), getComputedStyle(probe).color);
+      const [text, faint, hover] = ["--text", "--faint", "--hover"].map(color);
+      probe.remove();
+      const style = getComputedStyle(el);
+      return { mark: style.color, behind: style.backgroundColor, text, faint, hover };
+    });
+    assert.deepEqual([got.mark, got.behind], ready ? [got.text, got.hover] : [got.faint, "rgba(0, 0, 0, 0)"], JSON.stringify(got));
+    await page.mouse.move(0, 0);
+  };
   /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */
   const draft = async (text) => {
     const shown = (text) => {
@@ -169,7 +183,7 @@ async function check(app) {
     // 8 apart (the user's call, Jan 1: "spacing between dictate and send is too small i think?"), and Send on the same pixel in a
     // board's box and a chat's ("need these buttons to be very perfectly aligned nothing weird, pixel perfect").
     assert.equal(sends.x - (voice.x + voice.width), 8, JSON.stringify({ voice, sends }));
-    // Send its arrow alone, nothing behind it, and the two buttons circles pointed at (Andrew's calls, Jan 1: "just a plain
+    // Send its arrow alone, nothing behind it, and the two buttons circles (Andrew's calls, Jan 1: "just a plain
     // arrow", "keep the circular backgrounds of the microphone and send buttons").
     const look = (el) => ((s) => ({ corner: s.borderRadius, fill: s.backgroundColor, film: s.backgroundImage }))(getComputedStyle(el));
     const [voiceLook, sendLook] = [await stop.evaluate(look), await send.evaluate(look)];
@@ -233,6 +247,8 @@ async function check(app) {
     console.log(`ok  The ${box} footer stays unchanged during dictation, the meter in the mic's place. Escape keeps the words, and ⌘Z takes them all back.`);
   };
 
+  await start.waitFor();
+  await pointedAt(false);
   await empty("task");
   const setup = await listen();
   await update(setup, { type: "installing" });
@@ -247,6 +263,7 @@ async function check(app) {
   console.log("ok  Setup progress appears in the task box. Focusing its model picker stops dictation.");
 
   await input.fill("Review the draft today");
+  await pointedAt(true);
   await select(input, 11, 16);
   const taskIdle = await geometry();
   const first = await listen();

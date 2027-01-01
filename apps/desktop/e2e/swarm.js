@@ -181,7 +181,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     const seen = (window.__floatSeen = { commits: 0, floating: 0, rows: 0, counted: 0 });
     window.__floatWatch = new MutationObserver(() => {
       seen.commits++;
-      if (document.querySelector(".thread[data-chat] > :not(.messages, .thread-composer)")) seen.floating++;
+      if (document.querySelector(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)")) seen.floating++;
       if (document.querySelector(".project-tasks .row.sub")) seen.rows++;
       if (document.querySelector(".project-tasks .row.sub .line-counts")) seen.counted++;
     });

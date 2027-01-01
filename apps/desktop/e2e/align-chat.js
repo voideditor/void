@@ -3,7 +3,7 @@
 // numbers in their rows' middle, where its words start; short messages at the column's right with
 // their controls below; a run of tool calls' lines in a box under its title; a background around
 // what it holds, with as much room each side; buttons in a bar the same size, on one line; an input
-// box's round buttons 24, on one line, all of it on whole device pixels with a side chat beside the
+// box's buttons 28, on one line, all of it on whole device pixels with a side chat beside the
 // chat too, drawn at 2x and then, in an app of its own, at 1x (boxButtons). Where words sit is read
 // from layout (a zero-size box on their baseline) and the font's x-height, on the device's pixels as
 // they're drawn; within 0.5px.
@@ -170,7 +170,7 @@ const ROUND = ([boxes, chat]) => {
     const box = q(selector);
     const buttons = [".composer-add", ".dictation", ".send"].map((s) => q(s, box));
     const line = [...buttons, q(".composer-actions > .pill", box)].filter(Boolean);
-    round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), fromBottom: line.map((b) => rect(box).bottom - (rect(b).top + rect(b).bottom) / 2) };
+    round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), marks: buttons.map((b) => rect(q("svg", b)).width), fromBottom: line.map((b) => rect(box).bottom - (rect(b).top + rect(b).bottom) / 2) };
     drawn[name] = [box, ...buttons, ...buttons.map((b) => q("svg", b))];
   }
   const got = { round };
@@ -213,6 +213,7 @@ async function boxButtons(app, page, scale) {
   const checked = (where, got, count) => {
     const sizes = Object.values(got.round).flatMap((b) => b.sizes);
     check(sizes.length === count && sizes.every(([w, h]) => w === 28 && h === 28) && (!got.down || got.down.every((n) => n === 24)), `${where}: the +, the mic and Send 28 square in each box${got.down ? ", the ↓ 24" : ""}`, got);
+    check(Object.values(got.round).every((b) => b.marks.join() === "16,20,20"), `${where}: their marks 16, 20 and 20`, got.round);
     check(Object.values(got.round).every((b) => b.fromBottom.every((d) => d === 22)), `${where}: their middles${count === 3 && !got.down ? " and Just me's" : ""} on one line, 22 from the box's bottom`, got.round);
     check(got.off.length === 0, `${where}: ${got.down ? "the split's panes, each box, their buttons and marks, the ↓ and the messages' column" : "the box, its buttons and their marks"} on whole device pixels`, got.off);
     if (got.column) check(got.column.every((inset) => inset === 20), `${where}: the messages' column 20 in from the box at both sides`, got.column);

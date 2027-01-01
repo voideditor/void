@@ -2511,9 +2511,6 @@ svg.interrupted-icon {
   box-shadow: var(--shadow-sm);
   color: var(--text);
   cursor: pointer;
-  transition:
-    opacity 0.2s ease-in-out,
-    visibility 0.2s;
 }
 
 .scroll-down:not(.shown) {
@@ -2521,9 +2518,17 @@ svg.interrupted-icon {
   opacity: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .scroll-down {
-    transition: none;
+/* Only in a chat on screen already (chatScroll.ts useDrawn): one opened, or come back to, scrolled up has it in its first frame.
+   Fading in, it's visible from the start (a transition of visibility's own is a frame late); out, hidden once it's faded. */
+@media (prefers-reduced-motion: no-preference) {
+  .messages[data-drawn] + .scroll-down-place > .scroll-down {
+    transition: opacity 0.2s ease-in-out;
+  }
+
+  .messages[data-drawn] + .scroll-down-place > .scroll-down:not(.shown) {
+    transition:
+      opacity 0.2s ease-in-out,
+      visibility 0s 0.2s;
   }
 }
 

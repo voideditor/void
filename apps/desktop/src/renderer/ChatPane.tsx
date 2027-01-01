@@ -33,8 +33,9 @@ export function ChatPane({ scroll, chat = null, worktree, onOpenFile, children }
  * standard down arrow appears if you're scrolled up"), that takes it to its latest message at once, in the frame it's clicked,
  * never a slow scroll (Jan 1: "when click on downarrow make it happen instantly not slow scroll"). None at its end, or near it
  * (chatScroll.ts atBottom). It fades in and out where it is (Andrew's call, Jan 1: "smoothly fades in/out instead of abruptly
- * appearing/disappearing"), so it's always here, hidden at the chat's end: a chat kept out of sight and shown again has it as it
- * was, no fade. Over the messages, never the box, from a place with no height of its own, so nothing moves as it comes and goes.
+ * appearing/disappearing"), so it's always here, hidden at the chat's end; but a chat opened or come back to scrolled up has it at
+ * once, no fade (chatScroll.ts useDrawn). Over the messages, never the box, from a place with no height of its own, so nothing
+ * moves as it comes and goes.
  */
 export function ScrollDown({ atBottom, onDown }: { atBottom: boolean; onDown: () => void }) {
   return (

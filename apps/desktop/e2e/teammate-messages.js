@@ -709,7 +709,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   db.chat_inbox.push(inJune);
   await cards.first().getByRole("button", { name: "Accept", exact: true }).click();
   const popup = host.locator(".error-popup", { hasText: "Couldn’t answer this request" });
-  assert.match(await popup.innerText(), /It was just edited\. Read it again, then answer\./);
+  assert.match(await popup.innerText(), /The request was edited\. Read the new words, then answer\./);
   await popup.getByRole("button", { name: "Close" }).click();
   await cards.filter({ hasText: "in June" }).waitFor();
   assert.deepEqual([inMay.status, inJune.status, await cards.count()], ["revoked", "pending", 2]);
@@ -755,9 +755,9 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
       body.scrollTop = body.scrollHeight;
       const [box, line, words] = [el.querySelector(".asks-box"), el.querySelector(".asks-about"), body].map((n) => n.getBoundingClientRect());
       const on = document.elementFromPoint(line.left + 20, line.top + line.height - 4);
-      return { scrolls: body.scrollTop > 0, tall: line.height > 20, inside: line.top >= box.top && line.bottom <= words.top + 1, drawn: !!on?.closest(".asks-about") };
+      return { scrolls: body.scrollTop > 0, whole: line.height >= el.querySelector(".asks-about").scrollHeight - 1 && line.height > 14, inside: line.top >= box.top && line.bottom <= words.top + 1, drawn: !!on?.closest(".asks-about") };
     });
-    assert.deepEqual(seen, { scrolls: true, tall: true, inside: true, drawn: true });
+    assert.deepEqual(seen, { scrolls: true, whole: true, inside: true, drawn: true });
     await capture(viewer, "replace-long", ask);
   }, old);
   assert.equal(swapped.output.status, "requested");

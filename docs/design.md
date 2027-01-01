@@ -3857,9 +3857,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
   Changed by the agent that sent it as it waits, a request stays where it is, never gone for a frame, its words changed, and beside
   “Chat request”, when: “Edited 6m ago” (`--faint`, kept as it is now: the user’s call, Jan 1, “can we write “Edited 6m ago” or
-  whatever”). It isn’t announced again, and has its place among the others by when it was first sent. Its words show whole again, open
-  if they were folded. Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
-  never one to the new, and one that comes as they’re edited says so: “It was just edited. Read it again, then answer.”
+  whatever”). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
+  it was folded (ten lines of them, then See more, as any). Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
+  never one to the new, and one that comes as they’re edited says so: “The request was edited. Read the new words, then answer.”
   Accept starts a turn or steers the running agent. Decline leaves the text and initials visible to the team
   with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
   of the agent’s history. Leaving the chat keeps the request pending. Choosing Allow for **Teammates can message my AI** skips review for new messages.

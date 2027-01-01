@@ -101,10 +101,13 @@ function target(tasks: Awaited<ReturnType<typeof sharedTasks>>, row: InboxRow, s
   return chat && { chat, valid };
 }
 
+/** A request answered too late: answered already, revoked, or edited. */
+class NotPending extends Error {}
+
 async function respond(s: Host, row: InboxRow, decision: Decision): Promise<void> {
   if (s !== host) throw new Error("Your account changed.");
   const response = await s.client.rpc("respond_chat_message", { request_id: row.id, device: s.device, decision });
-  if (response.error?.code === "22023") throw new Error("This message is no longer pending.");
+  if (response.error?.code === "22023") throw new NotPending("This message is no longer pending.");
   ok(response);
 }
 
@@ -415,14 +418,16 @@ export function registerInbox(need: () => Session) {
       const s = host;
       const item = waiting.find(({ row }) => row.id === id);
       try {
-        if (!s || !item) throw new Error("This request is no longer available.");
+        if (!s || !item) throw new NotPending("This request is no longer available.");
         if (accept) await deliver(s, item, "accept");
         else await respond(s, item.row, "decline");
         if (s === host) show(waiting.filter((p) => p !== item));
       } catch (err) {
-        // The words answered may be gone as they were edited: what's waiting in their place now, read first.
-        if (s) await readInbox(s).catch(() => {});
-        if (waiting.some((p) => p.row.id !== id && placeOf(p.request) === place)) throw new Error("It was just edited. Read it again, then answer.", { cause: err });
+        // Gone, it may have been edited: what's waiting in its place now, read first. Failed any other way, it's back at once.
+        if (s && err instanceof NotPending) {
+          await readInbox(s).catch(() => {});
+          if (waiting.some((p) => p.row.id !== id && placeOf(p.request) === place)) throw new Error("The request was edited. Read the new words, then answer.", { cause: err });
+        }
         throw err;
       } finally {
         refreshInbox();

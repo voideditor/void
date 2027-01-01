@@ -49,7 +49,7 @@ function keptTerminal(cwd: string, host: HTMLElement): Kept {
     return found;
   }
   // Its find's lights are decorations, which xterm still calls proposed.
-  const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeFromPage(), allowProposedApi: true });
+  const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeFromPage(), allowProposedApi: true, rightClickSelectsWord: false });
   // Follows the app between light and dark.
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => (term.options.theme = themeFromPage()));
   const fit = new FitAddon();

@@ -1,4 +1,6 @@
-import { platform } from "./api";
+import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
+import { EditorView } from "@codemirror/view";
+import { on, platform } from "./api";
 
 /**
  * Undo and redo in every box the user types in (docs/design.md, Undo in text; the user's call, Dec 18: "all textboxes should
@@ -161,6 +163,34 @@ function onKeyDown(e: KeyboardEvent) {
   step(field, !redo);
 }
 
+/** What the field typed in has to take back and put back, and how; null if its undo's Chromium's (a password's, a number's). */
+function undoOf(target: Element | null): { undo: boolean; redo: boolean; step: (back: boolean) => void } | null {
+  const field = fieldOf(target);
+  if (field) {
+    const history = historyOf(field, snap(field));
+    return { undo: history.undo.length > 0, redo: history.redo.length > 0, step: (back) => step(field, back) };
+  }
+  const editor = target instanceof HTMLElement && target.matches(".cm-content") ? EditorView.findFromDOM(target) : null;
+  if (editor) return { undo: undoDepth(editor.state) > 0, redo: redoDepth(editor.state) > 0, step: (back) => void (back ? undo : redo)(editor) };
+  // What's typed in a terminal is its shell's.
+  return target?.closest(".xterm") ? { undo: false, redo: false, step: () => {} } : null;
+}
+
+/** Undo or Redo picked, from the Edit menu or a field's own (main/textMenu.ts). */
+function picked(back: boolean) {
+  const own = undoOf(document.activeElement);
+  if (own) own.step(back);
+  else document.execCommand(back ? "undo" : "redo");
+}
+
+/** Right-clicked, the field's menu asks what it has (preload/rightClick.ts): yes is the event's default prevented. */
+function answer(what: "own" | "undo" | "redo") {
+  document.addEventListener(`void:${what}`, (e) => {
+    const own = undoOf(document.activeElement);
+    if (own && (what === "own" || own[what])) e.preventDefault();
+  });
+}
+
 /** Every text field's undo, as one system: once, as the window starts (main.tsx). */
 export function installTextUndo(): void {
   document.addEventListener("beforeinput", onBeforeInput, true);
@@ -168,4 +198,6 @@ export function installTextUndo(): void {
   document.addEventListener("compositionstart", onCompositionStart, true);
   document.addEventListener("compositionend", onCompositionEnd, true);
   document.addEventListener("keydown", onKeyDown, true);
+  on("text:undo", picked);
+  for (const what of ["own", "undo", "redo"] as const) answer(what);
 }

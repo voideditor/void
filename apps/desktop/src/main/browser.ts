@@ -11,6 +11,7 @@ import { store } from "./data";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { handleShortcuts } from "./shortcuts";
 import { readJson, writeJson } from "./store";
+import { textMenu } from "./textMenu";
 
 /** A browser tab: a page of its own, drawn over the window where its tab's box is while it's shown. */
 export interface Tab {
@@ -98,8 +99,8 @@ function newPage(id: string): Pick<Tab, "view" | "box" | "cdp"> {
       shown = null;
     });
   }
-  // Sandboxed, with its own cookies, shared by every tab: nothing of the app is exposed to it (its preload only keeps it from
-  // moving the window). It keeps drawing while hidden, so the agent can still use it.
+  // Sandboxed, with its own cookies, shared by every tab: nothing of the app is exposed to it (its preloads only keep it from
+  // moving the window, and a right-click from selecting: textMenu.ts). It keeps drawing while hidden, so the agent can still use it.
   const preload = path.join(__dirname, "..", "preload", "browser.js");
   const view = new WebContentsView({ webPreferences: { preload, sandbox: true, contextIsolation: true, partition: PARTITION, backgroundThrottling: false } });
   view.setBounds({ x: 0, y: 0, ...size });
@@ -114,6 +115,7 @@ function newPage(id: string): Pick<Tab, "view" | "box" | "cdp"> {
     });
   });
   handleShortcuts(wc, true);
+  textMenu(wc, false);
   wc.on("console-message", ({ level, message }) => {
     const tab = tabs.get(id);
     if (!tab) return;

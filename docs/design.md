@@ -488,7 +488,8 @@ window starts. The browser's own took typing back a letter at a time; this takes
 ms (their newGroupDelay), the caret moved, or typing turned to deleting (or back), each ending it; a paste, a cut, a
 drop, a new line or a correction a step of its own; a dictation's words one, however long its pauses, till an edit or
 the caret moved ends it. ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back, the caret or
-selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo do the same. A box the
+selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo, and a field's right-click
+menu's, do the same, whichever field it is (`text:undo`; a password's are Chromium's). A box the
 app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set, and what
 was sent, is never put back. 100 steps kept a box, the field's own words at each.
 
@@ -1638,6 +1639,22 @@ branches focused), listing the branch it's on first, picked, then its repository
 out as Switch to its name. Picking one switches nothing itself: it sends the chat "Switch to the X branch" as if typed (an
 interrupt while a reply goes), alone, what's typed in the box and its files left there; once its agent has switched, the pill
 names the new branch, as it reads the worktree's own.
+
+### Text's menu — `textMenu` (`main/textMenu.ts`), `installTextMenu` (`textMenu.ts`)
+
+Text right-clicked has the menu a browser gives it for editing, which Electron has none of (Andrew's call, Dec 31). It's
+the system's own, not `.menu`, as it's drawn over a browser tab's page. In a field: a misspelled word's guesses and Learn
+Spelling, then Undo and Redo, Cut, Copy, Paste, Select All, each off when it'd do nothing (Undo and Redo by the field's
+own steps: Undo in text; a terminal's always, what's typed there being its shell's); Paste and Match Style only where
+text can be styled, so only on a browser tab's page. On words selected: Copy; on a link, Copy Link Address. The same on a
+browser tab's page and in a terminal. No Look Up, no Search, and none of what macOS would add (Ask Siri, Writing Tools,
+Services): "i really just want the copy/paste/whatever" (his call, Dec 31).
+
+A right-click selects nothing ("i dont like right click selecting a word in general": his call, Dec 31), as Chromium does on a
+Mac: what was selected stays so, and with nothing selected, words have no menu, and a field's Cut and Copy are off.
+
+What has a right-click menu of the app's keeps it, but for a field in it (a row's name being changed) and words selected in it
+(a tool call's result), which have text's. Where there's nothing to select there's none, whatever's selected elsewhere.
 
 ### Add files — `AttachMenu`, `.composer-add`
 

@@ -509,6 +509,8 @@ export interface Events {
   /** A PR reviewer's run started or ended, or a bot changed. */
   /** The window's drag area was pressed (a bar's empty room: the press drags the window and never reaches the page). */
   "window:drag-pressed": [];
+  /** Undo (`back`) or Redo picked from a menu, for the field typed in (renderer/textUndo.ts). */
+  "text:undo": [back: boolean];
   /** The window got the focus, or lost it (to another app's): its browser pane's page having it, it has it still. */
   "window:focus": [focused: boolean];
   /** The window went full screen, or came back from it: a Mac's has no buttons of its own there. */

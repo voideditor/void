@@ -34,7 +34,7 @@ export function CommandTerminal({ command, output }: { command: string; output: 
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, rows: 1, scrollback: 5000, theme: themeFromPage("--bubble"), disableStdin: true, convertEol: true, cursorInactiveStyle: "none" });
+    const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, rows: 1, scrollback: 5000, theme: themeFromPage("--bubble"), disableStdin: true, convertEol: true, cursorInactiveStyle: "none", rightClickSelectsWord: false });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);

@@ -1,7 +1,7 @@
 // Undo in every box the user types in (docs/design.md, Undo in text; renderer/textUndo.ts, and an input box's own,
 // MessageField.tsx): typing taken back a run at a time,
 // not a character at a time (a pause, the caret moved, or typing turned to deleting ends a run); redo puts it back, the next
-// edit drops what's left to redo; the Edit menu's Undo the same; a box the app sets (a sent message cleared) starts again
+// edit drops what's left to redo; the Edit menu's Undo and Redo the same; a box the app sets (a sent message cleared) starts again
 // there. In the board's box, a trigger's message, a PR bot's instructions and an input (a group's title, in a board row's group picker), as a person types: words,
 // a pause between.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
@@ -80,10 +80,19 @@ async function run(app, page) {
   await box.fill("");
   await sleep(600);
   await typeWords(page, ["one ", "two"]);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.undo());
-  await sleep(200);
-  const menu = await typedIn(box);
-  check(menu === "one ", "the Edit menu's Undo: a word taken back, as ⌘Z does", menu);
+  /** The Edit menu's item picked. Hidden, no window's focused: as a shown one is. */
+  const editMenu = async (id) => {
+    await app.evaluate(({ BrowserWindow, Menu, webContents }, id) => {
+      const [win] = BrowserWindow.getAllWindows();
+      BrowserWindow.getFocusedWindow = () => win;
+      webContents.getFocusedWebContents = () => win.webContents;
+      Menu.getApplicationMenu().getMenuItemById(id).click();
+    }, id);
+    await sleep(200);
+    return typedIn(box);
+  };
+  const menu = [await editMenu("undo"), await editMenu("undo"), await editMenu("redo"), await editMenu("redo")];
+  check(same(menu, ["one ", "", "one ", "one two"]), "the Edit menu's Undo and Redo: a word taken back, and put back, as ⌘Z and ⇧⌘Z do", menu);
 
   // ---- an input (a group's title, in its row's group picker: its tag on the board, shown while its row's pointed at; the box
   // has none: the user's call, Dec 22, "remove the group picker thing under the chatbar"): the same

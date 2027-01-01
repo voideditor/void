@@ -5,6 +5,7 @@ import { cloneElement, createContext, useCallback, useContext, useImperativeHand
 import { runOnceRead } from "./menuWait";
 import { NearRows, NearView, runsOf, type Run } from "./near";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
+import { isForText, leaveToText } from "./textMenu";
 import { Tip, tipTook } from "./Tip";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
@@ -423,6 +424,7 @@ function DropdownContent({ ref, ...props }: ComponentProps<typeof DropdownMenu.C
   return <DropdownMenu.Content ref={ref} {...props} {...bounds} />;
 }
 
+/** `children`'s right-click menu; in a field in it, or on words selected in it, text's own opens instead (textMenu.ts). */
 export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; returnFocus?: boolean; children: ReactNode }) {
   const menu = useMenu(entries, ContextMenu, returnFocus);
   return (
@@ -432,7 +434,7 @@ export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, c
         onOpenChange?.(open);
       }}
     >
-      <ContextMenu.Trigger asChild disabled={disabled}>
+      <ContextMenu.Trigger asChild disabled={disabled} onContextMenu={(event) => !disabled && isForText(event) && leaveToText(event)}>
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
@@ -446,7 +448,8 @@ const Shared = createContext<WeakMap<Element, () => MenuEntry[]> | null>(null);
 
 /**
  * One right-click menu for every element inside with one (`MenuOn`), rather than one each: a long chat has hundreds.
- * Right-clicking one opens the innermost's; anywhere else, none.
+ * Right-clicking one opens the innermost's; anywhere else, or on words selected, text's own, if it has one there
+ * (textMenu.ts).
  */
 export function RightClickMenus({ children }: { children: ReactElement }) {
   const [menus] = useState(() => new WeakMap<Element, () => MenuEntry[]>());
@@ -460,9 +463,9 @@ export function RightClickMenus({ children }: { children: ReactElement }) {
           onContextMenu={(event) => {
             for (let el = event.target instanceof Element ? event.target : null; el && el !== event.currentTarget; el = el.parentElement) {
               const of = menus.get(el);
-              if (of) return setEntries(of());
+              if (of && !isForText(event)) return setEntries(of());
             }
-            event.preventDefault();
+            leaveToText(event);
           }}
         >
           {children}

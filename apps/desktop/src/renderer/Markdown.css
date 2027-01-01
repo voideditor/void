@@ -110,6 +110,15 @@
   margin: 0 0 20px;
 }
 
+/* One that ends its words, with a tool's line after them (8 on: .reply) or a file's next piece (12 on): still 20 to what follows. */
+.reply > .markdown:not(:last-child) > .table-scroll:last-child {
+  margin-bottom: 12px;
+}
+
+.markdown-piece:not(:last-child) > .markdown > .table-scroll:last-child {
+  margin-bottom: 8px;
+}
+
 .table-scroll {
   overflow-x: auto;
 }

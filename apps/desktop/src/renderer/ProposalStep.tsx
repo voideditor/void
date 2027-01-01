@@ -38,10 +38,9 @@ function moved(ask: Of<"merge">): Said {
   return { icon, title: `Make ${q(ask.title)} its own session?`, what: under ? `With ${under === 1 ? "its child" : "its children"} nested under it.` : undefined, yes: "Move" };
 }
 
-/** A session's schedule, an agent's to add or take off (add_trigger, remove_trigger); an earlier one on pull requests, a trigger. */
+/** A session's schedule, an agent's to add or take off (add_trigger, remove_trigger). */
 function triggered({ remove, session, trigger }: Of<"trigger">): Said {
-  const one = trigger.kind === "pull_request" ? "a trigger" : "a schedule";
-  return { icon: <ScheduleIcon {...ICON} />, title: remove ? `Remove ${one} from ${q(session)}?` : `Add ${one} to ${q(session)}?`, what: whenOf(trigger), words: trigger.text, yes: remove ? "Remove" : "Add" };
+  return { icon: <ScheduleIcon {...ICON} />, title: remove ? `Remove a schedule from ${q(session)}?` : `Add a schedule to ${q(session)}?`, what: triggerText(trigger), words: trigger.text, yes: remove ? "Remove" : "Add" };
 }
 
 function changedBot(ask: Of<"pr-bot">): Said {
@@ -64,8 +63,6 @@ function saidOf(ask: Proposal): Said {
       return changedBot(ask);
   }
 }
-
-const whenOf = (trigger: Of<"trigger">["trigger"]) => `${triggerText(trigger)}${trigger.kind === "pull_request" ? ", opened from your sessions on this computer" : ""}`;
 
 const archived = (under: number) => (under === 0 ? "You can restore it from Settings." : `With the ${under === 1 ? "session" : `${under} sessions`} under it. You can restore them from Settings.`);
 

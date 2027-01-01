@@ -19,8 +19,8 @@ const FLASH = 3200;
 /** What `selector` names that's drawn and in sight, none while it isn't. */
 const inSight = (selector: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
 
-/** A session's row, or its bot's, as it's drawn on a board in sight; null while it isn't. */
-const rowOf = (key: string): HTMLElement | null => inSight(`.kanban :is(.task-row[data-key="${CSS.escape(key)}"], .bot-row[data-holds="${CSS.escape(key)}"])`);
+/** A session's row, or its bot's, or a PR bot's own (View on board, from its sidebar row), as it's drawn on a board in sight; null while it isn't. */
+const rowOf = (key: string): HTMLElement | null => inSight(`.kanban :is(.task-row[data-key="${CSS.escape(key)}"], .bot-row[data-holds="${CSS.escape(key)}"], .review-row[data-key="${CSS.escape(key)}"])`);
 
 /** When each row last flashed: one gone to twice at once flashes once. */
 const flashedAt = new WeakMap<HTMLElement, number>();
@@ -80,8 +80,8 @@ export function whenDrawn(selector: string, show: (el: HTMLElement) => void): vo
   requestAnimationFrame(look);
 }
 
-/** A tab beside the chat lit where it is in its bar, scrolled to. */
-export const lightSide = (key: string): void => whenDrawn(`.side-tab[data-key="${CSS.escape(key)}"]`, lightTab);
+/** A tab lit where it is in its bar, scrolled to, in its own column (`column`, its key) alone: another chat's has a Files or a Background of the same key. */
+export const lightSide = (column: string, key: string): void => whenDrawn(`[data-column="${CSS.escape(column)}"] .side-tab[data-key="${CSS.escape(key)}"]`, lightTab);
 
 /** A row (`selector`) of the Background tab's list, come back to: scrolled to and flashing, once it's drawn. */
 export const revealRow = (selector: string): void => whenDrawn(selector, flash);

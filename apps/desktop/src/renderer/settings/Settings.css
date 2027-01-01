@@ -827,13 +827,6 @@
   cursor: pointer;
 }
 
-.settings-page .copy-field > .icon-button {
-  top: 2px;
-  right: 2px;
-  width: 20px;
-  height: 20px;
-}
-
 /* Copied: as wide as its check and word, over the field's end, in it (the user's call, Dec 20: "copy icon moves out/in of the
    box": a 20 wide button spilled them past the field's edge), on the field's own color. */
 .settings-page .copy-field > .icon-button.done {

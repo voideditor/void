@@ -4,6 +4,7 @@ import { savedLog } from "../shared/messages";
 import type { OutgoingMessage, RemoteChat, RemoteTask } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import { IncomingMessage } from "./ChatMessage";
+import { ScrollDown } from "./ChatPane";
 import { agentTabValue, MainTabs } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
@@ -134,21 +135,25 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
   );
 }
 
+/** A teammate's chat, as shared: followed at its end as it grows, and, scrolled up or let go there, its way back down as any chat's. */
 function SharedChat({ task, chat, viewer, thinking }: RemoteProps & { thinking: boolean }) {
   const messages = useMemo(() => savedLog(chat.messages), [chat.messages]);
-  const { scrollRef, contentRef } = useChatScroll(true);
+  const scroll = useChatScroll(true);
   return (
-    <div className="messages" ref={scrollRef} data-replying={thinking || undefined}>
-      <RightClickMenus>
-        {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
-        <Remote.Provider value>
-          <div className="messages-inner" ref={contentRef}>
-            <MessageList messages={messages} working={thinking} />
-            <Outbox task={task} chat={chat} viewer={viewer} />
-          </div>
-        </Remote.Provider>
-      </RightClickMenus>
-    </div>
+    <>
+      <div className="messages" ref={scroll.scrollRef} data-replying={thinking || undefined}>
+        <RightClickMenus>
+          {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
+          <Remote.Provider value>
+            <div className="messages-inner" ref={scroll.contentRef}>
+              <MessageList messages={messages} working={thinking} />
+              <Outbox task={task} chat={chat} viewer={viewer} />
+            </div>
+          </Remote.Provider>
+        </RightClickMenus>
+      </div>
+      <ScrollDown atBottom={scroll.atBottom} onDown={scroll.toEnd} />
+    </>
   );
 }
 

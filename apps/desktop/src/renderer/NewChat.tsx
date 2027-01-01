@@ -143,7 +143,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
     box.write("", []);
     setError(null);
     try {
-      actions.makeTask(here, { text: typed, files, task: { title: "", visibility: justMe.on ? "private" : "shared", ...(trigger?.kind === "schedule" && { trigger }) }, stay });
+      actions.makeTask(here, { text: typed, files, task: { title: "", visibility: justMe.on ? "private" : "shared", ...(trigger && { trigger }) }, stay });
       if (justMe.on) setIncognito(justMe.on, false);
       box.setTrigger(null);
       return Promise.resolve();

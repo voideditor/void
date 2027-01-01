@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef } from "react";
 import { api, on } from "./api";
 import { provideFinder } from "./find/finder";
 import { TERMINAL_MOST, terminalFinder } from "./find/terminal";
-import { selectsAll } from "./textMenu";
+import { terminalText } from "./textMenu";
 
 interface Kept {
   term: Terminal;
@@ -50,7 +50,7 @@ function keptTerminal(cwd: string, host: HTMLElement): Kept {
     return found;
   }
   // Its find's lights are decorations, which xterm still calls proposed.
-  const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeFromPage(), allowProposedApi: true, rightClickSelectsWord: false });
+  const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeFromPage(), allowProposedApi: true });
   // Follows the app between light and dark.
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => (term.options.theme = themeFromPage()));
   const fit = new FitAddon();
@@ -58,7 +58,7 @@ function keptTerminal(cwd: string, host: HTMLElement): Kept {
   const search = new SearchAddon({ highlightLimit: TERMINAL_MOST });
   term.loadAddon(search);
   term.open(host);
-  selectsAll(term);
+  terminalText(term);
   // ⌘F beside it finds in all it keeps (docs/design.md, Find).
   if (term.element) provideFinder(term.element, (found) => terminalFinder(term, search, found));
   const spot = document.createElement("div");

@@ -28,11 +28,8 @@ function proposed(request: Proposal): string {
       return request.into === null ? `Start new session “${request.title}”?` : `Start new session “${request.title}” under “${request.into}”?`;
     case "merge":
       return request.into === null ? `Make “${request.title}” its own session?` : `Move “${request.title}” under “${request.into}”?`;
-    case "trigger": {
-      // An earlier one on pull requests, a trigger; a session's only kind now, a schedule.
-      const one = request.trigger.kind === "pull_request" ? "a trigger" : "a schedule";
-      return request.remove ? `Remove ${one} from “${request.session}”?` : `Add ${one} to “${request.session}”?`;
-    }
+    case "trigger":
+      return request.remove ? `Remove a schedule from “${request.session}”?` : `Add a schedule to “${request.session}”?`;
     case "archive":
       return `Archive “${request.title}”?`;
     case "pr-bot":

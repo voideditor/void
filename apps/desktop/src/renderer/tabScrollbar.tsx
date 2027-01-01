@@ -85,8 +85,10 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
 /** Room kept in sight round the tab shown (CSS pixels): a generous bit of what's before it, a bit of what's after (the next tab's start). */
 const BEFORE = 64;
 const AFTER = 32;
+/** What an edge with more past it fades (panels.css): the tab's end, its × there, stays clear of it. */
+const FADE = 24;
 
-/** Where its list's to scroll to for the tab shown to be whole in sight, with room round it: no further than it must, the room before it first. */
+/** Where its list's to scroll to for the tab shown to be whole in sight, with room round it: no further than it must, the room before it first, but never at the cost of its end. */
 function revealed(el: HTMLElement): number | null {
   const tab = el.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
   const whole = tab?.closest<HTMLElement>(".main-tab-item, .side-tab") ?? tab;
@@ -94,7 +96,7 @@ function revealed(el: HTMLElement): number | null {
   const [list, at] = [el.getBoundingClientRect(), whole.getBoundingClientRect()];
   const [left, right] = [at.left - list.left + el.scrollLeft, at.right - list.left + el.scrollLeft];
   const after = Math.max(el.scrollLeft, right + AFTER - el.clientWidth);
-  return Math.max(0, Math.min(after, left - BEFORE, el.scrollWidth - el.clientWidth));
+  return Math.max(0, Math.min(Math.max(Math.min(after, left - BEFORE), Math.min(right + FADE - el.clientWidth, left)), el.scrollWidth - el.clientWidth));
 }
 
 /**

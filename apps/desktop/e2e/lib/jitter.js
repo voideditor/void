@@ -55,8 +55,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // box's schedule is taken off again (Remove schedule): that's its undoing. A session's schedule's Never takes it off, its mark
 // gone with it, which nothing here puts back as it was.
 // A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message. A chat scrolled up's Scroll to bottom
-// (ScrollDown): it scrolls the chat smoothly to its end, everything moving as it should, frames neither before nor after;
-// kept-tabs.js does it. An entry's name is its words alone, its key left out (lib/crawl.js), so one named whole ends where its
+// (ScrollDown): it takes the chat to its end, which nothing here scrolls back up; kept-tabs.js does it. An entry's name is its words alone, its key left out (lib/crawl.js), so one named whole ends where its
 // words do, and one that asks first ends in … (picked, then its question shut).
 const DENY = "^(session$|new pr bot|pr bot$|send|stop|connect|delete|remove(?! schedule)|never|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to|scroll to bottom)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
@@ -128,7 +127,11 @@ async function sweep(part, names, only = []) {
   const task = async (title) => {
     await board("shop");
     await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
-    await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread"), title);
+    await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
+    // Left full screen (its button, gone over), its column's beside it again.
+    const full = page.locator('.panel-toggles button[aria-label="Exit full screen"]');
+    if ((await full.count()) > 0) await full.click();
+    await page.waitForFunction(() => !!document.querySelector(".conversation .thread"));
   };
   const side = async (open) => {
     if ((await page.locator(".side").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Side panel"]');

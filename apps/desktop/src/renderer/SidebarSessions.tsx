@@ -1,7 +1,8 @@
 import { replaceEqualDeep, useQuery } from "@tanstack/react-query";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GROUPS_ON, STATUS_FIRST } from "../shared/labels";
-import { ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
+import { ownsSession, type AppState, type Project, type RepoReviewer, type ThreadInfo } from "../shared/types";
+import { botMenu, BotPrMark } from "./BoardReviews";
 import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
@@ -11,12 +12,14 @@ import { NameInput } from "./NameInput";
 import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
+import { menuOf, openRow, rowDetails, viewOnBoard, viewOnBoardAt } from "./rowMenus";
 import { seenBeside } from "./seen";
 import { dragFrom } from "./sessionDrag";
 import { dragOf, SessionDrop } from "./SessionDrop";
 import { RenameRow, Row } from "./SidebarRow";
 import { agentsOf, holds, reachRow, RowFold, RowState, useTeammatePrs, type Nested, type Row as TaskRowData } from "./TaskRow";
+import { TriggerMark } from "./Triggers";
+import { BotIcon, botColor } from "./ui/BotIcon";
 import { holdHover } from "./ui/holdHover";
 
 declare module "react" {
@@ -58,13 +61,14 @@ function useSameRows(rows: TaskRowData[]): TaskRowData[] {
 type Tree = { context: MenuContext; folded: ReadonlySet<string>; marked: string | null; renaming: string | null; setRenaming: (key: string | null) => void };
 
 /**
- * A project's sessions (useSessions), under its row while it's opened out, each with the agents under it, a level in for each
- * level down, at any depth (the user's call, Dec 24: "should allow nesting infinitely deep, not just shallow"), unless they're
- * folded away (its arrow: foldedSessions.ts). PAGE sessions at a time, See more for the next. The chat shown marked (`page`, in
- * the session shown, `current`), as its tab on its session's bar is (the user's call, Dec 31: "whatever tab you're selecting is the
- * same as whatever agent row you're selecting in the left sidebar"; its bar's own chat's from Dec 24): its own row, or, folded away,
- * the nearest one over it that's drawn; one with no row, its session's. In view: the list goes as far as it, and is scrolled to it
- * as it's shown.
+ * A project's PR bots, then its sessions (useSessions), under its row while it's opened out (the user's call, Dec 31: "all pr bots
+ * listed above al sessions for now"): its bots all (the team's too) in its board's order, each opening its page; each session with
+ * the agents under it, a level in for each level down, at any depth (the user's call, Dec 24: "should allow nesting infinitely
+ * deep, not just shallow"), unless they're folded away (its arrow: foldedSessions.ts). PAGE sessions at a time, See more for the
+ * next. The chat shown marked (`page`, in the session shown, `current`), as its tab on its session's bar is (the user's call, Dec
+ * 31: "whatever tab you're selecting is the same as whatever agent row you're selecting in the left sidebar"; its bar's own chat's
+ * from Dec 24): its own row, or, folded away, the nearest one over it that's drawn; one with no row, its session's; a bot's page
+ * (`current`, its bot), its row. In view: the list goes as far as it, and is scrolled to it as it's shown.
  */
 export function ProjectTasks({ board, project, rows, statuses, current, page, actions }: { board: AppState; project: Project; rows: TaskRowData[]; statuses: Statuses; current: string | null; page: string | null; actions: BoardActions }) {
   const [pages, setPages] = useState(1);
@@ -82,11 +86,65 @@ export function ProjectTasks({ board, project, rows, statuses, current, page, ac
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
   }, [current, page]);
   const tree = useMemo((): Tree => ({ context, folded, marked, renaming, setRenaming }), [context, folded, marked, renaming]);
+  const bots = botsIn(board, project.id);
   return (
     <div ref={list} className="project-tasks">
+      {bots.map((bot) => <BotItem key={bot.id} bot={bot} color={botColor(bot.id, board.repoReviewers)} selected={bot.id === current} renaming={renaming === bot.id} setRenaming={setRenaming} actions={actions} />)}
       {rows.slice(0, pages * PAGE).map((row) => <RowTree key={row.key} row={row} depth={0} tree={tree} />)}
       {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={(e) => { if (e) holdHover({ ...e, currentTarget: e.currentTarget.closest(".row") }); setPages(pages + 1); }} />}
     </div>
+  );
+}
+
+/** A project's PR bots, as its board lists them: all of them, the team's too, in the order they were made. */
+export const botsIn = (state: AppState, projectId: string) => state.repoReviewers.filter((bot) => bot.projectId === projectId);
+
+/**
+ * A PR bot's row, a session's row in size and place, its robot where a session's title starts, then its name 8 after it, as on its
+ * board row; clicked, its page, as its board row opens it (BotPage, on Instructions), marked while that's shown; pointed at, its ⋯
+ * with View on board first (its row there gone to), as a session's has, then its board row's menu (botMenu), as right-clicked;
+ * renamed in place as a session's is, its field short of the ⋯'s room. Right after its name, which pull requests
+ * it reviews, its mark, as on its board row (BotPrMark; the user's call, Jan 1: "the repeats/pr indicator thing isn't showing for
+ * some reason in left sidebar, make it"). It doesn't drag.
+ */
+function BotItem({ bot, color, selected, renaming, setRenaming, actions }: { bot: RepoReviewer; color: string | undefined; selected: boolean; renaming: boolean; setRenaming: (key: string | null) => void; actions: BoardActions }) {
+  const icon = (
+    <span className="row-mark bot-mark">
+      <BotIcon color={color} />
+    </span>
+  );
+  if (renaming) {
+    const done = (name: string | null) => {
+      setRenaming(null);
+      if (name && name !== bot.name) actions.renameReview(bot.id, name);
+    };
+    return (
+      <RenameRow data-bot={bot.name} end={<span className="row-end" />}>
+        {icon}
+        <NameInput className="row-input" label="Name" value={bot.name} onDone={done} />
+      </RenameRow>
+    );
+  }
+  const menu: MenuEntry[] = [viewOnBoardAt(bot.id, bot.projectId, actions), "separator", ...botMenu(() => setRenaming(bot.id), () => actions.removeReview(bot))];
+  return (
+    <RightClickMenu entries={menu}>
+      <Row
+        icon={icon}
+        label={bot.name}
+        selected={selected}
+        onClick={() => actions.openReview(bot)}
+        onDoubleClick={() => setRenaming(bot.id)}
+        after={<BotPrMark bot={bot} />}
+        end={
+          <span className="row-end">
+            <span className="row-buttons">
+              <MoreMenu entries={menu} />
+            </span>
+          </span>
+        }
+        data-bot={bot.name}
+      />
+    </RightClickMenu>
   );
 }
 
@@ -130,8 +188,10 @@ type ItemProps = Nested & { selected: boolean; context: MenuContext; renaming: b
 /**
  * A chat's row, a session's own or an agent's alike, a level in for each level down (`depth`): its group's tag, right before its
  * title (the user's calls, Dec 23: "on the left of its title"; Dec 24: "all agent should get a tag to their immediate left of
- * the text just like at root level"; Dec 26: "tag goes to left of title in projectboard/sidebar"), its title (with agents under
- * it, its arrow right after it, as a project's: `open`, they're shown under it or folded), then at its right its changes, its history and its status in
+ * the text just like at root level"; Dec 26: "tag goes to left of title in projectboard/sidebar"), its title, then, with a schedule,
+ * its mark as on its board row (TriggerMark; the user's call, Jan 1: "the repeats/pr indicator thing isn't showing for some reason in
+ * left sidebar, make it"), and, with agents under it, its arrow, as a project's (`open`: they're shown under it or folded), then at
+ * its right its changes, its history and its status in
  * the fixed slot for ⋯, while that's hidden (Dec 23: the dot "at the row's rightmost side"; Dec 26: "status dots always go on the
  * right side"); the same ⋯ menu on every row (Dec 24: "same ... menu for agents"). Double-click one of yours to rename it in place.
  */
@@ -139,7 +199,8 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
   // Where its status goes, as its board row's (RowState).
   const mark = <RowState row={row} className="row-mark" />;
   // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
-  const relabel = row.kind === "local" && ownsSession(row.chat, context.accountId) ? { labels: context.labels, onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
+  const mine = row.kind === "local" && ownsSession(row.chat, context.accountId);
+  const relabel = mine ? { labels: context.labels, onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
   const lead = GROUPS_ON && <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
   // Its icon's room: its status (STATUS_FIRST), or its tag's, over it; none with neither.
   const tagged = GROUPS_ON ? <span className="row-mark" /> : null;
@@ -172,7 +233,12 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
         {...(onRename && { onDoubleClick: onRename })}
         // Dragged onto another chat's rows (or the tab bar shown), it moves under that one; what's dropped on its own is SessionDrop's.
         {...dragFrom(dragOf(row, "row", mark))}
-        after={open !== null && <RowFold row={row} open={open} place="sidebar" />}
+        after={
+          <>
+            {row.kind === "local" && <TriggerMark chat={row.chat} canChange={mine} />}
+            {open !== null && <RowFold row={row} open={open} place="sidebar" />}
+          </>
+        }
         end={
           <>
             {lines}

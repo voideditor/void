@@ -13,7 +13,7 @@ import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
-import { agentsOf, holds, RowHistory, type Row, type RowEvent } from "./TaskRow";
+import { agentsOf, holds, newestFirst, RowHistory, type Row, type RowEvent } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
@@ -38,8 +38,16 @@ const projectOf = (row: Row) => row.kind === "remote" ? row.task.projectId : row
 
 /** Reveal the session's row (an agent's, its own: folded away under no other there, as it's in sight here) on its project's board from the sidebar or All projects. */
 export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
-  return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
+  return viewOnBoardAt(row.key, projectOf(row), actions);
 }
+
+/** View on board for what has a row on its project's board by `key`: a session's, or a PR bot's (its row in the sidebar). */
+export const viewOnBoardAt = (key: string, projectId: string | null, actions: BoardActions): MenuEntry => ({
+  label: "View on board",
+  key: "v",
+  icon: <ArrowUpRight size={14} />,
+  run: () => revealOnBoard(key, () => actions.openKanban(projectId)),
+});
 
 /** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */
 export function openRow(row: Row, { accountId, actions }: MenuContext) {
@@ -60,7 +68,7 @@ const withUnder = (row: Row): Row[] => [row, ...agentsOf(row).flatMap(withUnder)
 function historyOf(rows: readonly Row[]): RowEvent[] {
   const seen = new Set<string>();
   const once = (e: RowEvent) => e.kind !== "pr" || (!seen.has(e.pr.url) && !!seen.add(e.pr.url));
-  return rows.flatMap((r) => r.history).filter(once).sort((a, b) => b.at - a.at);
+  return rows.flatMap((r) => r.history).filter(once).sort(newestFirst);
 }
 
 /**

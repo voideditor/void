@@ -13,7 +13,7 @@ import { useAppState } from "./queries";
 import { crumbsOf, taskOf } from "./chatCrumbs";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { showError } from "./ui/ErrorPopups";
-import { markdownTables } from "./markdownTables";
+import { lineBreaks, markdownTables } from "./markdownTables";
 import "./Markdown.css";
 
 const remarkPlugins = [remarkGfm];
@@ -253,7 +253,7 @@ function Table({ node: _node, ...props }: ComponentProps<"table"> & ExtraProps) 
 
 /** The same for every reply, so its text is parsed once (see `parsed`): what they do comes from `Reply`. */
 const components: Components = { pre: Pre, code: Code, a: Anchor, img: Img, table: Table };
-const rehypePlugins: Options["rehypePlugins"] = [[markdownTables, { shown: fileName }]];
+const rehypePlugins: Options["rehypePlugins"] = [lineBreaks, [markdownTables, { shown: fileName }]];
 
 /** Texts as parsed, latest last, a few long chats' worth: a chat shown again, or a reply drawn again as its links come, isn't parsed again. */
 const parsed = new Map<string, ReactElement>();

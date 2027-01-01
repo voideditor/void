@@ -239,7 +239,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     },
     /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
     openUrl: (url: string) => {
-      if (PR_URL.test(url)) return s.openLinked((p) => openPrLink(p, url));
+      if (PR_URL.test(url)) return s.openBeside((p) => openPrLink(p, url));
       const owner = s.sideKey;
       const link = `${owner}\n${address(url)}`;
       const made = linkTabs.get(link);
@@ -248,7 +248,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       const tabs = tabsOf((s.sides[owner] ?? closedSide).panes).flatMap((t) => (t.kind === "browser" ? [t] : []));
       const open = tabs.find((t) => t.id === made?.id) ?? tabs.find((t) => address(queryClient.getQueryData<BrowserState>(["browser", t.id])?.url ?? "") === address(url));
       if (made?.id === null) return;
-      if (open) return s.openLinked((p) => showKey(p, open.key), owner);
+      if (open) return s.openBeside((p) => showKey(p, open.key), owner);
       const tab: { id: string | null } = { id: null };
       linkTabs.set(link, tab);
       void api.browserOpen(s.shownKey).then(
@@ -267,11 +267,10 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       );
     },
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
-    /** A tab opened beside a chat, in its own column (a side chat's, its chat's): by the user, or a link they clicked; or by its agent, wherever the user is, who stays there. */
-    openBesideChat: (threadId: string, change: (panes: Panes) => Panes, by: "user" | "link" | "agent" = "user") => {
+    /** A tab opened beside a chat, in its own column (a side chat's, its chat's): by the user, or by its agent, wherever the user is, who stays there. */
+    openBesideChat: (threadId: string, change: (panes: Panes) => Panes, by: "user" | "agent" = "user") => {
       const key = s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId;
       if (by === "agent") s.updatePanes(change, key, true);
-      else if (by === "link") s.openLinked(change, key);
       else s.openBeside(change, key);
     },
     /** Another agent's chat, continued: its board's box shown, the chat attached to its draft. */
@@ -281,6 +280,8 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       setDraft(key, { files: withFile(file)(draftOf(key).files) });
       s.startNew(s.at);
     },
+    /** A chat's column beside it again, if it was full screen. */
+    leaveFull: (threadId: string) => s.fillSide(false, threadId),
     command: (command: AppCommand, inBrowser: boolean) => commandsOf(s)[command](inBrowser),
   };
 }
@@ -290,8 +291,8 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
  * (a browser tab's page having the focus, the half showing a page); else, or with them elsewhere, the top half's.
  */
 const frontTab = (s: Shell, inBrowser: boolean): SideTab | undefined => shownIn((halfAt(s, inBrowser) === "low" && s.panes.low) || s.panes);
-/** Whether the user's in that column, or a browser tab's page in it. */
-const inColumn = (s: Shell, inBrowser: boolean) => (inBrowser || userAt() !== null) && s.sideShown;
+/** Whether the user's in that column, or a browser tab's page in it; full screen, there's nowhere else to be. */
+const inColumn = (s: Shell, inBrowser: boolean) => (inBrowser || userAt() !== null || s.sideFull) && s.sideShown;
 
 /** The tab beside the chat ⌘W and ⌘\ close: the one in front where the user is, if that's in the column (or a browser tab's page). */
 const tabToClose = (s: Shell, inBrowser: boolean) => (inColumn(s, inBrowser) ? frontTab(s, inBrowser) : undefined);
@@ -307,7 +308,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     "toggle-terminal": () => {
       if (s.cwd === null) return;
       if (s.sideShown && frontTab(s, false)?.kind === "terminal") s.hideSide();
-      else s.openBeside((p) => openSide(p, "terminal"));
+      else (s.sideShown ? s.openBeside : s.showBeside)((p) => openSide(p, "terminal"));
     },
     "toggle-side": s.toggleSide,
     "new-task": () => s.newTask(),
@@ -323,7 +324,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     "find-previous": (inBrowser) => findCommand("find-previous", inBrowser),
     // ⌘K: the chats' search, or shut again.
     "search-chats": () => s.setSearching((open) => !open),
-    // The column's own: ⌥⌘T, ⌘; and each kind's.
+    // The column's own: ⌥⌘T and ⌘;.
     ...sideCommands(s),
     // The column beside the chat's tab in front, when the user's there.
     "close-pane": (inBrowser) => {
@@ -391,9 +392,9 @@ function newTabActions(s: Shell) {
   return {
     openBrowser: (key: string, behind = false) => browserInto(s, key, behind),
     /** What's picked in the tab `key` with ⌘ or ⇧ held, in a tab behind (addBehind), lit, made now or there already, so the click shows where it went. */
-    behind: (key: string, tab: SideTab, column?: string) => {
+    behind: (key: string, tab: SideTab, column = s.sideKey) => {
       s.updatePanes(s.byUser((p) => addBehind(p, key, tab), column), column);
-      lightSide(tab.key);
+      lightSide(column, tab.key);
     },
     /** A preview picked so in the empty browser tab `from`: in a browser tab of its own. */
     previewBehind: (preview: string, chat: string | null, from: string) => {
@@ -401,7 +402,7 @@ function newTabActions(s: Shell) {
       void api.browserOpen(s.shownKey).then((id) => {
         tabMade(id);
         s.updatePanes((p) => chooseBrowser(p, `browser:${from}`, id, true), owner);
-        lightSide(`browser:${id}`);
+        lightSide(owner, `browser:${id}`);
         void api.previewOpen(preview, chat, id).catch((err: unknown) => {
           void api.browserClose(id);
           withoutBrowser(s, id);
@@ -428,6 +429,8 @@ export function useShellActions(s: Shell) {
     },
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
     update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(s.byUser(change, key), key),
+    /** What's in one of its tabs sends the user to another: lit, if it was there already. */
+    goTo: (change: (panes: Panes) => Panes, key?: string) => s.goToTab(change, key),
     close: s.closeSideTab,
     ...newTabActions(s),
     /** A PR bot's page, from a review of its in the Background tab: on its Runs, that one's row flashing, as Jump to session's does. */
@@ -456,9 +459,10 @@ export function useShellActions(s: Shell) {
       on("browser:state", (id, browser) => queryClient.setQueryData(["browser", id], browser)),
       on("panel:show", (_panel, threadId) => actions.openBesideChat(threadId, (p) => openSide(p, "terminal"), "agent")),
       // By the user: a preview's link, clicked.
-      on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by === "user" ? "link" : by)),
+      on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by)),
       on("browser:closed", (id) => actions.closeBrowser(id)),
-      on("chat:open", (threadId) => actions.openChat(threadId)),
+      // A notification's: the chat itself is asked for, never left behind its column, full screen.
+      on("chat:open", (threadId) => actions.openChat(threadId, () => actions.leaveFull(threadId))),
       on("chat:review", (id) => actions.reviewRequest(id)),
       on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),
@@ -475,7 +479,7 @@ export function useShellActions(s: Shell) {
         else actions.openUrl(href);
       }),
       listen("void:open-link", ({ detail }) => (detail.outside ? void api.openExternal(detail.url).catch(report) : actions.openUrl(detail.url))),
-      listen("void:open-chat", ({ detail }) => typeof detail === "string" ? actions.openChat(detail) : actions.openRemote(detail.taskId, detail.chatId)),
+      listen("void:open-chat", ({ detail }) => typeof detail === "string" ? actions.openChat(detail, () => actions.leaveFull(detail)) : actions.openRemote(detail.taskId, detail.chatId)),
     ];
     void api.settingsReady(true);
     void queryClient.invalidateQueries({ queryKey: stateKey });

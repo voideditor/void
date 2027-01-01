@@ -231,6 +231,32 @@ function installRecorder() {
   const toAgent = await switched("Agent 1", () => page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click());
   check(toAgent.between.length === 0 && toAgent.last.tabs === "Files Changes*", "Agent 1 again: its column as it was left, in the frame it's clicked", toAgent);
 
+  // ---- a tab gone back to is lit (docs/design.md, Lit), in its own chat's column alone; by what shows and hides the column, it isn't
+  const litTab = () => page.evaluate(() => document.querySelector(".side-tab[data-linked]")?.dataset.sideTab ?? null);
+  const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", name, false), name);
+  // Gone back to from a New tab, as the column's other ways there have no key of their own now (the user's call, Jan 1: only
+  // Side Chat and Terminal keep one): picked with one open already, behind it, that one shows, lit.
+  await newTab();
+  await choose("Changes");
+  const gone = await until(litTab, 3000);
+  await showTab("Main agent");
+  check(gone === "changes" && (await side()).tabs.includes("Changes*") && (await litTab()) === null, "Changes lit beside Agent 1, then the Main agent's shown: its own Changes isn't lit", { gone, lit: await litTab(), side: await side() });
+  await command("toggle-side");
+  await page.locator('[data-pane="side"]').waitFor({ state: "detached" });
+  await command("toggle-side");
+  await page.locator('[data-pane="side"]').waitFor();
+  await sleep(200);
+  const toggled = await litTab();
+  await command("toggle-terminal");
+  const terminal = await until(litTab, 3000);
+  await command("toggle-terminal");
+  await page.locator('[data-pane="side"]').waitFor({ state: "detached" });
+  await command("toggle-terminal");
+  await page.locator('[data-pane="side"]').waitFor();
+  await sleep(200);
+  check(toggled === null && terminal === "terminal" && (await litTab()) === null, "Terminal brought forward by its key is lit; the column shown again, by its key or Terminal's, lights none", { toggled, terminal, shown: await litTab() });
+  await showTab("Agent 1");
+
   // ---- widths: the Main agent's column dragged narrower is its own; Agent 1's keeps its own
   const agentWidth = (await side()).width;
   await showTab("Main agent");
@@ -341,6 +367,9 @@ function installRecorder() {
   // Shown, and saved as open again (a moment after, on a busy computer).
   await until(async () => (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt);
   check((await shownTab()) === "Main agent" && (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt, "a link to it: open again, its chat shown, its column on it", { tab: await shownTab(), side: await sideChat() });
+  const fromAgent = await litTab();
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), chat2.id);
+  check(fromAgent === null && (await until(litTab, 3000)) === "chat", "the link again, its chat's page shown already: its tab's lit; from another chat's, it wasn't", { fromAgent, lit: await litTab() });
 
   // ---- archived with its chat, and back with it; one closed before stays closed
   await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Side Chat 2" }).hover();

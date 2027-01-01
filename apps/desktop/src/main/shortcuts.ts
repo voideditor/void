@@ -8,10 +8,8 @@ const mod = process.platform === "darwin" ? "meta" : "ctrl";
  * Claude's desktop shortcuts, for what this app has, and ⌘J for the terminal as in VS Code; ⌥⌘B shows the column beside the
  * chat, as VS Code's secondary side bar (no board beside a chat: ⌘B is nothing here). By physical key, so they
  * work on any keyboard layout; "mod" is ⌘ on macOS, Ctrl elsewhere; modifiers in the order ctrl, meta, alt, shift.
- * The column's own (renderer/sideKeys.ts shows them; the user's call, Dec 31: "use the typical keyboard shortcuts"): ⌥⌘T a new
- * tab at its end, wherever the focus is (⌘T is always the chat's), ⌘; a side chat (his), ⇧⌘E Files and ⌃⇧G Changes as an editor's
- * Explorer and Source Control (on a Mac alone: elsewhere ⌃⇧G is Find previous), ⇧⌘U Background as its Output, ⇧⌘B Browser,
- * ⌥⌘P PR and ⌥⌘C CI.
+ * The column's own (renderer/sideKeys.ts shows them): ⌥⌘T a new tab at its end, wherever the focus is (⌘T is always the chat's),
+ * and ⌘; a side chat; its other kinds have none (the user's call, Dec 31: "should just be cmd+; is ok ^` is ok").
  */
 const SHORTCUTS = new Map<string, AppCommand>(
   Object.entries({
@@ -36,14 +34,8 @@ const SHORTCUTS = new Map<string, AppCommand>(
     "mod+KeyK": "search-chats",
     "mod+alt+KeyT": "new-side-tab",
     "mod+Semicolon": "side-chat",
-    "mod+shift+KeyU": "open-background",
-    "mod+shift+KeyE": "open-files",
-    "mod+shift+KeyB": "open-browser",
-    "mod+alt+KeyP": "open-pr",
-    "mod+alt+KeyC": "open-ci",
   } satisfies Record<string, AppCommand>).map(([keys, command]) => [keys.replace("mod", mod), command]),
 );
-if (process.platform === "darwin") SHORTCUTS.set("ctrl+shift+KeyG", "open-changes");
 
 /**
  * Handles the shortcuts while `source` has focus, the app's page or the browser pane's (`inBrowser`), ahead of the page (so

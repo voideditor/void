@@ -1,4 +1,4 @@
-import { Folder, Paperclip, Plus } from "lucide-react";
+import { Folder, Paperclip } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { RefObject } from "react";
 import { platform } from "./api";
@@ -6,6 +6,7 @@ import { fieldOf, isAttachShortcut, pickFor } from "./FileCards";
 import { usePopupBounds } from "./popups";
 import { useMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
+import { PlusIcon } from "./ui/ComposerIcons";
 import { Keys } from "./ui/Keys";
 
 const mac = platform === "darwin";
@@ -30,12 +31,13 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
       <Tip label="Add">
         <DropdownMenu.Trigger asChild>
           <button type="button" className="icon-button composer-add" aria-label="Add" aria-keyshortcuts={shortcut} disabled={disabled}>
-            <Plus size={16} />
+            <PlusIcon />
           </button>
         </DropdownMenu.Trigger>
       </Tip>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" side="top" sideOffset={10} align="start" {...bounds}
+        {/* 12 over the +: 2 over the box, as when it was a 28 (its circle is 2 lower). */}
+        <DropdownMenu.Content className="menu" side="top" sideOffset={12} align="start" {...bounds}
           onKeyDown={(event) => {
             // Escape over a tooltip, and what else it adds by its letter (Schedule S, Triggers T), as in any menu.
             more.content.onKeyDown(event);

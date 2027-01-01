@@ -1,7 +1,7 @@
 import { Webhook, X } from "lucide-react";
 import { Fragment } from "react";
 import { nextRun } from "../shared/schedule";
-import { ruleText, type NewTrigger, type Trigger } from "../shared/triggers";
+import type { NewTrigger, Trigger } from "../shared/triggers";
 import { ownsSession, type Schedule, type ThreadInfo } from "../shared/types";
 import { useNow } from "./clock";
 import type { Align } from "./popups";
@@ -16,8 +16,7 @@ import { TriggerButton, TriggerSign } from "./ui/TriggerButton";
 /**
  * What a session runs on by itself (docs/design.md, Triggers): a schedule, any session's or agent's alike, set in one place, Schedule,
  * that opens its fields right there (Mathew's calls, Dec 31: "no nested hierarchy in menu, it should just say Schedule instead of
- * Triggers"). Only PR bots run on pull requests ("triggers for running after PR shouldn't exist in sessions"): a session's pull request
- * triggers of before then aren't run or shown, but kept as they are.
+ * Triggers"). Only PR bots run on pull requests ("triggers for running after PR shouldn't exist in sessions").
  */
 
 /** As many as a session can have (main/triggers.ts). */
@@ -25,24 +24,17 @@ const MOST = 20;
 /** A session's mark's name (to a screen reader: it has no tooltip), its Schedule's in its menus. */
 const SCHEDULE = "Schedule";
 
-type Scheduled = Trigger & { kind: "schedule" };
-/** A session's schedules: those of its triggers that run. */
-export const schedulesOf = (triggers: readonly Trigger[] | null | undefined): Scheduled[] => (triggers ?? []).filter((t): t is Scheduled => t.kind === "schedule");
+/** When, in a few words: "Every day at 9:00 AM". */
+export const triggerText = (trigger: NewTrigger): string => scheduleText(trigger.schedule);
 
-/** When, in a few words: "Every day at 9:00 AM", "PRs into main". */
-export const triggerText = (trigger: NewTrigger): string => (trigger.kind === "schedule" ? scheduleText(trigger.schedule) : ruleText(trigger.rule));
-
-/** The same within a sentence: "every day at 9:00 AM", "on PRs into main". */
-export const triggerPhrase = (trigger: NewTrigger): string => {
-  const said = triggerText(trigger).replace(/^(?:Every|Weekdays|Weekends|All)\b/, (word) => word.toLowerCase());
-  return trigger.kind === "schedule" ? said : `on ${said}`;
-};
+/** The same within a sentence: "every day at 9:00 AM", "weekdays at 9:00 AM". */
+export const triggerPhrase = (trigger: NewTrigger): string => triggerText(trigger).replace(/^(?:Every|Weekdays|Weekends)\b/, (word) => word.toLowerCase());
 
 /**
  * A schedule as it'll be saved, set at `now` (main/triggers.ts keptTrigger, which has the last word): one changed counts from now, next
  * due by that; one as it was is as it was. So what's shown at once is what comes back.
  */
-function kept(id: string, schedule: Schedule, was: Scheduled | undefined, now: number): Scheduled {
+function kept(id: string, schedule: Schedule, was: Trigger | undefined, now: number): Trigger {
   const { from: _, ...asked } = schedule;
   if (was) {
     const { from: __, ...before } = was.schedule;
@@ -58,19 +50,17 @@ const nextOf = (schedule: Schedule, nextAt: number | undefined, now: number) => 
 /**
  * A session's schedule, in its menus (its mark's, Schedule in its row's, its chat's +): its fields, each change saved as it's made, when
  * it next runs under them; with none, How often at Never, a way picked making one. Several (an agent's), each its own, a line between.
- * Its pull request triggers of before Dec 31 go on being kept, as they were.
  */
 function SessionSchedule({ chatId }: { chatId: string }) {
   const now = useNow();
-  const all = useAppState()?.threads.find((t) => t.id === chatId)?.triggers ?? [];
-  const schedules = schedulesOf(all);
+  const schedules = useAppState()?.threads.find((t) => t.id === chatId)?.triggers ?? [];
   const save = (next: Trigger[]) => setTriggers(chatId, next.slice(0, MOST));
-  const change = (was: Scheduled | null, to: Schedule | null) => {
-    if (was) save(to ? all.map((one) => (one.id === was.id ? kept(was.id, to, was, Date.now()) : one)) : all.filter((one) => one.id !== was.id));
-    else if (to) save([...all, kept(crypto.randomUUID(), to, undefined, Date.now())]);
+  const change = (was: Trigger | null, to: Schedule | null) => {
+    if (was) save(to ? schedules.map((one) => (one.id === was.id ? kept(was.id, to, was, Date.now()) : one)) : schedules.filter((one) => one.id !== was.id));
+    else if (to) save([...schedules, kept(crypto.randomUUID(), to, undefined, Date.now())]);
   };
   // The first in one place, made or not: its fields as they were picked (Custom, from Never) as it's made.
-  const shown: (Scheduled | null)[] = schedules.length > 0 ? schedules : [null];
+  const shown: (Trigger | null)[] = schedules.length > 0 ? schedules : [null];
   return (
     <div className="schedules">
       {shown.map((one, i) => (
@@ -118,7 +108,7 @@ const boxNext = (schedule: Schedule, now: number) => `Starts when sent, then ${n
 /** The task box's schedule's fields: its own, for the session it makes (none to start: Never). */
 function BoxScheduleFields({ trigger, onChange }: { trigger: NewTrigger | null; onChange: (trigger: NewTrigger | null) => void }) {
   const now = useNow();
-  const schedule = trigger?.kind === "schedule" ? trigger.schedule : null;
+  const schedule = trigger?.schedule ?? null;
   return <ScheduleFields schedule={schedule} next={schedule ? boxNext(schedule, now) : undefined} onChange={(to) => onChange(to && { kind: "schedule", schedule: to })} />;
 }
 
@@ -131,7 +121,6 @@ export const boxScheduleEntries = (trigger: NewTrigger | null, onChange: (trigge
 /** The task box's schedule, once one's picked in its + (boxScheduleEntries): its icon, its pill, and a × that takes it off. */
 export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChange: (trigger: NewTrigger | null) => void }) {
   const now = useNow();
-  if (trigger.kind !== "schedule") return null;
   return (
     <span className="box-trigger">
       <ScheduleIcon size={14} aria-hidden />
@@ -150,7 +139,7 @@ export function BoxTrigger({ trigger, onChange }: { trigger: NewTrigger; onChang
  * it is and when it runs said to a screen reader; clicked, its schedule's fields, if they're yours to change (`canChange`).
  */
 export function TriggerMark({ chat, canChange, align = "start" }: { chat: ThreadInfo; canChange: boolean; align?: Align }) {
-  const schedules = schedulesOf(chat.triggers);
+  const schedules = chat.triggers ?? [];
   if (schedules.length === 0) return null;
   const words = schedules.map(triggerText).join(", ");
   const icon = <ScheduleIcon size={12} />;

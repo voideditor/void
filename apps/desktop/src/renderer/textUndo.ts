@@ -200,4 +200,5 @@ export function installTextUndo(): void {
   document.addEventListener("keydown", onKeyDown, true);
   on("text:undo", picked);
   for (const what of ["own", "undo", "redo"] as const) answer(what);
+  document.addEventListener("void:terminal", (e) => document.activeElement?.closest(".xterm") && e.preventDefault());
 }

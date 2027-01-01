@@ -47,10 +47,10 @@ async function run(app, page) {
   await box.click();
   await typeWords(page, ["hello ", "big ", "world"]);
   const undone = await presses(page, box, "ControlOrMeta+z", 4);
-  const redone = await presses(page, box, "ControlOrMeta+Shift+z", 2);
+  const redone = await presses(page, box, "ControlOrMeta+Shift+Z", 2);
   await page.keyboard.type("x");
   await sleep(100);
-  const dropped = await presses(page, box, "ControlOrMeta+Shift+z", 1);
+  const dropped = await presses(page, box, "ControlOrMeta+Shift+Z", 1);
   check(
     same(undone, ["hello big ", "hello ", "", ""]) && same(redone, ["hello ", "hello big "]) && same(dropped, ["hello big x"]),
     "words with a pause between: ⌘Z takes back a word at a time, nothing more once none's left; ⇧⌘Z puts them back; a new edit leaves nothing to redo",

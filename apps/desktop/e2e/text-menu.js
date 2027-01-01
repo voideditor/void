@@ -184,9 +184,13 @@ async function run(app, page) {
   await page.waitForFunction(() => document.querySelector(".terminal-view .xterm-rows")?.textContent.trim(), null, { timeout: 30000 });
   const inTerminal = await menusOf(right(page.locator(".terminal-view .xterm-screen"), { position: { x: 30, y: 8 } }));
   check(same(inTerminal.text, FIELD) && !(await enabled()).includes("Undo"), "a terminal: a field's entries, Undo off", { inTerminal, enabled: await enabled() });
+  const keys = await app.evaluate(() => globalThis.made.at(-1).items.filter((item) => item.accelerator).length);
+  check(mac ? keys === 6 : keys === 0, "off a Mac, no keys beside them: Ctrl with a letter is the shell's there", keys);
   await choose("Select All");
   const lit = await page.waitForFunction(() => document.querySelectorAll(".terminal-view .xterm-selection div").length > 0, null, { timeout: 3000 }).then(() => true, () => false);
   check(lit, "its Select All: all its text");
+  await menusOf(right(page.locator(".terminal-view .xterm-screen"), { position: { x: 30, y: 8 } }));
+  check((await enabled()).includes("Copy") && !(await enabled()).includes("Cut"), "its text selected: Copy on, never Cut", await enabled());
 }
 
 void (async () => {

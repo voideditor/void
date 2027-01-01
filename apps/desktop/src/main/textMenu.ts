@@ -34,6 +34,8 @@ interface Said {
   any: boolean;
   /** What the app's field has to take back and put back; null if its undo's Chromium's. */
   undoing: { undo: boolean; redo: boolean } | null;
+  /** The app's terminal: nothing in it to cut, and off a Mac, Ctrl with a letter is its shell's (^C stops what's running). */
+  terminal: boolean;
 }
 
 /** Undo or Redo in a page: in the app's, its field's own (renderer/textUndo.ts), which Chromium's knows nothing of. */
@@ -68,7 +70,8 @@ export function editMenu(): MenuItemConstructorOptions {
 }
 
 /** A field's, or selected words' Copy; `inApp`, in the app's page. */
-function editing(page: WebContents, { isEditable, editFlags, selectionText }: ContextMenuParams, undoing: Said["undoing"], inApp: boolean): MenuItemConstructorOptions[][] {
+function editing(page: WebContents, { isEditable, editFlags, selectionText }: ContextMenuParams, { undoing, terminal }: Omit<Said, "any">, inApp: boolean): MenuItemConstructorOptions[][] {
+  const keys = (accelerator: string) => (terminal && !mac ? {} : { accelerator });
   const selectAll = () => {
     page.selectAll();
     // A terminal picks its own text out.
@@ -76,19 +79,19 @@ function editing(page: WebContents, { isEditable, editFlags, selectionText }: Co
   };
   // The app's own fields all hold plain text, though Chromium takes an input box's editor for one that can be styled.
   const styled = !inApp && editFlags.canEditRichly;
-  const copy: MenuItemConstructorOptions = { label: "Copy", accelerator: "CmdOrCtrl+C", enabled: editFlags.canCopy, click: () => page.copy() };
+  const copy: MenuItemConstructorOptions = { label: "Copy", ...keys("CmdOrCtrl+C"), enabled: editFlags.canCopy, click: () => page.copy() };
   if (!isEditable) return [selectionText.trim() ? [copy] : []];
   return [
     [
-      { label: "Undo", accelerator: UNDO, enabled: undoing?.undo ?? editFlags.canUndo, click: () => step(page, true) },
-      { label: "Redo", accelerator: REDO, enabled: undoing?.redo ?? editFlags.canRedo, click: () => step(page, false) },
+      { label: "Undo", ...keys(UNDO), enabled: undoing?.undo ?? editFlags.canUndo, click: () => step(page, true) },
+      { label: "Redo", ...keys(REDO), enabled: undoing?.redo ?? editFlags.canRedo, click: () => step(page, false) },
     ],
     [
-      { label: "Cut", accelerator: "CmdOrCtrl+X", enabled: editFlags.canCut, click: () => page.cut() },
+      { label: "Cut", ...keys("CmdOrCtrl+X"), enabled: editFlags.canCut && !terminal, click: () => page.cut() },
       copy,
-      { label: "Paste", accelerator: "CmdOrCtrl+V", enabled: editFlags.canPaste, click: () => page.paste() },
+      { label: "Paste", ...keys("CmdOrCtrl+V"), enabled: editFlags.canPaste, click: () => page.paste() },
       ...(styled ? [{ label: mac ? "Paste and Match Style" : "Paste as Plain Text", accelerator: mac ? "Cmd+Option+Shift+V" : "Ctrl+Shift+V", enabled: editFlags.canPaste, click: () => page.pasteAndMatchStyle() }] : []),
-      { label: "Select All", accelerator: "CmdOrCtrl+A", enabled: inApp || editFlags.canSelectAll, click: selectAll },
+      { label: "Select All", ...keys("CmdOrCtrl+A"), enabled: inApp || editFlags.canSelectAll, click: selectAll },
     ],
   ];
 }
@@ -105,14 +108,14 @@ export function textMenu(page: WebContents, inApp: boolean): void {
     session.registerPreloadScript({ type: "frame", filePath: path.join(__dirname, "..", "preload", "rightClick.js") });
   }
   let said: Said | null = null;
-  page.ipc.on("right-click", (_event, any: unknown, ...[own, undo, redo]: unknown[]) => {
-    said = { any: any === true, undoing: inApp && own === true ? { undo: undo === true, redo: redo === true } : null };
+  page.ipc.on("right-click", (_event, any: unknown, ...[own, undo, redo, terminal]: unknown[]) => {
+    said = { any: any === true, undoing: inApp && own === true ? { undo: undo === true, redo: redo === true } : null, terminal: inApp && terminal === true };
   });
   page.on("context-menu", (_event, told) => {
     const params = said?.any === false ? { ...told, selectionText: "", editFlags: { ...told.editFlags, canCut: false, canCopy: false } } : told;
-    const undoing = said?.undoing ?? null;
+    const on = { undoing: said?.undoing ?? null, terminal: said?.terminal ?? false };
     said = null;
-    const groups = [spelling(page, params), link(params), ...editing(page, params, undoing, inApp)].filter((group) => group.length > 0);
+    const groups = [spelling(page, params), link(params), ...editing(page, params, on, inApp)].filter((group) => group.length > 0);
     if (groups.length === 0) return;
     const menu = Menu.buildFromTemplate(groups.flatMap((group, i) => (i ? [{ type: "separator" as const }, ...group] : group)));
     const window = appWindow();

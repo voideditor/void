@@ -256,7 +256,7 @@ export function Composer(composer: ComposerProps) {
         <div className="composer-actions">
           {beside}
           {voice.button}
-          <SendButton ready={ready} quiet={!filled} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} onIdle={() => input.current?.focus()} />
+          <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} onIdle={() => input.current?.focus()} />
         </div>
       </div>
       <div className="composer-footer">
@@ -272,15 +272,15 @@ export function Composer(composer: ComposerProps) {
  * it nor a double-click's second stops the reply. Stopped, never a spinner (the user's call, Dec 23: "when I stop there's a
  * loading symbol fuck that"): the chat's shown as the stop leaves it from the frame it's pressed (ThreadView). Stop's and
  * Resume's clicks do nothing else: the button's drawn again as they're handled, Send by then if words are back in the box (a
- * reset's), and the click mustn't send them. With nothing to send (no words, no files: `quiet`), Send is quiet, a faint circle,
- * solid from the frame something's in the box (the user's call, Jan 1: "why does send button look prominent when no text and
- * cannot send, fix"); never turned off (the user's rule: no control refuses its click): pressed then, it puts the cursor in the
- * box (`onIdle`). `data-ready`: something's there to go.
+ * reset's), and the click mustn't send them. Solid only when it can send (`ready`: something in the box, and nothing holding it,
+ * as a teammate's chat does while its last is still sending); quiet otherwise, a faint circle (the user's call, Jan 1: "why does
+ * send button look prominent when no text and cannot send, fix"), the spinner of what's being sent too; never turned off (the
+ * user's rule: no control refuses its click): pressed then, it puts the cursor in the box (`onIdle`). `data-ready`: it can send.
  */
 /* Send and Stop a solid circle in the text's color, Resume a faint one, their marks inside, a play mark filled (docs/design.md,
    Send; the user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background", of
    Resume: "It needs a faint background at least"; Dec 23: "whenever u use a play button make it filled in not unfilled"). */
-function SendButton({ ready, quiet, busy, onStop, onResume, onIdle }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean; quiet: boolean; onIdle: () => void }) {
+function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean; onIdle: () => void }) {
   if (onStop && !busy) {
     return (
       <button type="button" className="send" aria-label="Stop" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onStop())}>
@@ -302,7 +302,7 @@ function SendButton({ ready, quiet, busy, onStop, onResume, onIdle }: Pick<Compo
     if (e.detail <= 1 && !ready) onIdle();
   };
   return (
-    <button type="submit" className={clsx("send", quiet && !busy && "quiet")} aria-label="Send" data-ready={ready || undefined} onClick={onClick}>
+    <button type="submit" className={clsx("send", !ready && "quiet")} aria-label="Send" data-ready={ready || undefined} onClick={onClick}>
       {busy ? <LoaderCircle size={12} className="spin" /> : <SendIcon />}
     </button>
   );

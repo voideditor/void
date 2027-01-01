@@ -1764,15 +1764,16 @@ his call, Jan 1: "make the stop icon slightly larger"; lucide's `Square` till th
 off, Resume (Interrupted). Send and Stop are filled with `--accent`, their marks `--on-accent`, as a primary button is (the
 user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background"; a bare arrow and
 square till then, a round `--hover` behind them pointed at: "It looks really stupid"). Resume, less than they are, has
-`--selected` behind its mark in `--text` ("It needs a faint background at least"). With nothing in the box to send (no words,
-no files), Send is as quiet (`.quiet`): `--selected` behind its arrow in `--muted` (the user's call, Jan 1: "why does send button
-look prominent when no text and cannot send, fix"; solid at all times till then), solid from the frame a first character or
-file is in and quiet again the frame the box empties, at once, nothing moving or resizing; dictating into an empty box too.
+`--selected` behind its mark in `--text` ("It needs a faint background at least"). Send is solid only when it can send:
+something in the box (words, or a file) and nothing holding it (a teammate's chat still sending the last, or a Resume's or
+`/compact`'s spinner); else it's as quiet (`.quiet`): `--selected` behind its arrow in `--muted` (the user's call, Jan 1: "why does
+send button look prominent when no text and cannot send, fix"; solid at all times till then), solid from the frame it can send
+and quiet again the frame it can't, at once, nothing moving or resizing; dictating into an empty box too.
 Stop stays solid: it does something. Pointed at, Send and Stop take a film of their mark's color (12%, as any filled button:
 Button), Resume and the quiet Send `--hover` over their fill: inside the circle, never a ring round it ("whatever the hover
 effect is ... goes around that outline"). Pressed, it looks as pointed at.
 Quiet, Send is never off (no control refuses its click): pressed then, it puts the cursor in the box. While what's sent is
-saved (a Resume's, `/compact`), a `LoaderCircle` (12) turns in it, solid. Its arrow and the
+saved (a Resume's, `/compact`), a `LoaderCircle` (12) turns in it, quiet. Its arrow and the
 mic are ours, drawn as a pair (Send and dictation's marks). Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
 Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), and checked so, at 1x and 2x, in

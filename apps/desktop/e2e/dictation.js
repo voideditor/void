@@ -88,13 +88,15 @@ async function check(app) {
     const { x, y, width, height } = actions.getBoundingClientRect();
     return { x, y, width, height, words: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
   });
-  // Send, never turned off: ready (data-ready) with words to send; quiet with none, solid once there are (the user's call, Jan 1).
+  // Send, never turned off: ready (data-ready) with words to send; solid only when it can send, quiet otherwise (the user's call,
+  // Jan 1: "why does send button look prominent when no text and cannot send, fix").
   const checkSend = async () => {
     assert.equal(await send.getAttribute("aria-label"), "Send");
     assert.ok(await send.isEnabled());
     const typed = !!(await input.textContent()).trim();
-    assert.equal((await send.getAttribute("data-ready")) === "true", typed);
-    assert.equal(await send.evaluate((el) => el.classList.contains("quiet")), !typed);
+    const ready = (await send.getAttribute("data-ready")) === "true";
+    assert.equal(ready, typed);
+    assert.equal(await send.evaluate((el) => el.classList.contains("quiet")), !ready);
   };
   /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */
   const draft = async (text) => {

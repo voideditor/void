@@ -11,7 +11,7 @@ const LEAST = 18;
 const LONGEST = 42;
 
 /** A number, with its sign, its currency and its unit: −85%, $4.50, 1,240 ms, 3 hours, $20/mo, 5 GB/s. */
-const NUMBER = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?\d[\d,]*(?:\.\d+)?\s?(?:%|×|[a-zµ]+)?(?:\s?\/\s?[a-zµ]*)*$/i;
+const NUMBER = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?\d[\d,]*(?:\.\d+)?\s?(?:%|×|[a-zµ]+)?(?:\s?\/(?:\s?[a-zµ]+)?)*$/i;
 /** One still coming in: "$", "−", "4.". */
 const STARTED = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?(?:\d[\d,]*\.?)?$/;
 /** A cell with nothing to say. */
@@ -53,12 +53,22 @@ function areNumbers(values: readonly string[]): boolean {
   return said.filter((value) => NUMBER.test(value)).length > 1 && said.every((value, i) => NUMBER.test(value) || (i === said.length - 1 && STARTED.test(value)));
 }
 
-/** The cell still being written, where the reply's `text` ends in `table`: the last of its `rows` with words, no | after it yet. */
+/**
+ * The cell still being written, where the reply's `text` ends in `table`: the last of its `rows` with words, no | after it yet.
+ * Of a table whose rows end in no | at all (its head's line), none: its last cell may be whole.
+ */
 function cellComing(table: Element, rows: readonly Element[][], text: string): Element | undefined {
   const written = text.trimEnd();
-  if (rows.length < 2 || /(?<!\\)\|$/.test(written) || (table.position?.end.offset ?? 0) < written.length) return undefined;
+  const { start, end } = table.position ?? {};
+  if (rows.length < 2 || /(?<!\\)\|$/.test(written) || (end?.offset ?? 0) < written.length) return undefined;
+  if (!text.slice(start?.offset).split("\n", 1)[0]?.trimEnd().endsWith("|")) return undefined;
   return rows.at(-1)?.filter((cell) => cell.children.length > 0).at(-1);
 }
+
+/** A link's address with no end yet, and what opens bold, italic or struck words, a link or a `<br>` with nothing closing it. */
+const ADDRESS = /\]\([^)]*$/;
+const LABEL = /\[([^[\]]*)\]?$/;
+const OPENING = /(?<=^|[\s(])(?:\*{1,3}|_{1,2}|~~)(?=[^\s*_~][^*_~]*$|$)|<(?:br?)?\s*\/?$/gi;
 
 /**
  * What's half written at the end of a cell, as it shows once it's whole, so its column isn't as wide as what never shows: a link
@@ -66,17 +76,20 @@ function cellComing(table: Element, rows: readonly Element[][], text: string): E
  */
 function asWhole(cell: Element, shown: (written: string) => string): void {
   const { children } = cell;
-  const address = children.findIndex((node) => node.type === "text" && node.value.includes("]("));
+  const address = children.findIndex((node, i) => node.type === "text" && node.value.includes("](") && ADDRESS.test(children.slice(i).map(wordsOf).join("")));
   const link = children[address];
   if (link?.type === "text") {
-    link.value = link.value.slice(0, link.value.indexOf("]("));
+    link.value = link.value.slice(0, link.value.lastIndexOf("]("));
     children.splice(address + 1);
-    const opening = children.slice(0, address + 1).filter((node) => node.type === "text" && node.value.includes("[")).at(-1);
-    if (opening?.type === "text") opening.value = opening.value.replace(/\[(?=[^[]*$)/, "");
   }
+  // Its words' [, and their ] with no address yet.
+  const opening = children.filter((node) => node.type === "text" && LABEL.test(node.value)).at(-1);
+  if (opening?.type === "text") opening.value = opening.value.replace(LABEL, "$1");
   const last = children.at(-1);
-  if (last?.type !== "text") return;
-  last.value = last.value.replace(/`([^`]*)$/, (_, code: string) => shown(code)).replace(/(?:\*\*|__)(?=[^*_]*$)|\*+$/, "");
+  const before = children.at(-2);
+  // Bold's first closing * come and not its second: italic so far, a * before it.
+  if (last && isElement(last, "em") && before?.type === "text") before.value = before.value.replace(/\*$/, "");
+  if (last?.type === "text") last.value = last.value.replace(/`([^`]*)$/, (_, code: string) => shown(code)).replace(OPENING, "");
 }
 
 /** Lays out a table's column by what's in it, its head's cell first. */

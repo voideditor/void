@@ -184,13 +184,17 @@ function mockNoImages(prompt: Prompt): string {
   return `No images here: ${parts.filter((p) => p.type === "text" && p.text === NO_IMAGE).length} left out.`;
 }
 
-/** A table with what moved one as it was written, and what its columns go by: links, a path, bold; a line break, prices, dates. */
+/**
+ * A table with what moved one as it was written, and what its columns go by: links, a path, bold; a line break, prices, dates; and
+ * a cell that's nearly a number, with more slashes than any pattern should try twice.
+ */
 const TABLE = `| Change | What it does | Price | Date |
 | --- | --- | --- | --- |
 | [#1163](https://github.com/acme/shop/pull/1163) | Tables fill the reply,<br>whatever is in them | $20/mo | 1/2/2027 |
 | [#1164](https://github.com/acme/shop/pull/1164) | Right-click works everywhere | $125/mo | 1/3/2027 |
-| \`src/cart.ts\` | Adds up **every** item | $5/mo | 1/4/2027 |
-| **Last** | The end of it | **$150/mo** | 1/5/2027 |
+| \`src/cart.ts\` | Adds up **every** item | [$5/mo](https://acme.test/price) | 1/4/2027 |
+| Odd | 1${" /".repeat(60)} ! | $1/mo | 1/5/2027 |
+| **Last** | The end of it | **$150/mo** | 1/6/2027 |
 `;
 
 function mockReply(option: ModelOption, asked: string, maxOutputTokens: number | undefined): Answer {

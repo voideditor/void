@@ -1,6 +1,6 @@
 // A reply's tables (docs/design.md, Table), as they're written and once they are: a half-written link shows by its words alone,
 // so the column beside it never swings and the table never gets shorter; a <br> breaks its cell's line; numbers, a price a month
-// too, at the right; 20 from a table to what's under it. Driven through the built app, hidden, --mock-ai, on lib/world.js's world
+// too, at the right, and staying there; 20 from a table to what's under it. Driven through the built app, hidden, --mock-ai, on lib/world.js's world
 // (its "(table)" reply, a few letters at a time). Usage: node e2e/tables.js
 const { seed, launch } = require("./lib/world");
 
@@ -26,7 +26,7 @@ async function run(app, page) {
       if (head?.firstChild && table.querySelector("td")) {
         const words = document.createRange();
         words.selectNodeContents(head);
-        seen.push({ tall: table.getBoundingClientRect().height, at: words.getBoundingClientRect().left - table.getBoundingClientRect().left, says: [...table.querySelectorAll("tr:last-child td")].map((td) => td.textContent).join("|") });
+        seen.push({ tall: table.getBoundingClientRect().height, at: words.getBoundingClientRect().left - table.getBoundingClientRect().left, price: getComputedStyle(table.querySelectorAll("th")[2]).textAlign, says: [...table.querySelectorAll("tr:last-child td")].map((td) => td.textContent).join("|") });
       }
       window.looking = requestAnimationFrame(look);
     };
@@ -40,7 +40,10 @@ async function run(app, page) {
 
   const written = new Set(seen.map((s) => s.says)).size;
   check(written > 20, "the table's seen as it's written, piece by piece", written);
-  check(!seen.some((s) => /https?:|\]\(|\*\*|`/.test(s.says)), "a half-written link, path or bold number shows as it will whole", seen.find((s) => /https?:|\]\(|\*\*|`/.test(s.says)));
+  const half = seen.find((s) => /https?:|[[\]*`<]/.test(s.says));
+  check(!half, "a half-written link, path, bold number or <br> shows as it will whole", half);
+  const sides = seen.map((s) => s.price).filter((side, i, all) => side !== all[i - 1]);
+  check(sides.length <= 2 && sides.at(-1).endsWith("right"), "prices go to the right once, and stay", sides);
   const shorter = seen.find((s, i) => i > 0 && s.tall < seen[i - 1].tall - 1);
   check(!shorter, "it never gets shorter as it's written", shorter);
   const swung = Math.max(...seen.map((s, i) => (i > 0 ? Math.abs(s.at - seen[i - 1].at) : 0)));

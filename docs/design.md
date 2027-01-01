@@ -1792,16 +1792,17 @@ Quiet, Send is never off (no control refuses its click): pressed then, it puts t
 saved (a Resume's, `/compact`), a `LoaderCircle` (12) turns in it, quiet. Its arrow and the
 mic are ours, drawn as a pair (Send and dictation's marks). Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
-Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), and checked so, at 1x and 2x, in
-a board's box and a chat's: the +, the mic and Send one shape, 24 circles, their middles and Just me's on one line, 22 from the
-box's bottom, the words' lowercase letters' middle on it too (within half a pixel: the font's own); every circle, and every mark
-in it, on whole device pixels; each mark centered in its circle by its ink (the +, the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
+Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), in
+a board's box, a chat's and a side chat's: the +, the mic and Send one shape, 24 circles, their middles and Just me's on one
+line, 22 from the box's bottom, every circle and every mark in it on whole device pixels (checked so at 1x and at 2x: at 2x a
+half pixel is a whole one); the words' lowercase letters' middle on that line too (within half a pixel: the font's own); each
+mark centered in its circle by its ink (the +, the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
 middle and its weight's, as a triangle is; and nothing moving between idle, pointed at, dictating, Stop, Resume and the quiet
-Send. So with the column beside the chat too, at any width, while its line's dragged: every split's panes (the sidebar's, the
-chat and its column's, the column's two halves) are on whole pixels (`Split`: the pane after a line its share of the split
-rounded to a whole pixel, the one before it the rest; the shares themselves kept as they were, in percents, so the column's
-share stays its own as the window's resized), as a side chat's box and everything in it then are, and a chat's messages'
-column, `--bar-past` in from its box at both sides to the pixel.
+Send (checked so at 2x). So with the column beside the chat too, at any width, while its line's dragged: every split's panes
+(the sidebar's, the chat and its column's, the column's two halves) are on whole pixels (`Split`: the pane after a line its
+share of the split rounded to a whole pixel, the one before it the rest; the shares themselves kept as they were, in percents,
+so the column's share stays its own as the window's resized), as a side chat's box and everything in it then are, and a chat's
+messages' column, `--bar-past` in from its box at both sides to the pixel (checked so at 1x and at 2x too).
 
 ### Dictation — `Dictation`, `.dictation`
 

@@ -4,8 +4,9 @@
 // their controls below; a run of tool calls' lines in a box under its title; a background around
 // what it holds, with as much room each side; buttons in a bar the same size, on one line; an input
 // box's round buttons 24, on one line, all of it on whole device pixels with a side chat beside the
-// chat too. Where words sit is read from layout (a zero-size box on their baseline) and the font's
-// x-height, on the device's pixels as they're drawn; within 0.5px.
+// chat too, drawn at 2x and then, in an app of its own, at 1x (roundButtons). Where words sit is read
+// from layout (a zero-size box on their baseline) and the font's x-height, on the device's pixels as
+// they're drawn; within 0.5px.
 // Usage: node e2e/align-chat.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -100,6 +101,9 @@ thread("bbbbbbbb-0000-4000-8000-000000000002", "Short messages", [
   ...Array.from({ length: 10 }, (_, i) => ({ role: "user", text: `Item ${i + 1}` })),
 ], 2, { worktreePath: REPO, worktreeLabel: "main" });
 thread("cccccccc-0000-4000-8000-000000000003", "Asks", [{ role: "user", text: "Asks" }], 3);
+// The data as it is now, for the app drawn at 1x (roundButtons), started once the 2x one's done with its own.
+const DATA_1X = path.join(WORK, "data-1x");
+fs.cpSync(DATA, DATA_1X, { recursive: true });
 
 /** In the page: where words and icons sit, as drawn. */
 const HELPERS = () => {
@@ -153,6 +157,92 @@ const HELPERS = () => {
     round,
   };
 };
+
+/** In the page: the round buttons of each box in `boxes` (by selector), and with `chat`, the chat's ↓, split and messages' column. */
+const ROUND = ([boxes, chat]) => {
+  const dpr = devicePixelRatio;
+  const q = (s, root = document) => root.querySelector(s);
+  const rect = (el) => el.getBoundingClientRect();
+  const whole = (el) => [rect(el).left, rect(el).top, rect(el).right, rect(el).bottom].every((v) => Math.abs(v * dpr - Math.round(v * dpr)) < 0.01);
+  const drawn = {};
+  const round = {};
+  for (const [name, selector] of Object.entries(boxes)) {
+    const box = q(selector);
+    const buttons = [".composer-add", ".dictation", ".send"].map((s) => q(s, box));
+    const line = [...buttons, q(".composer-actions > .pill", box)].filter(Boolean);
+    round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), fromBottom: line.map((b) => rect(box).bottom - (rect(b).top + rect(b).bottom) / 2) };
+    drawn[name] = [box, ...buttons, ...buttons.map((b) => q("svg", b))];
+  }
+  const got = { round };
+  if (chat) {
+    const inner = q(".main-pane .messages:not([hidden]) .messages-inner"), down = q(".main-pane .scroll-down"), box = q(boxes.chat);
+    Object.assign(drawn, { panes: [...document.querySelectorAll(".main-split > [data-panel]")], column: [inner], down: [down, q("svg", down)] });
+    Object.assign(got, { down: [rect(down).width, rect(down).height], column: [rect(inner).left - rect(box).left, rect(box).right - rect(inner).right] });
+  }
+  got.off = Object.entries(drawn).flatMap(([name, els]) => els.flatMap((el, i) => (whole(el) ? [] : [`${name} ${i}: ${JSON.stringify(rect(el))}`])));
+  return got;
+};
+
+/**
+ * The input boxes' round buttons (docs/design.md, Aligned to the pixel; the user's call, Jan 1: "need these buttons to be very
+ * perfectly aligned nothing weird, pixel perfect"), drawn at `scale`: with a side chat in the column beside the chat, at widths
+ * the split's percents come to fractions of a pixel at; with no column, the room round the box odd and even; then the board's
+ * box. The +, the mic and Send 24 circles, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 24 too;
+ * the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels (at 2x a half
+ * pixel is a whole one: hence 1x too), the column --bar-past (20) in from the box at both sides. In Short messages, long
+ * enough to scroll up from its end, so it shows its ↓.
+ */
+async function roundButtons(app, page, scale) {
+  const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main");
+  await project.click();
+  await page.locator('.kanban .task-row[data-title="Short messages"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Short messages");
+  await page.locator('.main-tab-item[data-place="Main agent"] .main-tab').click();
+  await page.locator('.main-header .main-tab-item.selected[data-place="Main agent"]').waitFor();
+  const sidePanel = page.locator('.panel-toggles button[aria-label="Side panel"]');
+  await sidePanel.click();
+  if ((await page.locator(".side-new-option").count()) === 0) await page.click('.side-tabs button[aria-label="New tab"]');
+  await openByHand(page);
+  await page.locator(".side-new-option", { hasText: "Side Chat" }).click();
+  await page.locator('[data-pane="side"] .thread-composer [role=textbox]').waitFor();
+  const scroller = page.locator(".main-pane .messages:not([hidden])");
+  const size = async (width) => {
+    await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 540), width);
+    await page.waitForFunction((width) => innerWidth === width && innerHeight === 540, width);
+  };
+  const checked = (where, got, count) => {
+    const sizes = Object.values(got.round).flatMap((b) => b.sizes);
+    check(sizes.length === count && [...sizes, ...(got.down ? [got.down] : [])].every(([w, h]) => w === 24 && h === 24), `${where}: the +, the mic and Send 24 circles in each box${got.down ? ", the ↓ 24 too" : ""}`, got);
+    check(Object.values(got.round).every((b) => b.fromBottom.every((d) => d === 22)), `${where}: their middles${count === 3 && !got.down ? " and Just me's" : ""} on one line, 22 from the box's bottom`, got.round);
+    check(got.off.length === 0, `${where}: ${got.down ? "the split's panes, each box, their buttons and marks, the ↓ and the messages' column" : "the box, its buttons and their marks"} on whole device pixels`, got.off);
+    if (got.column) check(got.column.every((inset) => inset === 20), `${where}: the messages' column 20 in from the box at both sides`, got.column);
+  };
+  for (const [width, beside] of [[1400, true], [1333, true], [1517, true], [1400, false], [1401, false]]) {
+    if (!beside && (await page.locator(".main-split > .split-handle").count())) {
+      await sidePanel.click();
+      await page.locator(".main-split > .split-handle").waitFor({ state: "detached" });
+    }
+    await size(width);
+    // From its end, scrolled up by the wheel, as a person would: the chat lets go of its end (as it wouldn't for a scroll of the
+    // page's own while it's keeping up with the window's resizing), and shows its ↓.
+    await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const chat = await scroller.boundingBox();
+    await page.mouse.move(chat.x + chat.width / 2, chat.y + chat.height / 2);
+    await page.mouse.wheel(0, -1000);
+    await page.locator(".main-pane .scroll-down").waitFor();
+    const boxes = { chat: ".main-pane .thread-composer .composer-box", ...(beside && { "side chat": '[data-pane="side"] .thread-composer .composer-box' }) };
+    const got = await page.evaluate(ROUND, [boxes, true]);
+    await page.locator(".main-pane .scroll-down").click();
+    checked(`${scale}, at ${width} wide${beside ? ", a side chat beside it" : ""}`, got, beside ? 6 : 3);
+  }
+  await project.click();
+  await page.locator(".kanban .new-chat .composer-box").waitFor();
+  for (const width of [1400, 1401]) {
+    await size(width);
+    checked(`${scale}, the board's box at ${width} wide`, await page.evaluate(ROUND, [{ board: ".kanban .new-chat .composer-box" }, false]), 3);
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+}
 
 (async () => {
   // Dictation's mocked, so every box has its mic.
@@ -432,62 +522,8 @@ const HELPERS = () => {
     );
   });
 
-  // ---- the input boxes' round buttons, with a side chat in the column beside the chat, at widths the split's percents come to
-  // fractions of a pixel at, then with no column, the room round the box odd and even: the +, the mic and Send 24 circles, their
-  // middles on one line in each box, the ↓ 24 too; the split's panes, each box, their buttons and marks, the ↓ and the messages'
-  // column on whole device pixels, the column --bar-past (20) in from the box at both sides (docs/design.md, Aligned to the
-  // pixel; the user's call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel perfect"). Short
-  // messages, long enough to scroll up from its end, so it shows its ↓.
-  await open("Short messages");
-  const sidePanel = page.locator('.panel-toggles button[aria-label="Side panel"]');
-  await sidePanel.click();
-  await choose("Side Chat");
-  await page.locator('[data-pane="side"] .thread-composer [role=textbox]').waitFor();
-  const scroller = page.locator(".main-pane .messages:not([hidden])");
-  for (const [width, beside] of [[1400, true], [1333, true], [1517, true], [1400, false], [1401, false]]) {
-    const where = `at ${width} wide${beside ? ", a side chat beside it" : ""}`;
-    if (!beside && (await page.locator(".main-split > .split-handle").count())) {
-      await sidePanel.click();
-      await page.locator(".main-split > .split-handle").waitFor({ state: "detached" });
-    }
-    await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 540), width);
-    await page.waitForFunction((width) => innerWidth === width && innerHeight === 540, width);
-    // From its end, scrolled up by the wheel, as a person would: the chat lets go of its end (as it wouldn't for a scroll of the
-    // page's own while it's keeping up with the window's resizing), and shows its ↓.
-    await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
-    const chat = await scroller.boundingBox();
-    await page.mouse.move(chat.x + chat.width / 2, chat.y + chat.height / 2);
-    await page.mouse.wheel(0, -1000);
-    await page.locator(".main-pane .scroll-down").waitFor();
-    const got = await page.evaluate((beside) => {
-      const dpr = devicePixelRatio;
-      const q = (s, root = document) => root.querySelector(s);
-      const rect = (el) => el.getBoundingClientRect();
-      const whole = (el) => [rect(el).left, rect(el).top, rect(el).right, rect(el).bottom].every((v) => Math.abs(v * dpr - Math.round(v * dpr)) < 0.01);
-      const boxes = { chat: q(".main-pane .thread-composer .composer-box"), ...(beside && { "side chat": q('[data-pane="side"] .thread-composer .composer-box') }) };
-      const inner = q(".main-pane .messages:not([hidden]) .messages-inner"), down = q(".main-pane .scroll-down");
-      const drawn = { panes: [...document.querySelectorAll(".main-split > [data-panel]")], column: [inner], down: [down, q("svg", down)] };
-      const round = {};
-      for (const [name, box] of Object.entries(boxes)) {
-        const buttons = [".composer-add", ".dictation", ".send"].map((s) => q(s, box));
-        round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), middles: buttons.map((b) => (rect(b).top + rect(b).bottom) / 2) };
-        drawn[name] = [box, ...buttons, ...buttons.map((b) => q("svg", b))];
-      }
-      return {
-        round,
-        down: [rect(down).width, rect(down).height],
-        off: Object.entries(drawn).flatMap(([name, els]) => els.flatMap((el, i) => (whole(el) ? [] : [`${name} ${i}: ${JSON.stringify(rect(el))}`]))),
-        column: [rect(inner).left - rect(boxes.chat).left, rect(boxes.chat).right - rect(inner).right],
-      };
-    }, beside);
-    await page.locator(".main-pane .scroll-down").click();
-    const sizes = Object.values(got.round).flatMap((b) => b.sizes);
-    check(sizes.length === (beside ? 6 : 3) && [...sizes, got.down].every(([w, h]) => w === 24 && h === 24), `${where}: the +, the mic and Send 24 circles in each box, the ↓ 24 too`, { round: got.round, down: got.down });
-    check(Object.values(got.round).every((b) => new Set(b.middles).size === 1), `${where}: the +, the mic and Send's middles on one line in each box`, got.round);
-    check(got.off.length === 0, `${where}: the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels`, got.off);
-    check(got.column.every((inset) => inset === 20), `${where}: the messages' column 20 in from the box at both sides`, got.column);
-  }
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+  // ---- the input boxes' round buttons, drawn at 2x (and at 1x, in an app of its own, below)
+  await roundButtons(app, page, "2x");
 
   // ---- a new chat: the project's Kanban's box (its row in the sidebar opening it; no project picker, the project's the Kanban's),
   // on a new worktree and on a worktree picked in it: all pills' icons on their words, the footer's pills on one line
@@ -520,6 +556,18 @@ const HELPERS = () => {
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();
+
+  // ---- the round buttons again, drawn at 1x, where 2x's whole device pixels can be half ones (as CI's screen is)
+  const one = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", "--mock-dictation", "--force-device-scale-factor=1"], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA_1X } });
+  const onePage = await one.firstWindow();
+  await one.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+  const oneLogs = [];
+  onePage.on("console", (m) => (m.type() === "error" || m.type() === "warning") && oneLogs.push(`[${m.type()}] ${m.text()}`));
+  onePage.on("pageerror", (e) => oneLogs.push(`[pageerror] ${e.message}`));
+  await onePage.waitForSelector(".sidebar");
+  await roundButtons(one, onePage, "1x");
+  check(oneLogs.length === 0, "1x: no errors or warnings in the page", oneLogs);
+  await one.close();
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");
   process.exit(failures ? 1 : 0);
 })().catch((err) => {

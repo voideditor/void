@@ -179,7 +179,9 @@ instead of making it the full size"; 1100 till then), and what sits on it, its a
 a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"), centered
 as a board's is, the room at its left rounded down to a whole pixel, so a board's box and a chat's sit on the same pixel (with
 auto margins a chat's was half a pixel off whenever the room was odd: the user's call, Jan 1, "need these buttons to be very
-perfectly aligned nothing weird, pixel perfect"); a side chat's, in the column beside
+perfectly aligned nothing weird, pixel perfect"); on a board with nothing on it yet, `--empty-board-width`, 520, at most, the
+board's column with it, so the box isn't far wider than the question over it (Mathew's call, Jan 1: "in new session page, the
+chat bar is way wider than everything else and it look bad"); a side chat's, in the column beside
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 A path cut short at its start (an ask's file outside the worktree) keeps at least `--path-least` (64) of its folder, its end
 beside the file's name (all of a shorter one), so where it is never goes; the file's name gives way after.
@@ -2322,7 +2324,10 @@ instead, if there are any (A preview). A board with no session on it and no PR b
 Void's logo, 72 wide (`--logo`; as tall as its cube is for that, 83, on whole pixels), and 12 under it “What should we work
 on?” (`--text-2xl` 500), nothing more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there;
 Mathew's, Dec 31: "should say What should we work on?", "the logo ... should be the standard logo", not the one-color line glyph
-that followed the words). The logo is its cube as voideditor.com has had it from the start (Feb 2025, `logo_cube_noshadow.png`,
+that followed the words). Its column, and the box at its bottom, 520 wide at most (`--empty-board-width`, `.kanban.blank`),
+not a board's 760: there are no rows to be as wide as, and at 760 the box was far wider than the question (Mathew's call, Jan 1:
+"the chat bar is way wider than everything else and it look bad"); its PR bots heading, if there is one, starts where the box
+does. The logo is its cube as voideditor.com has had it from the start (Feb 2025, `logo_cube_noshadow.png`,
 whose picture the site's header has), cut to the cube and drawn at twice its size (`assets/void-cube.webp`; Mathew's call, Jan 1:
 "the logo looks like the temu void logo - use the one on the site should be like the legacy version on the website ~ year ago",
 "the logo should be bigger"; the app icon's small drawing, 40 square, from Dec 31 till then). On dark, where its top face is
@@ -2478,7 +2483,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   PR bots' and sessions' rows keep their own menus. With nothing on it, nothing is written on it (the user's call, Dec 20). Under it,
   scrolled, a column at most 760 wide in the middle (`--bar-width`, its box's: the user's call, Dec 20, of the redesign's
   board, its rows' places "look way better"; 1100 till then; 32 in at least, as a chat's: Dec 19, "the bar for
-  projectboard looks different location from agent slightly fix"), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading,
+  projectboard looks different location from agent slightly fix"; 520 with nothing on it yet: Empty), its sections from the top, each with a heading as wide as its rows and 36px tall. The heading,
   pointed at, has a row's fill, its caret no background of its own (Caret). No room between sections, nor between a heading
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). Nothing of a heading's out in the
   column's margin: its name at its left, 11 in, its count after it, as a project's in the sidebar, then its caret (Caret), no icon (the user's
@@ -2521,7 +2526,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
-  (`--kanban-inset`, `--text-md`). It makes a session, and only that: one that's to run by itself is a session given a
+  (`--kanban-inset`, `--text-md`); with nothing on the board yet, 520 at most, its column with it (Empty). It makes a session, and only that: one that's to run by itself is a session given a
   trigger (below), and a PR bot is made from its section. Its placeholder says what to do in it, coding or chatting, nothing
   of its keys: "Ask or build anything" (Mathew's call, Dec 31: the empty board asks "What should we work on?" over it now, so
   the box doesn't too; a question from Dec 20 till then). Each board keeps its own draft, words and attachments, by team, project

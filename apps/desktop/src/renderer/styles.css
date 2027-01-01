@@ -1073,6 +1073,12 @@ svg {
   --kanban-edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
 }
 
+/* With nothing on it yet (Kanban's blank: BoardWelcome), its column narrower, the box with it: no rows to be as wide as, only its
+   question (Mathew's call, Jan 1: "the chat bar is way wider than everything else"). As far in at least, centered as ever. */
+.kanban.blank {
+  --kanban-width: var(--empty-board-width);
+}
+
 .kanban-scroll {
   display: flex;
   flex: 1;

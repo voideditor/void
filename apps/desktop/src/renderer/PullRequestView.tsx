@@ -140,7 +140,8 @@ function PullRequestPage({ url, part, reveal, projectId, onPart }: Omit<PullRequ
   if (!pr) return error ? null : <PageLoading label="Reading pull request" />;
   const { state, label } = pullRequestState(pr);
   return (
-    <div className="pr">
+    // Which it is, so a link in it to itself opens on GitHub (shellActions.ts openUrl).
+    <div className="pr" data-pull-request={pr.url}>
       <header className="pr-header">
         {/* Its title a link to it on GitHub, as a link looks pointed at; View on GitHub right after it (the user's call, Dec 17). */}
         <h2 className="pr-title">

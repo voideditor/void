@@ -324,17 +324,18 @@ export function noMemoriesWhy(project: Project, cloud: CloudState): string {
  * none here (No project, a team's project out of reach: `why`), it's there all the same, never dimmed or disabled: clicked,
  * an error popup says why (Mathew's call, Dec 31: "in place never disabled").
  */
-export function MemorySetting({ scope, why }: { scope: MemoryScope | null; why: string }) {
+export function MemorySetting({ scope, why, shared }: { scope: MemoryScope | null; why: string; shared: boolean }) {
   const view = useMutation({ mutationFn: (target: MemoryScope) => api.viewMemories(target) });
   useErrorPopup(view.error, "Couldn’t open the memories folder");
   const open = () => {
     if (!scope) return showError("Couldn’t open the memories folder", why);
     if (!view.isPending) view.mutate(scope);
   };
-  // A row as the others are: who it's for by its name, at its left; its button at its right (the user's call, Dec 20: "the
-  // person icon is on LHS in first 2 rows why would u make it on RHS on last row").
+  // A row as the others are: who it's for by its name, at its left, as its project's name says it (`shared`: No project's,
+  // only you); its button at its right (the user's call, Dec 20: "the person icon is on LHS in first 2 rows why would u make it
+  // on RHS on last row").
   return (
-    <Setting label="Memories" scope={scope?.teamId === null ? "local" : "shared"} className="setting-choice">
+    <Setting label="Memories" scope={shared ? "shared" : "local"} className="setting-choice">
       {/* Never dimmed as it opens the folder (a frame of it was a flash): a click meanwhile does nothing. */}
       <button type="button" className="button" aria-busy={view.isPending || undefined} aria-description={scope ? undefined : why} onClick={open}>View memories</button>
     </Setting>

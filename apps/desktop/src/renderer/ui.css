@@ -1434,6 +1434,11 @@ svg.group-icon {
   margin-right: calc(5px - var(--fold-gap, 0px));
 }
 
+/* Nothing to open now (a plugin not connected): its room kept, nothing in it (docs/design.md, Caret). */
+.caret[data-room] {
+  visibility: hidden;
+}
+
 .caret.open,
 [aria-expanded="true"] > .caret,
 [aria-expanded="true"] > .heading-fold > .caret,

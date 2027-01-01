@@ -1373,7 +1373,9 @@ everywhere"): a chevron 10 wide in `--muted`, pointing right while it's folded a
 before it and 5 from what's after it, or its background, where it has one of its own (below), in every line alike (the user's call, Dec 28: "the left and right padding on the dropdown
 arrows is not consistent"; `.caret`: a line with a gap of its own gives it as `--fold-gap`, and it's taken back),
 before any detail that follows the name (a changed file's folder, a skill's description, a plugin's state), after a heading's count.
-Never before the name, nor at the row's end. An arrow that opens a menu follows its words too (a pill's, the team switcher's); a menu's
+Never before the name, nor at the row's end. A line that could fold but has nothing to open now (an added plugin not connected)
+has none, its room kept (`Caret room`), and isn't a button, never one that's off (Mathew's call, Dec 31: "in place never disabled"):
+nothing moves as it comes, as a tab that can't close has no ×. An arrow that opens a menu follows its words too (a pill's, the team switcher's); a menu's
 entry's own, to a submenu, is at its right, as every menu's is.
 **What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
 plugin, a skill, an internal prompt), its caret doing no more than the rest; pointed at, it has a row's `--hover` behind it, as any row a click
@@ -2515,7 +2517,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   read them with `list_memories`, whole and by words in them; their prompt lists the latest by name. The chat shows
   `Write a project memory: <name>`, `Update a project memory`, `Delete a project memory`, `Read project memories` or
   `Look for project memories about <words>`.
-  For a local project (Sharing), **Only you** follows the row's name. The button opens this computer's folder of
+  For a local project (Sharing), **Only you** follows the row's name, as No project's (it doesn't sync). The button opens this computer's folder of
   memories, one file each and a README. For No project or a team project out of reach (another team shown, signed out),
   the button stays as it is, never disabled: clicked, an error popup says why (“No project doesn’t keep memories.”, “Sign in
   to see Orbit’s memories.”, “Switch to Studio to see Orbit’s memories.”), its description saying it too.
@@ -3178,9 +3180,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   plugin connects, fails or wants signing in, whether Plugins is showing or not (main.tsx's `plugins:changed`: read as
   Settings is reached, while each was still connecting, it showed Connecting forever where they were done before Plugins
   was opened, Dec 20). An added one, connected, opens (its caret after its
-  name) to its tools, compact list items under its name, each with a picker at its right: Ask or Allow. Adding asks first,
+  name) to its tools, compact list items under its name, each with a picker at its right: Ask or Allow; one not connected,
+  nothing to open, is its name alone, no caret, its room kept (Caret). Adding asks first,
   in an alert ("Add Weather"; a package's, "Add Files?"), for what's needed (keys, as labeled fields) and, for a package,
-  shows the command it will run (Code), its button Add.
+  shows the command it will run (Code), its button Add, never off: pressed with what's needed missing (a key, any one of
+  those asked for; a required field), an error popup says what ("Enter X-Api-Key."), its field focused.
 - **Connecting plugins, in the first run** (`ConnectStep`): in the column the flow gives it, its title ("Your tools", on one line: Andrew's call, Dec 29) and
   words ("Plugins let you connect your agents to your tools and third-party accounts. You can always do this later.") as the Welcome screen's other steps have theirs (the display face; `--text-2xl` in `--muted`, 16 under); then, 32
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
@@ -3190,7 +3194,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first and fifth rows stay legible. Only the rows scroll below the heading, keeping
   Popular in view. In windows at least 760px tall, allow room for all six Popular rows. With more than five imports,
   put Deselect all (Select all when empty) at the right of the label and the selected count in `--muted` 12px
-  beside Continue. Keep Continue (primary, large) in view, 32 below the list at the left. In windows under 600px tall,
+  beside Continue. Keep Continue (primary, large) in view, 32 below the list at the left. While what's checked is brought
+  over, Continue, the checkboxes and Select all look as ever, a click on them doing nothing more. In windows under 600px tall,
   use 16px before and after the list, and `--text-md` for its words.
 - **Setting explanations** are a line under the setting's name, `--text-sm` in `--muted` (`.setting-about`), the same way
   on every setting, never an icon to point at (the user's call, Dec 20: "nonuniform way of doing text and descriptions"; an

@@ -187,7 +187,7 @@ export function ProjectSettingsPage({ project, cloud, onClose, onDelete, ...prop
     },
     {
       id: "memories", label: "Memories", icon: Brain,
-      content: <MemorySetting key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} why={noMemoriesWhy(project, cloud)} />,
+      content: <MemorySetting key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} why={noMemoriesWhy(project, cloud)} shared={!!(project.teamScope || project.remote)} />,
     },
     // Its skills, every agent of it gets (docs/design.md, Skills): its team's, kept on its server as its memories are; or, on no
     // team's list, this computer's, said after its name as Environment's are.

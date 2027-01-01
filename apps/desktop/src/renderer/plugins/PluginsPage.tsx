@@ -81,13 +81,23 @@ export function useAdding() {
 }
 type Adding = ReturnType<typeof useAdding>;
 
+/** What's still to be typed before it's added: a key, any one of those asked for; else the first required field left empty. */
+function missingInput(asking: Asking, inputs: PluginInput[], given: (input: PluginInput) => boolean) {
+  if (asking.kind === "keys") return inputs.some(given) ? undefined : inputs.at(0);
+  return inputs.find((input) => input.required && !given(input));
+}
+
 function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void }) {
   // A key prompt can arrive in another chat while this one's open. Each Add submits only its own form.
   const form = useId();
   const [values, setValues] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  useErrorPopup(error, `Couldn’t add ${asking.title}`);
   const inputs = [...asking.inputs].sort((a, b) => Number(b.required) - Number(a.required));
   const given = (input: PluginInput) => !!values[input.id]?.trim();
-  const ready = asking.kind === "keys" ? inputs.some(given) : inputs.every((input) => !input.required || given(input));
+  // Add's never off (Mathew's call, Dec 31: "in place never disabled"): pressed with what's needed missing (a key, any one of
+  // those asked for; each required field), an error popup says what, its field focused, as Settings › Providers' Connect does.
+  const missing = missingInput(asking, inputs, given);
   const install = asking.kind === "install";
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -101,7 +111,11 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
             className="alert-body"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!ready) return;
+              if (missing) {
+                setError(asking.kind === "keys" && inputs.length > 1 ? "Enter one of these keys." : `Enter ${missing.name}.`);
+                event.currentTarget.querySelector<HTMLElement>(`input[aria-label="${CSS.escape(missing.name)}"]`)?.focus();
+                return;
+              }
               onClose();
               asking.go(values);
             }}
@@ -129,7 +143,7 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
           </form>
           <div className="alert-buttons">
             {button("Cancel", onClose, "button")}
-            <button type="submit" form={form} className="button primary" disabled={!ready} autoFocus={inputs.length === 0}>Add</button>
+            <button type="submit" form={form} className="button primary" autoFocus={inputs.length === 0}>Add</button>
           </div>
           <Dialog.Close asChild><DialogClose /></Dialog.Close>
         </Dialog.Content>
@@ -215,15 +229,20 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
   };
   const ask = { title: `Remove “${title}”?`, description: "Its sign-in and keys are forgotten too.", action: "Remove", danger: true };
   const remove = () => void confirm(ask).then((sure) => sure && attempt(`Couldn’t remove ${title}`, api.removePlugin(id)));
+  // Connected, its name opens its tools; else nothing to open, never a button that's off (Mathew's call, Dec 31: "in place never
+  // disabled"): its name alone, no caret, the caret's room kept (a tab that can't close has no ×).
+  const name = (
+    <>
+      <Logo url={plugin.icon ?? importedIcon(title)} dark={plugin.iconDark} />
+      <span className="label">{title}</span>
+      <Caret room={!tools} />
+      <span className={clsx("list-detail", error !== undefined && "plugin-failed")}>{detailOf(status, tools, error)}</span>
+    </>
+  );
   return (
     <div className="plugin-group">
       <div className="list-item large plugin-row" data-plugin={id}>
-        <button type="button" className="plugin-open" aria-expanded={tools ? open : undefined} disabled={!tools} onClick={() => setOpen((was) => !was)}>
-          <Logo url={plugin.icon ?? importedIcon(title)} dark={plugin.iconDark} />
-          <span className="label">{title}</span>
-          {tools && <Caret />}
-          <span className={clsx("list-detail", error !== undefined && "plugin-failed")}>{detailOf(status, tools, error)}</span>
-        </button>
+        {tools ? <button type="button" className="plugin-open" aria-expanded={open} onClick={() => setOpen((was) => !was)}>{name}</button> : <span className="plugin-open">{name}</span>}
         <span className="plugin-end">
           {busy ? spinner("Connecting") : status.state === "signing-in" && spinner("Signing in")}
           <IconAction label="Remove…" onClick={remove}><Trash2 size={14} /></IconAction>

@@ -560,7 +560,16 @@ async function browse(url) {
   await dialog.waitFor();
   check((await dialog.locator(".alert-title").textContent()) === "Add Weather", "a server that needs a key asks for it first");
   check((await dialog.locator(".field-about").textContent()) === "Your Weather API key, from its dashboard" && (await dialog.locator('input[aria-label="X-Api-Key"]').getAttribute("type")) === "password", "the key's name, its description, in a password field");
-  check(await dialog.locator('button:has-text("Add")').isDisabled(), "Add waits for it");
+  // Add's there to press with no key too, never off (Mathew's call, Dec 31: "in place never disabled"): pressed, it says what's
+  // missing, its field focused, the dialog still open (the popups by their class: a dialog open, they're hidden from roles).
+  check(await dialog.locator('button:has-text("Add")').isEnabled(), "Add is never off");
+  await dialog.locator('button:has-text("Add")').click();
+  const noKey = page.locator('.error-popup[data-state="open"]', { hasText: "Couldn’t add Weather" }).filter({ hasText: "Enter X-Api-Key." });
+  const said = await noKey.waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const focused = await dialog.locator('input[aria-label="X-Api-Key"]').evaluate((el) => el === document.activeElement);
+  check(said && focused && (await dialog.isVisible()), "pressed with no key, it says what's missing, its field focused, the dialog still open", { said, focused });
+  await noKey.locator(".error-popup-close").click();
+  await noKey.waitFor({ state: "detached" });
   await shot("key");
   await dialog.locator('input[aria-label="X-Api-Key"]').fill("wx-key-123");
   await dialog.locator('button:has-text("Add")').click();

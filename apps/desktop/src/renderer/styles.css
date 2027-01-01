@@ -1071,44 +1071,6 @@ svg {
   --kanban-edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
 }
 
-/*
- * A project's page's arrival (VoidArrival.tsx; docs/design.md, The arrival): a layer the page's size behind everything on
- * it, its bars and its box too, which have no fill of their own; over the page's own background only (the page a stacking
- * context for it). Its canvas a cell to a pixel, its box rounded up to whole cells (3 each) and scaled up unsmoothed, its
- * ink the page's words'. Clicks go through it. Under a board's rows it's fainter down their column, as wide as they
- * are, full only in the margins: a row, its hover and its picked fill read over it as they do over the bare page.
- */
-.kanban {
-  position: relative;
-  isolation: isolate;
-}
-
-.void-arrival {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.void-arrival > canvas {
-  display: block;
-  width: round(up, 100%, 3px);
-  height: round(up, 100%, 3px);
-  color: var(--text);
-  image-rendering: pixelated;
-}
-
-.void-arrival[data-under="rows"] {
-  mask-image: linear-gradient(
-    to right,
-    #000 calc(var(--kanban-edge) - 48px),
-    rgb(0 0 0 / 0.3) var(--kanban-edge),
-    rgb(0 0 0 / 0.3) calc(100% - var(--kanban-edge)),
-    #000 calc(100% - var(--kanban-edge) + 48px)
-  );
-}
-
 .kanban-scroll {
   display: flex;
   flex: 1;
@@ -1518,8 +1480,8 @@ svg {
 
 /*
  * In the box's place, the box's own corners in a hairline outline, so it reads as the box it stands in for (the user's call,
- * Dec 31: "this whole thing is floating ... there should be an outline around it, a half pixel outline"), and the box's own fill,
- * so nothing behind it shows through (a project page's arrival); its icon where the box's + is.
+ * Dec 31: "this whole thing is floating ... there should be an outline around it, a half pixel outline"), and the box's own fill;
+ * its icon where the box's + is.
  */
 .new-chat .notice,
 .thread-composer .notice {

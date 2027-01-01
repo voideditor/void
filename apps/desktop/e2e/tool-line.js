@@ -35,7 +35,7 @@ function watch(page) {
         lines: inner.querySelectorAll(".reply-pending").length,
         words: fading ? fading.textContent : (title?.textContent ?? null),
         was: fading ? title.dataset.was : null,
-        // Last, but for what's beside the reply (Running, an interruption): never above anything in the chat.
+        // Last, but for what's queued (Andrew's call, Dec 31) and what's beside the reply (Running, an interruption): never above anything in the chat.
         last: !!line && [...inner.children].slice([...inner.children].indexOf(line) + 1).every((el) => !el.matches(".reply, .message-row, .user-message, .chat-message, .chat-plan, .steers")),
         below: !!box && above.every((el) => el.getBoundingClientRect().bottom <= box.top + 0.5),
         belowPlan: !plan || (!!box && plan.getBoundingClientRect().bottom <= box.top + 0.5),
@@ -284,8 +284,11 @@ test("answered as its line fades out, a reply's line is straight back; a message
   await lineSays("Running sleep");
   await input.fill("Also check the footer");
   await input.press("Enter");
+  // Queued, it's under the line, which says what it waits for (Andrew's call, Dec 31); sent, over it.
+  await log.locator(".messages-inner > .reply-pending + .steer-stack").waitFor();
   await log.locator(".steer-queue-actions").last().getByRole("button", { name: /^Send/ }).click();
   await log.locator(".steers").waitFor();
+  assert.equal(await log.locator(".steer-stack").count(), 0, "sent: no longer queued, under the line");
   const order = await log.locator(".messages-inner").evaluate((inner) => [...inner.children].map((el) => el.className.split(" ")[0]));
   assert.ok(order.indexOf("steers") >= 0 && order.indexOf("steers") < order.indexOf("reply-pending") && order.filter((c) => c === "reply-pending").length === 1, JSON.stringify(order));
   await lineSays("Thinking");

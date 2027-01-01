@@ -39,7 +39,7 @@ export function withSent(messages: UIMessage[], saved: Message[], going: boolean
 }
 
 /** Keep the plan and requests (`activity`) above interruptions across the save and provider acknowledgement. The activity
- * line follows it all, the messages still waiting for delivery too (EndsWithActivity). */
+ * line follows it all, messages being sent too, and the queues follow it (EndsWithActivity). */
 export function withActivity(rows: ReactElement[], log: { shown: UIMessage[]; messages: UIMessage[]; saved: Message[] }, activity: ReactElement) {
   const { shown, messages, saved } = log;
   let at = shown.length;
@@ -68,13 +68,12 @@ const mine = (s: Steer) => !s.inboxId && !s.viaChat && !s.fromAgent;
  * calls, Dec 23): the send-now queue's (Enter: they go 10 s after the newest, never counted down here), then the later one's
  * (⌘↩: once the turn's ended), grayed a little, each queue in the order they came; then one Edit and one Send for all of them (Queues).
  * Back in the box, above what's typed there, never over it (`restore`). A teammate's or an agent's, waiting too, as it was:
- * nothing to take back.
+ * nothing to take back. Those being sent (`sent`) are over the activity line, what's queued (`queued`) under it: it waits for that.
  */
-export function useSteers(thread: Thread, messages: UIMessage[], restore: (words: string, files?: FileUIPart[]) => void): ReactNode {
+export function useSteers(thread: Thread, messages: UIMessage[], restore: (words: string, files?: FileUIPart[]) => void): { sent: ReactNode; queued: ReactNode } {
   /** Taken back (Edit): out of its queue in the frame its words go into the box, not when the chat's next state comes. */
   const [takenBack, setTakenBack] = useState<ReadonlySet<string>>(() => new Set());
   const steers = useMemo(() => waiting(thread.steers, messages).filter((s) => !takenBack.has(s.id)), [thread.steers, messages, takenBack]);
-  if (steers.length === 0) return null;
   // In a queue, the user's own (Steer.queue). The rest shown sent, nothing to take back: another's, one being sent (Steer.sending,
   // the reply stopping for it), and one in no queue, taken in as the reply goes (as the app's).
   const queued = (s: Steer, queue: Steer["queue"]) => mine(s) && !s.sending && s.queue === queue;
@@ -86,12 +85,11 @@ export function useSteers(thread: Thread, messages: UIMessage[], restore: (words
     restore(taken.map((s) => s.text).filter(Boolean).join("\n\n"), taken.flatMap((s) => s.files ?? []));
   }).catch((err: unknown) => showError("Couldn’t take it out of the queue", err));
   const send = (ids: string[]) => void sendQueued(thread.id, ids).catch((err: unknown) => showError("Couldn’t send it", err));
-  return (
-    <div className="steers">
-      {steers.filter((s) => !now.includes(s) && !later.includes(s)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}
-      {now.length + later.length > 0 && <Queues now={now} later={later} onEdit={edit} onSend={send} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
-    </div>
-  );
+  const sent = steers.filter((s) => !now.includes(s) && !later.includes(s));
+  return {
+    sent: sent.length > 0 && <div className="steers">{sent.map((steer) => <SteerRow key={steer.id} steer={steer} />)}</div>,
+    queued: now.length + later.length > 0 && <Queues now={now} later={later} onEdit={edit} onSend={send} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />,
+  };
 }
 
 /** An icon button of a queue's: its words its tooltip and its name. */

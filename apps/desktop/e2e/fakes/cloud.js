@@ -210,7 +210,7 @@ async function fakeCloud(seed, options = {}) {
   const refusing = {};
   /** What an RPC ("rpc/name") answers instead of working it out. */
   const answering = {};
-  /** Tables, RPC overloads or triggers ("move_chat") a migration hasn't added yet. */
+  /** Tables, RPCs, RPC overloads or triggers ("move_chat") a migration hasn't added yet. */
   const missing = new Set();
 
   /** A row with its embeds (each a row of its own table, as readable), or null if an !inner one has none. */
@@ -228,6 +228,10 @@ async function fakeCloud(seed, options = {}) {
   }
 
   function read(table, params, who) {
+    // A column a migration hasn't added yet ("chat_inbox.original_id"), asked for by name.
+    for (const column of (params.get("select") ?? "").split(",")) {
+      if (missing.has(`${table}.${column}`)) throw Object.assign(new Error(`column ${table}.${column} does not exist`), { code: "42703", status: 400 });
+    }
     const tree = parseSelect(params.get("select") ?? "*");
     let rows = visible(table, who).map((r) => embedded(table, r, tree, who)).filter(Boolean);
     for (const [key, value] of params) {
@@ -409,6 +413,23 @@ async function fakeCloud(seed, options = {}) {
     row.text = "";
   }
 
+  /** As supabase/migrations' edited_chat_requests: the new one sent as any is, in the old one's place, or nothing done. */
+  function replaceChatMessage(who, { replaced, ...args }) {
+    const old = db.chat_inbox.find((r) => r.id === replaced && r.sender_id === who && r.via_chat && r.chat_id === args.chat);
+    if (!old || !readable.chat_inbox(who, old)) throw denied("This request is no longer available.");
+    const original_id = old.original_id ?? old.id;
+    const again = db.chat_inbox.find((r) => r.sender_id === who && r.request_id === args.request_id);
+    if (again && (old.status !== "revoked" || again.original_id !== original_id)) throw invalid("Message request already used.");
+    if (again) return sendChatMessage(who, args);
+    if (old.status !== "pending") throw invalid("Only pending messages can be replaced.");
+    const seats = answering["rpc/team_sync_limit"] ?? RPC.team_sync_limit(who, { org: old.org_id });
+    if (seats > 0) throw Object.assign(new Error("Free message limit reached"), { code: "PT402", status: 402 });
+    const id = sendChatMessage(who, args);
+    Object.assign(old, { status: "revoked", text: "" });
+    Object.assign(db.chat_inbox.find((r) => r.id === id), { created_at: old.created_at, edited_at: now(), original_id });
+    return id;
+  }
+
   function respondChatMessage(who, { request_id, device, decision }) {
     const row = db.chat_inbox.find((r) => r.id === request_id);
     const route = row && chatRoute(row.chat_id, row.sender_id, row.via_chat);
@@ -538,6 +559,7 @@ async function fakeCloud(seed, options = {}) {
     },
     device_seen: (who, args) => void write("devices", { install_id: args.install, user_id: who }, new URLSearchParams("on_conflict=user_id,install_id"), "resolution=merge-duplicates", who),
     send_chat_message: sendChatMessage,
+    replace_chat_message: replaceChatMessage,
     revoke_chat_message: revokeChatMessage,
     respond_chat_message: respondChatMessage,
     link_github: (who) => people.get(who)?.github_login ?? null,
@@ -701,7 +723,7 @@ async function fakeCloud(seed, options = {}) {
     if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") return { status: 200, json: sessionOf([...people.values()].find((p) => p.email === body.email).id) };
     if (url.pathname.startsWith("/auth/v1/")) return { status: 200, json: { id: who, aud: "authenticated", role: "authenticated" } };
     if (kind) {
-      if (!RPC[name]) throw Object.assign(new Error(`Could not find the function public.${name}`), { code: "PGRST202", status: 404 });
+      if (!RPC[name] || missing.has(name)) throw Object.assign(new Error(`Could not find the function public.${name}`), { code: "PGRST202", status: 404 });
       if (refusing[`rpc/${name}`]) throw Object.assign(new Error(refusing[`rpc/${name}`]), { code: "P0001", status: 400 });
       if (Object.hasOwn(answering, `rpc/${name}`)) return { status: 200, json: answering[`rpc/${name}`] };
       return { status: 200, json: RPC[name](who, body ?? {}) ?? null };
@@ -762,7 +784,7 @@ async function fakeCloud(seed, options = {}) {
         reply = realtime && req.method !== "GET" && req.method !== "HEAD" ? realtime.writing(run) : run();
         // The write and Realtime notification succeeded, but the caller never got the acknowledgement.
         const lost = refusing[`after ${url.pathname.replace(/^\/rest\/v1\//, "")}`];
-        if (lost) throw Object.assign(new Error(lost), { status: 502 });
+        if (lost) throw Object.assign(new Error(lost), { code: "", status: 502 });
       } catch (err) {
         reply = { status: err.status ?? 400, json: { code: err.code ?? "PGRST000", message: err.message, details: null, hint: null } };
         refused.push({ what, code: reply.json.code, message: err.message });

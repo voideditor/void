@@ -3,6 +3,7 @@ import type { UIMessage } from "ai";
 import { Collapsible } from "radix-ui";
 import { useMemo } from "react";
 import { asTyped } from "../shared/instructions";
+import { reviewSaid } from "../shared/reviewRuns";
 import type { Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./reviewIcons";
@@ -11,6 +12,7 @@ import { queryClient, useAppState } from "./queries";
 import { RunView } from "./RunView";
 import { MessageList } from "./ThreadView";
 import { Caret } from "./ui/Caret";
+import { Said } from "./ui/ErrorPopups";
 
 /** A review's chat as saved: read again as it's stopped, and once it's done (its verdict in, its reply saved), as it stays from then on. */
 const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state, run.ending === true], queryFn: () => api.reviewChat(run.id) });
@@ -111,18 +113,18 @@ function changedOf(asked: string): { name: string; added: number; removed: numbe
 const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: null, commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
 
 /** How each verdict came out, as its block says it. */
-const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled" };
+const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled", none: "None" };
 
 /**
  * Its verdict, at the end of its chat, where the review ends (the user's call, Dec 17: "indicate it is the verdict"): a block
  * saying so (its verdict's magnifier, Verdict, and how it came out in its color), then what it found, a fail's all of it;
- * canceled, why. Still reviewing, nothing yet.
+ * canceled, or failed before it gave one, why. Still reviewing, or ended with nothing to say, nothing.
  */
 function Verdict({ review }: { review: Review }) {
   const outcome = OUTCOME[review.state];
-  if (!outcome) return null;
+  if (!outcome || (review.state === "none" && !review.why)) return null;
   const canceled = review.state === "canceled" && review.by === "you" ? "Canceled by you" : "Canceled due to a newer commit";
-  const said = review.state === "passed" || review.state === "failed" ? review.summary : canceled;
+  const said = review.state === "canceled" ? canceled : reviewSaid(review);
   return (
     <section className="review-verdict" data-verdict={review.state} aria-label="Verdict">
       {/* "Verdict:", then how it came out: its word and icon together, as a status is everywhere (the user's call, Dec 18), its
@@ -134,7 +136,8 @@ function Verdict({ review }: { review: Review }) {
           {reviewerIcon(review)}
         </span>
       </div>
-      {said && <p className="review-verdict-said">{said}</p>}
+      {/* Why there's none as a chat says why its reply failed: whole, where in Settings it sends you a link (Resume.tsx). */}
+      {said && (review.state === "none" ? <p className="review-verdict-said why"><Said message={said} /></p> : <p className="review-verdict-said">{said}</p>)}
       {"critique" in review && review.critique && <Markdown text={review.critique} />}
     </section>
   );

@@ -159,11 +159,7 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
           <span className="label">{entry.verdict.word}</span>
         </span>
       )}
-      {entry.result && (
-        <span className="list-detail running-result" data-verdict={entry.result.verdict}>
-          {entry.result.text}
-        </span>
-      )}
+      {entry.result && <RunResult {...entry.result} />}
       {entry.meta && <span className="list-detail running-meta">{entry.meta}</span>}
       {entry.commit && <RunCommit {...entry.commit} />}
       {entry.going ? <Stopwatch since={entry.since} className="list-time" /> : <span className="list-time">{ago(entry.ended ?? entry.since, true)}</span>}
@@ -187,6 +183,12 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
       {!entry.verdict && entry.state}
     </div>
   );
+}
+
+function RunResult({ verdict, text }: { verdict: string; text: string }) {
+  const said = <span className="list-detail running-result" data-verdict={verdict}>{text}</span>;
+  // Why there's no verdict isn't on the pull request a click on its row opens: cut short, it's whole in its tooltip.
+  return verdict === "none" ? <Tip cut label={<bdi>{text.slice(0, 600)}</bdi>}>{said}</Tip> : said;
 }
 
 /**

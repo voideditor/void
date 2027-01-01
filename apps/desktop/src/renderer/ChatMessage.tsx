@@ -57,8 +57,9 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
     <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={`${replaces === undefined ? "Send" : "Replace"} message to ${by ? `${by}’s agent ` : ""}${title}`}>
       <AskHead what="Needs your permission" />
       <div className="asks-box">
+        {/* Over what scrolls, so it's in sight however long the new words are. */}
+        {replaces !== undefined && <Tip cut label={<bdi>{replaces.slice(0, 600)}</bdi>}><p className="asks-about">Waiting now: “{replaces}”</p></Tip>}
         <div className="asks-body">
-          {replaces !== undefined && <Tip cut label={<bdi>{replaces.slice(0, 600)}</bdi>}><p className="asks-about">Waiting now: “{replaces}”</p></Tip>}
           <ChatMessage {...destination} title={title} text={text} status={replaces === undefined ? "confirm" : "replace"} defaultOpen hideCopy />
         </div>
         <AskFoot>
@@ -106,15 +107,17 @@ export function OutgoingMessage({ part }: { part: Part }) {
   const by = typeof output.by === "string" ? output.by : "";
   const destination = by ? { title, sharedId: id, sender: by } : { title, id };
   const props = { ...destination, text: typeof input.message === "string" ? input.message : "", call: part };
-  if (status !== "requested") return <ChatMessage {...props} status={status} />;
+  const unsure = output.status === "unconfirmed";
+  if (status !== "requested" && !unsure) return <ChatMessage {...props} status={status} />;
   // Older sends lack a receipt. Two messages with identical text can have opposite decisions.
   if (typeof output.inboxId !== "string" || !id) return <ChatMessage {...props} status="unknown" />;
-  return <RequestedMessage {...props} inboxId={output.inboxId} sharedId={id} />;
+  return <RequestedMessage {...props} inboxId={output.inboxId} chatId={id} unsure={unsure} />;
 }
 
-function RequestedMessage({ inboxId, ...props }: ChatMessageProps & { inboxId: string; sharedId: string }) {
-  const status = useMessageReceipt(inboxId, props.sharedId);
-  return <ChatMessage {...props} status={status} />;
+function RequestedMessage({ inboxId, chatId, unsure, ...props }: ChatMessageProps & { inboxId: string; chatId: string; unsure: boolean }) {
+  const status = useMessageReceipt(inboxId, chatId, unsure);
+  // One to a chat of the user's own, on another computer, isn't asked of anyone: it waits for that computer.
+  return <ChatMessage {...props} status={status === "requested" && !props.sender ? "queued" : status} />;
 }
 
 interface ChatMessageProps extends Omit<IncomingProps, "viaChat"> {

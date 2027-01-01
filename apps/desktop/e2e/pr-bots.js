@@ -82,6 +82,14 @@ async function alone() {
   check(unsent && !!sent && checksOf(cutOff)[1].state === "error", "GitHub out of reach as a review ends: its check's ended once it's back", { unsent, checks: checksOf(cutOff), run: runOf(cutOff) });
   fs.rmSync(path.join(feature.tree, "e.md"));
 
+  // One whose reply fails (an API key that's expired): no verdict, and why, on this computer alone.
+  const broken = push(feature.tree, "f.md", "break the review\n");
+  await until(() => checksOf(broken).length === 2);
+  const WHY = "The mock request failed.";
+  check(runOf(broken)?.review.state === "none" && runOf(broken).review.why === WHY && !runOf(broken).comment, "a review that fails gives no verdict, and says why", runOf(broken));
+  check(checksOf(broken)[1]?.description === "No verdict" && !JSON.stringify([checksOf(broken), comments()]).includes(WHY), "GitHub's told only that there's none", checksOf(broken));
+  fs.rmSync(path.join(feature.tree, "f.md"));
+
   // Nobody's here: a fork's branch may have the name of one of ours.
   git(main, "push", "-q", "origin", "main:refs/heads/elsewhere");
   github.open({ number: 8, title: "From a fork", branch: "feature", fork: true });
@@ -154,6 +162,8 @@ async function alone() {
   await page.locator(".bot-page .running-row").first().click();
   await page.locator(".bot-transcript .side-tab", { hasText: "#7" }).waitFor();
   check(true, "a run clicked opens its pull request beside it");
+  const noVerdict = await page.locator(".bot-page .running-row", { hasText: "No verdict" }).locator(".running-result").allTextContents();
+  check(noVerdict.join() === WHY, "the one that failed says why on its row", noVerdict);
   await page.locator(".bot-page .main-tab-item", { hasText: "Learnings" }).click();
   await page.locator(".bot-learning", { hasText: "Notes are in Markdown" }).waitFor();
   // The same thing learned at each commit since is kept once.
@@ -185,7 +195,7 @@ async function alone() {
   await until(() => runOf(cut)?.review.state === "running");
   await app.close();
   const again = await world.launch();
-  check(!!(await until(() => runOf(cut)?.review.state === "none")), "one a quit cut off is settled as the app opens", runOf(cut));
+  check(!!(await until(() => runOf(cut)?.review.state === "none" && runOf(cut).review.why === "Void closed before it finished.")), "one a quit cut off is settled as the app opens, and says so", runOf(cut));
   check(errors.length === 0 && again.errors.length === 0, "no errors in the page", [...errors, ...again.errors]);
   await again.app.close();
 }

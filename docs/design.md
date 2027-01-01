@@ -374,13 +374,19 @@ A reply's table, and a Markdown file's (`Markdown`'s `Table`): no box, no fill a
 `--border` between its rows, the same under its head (the user's calls, Dec 31: "they look horrible now", of a full grid with a
 gray head; "go with ruled but with a less pronounced separator horizontal line"). `--text-md` on `--leading-md`, a step under
 the reply's; its head in `--weight-bold`, as dark as its rows; 8 over and under each cell, 28 between columns, its first
-column's words on the reply's own edge, 20 under it. Always as wide as the reply, its columns sharing the
+column's words on the reply's own edge, 20 under it, before a tool's line too. Always as wide as the reply, its columns sharing the
 room, however few (the user's call, Jan 1: "make all tables go all the way across ... even if they only have a few columns").
 
-Its columns go by what's in them (`markdownTables.ts`): one of short cells (24 characters or fewer) stays on one line; one with
+A `<br>` in a cell breaks its line, as in the rest of a reply (`lineBreaks`; the user's call, Jan 1: "we need to fix the br problem");
+any other HTML shows as written.
+
+Its columns go by what's in them (`markdownTables.ts`): one of short cells (lines of 24 characters or fewer) stays on one line; one with
 longer ones (its head too) wraps, never narrower than its longest word (18 characters at least, 42 at most), so no word breaks in
-its middle but one longer than that, and a file's path only at a slash or a hyphen; one of numbers, with a unit or not ("3 hours"), is at
-the right, its head too, unless the Markdown says where. Wider than the reply,
+its middle but one longer than that, and a file's path only at a slash or a hyphen; one of numbers, with a unit or not ("3 hours",
+"$20/mo"), is at the right, its head too, unless the Markdown says where. While a reply's written, what's half written in
+its last cell shows as it will whole (`asWhole`), so no column is as wide as what never shows: a link by its words, with none of its
+address; a path in `code` by its name so far; bold words without their `**` (the user's call, Jan 1, on columns swinging as links came
+in: "ok fine yes ignore the cell"; ignored whole, a long one was squeezed as narrow as its heading, hundreds of pixels tall). Wider than the reply,
 it scrolls sideways, its edges sharp, with a standard scrollbar under it all the while (`--scrollbar`; `--scrollbar-hover`
 pointed at or dragged), never a fade (the user's call, Jan 1: "dont give it fade if too wide just let it scroll and show the
 scroll").
@@ -3161,7 +3167,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it's as it reads, or as it was left if it's open (in its source, it goes to that line). As it reads, it has its unsaved edits, ⌘S saves them, and ⌘F finds in its
   words. A link in it starts from the file's own folder and opens in Files, one to a heading goes to it, and a path in `code` is a
   link, as written, where the worktree has that file. The settings a file starts with (`---`) are a block of YAML; its comments don't
-  show; other HTML shows as written. A long one is cut into pieces between its blocks (`markdownPieces.ts`), only those near the view
+  show; other HTML shows as written, but a `<br>`, which breaks its line (Table). A long one is cut into pieces between its blocks (`markdownPieces.ts`), only those near the view
   drawn (Nothing freezes). An attached one opens the same, its source read-only. One with nothing in it says "Empty file" (Empty).
 - **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,

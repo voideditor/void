@@ -1299,7 +1299,8 @@ that changed it, its lines added and removed after its words, opens its change i
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
 to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
 at, as every row that folds (Caret), `--radius-sm`, 6 past its words and 1 over and under, its words, icons and caret as they were: a
-background, never a change to its text's color (the user's call, Dec 31: "Background (your rule)", his own rule, "dont bold or darken
+background, never a change to its text's color (the user's call, Jan 1: "ok make it box based fix hitboxes dont do color on hover";
+Dec 31: "Background (your rule)", his own rule, "dont bold or darken
 text on hover ... instead have uniform bg way to indicate interactivity on hover", chosen over Andrew's of that day, "i made it get
 brighter and not have bg appear"; Andrew's, Dec 28, "nothing should have color change on hover"; a step less dim from Dec 27); what
 lights it is what takes a click, no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
@@ -1452,8 +1453,9 @@ Fields in a menu) stays at its end: its outline holds its words and arrow togeth
 **What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
 plugin, a skill, an internal prompt), its caret doing no more than the rest; pointed at, it has a row's `--hover` behind it, as any row a click
 does something on. Its words and caret stay as dark as they were: nothing changes color pointed at (Andrew's call, Dec 28: "the dropdown
-button and typically nothing should have color change on hover"), a tool's line and a message's in a chat too, their `--hover` close
-round their words (the user's call, Dec 31: "Background (your rule)", over Andrew's of that day, "i made it get brighter and not have
+button and typically nothing should have color change on hover"), a tool's line and a message's in a chat too, their `--hover` a box
+close round their words and caret, and that box all that takes their click (the user's call, Jan 1: "ok make it box based fix
+hitboxes dont do color on hover"; Dec 31: "Background (your rule)", over Andrew's of that day, "i made it get brighter and not have
 bg appear"; Tool activity). A row that does something else
 clicked folds by its arrow alone (`ExpandButton`, below), and that arrow has a background of its own and the hand; a heading's, which
 does what the rest of it does, neither.

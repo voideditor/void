@@ -210,9 +210,10 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, a background behind it, its words and its counts in the colors they had, never brighter (the user's call, Dec 31:
-  // "Background (your rule)", over Andrew's "i made it get brighter and not have bg appear"; Andrew's, Dec 28: "nothing should have
-  // color change on hover"); the arrow over it, and its words not text to select (the app's, not text: Dec 22).
+  // Pointed at, a background behind it, its words and its counts in the colors they had, never brighter (the user's call, Jan 1:
+  // "ok make it box based fix hitboxes dont do color on hover"; Dec 31: "Background (your rule)", over Andrew's "i made it get
+  // brighter and not have bg appear"; Andrew's, Dec 28: "nothing should have color change on hover"); the arrow over it, and its
+  // words not text to select (the app's, not text: Dec 22).
   const drawn = () => toggle.evaluate((el) => {
     const both = [el, el.querySelector(".tool-group-title")];
     const before = getComputedStyle(el, "::before");

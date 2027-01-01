@@ -291,7 +291,7 @@ function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProp
     return (
       <Tip label="Resume">
         <button type="button" className="send resume" aria-label="Resume" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onResume())}>
-          <Play size={16} fill="currentColor" />
+          <Play size={14} fill="currentColor" />
         </button>
       </Tip>
     );

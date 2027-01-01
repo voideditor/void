@@ -260,8 +260,8 @@
  * should be circular. Since the send button is circular"); dictating, pressed (.on), the voice's meter in its place.
  */
 .dictation {
-  width: var(--control-lg);
-  height: var(--control-lg);
+  width: var(--control-md);
+  height: var(--control-md);
   border-radius: 50%;
 }
 

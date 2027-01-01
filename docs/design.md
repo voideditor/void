@@ -158,8 +158,8 @@ for a bar's title, a primary or danger button; `--weight-bold`
 | --- | --- | --- |
 | `--bar` | 32 (and its 1px line) | The bars across the top of the chat and each pane |
 | `--tab-bar` | 28 (and its 1px line) | Tabs inside a pane: a pull request's, Changes' history, open files |
-| `--control-lg` | 32 | A dialog's buttons, Send and the mic beside it, the New tab's choices, Settings' list items |
-| `--control-md` | 28 | Buttons, fields, pills, icon buttons, list items, menu items |
+| `--control-lg` | 32 | A dialog's buttons, the New tab's choices, Settings' list items |
+| `--control-md` | 28 | Buttons, fields, pills, icon buttons, Send and the mic beside it, list items, menu items |
 | `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list |
 | `--control-xs` | 20 | A tag: the Auto modes' tab on the input box |
 
@@ -1728,8 +1728,9 @@ without), each looked at at its own size, at 1x and 2x, light and dark. The queu
 
 ### Send — `SendButton`, `.send`
 
-At an input box's bottom right, 6 in from its corner, a circle 32 across (`--control-lg`): Send, its arrow (`SendIcon`) in the
-middle; in its place while a reply goes and the box is empty, Stop, a filled `Square` (12); after a reply's stopped or cut
+At an input box's bottom right, 8 in from its corner, a circle 28 across (`--control-md`, as every icon button: Andrew's call, Jan 1, of 32 for
+a day: "they are too big"): Send, its arrow (`SendIcon`) in the
+middle; in its place while a reply goes and the box is empty, Stop, a filled `Square` (12, as heavy in it as the arrow: his, "make the stop icon slightly larger"); after a reply's stopped or cut
 off, Resume (Interrupted). Send and Stop are filled with `--accent`, their marks `--on-accent`, as a primary button is (the
 user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background"; a bare arrow and
 square till then, a round `--hover` behind them pointed at: "It looks really stupid"). Resume, less than they are, has
@@ -1744,7 +1745,7 @@ these in the same place, to the pixel: a board's, a chat's, a side chat's.
 ### Dictation — `Dictation`, `.dictation`
 
 On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
-call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 4 left of Send, as big and as round (32, its `--hover` a
+call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 4 left of Send, as big and as round (28, its `--hover` a
 circle: the user's call, Dec 31, "the dictation background should be circular. Since the send button is circular").
 Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,
 a canvas as big as the button) in the mic's place; pressed again, it stops, the words kept. No other button for it (the
@@ -2004,7 +2005,7 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 
 A chat scrolled up from its end (a side chat, an agent's chat or a run's page too) has a round button 8 over its input box (over
 its messages' end where it has none), in the middle, on a whole pixel (an odd width's middle, rounded down: never half one in, which
-blurs its mark at 1x): `ScrollDownIcon` 20 (Send and dictation's marks) in `--text`, 32 across (`--control-lg`), in the box's color
+blurs its mark at 1x): `ScrollDownIcon` 20 (Send and dictation's marks) in `--text`, 28 across (`--control-md`), in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
 stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply

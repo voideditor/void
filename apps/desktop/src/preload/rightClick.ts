@@ -10,19 +10,29 @@ import { ipcRenderer } from "electron";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
-/** What's selected now: whether it's any words, and how to have it again. */
+/**
+ * What's selected now: whether it's any words, and how to have it again. Still so, it's left alone: set again, even the same, a
+ * selection in an input box takes the focus back there.
+ */
 function selected(): { any: boolean; again: () => void } {
   const on = document.activeElement;
   if (on instanceof HTMLTextAreaElement || on instanceof HTMLInputElement) {
     const field: Field = on;
     const { selectionStart: start, selectionEnd: end, selectionDirection: direction } = field;
     // Null in a field that doesn't say (an email's, a number's).
-    if (start !== null && end !== null) return { any: start !== end, again: () => field.setSelectionRange(start, end, direction ?? "none") };
+    if (start !== null && end !== null) {
+      const moved = () => field.selectionStart !== start || field.selectionEnd !== end;
+      return { any: start !== end, again: () => moved() && field.setSelectionRange(start, end, direction ?? "none") };
+    }
   }
   const selection = getSelection();
   if (!selection) return { any: false, again: () => {} };
   const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
-  const again = () => (anchorNode && focusNode ? selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset) : selection.removeAllRanges());
+  const again = () => {
+    if (selection.anchorNode === anchorNode && selection.anchorOffset === anchorOffset && selection.focusNode === focusNode && selection.focusOffset === focusOffset) return;
+    if (anchorNode && focusNode) selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    else selection.removeAllRanges();
+  };
   return { any: selection.toString() !== "", again };
 }
 
@@ -37,13 +47,15 @@ ipcRenderer.on("right-click:word", () => {
 const says = (what: "own" | "undo" | "redo") => !document.dispatchEvent(new Event(`void:${what}`, { cancelable: true }));
 
 // After what's right-clicked has had it: a terminal puts what's selected in it in its field then.
-window.addEventListener("contextmenu", () => {
+window.addEventListener("contextmenu", (e) => {
   const { any, again } = selected();
   ipcRenderer.send("right-click", any, says("own"), says("undo"), says("redo"));
   let done = false;
   const once = () => {
     if (done) return;
     done = true;
+    // A menu of the page's own, or none: Chromium selected nothing.
+    if (e.defaultPrevented) return;
     word = selected().again;
     again();
   };

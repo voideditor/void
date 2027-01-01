@@ -42,7 +42,7 @@ async function run(app, page) {
     // One comes with the click, or not at all: nothing to wait on for none.
     await sleep(300);
     const text = await app.evaluate(() => globalThis.made.at(-1)?.items.map((item) => (item.type === "separator" ? "—" : item.label)) ?? null);
-    const own = await page.locator(".menu .menu-item").allInnerTexts();
+    const own = await page.locator(".menu .menu-item .label").allInnerTexts();
     if (own.length) {
       await page.keyboard.press("Escape");
       await page.locator(".menu").waitFor({ state: "detached" });
@@ -170,6 +170,12 @@ async function run(app, page) {
   const rich = await menusOf(inTab(10, 90));
   check(same(rich.text, STYLED), "a page's field that can be styled: Paste and Match Style too", rich);
   await page.evaluate((id) => window.api.browserClose(id), id);
+
+  // ---- a bar's empty room right-clicked, the box typed in before: it doesn't get the focus back (Escape there stops a reply)
+  await page.locator(".thread-composer [role=textbox]").first().click();
+  await page.mouse.click(bar.x + bar.width - 60, bar.y + bar.height / 2, { button: "right" });
+  await sleep(300);
+  check(await page.evaluate(() => !document.activeElement?.closest(".composer")), "a bar's empty room right-clicked: the box left, as by any press there", await page.evaluate(() => document.activeElement?.className));
 }
 
 void (async () => {

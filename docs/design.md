@@ -821,7 +821,7 @@ Every list's rows are these, as the sidebar's (`.row`) and a menu's are: 28 tall
 `--radius-sm`, its words 8 in, an icon (14, `--muted`) 8 before them, a detail after them (`.list-detail`, `--text-sm`
 in `--muted`), when at its right end (`.list-time`, `--text-sm` in `--faint`), buttons at its right (`.icon-button.small`). `--hover` when pointed at, unless it's disabled (it has
 nothing to open); `--selected` when it's the one shown, pointed at or not. Rows in a list are 2 apart. The sidebar's rows touch instead
-(All projects' too): each 2 taller (32), its background 1 in from its top and bottom, so they seem 2 apart with no space between
+(All projects' too): each 4 taller (32), its background 1 in from its top and bottom (30), so they seem 2 apart with no space between
 them that's no row's (the user's call, Dec 31: "rows in left sidebar should be very slightly less tall"; 34, their background
 32, till then).
 
@@ -1883,8 +1883,8 @@ minute apart at most), the last read shown meanwhile, so only its numbers change
 ### Notice — `Notice`, `.notice`
 
 When an action replaces a chat input, show it in the input box's place and shape: the box's corners (`--radius-lg`) in a
-`--hairline` outline of `--edge`, no fill or shadow (the user's call, Dec 31: "this whole thing is floating ... there should be
-an outline around it, a half pixel outline"). Use the empty composer's space, including its picker row (76px tall), its icon
+`--hairline` outline of `--edge`, the box's own fill (`--input`: a project page's arrival doesn't show through it), no shadow (the
+user's call, Dec 31: "this whole thing is floating ... there should be an outline around it, a half pixel outline"). Use the empty composer's space, including its picker row (76px tall), its icon
 (16) 15 in from the left, where the box's + is, and its primary action 12 in from the right. Leave 12px on either side of the
 text: a short, single-line title (500) over a detail in `--muted`. Let the detail wrap and the row grow. If the title wouldn't
 fit, put the action below, still on the right. A notice that doesn't stand in for an input (GitHub isn’t connected, under a

@@ -1517,12 +1517,13 @@ svg {
 
 /*
  * In the box's place, the box's own corners in a hairline outline, so it reads as the box it stands in for (the user's call,
- * Dec 31: "this whole thing is floating ... there should be an outline around it, a half pixel outline"); its icon where the
- * box's + is.
+ * Dec 31: "this whole thing is floating ... there should be an outline around it, a half pixel outline"), and the box's own fill,
+ * so nothing behind it shows through (a project page's arrival); its icon where the box's + is.
  */
 .new-chat .notice,
 .thread-composer .notice {
   padding: 12px 12px 12px 15px;
+  background: var(--input);
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);
 }

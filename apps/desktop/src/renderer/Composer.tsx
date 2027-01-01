@@ -303,7 +303,8 @@ function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProp
   };
   return (
     <button type="submit" className={clsx("send", !ready && "quiet")} aria-label="Send" data-ready={ready || undefined} onClick={onClick}>
-      {busy ? <LoaderCircle size={12} className="spin" /> : <SendIcon />}
+      {/* Its line 2, as the marks beside it (ComposerIcons), not the 0.875 lucide's 1.75 of 24 comes to at 12. */}
+      {busy ? <LoaderCircle size={12} strokeWidth={2} absoluteStrokeWidth className="spin" /> : <SendIcon />}
     </button>
   );
 }

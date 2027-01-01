@@ -1789,7 +1789,7 @@ Stop stays solid: it does something. Pointed at, Send and Stop take a film of th
 Button), Resume and the quiet Send `--hover` over their fill: inside the circle, never a ring round it ("whatever the hover
 effect is ... goes around that outline"). Pressed, it looks as pointed at.
 Quiet, Send is never off (no control refuses its click): pressed then, it puts the cursor in the box. While what's sent is
-saved (a Resume's, `/compact`), a `LoaderCircle` (12) turns in it, quiet. Its arrow and the
+saved (a Resume's, `/compact`), a `LoaderCircle` (12, its line 2 as the marks beside it are) turns in it, quiet. Its arrow and the
 mic are ours, drawn as a pair (Send and dictation's marks). Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
 Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), in

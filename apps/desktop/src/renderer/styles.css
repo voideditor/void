@@ -138,7 +138,7 @@ svg {
 }
 
 /* A row or tab can sit flush with its scrolling container, which clips an outside ring. */
-:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button):focus-visible {
+:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main):focus-visible {
   outline-offset: -2px;
 }
 
@@ -1526,8 +1526,6 @@ svg.interrupted-icon {
  * behaviors except the buttons they have in them"). Its + (where it takes files), its words and its buttons along one line,
  * ↵ at the bottom right as far in from the right as from the bottom; its words more than that line holds (Composer's
  * useStacked: a line break, or wider than the room), as wide as the box, its + and buttons a row of their own under them.
- * The board's box opened out: its title atop, its description the box's width, its choices along its bottom, nothing
- * jumping as it opens (only grows, up).
  */
 .composer-box {
   display: grid;
@@ -1596,15 +1594,6 @@ svg.interrupted-icon {
   grid-column: 1 / -1;
 }
 
-.composer-box > .composer-head {
-  grid-row: 1;
-  /* Extend the label through the box's padding. Keep the input aligned with the description. */
-  margin: -5px -5px 0 -15px;
-  padding: 5px 5px 0 15px;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  cursor: text;
-}
-
 .composer-box > .composer-files {
   grid-row: 2;
   margin-bottom: 8px;
@@ -1616,12 +1605,10 @@ svg.interrupted-icon {
 }
 
 /*
- * Opened out, the description as wide as the title, its scrollbar at the box's right (Send's under it, by the choices); and
- * with more words than a line beside its buttons hold, as wide as the box, its buttons a row of their own under it (the
+ * With more words than a line beside its buttons holds, as wide as the box, its buttons a row of their own under it (the
  * user's call, Dec 18: "if its multiline, there should be a footer row with all those buttons so they dont take up right
  * whitespace").
  */
-.composer-box.opened > .composer-words,
 .composer.stacked .composer-box > .composer-words {
   grid-column: 1 / -1;
 }
@@ -1648,7 +1635,6 @@ svg.interrupted-icon {
   font-size: var(--text-md);
 }
 
-.composer-box.opened > .composer-hint,
 .composer.stacked .composer-box > .composer-hint {
   grid-column: 1 / -1;
 }
@@ -1660,24 +1646,14 @@ svg.interrupted-icon {
   margin-left: 8px;
 }
 
-/*
- * Its words more than a line: its buttons a row of their own under them, at its right; opened out, that row's its choices'
- * too, so opening or folding it never moves them (the user's call, Dec 18: "if i have existing multiline and
- * expand/collapse it looks buggy": they were taken out of their row as it opened, over the words' last line, and the box
- * fell 32px before growing, and rose 32px as it folded).
- */
+/* Its words more than a line: its buttons a row of their own under them, at its right. */
 .composer.stacked .composer-box > .composer-actions {
   grid-row: 4;
 }
 
-.composer-box > .composer-props {
-  grid-row: 4;
-  grid-column: 2;
-}
-
 /*
- * Its + (AddFiles), the grid's first column: on one line, before the words; opened out or stacked, at the bottom left,
- * before the choices, as Send is at the bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
+ * Its + (AddFiles), the grid's first column: on one line, before the words; stacked, at the bottom left, as Send is at the
+ * bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
  * bars ... also projectboard"). 8 before what follows it, the grid having no gaps: its +'s room to the words the same as to
  * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left"); a circle as the mic's
  * and Send's are, the words where a 28's 6 had them.
@@ -1688,33 +1664,8 @@ svg.interrupted-icon {
   margin-right: 8px;
 }
 
-.composer-box.opened > .composer-add,
 .composer.stacked .composer-box > .composer-add {
   grid-row: 4;
-}
-
-/* Opened out, the choices after it: their first's icon 8 after it, as the words are after it folded (its pill's own 8 in). */
-.composer-box:has(> .composer-add) > .composer-props {
-  margin-left: -8px;
-}
-
-/* What grows in from nothing as the box is opened out (NewChat animates it then, and only then). */
-.composer-head,
-.composer-props {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.composer-props {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: -10px;
-}
-
-/* Its choices a gap under the description. */
-.composer-props > * {
-  margin-top: 8px;
 }
 
 /* Under the bar; the pills' text lines up with the bar's. */
@@ -1766,11 +1717,9 @@ svg.interrupted-icon {
   flex: none;
 }
 
-/* The box's pills in it (opened out, its Status, Priority and the rest), as quiet as those
-   under it: --muted (the user's call, Dec 20: "session/various buttons in chatbox when expanded aren't quite right color, too
-   pronounced"). */
-.composer-actions .pill,
-.composer-props .pill {
+/* The box's pills in it (Just me), as quiet as those under it: --muted (the user's call, Dec 20: "session/various buttons in
+   chatbox when expanded aren't quite right color, too pronounced"). */
+.composer-actions .pill {
   color: var(--muted);
 }
 
@@ -1782,8 +1731,7 @@ svg.interrupted-icon {
 }
 
 .composer-footer .pill-chevron,
-.composer-actions .pill-chevron,
-.composer-props .pill-chevron {
+.composer-actions .pill-chevron {
   display: none;
 }
 

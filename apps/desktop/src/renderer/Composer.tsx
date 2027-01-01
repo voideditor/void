@@ -72,9 +72,7 @@ export interface ComposerProps {
   onError: (message: string | null) => void;
   /** What its + adds besides files (AttachMenu). */
   adds?: MenuEntry[] | undefined;
-  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out). Just me, first of its buttons, opened out or not (`beside`). */
-  head?: ReactNode;
-  props?: ReactNode;
+  /** The board's box's Just me, first of its buttons. */
   beside?: ReactNode;
   /** Under the box, at its left (pickers) and at its right (the model's). */
   children?: ReactNode;
@@ -82,7 +80,7 @@ export interface ComposerProps {
 }
 
 /** What a click in an input box is left to: a control, a field, or a file's card. */
-const CONTROLS = "button, input, .cm-editor, select, a, [role=button], .file-card, .composer-head";
+const CONTROLS = "button, input, .cm-editor, select, a, [role=button], .file-card";
 
 /**
  * A click in an input box around its fields (its padding, the room between them, by its buttons): the cursor in the field
@@ -189,7 +187,7 @@ function edited(update: ViewUpdate, { onTextChange, onClearError }: ComposerProp
 
 export function Composer(composer: ComposerProps) {
   const { text, autoFocus = true, busy, onStop, error, files = [] } = composer;
-  const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
+  const { onRemoveFile, onAttach, onError, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<EditorView>(null);
   const voice = useDictation(input, composer);
@@ -219,11 +217,10 @@ export function Composer(composer: ComposerProps) {
     >
       <div
         ref={box}
-        className={clsx("composer-box", dropping && "dropping", props && "opened")}
+        className={clsx("composer-box", dropping && "dropping")}
         onMouseDown={(e) => focusNearest(e, input.current)}
         {...skills.on}
       >
-        {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         {/* Pressed while dictating, it takes the focus, which ends dictation, its words kept, as any control does. */}
         <AttachMenu box={box} disabled={busy} takesFiles={!!onAttach} adds={composer.adds} />
@@ -252,7 +249,6 @@ export function Composer(composer: ComposerProps) {
         />
         <Hint text={placeholder} empty={text === ""} />
         {skills.menu}
-        {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}
           {voice.button}

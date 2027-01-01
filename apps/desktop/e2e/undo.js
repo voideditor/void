@@ -16,6 +16,7 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const mac = process.platform === "darwin";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Typed as a person types: each word, then a pause longer than a run's (500 ms). */
@@ -45,11 +46,11 @@ async function run(app, page) {
   // ---- words, a pause between: ⌘Z takes back a word at a time (not a letter); ⇧⌘Z puts them back; an edit drops the rest
   await box.click();
   await typeWords(page, ["hello ", "big ", "world"]);
-  const undone = await presses(page, box, "Meta+z", 4);
-  const redone = await presses(page, box, "Meta+Shift+z", 2);
+  const undone = await presses(page, box, "ControlOrMeta+z", 4);
+  const redone = await presses(page, box, "ControlOrMeta+Shift+Z", 2);
   await page.keyboard.type("x");
   await sleep(100);
-  const dropped = await presses(page, box, "Meta+Shift+z", 1);
+  const dropped = await presses(page, box, "ControlOrMeta+Shift+Z", 1);
   check(
     same(undone, ["hello big ", "hello ", "", ""]) && same(redone, ["hello ", "hello big "]) && same(dropped, ["hello big x"]),
     "words with a pause between: ⌘Z takes back a word at a time, nothing more once none's left; ⇧⌘Z puts them back; a new edit leaves nothing to redo",
@@ -60,20 +61,20 @@ async function run(app, page) {
   await box.fill("");
   await sleep(600);
   await page.keyboard.type("quick brown fox", { delay: 20 });
-  const fast = await presses(page, box, "Meta+z", 1);
+  const fast = await presses(page, box, "ControlOrMeta+z", 1);
   await page.keyboard.type("abcd", { delay: 20 });
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
-  const mixed = await presses(page, box, "Meta+z", 2);
+  const mixed = await presses(page, box, "ControlOrMeta+z", 2);
   check(same(fast, [""]) && same(mixed, ["abcd", ""]), "typed at once: one step; typing then deleting: the deleting a step of its own, then the typing", { fast, mixed });
 
   // ---- the caret moved ends a run: typed at the end, then at the start, each its own step
   await box.fill("");
   await sleep(600);
   await page.keyboard.type("middle", { delay: 20 });
-  await page.keyboard.press("Meta+ArrowLeft");
+  await page.keyboard.press(mac ? "Meta+ArrowLeft" : "Home");
   await page.keyboard.type("start ", { delay: 20 });
-  const moved = await presses(page, box, "Meta+z", 2);
+  const moved = await presses(page, box, "ControlOrMeta+z", 2);
   check(same(moved, ["middle", ""]), "the caret moved ends a run: typed there, then elsewhere, each taken back on its own", moved);
 
   // ---- the Edit menu's Undo (as its menu item runs it): this history's step, not a letter
@@ -108,7 +109,7 @@ async function run(app, page) {
   await name.click();
   await page.keyboard.press("Backspace");
   await typeWords(page, ["Release ", "notes"]);
-  const named = await presses(page, name, "Meta+z", 2);
+  const named = await presses(page, name, "ControlOrMeta+z", 2);
   check(same(named, ["Release ", ""]), "an input (a group's title): a word at a time too", named);
   await page.keyboard.press("Escape");
   await name.waitFor({ state: "detached", timeout: 3000 });
@@ -120,10 +121,10 @@ async function run(app, page) {
   const told = page.locator(".bot-page .bot-instructions-box");
   await told.waitFor({ timeout: 5000 });
   await told.click();
-  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press(mac ? "Meta+ArrowDown" : "Control+End");
   const was = await told.inputValue();
   await typeWords(page, [" Check ", "the ", "docs."]);
-  const review = await presses(page, told, "Meta+z", 3);
+  const review = await presses(page, told, "ControlOrMeta+z", 3);
   check(same(review, [`${was} Check the `, `${was} Check `, was]), "a PR bot's instructions: a word at a time too, back to what they were", { was, review });
 
   // ---- a box the app sets (a message sent, the box cleared): its history starts again there, what was sent never put back
@@ -136,7 +137,7 @@ async function run(app, page) {
   await typeWords(page, ["Ship ", "it"]);
   await page.keyboard.press("Enter");
   await sleep(500);
-  const afterSend = await presses(page, reply, "Meta+z", 1);
+  const afterSend = await presses(page, reply, "ControlOrMeta+z", 1);
   check(same(afterSend, [""]), "a message sent (its box cleared by the app): ⌘Z puts nothing back", afterSend);
 }
 

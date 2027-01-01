@@ -1648,7 +1648,8 @@ names the new branch, as it reads the worktree's own.
 Text right-clicked has the menu a browser gives it for editing, which Electron has none of (Andrew's call, Dec 31). It's
 the system's own, not `.menu`, as it's drawn over a browser tab's page. In a field: a misspelled word's guesses and Learn
 Spelling, then Undo and Redo, Cut, Copy, Paste, Select All, each off when it'd do nothing (Undo and Redo by the field's
-own steps: Undo in text; a terminal's always, what's typed there being its shell's); Paste and Match Style only where
+own steps: Undo in text; a terminal's always, what's typed there being its shell's,
+as is its Cut, and off a Mac no keys are shown there, ^C being its shell's); Paste and Match Style only where
 text can be styled, so only on a browser tab's page. On words selected: Copy; on a link, Copy Link Address. The same on a
 browser tab's page and in a terminal. No Look Up, no Search, and none of what macOS would add (Ask Siri, Writing Tools,
 Services): "i really just want the copy/paste/whatever" (his call, Dec 31).

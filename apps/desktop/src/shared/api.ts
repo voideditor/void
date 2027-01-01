@@ -511,6 +511,8 @@ export interface Events {
   "window:drag-pressed": [];
   /** Undo (`back`) or Redo picked from a menu, for the field typed in (renderer/textUndo.ts). */
   "text:undo": [back: boolean];
+  /** Select All picked in a terminal, which picks its own text out (renderer/textMenu.ts). */
+  "text:select-all": [];
   /** The window got the focus, or lost it (to another app's): its browser pane's page having it, it has it still. */
   "window:focus": [focused: boolean];
   /** The window went full screen, or came back from it: a Mac's has no buttons of its own there. */

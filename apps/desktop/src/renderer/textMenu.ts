@@ -1,4 +1,6 @@
+import type { Terminal } from "@xterm/xterm";
 import type { MouseEvent as ReactMouseEvent } from "react";
+import { on } from "./api";
 
 /**
  * Where text's own right-click menu opens (docs/design.md, Text's menu; main/textMenu.ts makes it): in a field, on words that
@@ -25,8 +27,12 @@ export function leaveToText(event: ReactMouseEvent): void {
   event.defaultPrevented = true;
 }
 
+/** A terminal, all its text picked out by Select All: Chromium's has only its hidden field. */
+export const selectsAll = (term: Terminal): void => term.element?.addEventListener("void:select-all", () => term.selectAll());
+
 /** Once, as the window starts (main.tsx): no menu for words selected elsewhere, where what's right-clicked isn't text. */
 export function installTextMenu(): void {
+  on("text:select-all", () => document.activeElement?.closest(".xterm")?.dispatchEvent(new Event("void:select-all")));
   // Last, after whatever's right-clicked has had it.
   window.addEventListener("contextmenu", (e) => {
     const { target } = e;

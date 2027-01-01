@@ -88,7 +88,7 @@ async function check(app) {
     const { x, y, width, height } = actions.getBoundingClientRect();
     return { x, y, width, height, words: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
   });
-  // Send, never turned off: ready (data-ready) with words to send; solid only when it can send, quiet otherwise (the user's call,
+  // Send, never turned off: ready (data-ready) with words to send; in the text's color only when it can send, quiet otherwise (the user's call,
   // Jan 1: "why does send button look prominent when no text and cannot send, fix").
   const checkSend = async () => {
     assert.equal(await send.getAttribute("aria-label"), "Send");
@@ -169,6 +169,12 @@ async function check(app) {
     // 8 apart (the user's call, Jan 1: "spacing between dictate and send is too small i think?"), and Send on the same pixel in a
     // board's box and a chat's ("need these buttons to be very perfectly aligned nothing weird, pixel perfect").
     assert.equal(sends.x - (voice.x + voice.width), 8, JSON.stringify({ voice, sends }));
+    // Send its arrow alone, nothing behind it, and the two buttons one shape, never circles (Andrew's call, Jan 1: "just a plain
+    // arrow and make the mic button button shaped when hover instead of circular").
+    const look = (el) => ((s) => ({ corner: s.borderRadius, fill: s.backgroundColor, film: s.backgroundImage }))(getComputedStyle(el));
+    const [voiceLook, sendLook] = [await stop.evaluate(look), await send.evaluate(look)];
+    assert.deepEqual(sendLook, { corner: "6px", fill: "rgba(0, 0, 0, 0)", film: "none" });
+    assert.equal(voiceLook.corner, sendLook.corner);
     sendAt[box] = sends;
     if (sendAt.task && box !== "task") assert.deepEqual(sends, sendAt.task, "Send where it is in the board's box");
     assert.ok(Math.abs(drawn.x - voice.x) <= 0.5 && Math.abs(drawn.y - voice.y) <= 0.5 && Math.abs(drawn.width - voice.width) <= 0.5, JSON.stringify({ drawn, voice }));

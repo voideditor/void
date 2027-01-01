@@ -41,6 +41,7 @@
 .connect-method:hover,
 .question-option:hover,
 .run-button:hover,
+.send:not(.quiet):hover,
 .file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,
@@ -210,12 +211,10 @@
 }
 
 /* Pointed at, a button in its own color has a film of its words' color
-   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. Send's circle too,
-   the film inside it. */
+   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.update-card:hover > .update-button,
-.send:hover {
+.update-card:hover > .update-button {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
 
@@ -256,14 +255,12 @@
 }
 
 /*
- * The mic: Send's size and shape beside it (24), its --hover a circle as Send is (the user's calls, Dec 31: "the dictation
- * background should be circular. Since the send button is circular", "probably mic too"; Jan 1: "sendbutton/dictate circle are
- * still WAYYYYY too big"); dictating, pressed (.on), the voice's meter in its place.
+ * The mic: Send's size and shape beside it (24), its --hover an icon button's (Andrew's call, Jan 1: "make the mic button button
+ * shaped when hover instead of circular"; a circle from Dec 31, as Send was, till then); dictating, pressed (.on), the voice's meter in its place.
  */
 .dictation {
   width: var(--control-sm);
   height: var(--control-sm);
-  border-radius: 50%;
 }
 
 /* No movement or active color until the microphone is ready: the mic's own --muted till then. */

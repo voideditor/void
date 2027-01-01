@@ -518,7 +518,7 @@ function launch() {
         onLine: middle >= w.top && middle <= w.bottom,
       };
     }, root);
-  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 8 after its 24 circle (its +'s room to them the same as to the box's edge: the user's call, Dec 20; where a 28's 6 had them, Jan 1). */
+  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 8 after its 24 button (its +'s room to them the same as to the box's edge: the user's call, Dec 20; where a 28's 6 had them, Jan 1). */
   const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 8, 0.5) && (p.hintAfter === null || near(p.hintAfter, 8, 0.5));
   const plus = page.locator(".thread .composer .composer-add");
   await plus.waitFor({ timeout: 5000 });

@@ -36,7 +36,7 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
         </DropdownMenu.Trigger>
       </Tip>
       <DropdownMenu.Portal>
-        {/* 12 over the +: 2 over the box, as when it was a 28 (its circle is 2 lower). */}
+        {/* 12 over the +: 2 over the box, as when it was a 28 (its button is 2 lower). */}
         <DropdownMenu.Content className="menu" side="top" sideOffset={12} align="start" {...bounds}
           onKeyDown={(event) => {
             // Escape over a tooltip, and what else it adds by its letter (Schedule S, Triggers T), as in any menu.

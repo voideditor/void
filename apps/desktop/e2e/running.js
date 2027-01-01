@@ -228,7 +228,10 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const toChat = (place) => page.locator(`.main-header .main-tab-item[data-place="${place}"] .main-tab`).click();
   await toChat("Agent 1");
   await agentChat.locator(".thread-composer [role=textbox]").waitFor();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "open-background", false));
+  // Its column, hidden and empty till now, shown on its New tab and Background picked there (it has no key of its own now: the
+  // user's call, Jan 1, only Side Chat and Terminal keep one).
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side-body .side-new-option", { hasText: "Background" }).click();
   await runningTab.waitFor({ timeout: 5000 });
   await toChat("Main agent");
   await background.waitFor();

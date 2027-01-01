@@ -10,6 +10,11 @@ export function takeDeleteLight(projectId: string): boolean {
 /** What's lit, in Settings, a tab beside the chat or a board's box: one thing at a time (a board's rows and its Bots' + ring as it does, by the app: moved.ts). */
 let putOut: (() => void) | null = null;
 
+/** What's lit in `within`, out at once: a column showing another chat's tabs, which its own may be drawn in place of (Panes). */
+export function putOutIn(within: HTMLElement | null): void {
+  if (within?.querySelector("[data-linked]")) putOut?.();
+}
+
 /** Its flash, by its keyframes' name (ui.css): round it, or inside it. */
 const FLASHES = new Set(["linked", "linked-in"]);
 

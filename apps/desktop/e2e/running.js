@@ -224,6 +224,23 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const wasBehind = await until(litTab, 3000);
   await page.locator('.side-tab[data-side-tab="new"]').hover();
   await page.locator('.side-tab[data-side-tab="new"] .side-tab-close').click();
+  // Clicked, and another chat with a Background of its own shown before the tab's lit: that one's isn't.
+  const toChat = (place) => page.locator(`.main-header .main-tab-item[data-place="${place}"] .main-tab`).click();
+  await toChat("Agent 1");
+  await agentChat.locator(".thread-composer [role=textbox]").waitFor();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "open-background", false));
+  await runningTab.waitFor({ timeout: 5000 });
+  await toChat("Main agent");
+  await background.waitFor();
+  const elsewhere = await page.evaluate(async (chat) => {
+    document.querySelector(`.thread[data-chat="${chat}"] .running-line`).click();
+    document.querySelector('.main-header .main-tab-item[data-place="Agent 1"] .main-tab').click();
+    await new Promise((done) => setTimeout(done, 300));
+    return { shown: document.querySelector(".main-header .main-tab-item.selected")?.dataset.place, tab: !!document.querySelector('.side-tab[data-side-tab="running"]'), lit: !!document.querySelector(".side-tab[data-linked]") };
+  }, CHAT);
+  await toChat("Main agent");
+  await runningTab.waitFor({ timeout: 5000 });
+  check(elsewhere.shown === "Agent 1" && elsewhere.tab && !elsewhere.lit, "the line clicked, then another chat shown at once: its own Background isn't lit", elsewhere);
   check(madeLit === null && inFront === "running" && picked === null && wasBehind === "running", "the line clicked with Background open already, in front or behind: its tab's lit; just made, or picked in the bar, it isn't", { madeLit, inFront, picked, wasBehind });
   // The task's agent stopped (its turn: interrupt_agent), so its count goes and the Background link is the line left.
   await ask(tool("interrupt_agent", { agent: branch.id }));

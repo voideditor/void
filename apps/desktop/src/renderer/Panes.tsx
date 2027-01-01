@@ -1,5 +1,5 @@
 import { Layers, MessageSquare, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
 import type { Pane } from "../shared/types";
@@ -23,6 +23,7 @@ import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
 import { ariaKeys, SIDE_KEYS } from "./sideKeys";
 import { Keys } from "./ui/Keys";
+import { putOutIn } from "./ui/light";
 
 /**
  * Each kind of tab's name and icon (SideTabBar's), its name in usage data, and what it reads before it's drawn (the
@@ -62,8 +63,12 @@ interface SidePanelProps {
  * them dragged to size them; one half's last tab dragged to the other, it's one again.
  */
 export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
+  // A tab lit in one chat's column isn't in another's: the same kind's tab there is the same element, drawn again.
+  const { column } = props.at;
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => putOutIn(section.current), [column]);
   return (
-    <section className="pane side" aria-label="Side panel" data-pane="side" data-column={props.at.column}>
+    <section ref={section} className="pane side" aria-label="Side panel" data-pane="side" data-column={column}>
       <SideDrag panes={panes} chats={chats} actions={props.at.actions}>
         <Group orientation="vertical" className="side-split">
           <Panel id="side-top" minSize="120px" className="side-half">

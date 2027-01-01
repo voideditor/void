@@ -629,8 +629,9 @@ Whatever sends the user to a tab beside the chat that's open already lights it, 
 it went (Andrew's call, Jan 1, of the chat's Background line, which didn't: "should highlight the tab if it's already open, like
 anything else"): a link, a file, a turn's changes, a background agent's or command's line, a command run in Terminal, a tab's key,
 a New tab's choice, and what one tab opens in another (Changes' Edit file). It's `openBeside`'s and `goToTab`'s own (shell.ts), never a
-caller's to remember. Not lit: a tab just made, one picked or dragged in the bar, one an agent brings to the front, what a tab
-shows within itself, nor the column shown by what also hides it (its button, Terminal's ⌃`) or with a page gone to (`showBeside`).
+caller's to remember. Not lit: a tab just made (but one made behind, with ⌘ or ⇧), one picked or dragged in the bar, one an agent brings to the
+front, what a tab shows within itself, nor the column shown by what also hides it (its button, Terminal's ⌃`) or with a page gone to for a side chat
+or a PR bot's run, whose row's ringed (`showBeside`). Another chat's page shown, it's out at once.
 
 A link into Settings (`SettingsLink`) opens it once it's read (as its row in the sidebar does: read as the link's reached,
 pointed at or come to by the keyboard) on its page, what it asks for ready there, not ringed (but a project's row, above):

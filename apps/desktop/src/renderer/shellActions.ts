@@ -306,7 +306,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     "toggle-terminal": () => {
       if (s.cwd === null) return;
       if (s.sideShown && frontTab(s, false)?.kind === "terminal") s.hideSide();
-      else s.showBeside((p) => openSide(p, "terminal"));
+      else (s.sideShown ? s.openBeside : s.showBeside)((p) => openSide(p, "terminal"));
     },
     "toggle-side": s.toggleSide,
     "new-task": () => s.newTask(),

@@ -367,7 +367,7 @@ function sideColumn(s: ShellState) {
   return { updatePanes, byUser, goToTab, openBeside, showBeside, hideSide, toggleSide, closeSideTab, sizeSide };
 }
 
-function pages(s: ShellState, { updatePanes, showBeside }: ReturnType<typeof sideColumn>) {
+function pages(s: ShellState, { updatePanes, openBeside, showBeside }: ReturnType<typeof sideColumn>) {
   const markBox = (target: Target, on: boolean) =>
     s.setBoxPlaces((all) => {
       const key = draftKey(target);
@@ -388,7 +388,8 @@ function pages(s: ShellState, { updatePanes, showBeside }: ReturnType<typeof sid
     steppedOff();
     alongside?.();
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
-    if (beside) showBeside((p) => openChat(p, threadId), beside);
+    // Its chat's page shown already, only its tab says where the user went: lit, as any gone back to.
+    if (beside) (s.shownKey === beside ? openBeside : showBeside)((p) => openChat(p, threadId), beside);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
   /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place). */

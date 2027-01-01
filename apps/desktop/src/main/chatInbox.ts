@@ -245,6 +245,7 @@ async function needWaiting(s: Host, inboxId: string, chat: string): Promise<stri
   return text;
 }
 
+const UNCONFIRMED = "Void’s servers didn’t answer, so this may or may not have replaced the waiting message. Check the waiting one with check_message: if it’s revoked, this one took its place.";
 const NO_ROOM = "This team has used its free messages, so the waiting message wasn’t replaced. It’s still waiting.";
 
 /** At its limit, a free team couldn't send the one that replaces another, which is left waiting. */
@@ -273,6 +274,9 @@ async function approveReplacing(s: Host, recipient: { id: string; title: string;
   }
 }
 
+/** No answer came from the server, asked twice: what it was asked may be done. */
+class Unanswered extends Error {}
+
 type Replacement = { inboxId: string; chat: string; teamId: string; bearer: string; signal: AbortSignal };
 
 /**
@@ -292,7 +296,7 @@ async function replaceWaiting(s: Host, swap: () => PromiseLike<PostgrestSingleRe
   if (error.code === "PGRST202") return null;
   if (error.code === "PT402") throw new Error(NO_ROOM);
   if (error.code === "22023") await needWaiting(s, inboxId, chat);
-  if (!error.code) throw new Error("Void’s servers didn’t answer, so the waiting message may or may not have been replaced. Check it before you try again.");
+  if (!error.code) throw new Unanswered(error.message);
   // Denied (42501), it may be that the old one's chat is gone.
   throw new Error(`The waiting message wasn’t replaced.${error.code === "42501" ? "" : " It’s still waiting."} ${error.message}`);
 }
@@ -319,7 +323,7 @@ async function revokeWaiting(s: Host, inboxId: string, chat: string, bearer: str
 export async function sendRemoteChat(
   id: string, message: string, approve: Approve,
   sending: Sending,
-): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined"; by?: string; inboxId?: string }> {
+): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined" | "unconfirmed"; by?: string; inboxId?: string; note?: string }> {
   const { signal } = sending;
   signal.throwIfAborted();
   const s = host;
@@ -341,7 +345,12 @@ export async function sendRemoteChat(
   const asked = () => (inboxId ? approveReplacing(s, { id: chat, title, by }, { inboxId, putAway, approve }) : approve({ id: chat, title, by }));
   if (ask && !(await asked())) return { id: chat, title, by, status: "declined" };
 
-  const sent = await sendApproved(s, recipient, body, sending);
+  // Neither sent nor not, to the user either: its row says Delivery unconfirmed (renderer/ChatMessage.tsx statusOf).
+  const sent = await sendApproved(s, recipient, body, sending).catch((err: unknown) => {
+    if (err instanceof Unanswered) return null;
+    throw err;
+  });
+  if (sent === null) return { id: chat, title, by, status: "unconfirmed", note: UNCONFIRMED };
   return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId: sent };
 }
 
@@ -402,14 +411,19 @@ export function registerInbox(need: () => Session) {
     revokeTeammateMessage: async (id) => {
       ok(await need().client.rpc("revoke_chat_message", { request_id: id }));
     },
-    respondTeammateMessage: (id, accept) => inOrder(async () => {
+    respondTeammateMessage: (id, accept, place) => inOrder(async () => {
       const s = host;
       const item = waiting.find(({ row }) => row.id === id);
-      if (!s || !item) throw new Error("This request is no longer available.");
       try {
+        if (!s || !item) throw new Error("This request is no longer available.");
         if (accept) await deliver(s, item, "accept");
         else await respond(s, item.row, "decline");
         if (s === host) show(waiting.filter((p) => p !== item));
+      } catch (err) {
+        // The words answered may be gone as they were edited: what's waiting in their place now, read first.
+        if (s) await readInbox(s).catch(() => {});
+        if (waiting.some((p) => p.row.id !== id && placeOf(p.request) === place)) throw new Error("It was just edited. Read it again, then answer.", { cause: err });
+        throw err;
       } finally {
         refreshInbox();
       }

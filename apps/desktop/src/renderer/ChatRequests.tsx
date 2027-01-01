@@ -81,7 +81,7 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
   const [answered, setAnswered] = useState<string | null>(null);
   const justEdited = useJustEdited(request.id);
   const respond = useMutation({
-    mutationFn: ({ id, accept }: { id: string; accept: boolean }) => api.respondTeammateMessage(id, accept),
+    mutationFn: ({ id, accept }: { id: string; accept: boolean }) => api.respondTeammateMessage(id, accept, placeOf(request)),
     onMutate: ({ id }) => setAnswered(id),
     onError: (err, { id }) => {
       setAnswered((now) => (now === id ? null : now));
@@ -100,7 +100,8 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
     <div className="chat-request pending-request" ref={ref} tabIndex={-1} role="group" aria-label={`Chat request from ${request.senderName}${request.viaChat ? " via agent" : ""}`}>
       {request.edited ? <EditedHead at={request.edited.at} /> : <AskHead what="Chat request" />}
       <div className="message-row">
-        {request.viaChat ? <IncomingMessage viaChat={request.viaChat} sender={request.senderName} text={request.text} defaultOpen hideCopy /> : <MessageText title={null} text={request.text} sender={request.senderName} />}
+        {/* Edited, its words are a message of their own: open, and folded to ten lines if long, whatever was done with those before. */}
+        {request.viaChat ? <IncomingMessage key={request.id} viaChat={request.viaChat} sender={request.senderName} text={request.text} defaultOpen hideCopy /> : <MessageText title={null} text={request.text} sender={request.senderName} />}
         {/* Decline and Accept alone: no Copy (the user's call, Dec 24: "chat request shouldnt have copy button too"). */}
         <div className="chat-request-actions">
           <button type="button" className="button" onClick={() => answer(false)}>Decline</button>

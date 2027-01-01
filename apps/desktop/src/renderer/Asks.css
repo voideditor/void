@@ -51,6 +51,11 @@
   user-select: none;
 }
 
+/* When, as any time is. */
+.asks-head > .field-about {
+  color: var(--faint);
+}
+
 .asks-box {
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);
@@ -82,6 +87,7 @@
 }
 
 .asks-about {
+  flex: none;
   margin: 0 0 -4px;
   overflow: hidden;
   color: var(--muted);
@@ -93,8 +99,7 @@
 /* Over the box's body, which scrolls, rather than in it (the message one to send replaces): always in sight. As far from the box's
    edges, and from what's under it, as it is in there. */
 .asks-box > .asks-about {
-  margin: 0;
-  padding: 12px 14px 0;
+  margin: 12px 14px 0;
 }
 
 .asks-box > .asks-about + .asks-body {

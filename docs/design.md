@@ -403,7 +403,7 @@ color; where that would read as its negative or fade, its brand's own version fo
 its light one's place, `.logo-light`: `ui/logo.ts`'s `themed`), from its kit or site (`assets/logos/`) or drawn as its brand
 draws it, never the light one inverted or recolored: Hermes's girl on a disc, as Nous Research's seal for dark; Hugging
 Face's monochrome logo; Notion's block, Postman's astronaut, Zapier's wordmark and Datadog's Bits, white; Atlassian's blue
-for dark; Exa's logomark, white; Void's own cube, as its site has it, one picture on both, its white edges outlining it on dark (an empty board's, `BoardWelcome`). Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
+for dark; Exa's logomark, white; Void's own cube, as its site has it, and for dark its brand's own, the cube outlined and its faces lifted, so its dark top doesn't sink into the page (an empty board's, `BoardWelcome`). Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
 (`.logo-ink`). A server's icon from the registry: its own for dark, where its icons have one.
 
 ### Option — `.option`
@@ -2329,9 +2329,11 @@ Mathew's, Dec 31: "should say What should we work on?", "the logo ... should be 
 that followed the words). The logo is its cube as voideditor.com has had it from the start (Feb 2025, `logo_cube_noshadow.png`,
 whose picture the site's header has), cut to the cube and drawn at twice its size (`assets/void-cube.webp`; Mathew's call, Jan 1:
 "the logo looks like the temu void logo - use the one on the site should be like the legacy version on the website ~ year ago",
-"the logo should be bigger"; the app icon's small drawing, 40 square, from Dec 31 till then). One picture for both themes: its
-faces dark on light, its white edges outlining it on dark (Logo). It's read as the app loads, so it's whole in the first frame
-it's in; not where its folder's disconnected, with no box to start one in. Behind it, and behind every board, the page's
+"the logo should be bigger"; the app icon's small drawing, 40 square, from Dec 31 till then). On dark, where its top face is
+the page's color and its outline too faint to hold it, its brand's own for dark: the same cube outlined, its faces lifted
+(`brand/void-logo/master/png/void-dark-2048.png`, cut to the cube the same way: `assets/void-cube-dark.webp`; Logo). Both are
+read as the app loads, so the theme's is whole in the first frame it's in; not where its folder's disconnected, with no box to
+start one in. Behind it, and behind every board, the page's
 own background alone (Andrew's call, Jan 1: "mathew added some bg patters. pls remove them for now"; a dotted pattern for a day,
 `VoidArrival`, from #1159). Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own

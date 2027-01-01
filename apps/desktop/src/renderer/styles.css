@@ -1795,9 +1795,12 @@ svg.interrupted-icon {
   margin-right: 2px;
 }
 
-/* The mic's circle clear of Send's, pointed at too: 4 apart, as icon buttons are (Send's circle in its larger place: .send). */
+/*
+ * The mic's circle clear of Send's, pointed at and pressed too: 8 apart, about as far as Send is from the box's edge (Send's
+ * circle in its larger place: .send; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?").
+ */
 .composer-actions > .dictation {
-  margin-right: calc(4px - (var(--control-lg) - var(--control-sm)) / 2);
+  margin-right: calc(8px - (var(--control-lg) - var(--control-sm)) / 2);
 }
 
 /*
@@ -1899,6 +1902,10 @@ svg.interrupted-icon {
    the box is as wide as this column's room, --bar-width at most. A run's page, with no box, places them the same. */
 .thread .messages-inner {
   max-width: calc(min(var(--bar-width), 100%) - 2 * var(--bar-past));
+  /* Its room at its left rounded down to a whole pixel as its box's is (.thread-composer > *), so it's --bar-past in from the
+     box at both sides to the pixel, whatever the room. */
+  margin-right: auto;
+  margin-left: calc(max(0px, round(down, (100% - var(--bar-width)) / 2, 1px)) + var(--bar-past));
 }
 
 /*
@@ -2535,11 +2542,14 @@ svg.interrupted-icon {
 }
 
 /* As long as a board's box (--bar-width; the user's call, Dec 19: "the chatbar seems slightly less long in session vs
-   projectboard fix"), wider than the messages' 720 once there's room: the same bar in both places. */
+   projectboard fix"), wider than the messages' 720 once there's room: the same bar in both places, to the pixel: centered as
+   the board's is, its room at its left rounded down to a whole pixel (auto margins put it half a pixel off the board's
+   whenever the room's odd: the user's call, Jan 1, "need these buttons to be very perfectly aligned nothing weird, pixel
+   perfect"). */
 .thread-composer > * {
   max-width: var(--bar-width);
   margin-right: auto;
-  margin-left: auto;
+  margin-left: max(0px, round(down, (100% - var(--bar-width)) / 2, 1px));
 }
 
 /*

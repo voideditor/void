@@ -154,6 +154,7 @@ async function check(app) {
     }, value);
     return Date.now() - from;
   };
+  const sendAt = {};
   const empty = async (box) => {
     await start.waitFor();
     await shot(`${box}-idle`);
@@ -163,6 +164,11 @@ async function check(app) {
     await stop.locator(".dictation-meter").waitFor();
     const [voice, sends, drawn] = [await stop.boundingBox(), await send.boundingBox(), await meter.boundingBox()];
     assert.ok(voice.width === sends.width && voice.height === sends.height && voice.x + voice.width <= sends.x && Math.abs(voice.y + voice.height / 2 - (sends.y + sends.height / 2)) <= 0.5, JSON.stringify({ voice, sends }));
+    // 8 apart (the user's call, Jan 1: "spacing between dictate and send is too small i think?"), and Send on the same pixel in a
+    // board's box and a chat's ("need these buttons to be very perfectly aligned nothing weird, pixel perfect").
+    assert.equal(sends.x - (voice.x + voice.width), 8, JSON.stringify({ voice, sends }));
+    sendAt[box] = sends;
+    if (sendAt.task && box !== "task") assert.deepEqual(sends, sendAt.task, "Send where it is in the board's box");
     assert.ok(Math.abs(drawn.x - voice.x) <= 0.5 && Math.abs(drawn.y - voice.y) <= 0.5 && Math.abs(drawn.width - voice.width) <= 0.5, JSON.stringify({ drawn, voice }));
     if (box === "task") {
       // Till the microphone's open, the box's own placeholder, and a still wave in the mic's gray.

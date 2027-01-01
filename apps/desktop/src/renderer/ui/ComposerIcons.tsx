@@ -45,11 +45,14 @@ export function MicIcon({ size = 16, className, ...props }: IconProps) {
   );
 }
 
-/** Stop, in Send's disc while a reply goes: a square 8 across, its corners soft, on whole pixels. */
+/**
+ * Stop, in Send's disc while a reply goes: a square 10 across, its corners soft, on whole pixels; as large in its 24 as lucide's
+ * Square 12 was in 28 (Andrew's call, Jan 1: "make the stop icon slightly larger").
+ */
 export function StopIcon({ size = 16, className, ...props }: IconProps) {
   return (
     <svg className={clsx("stop-icon", className)} width={size} height={size} viewBox="0 0 16 16" aria-hidden {...props}>
-      <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
+      <rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" />
     </svg>
   );
 }

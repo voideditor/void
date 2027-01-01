@@ -176,7 +176,10 @@ width, so the box is a little wider than everything over it (the user's call, De
 than chat content"); a run's page, with no box, places them the same. Its messages are 720 wide at most; its input
 box, as a board's, `--bar-width`, 760, at most (the user's call, Dec 20, of the redesign's: "the width of the bar seems better
 instead of making it the full size"; 1100 till then), and what sits on it, its asks, what's running, a suggestion: the same bar on
-a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"); a side chat's, in the column beside
+a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"), centered
+as a board's is, the room at its left rounded down to a whole pixel, so a board's box and a chat's sit on the same pixel (with
+auto margins a chat's was half a pixel off whenever the room was odd: the user's call, Jan 1, "need these buttons to be very
+perfectly aligned nothing weird, pixel perfect"); a side chat's, in the column beside
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 A path cut short at its start (an ask's file outside the worktree) keeps at least `--path-least` (64) of its folder, its end
 beside the file's name (all of a shorter one), so where it is never goes; the file's name gives way after.
@@ -1718,7 +1721,7 @@ whole pixels at 1x and at 2x. Never shown at another size: at 14 their lines wou
 - **Dictate** (`MicIcon`): a microphone, its capsule solid (4 by 7, its ends round), as Send's disc, Stop's square and Resume's
   triangle are: a microphone at a glance, where an outlined capsule's inside would be under 2 across. Its cradle a half circle
   about the capsule's lower end's middle, 1 clear of it all the way round, its arms a half up; then a stem. 10 across, 12 tall.
-- **Stop** (`StopIcon`): a square 8 across, its corners soft (1.5), on whole pixels, in Send's disc while a reply goes (lucide's
+- **Stop** (`StopIcon`): a square 10 across, its corners soft (2), on whole pixels, in Send's disc while a reply goes (lucide's
   `Square` 12 till then: a 9 half a pixel off them at 1x, blurred; a 6 reads as a dot at 1x).
 - **Back down** (`ScrollDownIcon`: Scrolled up): Send's arrow turned over, nothing else changed, in the round button over an
   input box (the user's call, Dec 31: "please custom make the downarrow thing for scroll to bottom indicator, the icon"; lucide's
@@ -1737,8 +1740,8 @@ and its line's middle (32 across, 6 in, for a day; then 28, as every icon button
 the user's calls, Dec 31: "the send button in the new version is way too big circle and probably mic too", Jan 1: "the 2
 buttons sendbutton/dictate circle are still WAYYYYY too big in main"; its middle where it was, so nothing else in the box
 moved): Send, its arrow (`SendIcon`) in the middle;
-in its place while a reply goes and the box is empty, Stop, a filled square (`StopIcon`, 8: as heavy in it as the arrow, Andrew's
-call, Jan 1: "make the stop icon slightly larger"; a `Square` 12 in 28 till then); after a reply's stopped or cut
+in its place while a reply goes and the box is empty, Stop, a filled square (`StopIcon`, 10: as large in it as Andrew's 12 in 28,
+his call, Jan 1: "make the stop icon slightly larger"; lucide's `Square` till then); after a reply's stopped or cut
 off, Resume (Interrupted). Send and Stop are filled with `--accent`, their marks `--on-accent`, as a primary button is (the
 user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background"; a bare arrow and
 square till then, a round `--hover` behind them pointed at: "It looks really stupid"). Resume, less than they are, has
@@ -1753,11 +1756,18 @@ Quiet, Send is never off (no control refuses its click): pressed then, it puts t
 saved (a Resume's, `/compact`), a `LoaderCircle` (12) turns in it, solid. Its arrow and the
 mic are ours, drawn as a pair (Send and dictation's marks). Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
+Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), and checked so, at 1x and 2x, in
+a board's box and a chat's: the +'s middle, the mic's, Send's and Just me's on one line, 22 from the box's bottom, the words'
+lowercase letters' middle on it too (within half a pixel: the font's own); every circle, and every mark in it, on whole device
+pixels; each mark centered in its circle by its ink (the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
+middle and its weight's, as a triangle is; and nothing moving between idle, pointed at, dictating, Stop, Resume and the quiet
+Send.
 
 ### Dictation — `Dictation`, `.dictation`
 
 On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 16, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
-call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 4 left of Send, as big and as round (24, its `--hover` a
+call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 8 left of Send (about as far as Send is from the box's
+edge; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?"), as big and as round (24, its `--hover` a
 circle: the user's calls, Dec 31, "the dictation background should be circular. Since the send button is circular", then of
 Send's size, "probably mic too"; Jan 1, "sendbutton/dictate circle are still WAYYYYY too big").
 Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,

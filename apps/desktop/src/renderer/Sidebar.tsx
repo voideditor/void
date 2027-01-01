@@ -28,6 +28,7 @@ import { syncIconAnimation } from "./stateIcons";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 import { ExpandButton } from "./ui/ExpandButton";
+import { Keys } from "./ui/Keys";
 import { useLate } from "./ui/useLate";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete" | "goBack" | "goForward"> & BoardActions;
@@ -76,7 +77,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; history: 
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
         {/* + New (the user's call, Dec 17: "[[create new icon]] New session -> change to just [[+ icon]] New"). */}
-        <Row icon={<Plus size={14} />} label="New" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
+        <Row icon={<Plus size={14} />} label="New" end={<Keys keys="⌘N" className="row-keys" />} onClick={actions.newTask} />
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={VERTICAL} onDragEnd={onDragEnd}>
         {/* A row's own menu wins over this one: the innermost does. */}

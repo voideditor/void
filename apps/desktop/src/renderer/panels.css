@@ -476,7 +476,12 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: min(240px, 100%);
+  width: min(280px, 100%);
+}
+
+/* A choice's name, never cut short: the column at its narrowest (App.tsx) has room for it, its counts and its key. */
+.side-new-option > .label {
+  flex: none;
 }
 
 /* A choice's key (sideKeys.ts), at its right, as a menu's entry's (.menu-key): faint, the small size, on its words' line. */
@@ -492,7 +497,7 @@
 /* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs. */
 .side-new-group.linked-previews {
   width: calc-size(max-content, round(up, size, 2px));
-  min-width: min(240px, 100%);
+  min-width: min(280px, 100%);
   max-width: min(480px, 100%);
 }
 

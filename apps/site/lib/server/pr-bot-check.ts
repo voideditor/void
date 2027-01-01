@@ -4,8 +4,13 @@ import { asked, failed, notFound, notInstalled, onGitHub, quietly, timeLimit, un
 // A PR bot's review as a check on the commit it's of, by the bot's name, as Void's GitHub App: going, then how it came out. Asked as the
 // review begins and as it ends, by whoever's Mac runs it. How it stands is read from its row, never from the request.
 
-/** A row's status as GitHub's conclusion. One still going has none; one that ended with no verdict is no pass (neutral counts as one). */
+/**
+ * A row's status as GitHub's conclusion. One still going has none; one that ended with no verdict is no pass (neutral counts as one). One that
+ * passed with a warning (Mathew's call, Dec 31) is neutral, so it never blocks a merge, its title starting with WARNING.
+ */
 const CONCLUSIONS: Partial<Record<string, string>> = { passed: "success", failed: "failure", canceled: "cancelled", none: "failure" };
+/** What a warning's words start with on GitHub, its check's or (from the person's own account) its status's: apps/desktop's shared/reviewRuns.ts WARNING. */
+const WARNING = "Warning: ";
 const WORDS: Partial<Record<string, string>> = { running: "Reviewing", canceled: "Canceled", none: "No verdict" };
 /** Its page's words, with no comment to link. */
 const NO_COMMENT: Partial<Record<string, string>> = {
@@ -17,8 +22,9 @@ interface Run { id: number; external_id: string | null; app: { id: number } | nu
 
 /** What the check says, by its review's row. */
 export function checkBody(review: string, row: Reviewed) {
-  const conclusion = CONCLUSIONS[row.status];
-  const said = quietly((row.summary?.trim() || WORDS[row.status]) ?? "Reviewed").replace(/\s+/g, " ");
+  const warned = row.status === "passed" && row.warned === true;
+  const conclusion = warned ? "neutral" : CONCLUSIONS[row.status];
+  const said = `${warned ? WARNING : ""}${quietly((row.summary?.trim() || WORDS[row.status]) ?? "Reviewed").replace(/\s+/g, " ")}`;
   const title = said.length > TITLE_LIMIT ? `${said.slice(0, TITLE_LIMIT - 1).replace(/\p{Surrogate}$/u, "")}…` : said;
   const link = row.comment_url ?? row.pr_url;
   return {

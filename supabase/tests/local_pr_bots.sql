@@ -1,4 +1,4 @@
--- As the migration role on a scratch database, after migrations/20261226120000_local_pr_bots.sql. A project's PR bots that
+-- As the migration role on a scratch database, after migrations/20261226120000_local_pr_bots.sql (and 20261231120000_pr_bot_warned.sql). A project's PR bots that
 -- run in the app: the team shares them, what they've learned (at most 100 each) and their reviews; one Mac claims a commit,
 -- as itself, and only it changes or removes that review; the old runner never sees these bots. Rolls everything back.
 begin;
@@ -154,6 +154,14 @@ begin
     update public.pr_bot_reviews set comment_url = 'javascript:alert(1)' where id = review;
     raise exception 'A link that isn''t one';
   exception when check_violation then null; end;
+  -- A warning's a pass that says so (pr_bot_warned): its reviewer writes it with how the review came out; only a pass warns.
+  update public.pr_bot_reviews set status = 'passed', warned = true where id = review;
+  if not found then raise exception 'A reviewer can''t say their review warned'; end if;
+  begin
+    update public.pr_bot_reviews set status = 'failed' where id = review;
+    raise exception 'A warning on a review that failed';
+  exception when check_violation then null; end;
+  update public.pr_bot_reviews set status = 'failed', warned = false where id = review;
 
   -- ---- what the site is told before it comments
   insert into public.pr_bot_reviews (bot_id, project_id, org_id, pr_number, head_sha) values (bot, project, team, 7, repeat('d', 40));

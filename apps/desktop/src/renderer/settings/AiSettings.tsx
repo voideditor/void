@@ -50,7 +50,9 @@ export type ProvidersLink = { to: "add-provider" } | { to: "sign-in"; agent: str
 
 /**
  * Settings › Providers: those replies can come from (connected here, found in the environment, or running on this
- * computer), those lost since among them, faded, saying why; Claude Code and Codex, each with its Sign in, till they're connected; and
+ * computer), those lost since among them, in place (Andrew's call, Dec 24: "just gets disabled instead of disappearing"),
+ * never faded, saying why (Mathew's call, Dec 31: "in place never disabled"); Claude Code and Codex, each with its Sign in,
+ * till they're connected; and
  * connecting another, as OpenCode does: any of models.dev's providers, each in its ways of signing in, or any
  * OpenAI-compatible API. `link`, each afresh as it comes: Add provider's (the model menu's +, the input box's, a reply that
  * needs one), their list open, its search ready to type in (the user's call, Dec 31: "the added provider thing should start

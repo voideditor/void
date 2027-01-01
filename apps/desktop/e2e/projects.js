@@ -315,6 +315,13 @@ const threads = () =>
   await active.getByRole("button", { name: "Open No project settings", exact: true }).click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "No project", "No project has its own settings page");
+  // Its Memories row kept, as on every project's page, as tall as a row with a button; none in it (it never has memories: a
+  // control it could never use isn't shown), its words saying so.
+  const noMemories = await projectPage.evaluate((page) => {
+    const row = page.querySelector('[data-section="memories"] .setting');
+    return { words: row.innerText.replace(/\s+/g, " ").trim(), buttons: row.querySelectorAll("button").length, height: row.getBoundingClientRect().height, withButton: page.querySelector('[data-section="general"] .setting')?.getBoundingClientRect().height };
+  });
+  check(noMemories.words === "Memories No project doesn’t keep memories." && noMemories.buttons === 0 && noMemories.height === noMemories.withButton, "No project's Memories row: no button, saying it doesn't keep memories, as tall as its other rows", noMemories);
   await projectPage.locator(".page-nav > .page-back").click();
   await projectPage.waitFor({ state: "detached" });
   // Its row lit there, where the user came back to (docs/design.md, Lit: "when you click back, you can show the indicator on it").

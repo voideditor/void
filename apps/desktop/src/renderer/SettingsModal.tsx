@@ -3,7 +3,7 @@ import { Dialog, VisuallyHidden } from "radix-ui";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import type { AppState, PluginIcons } from "../shared/types";
+import { NO_PROJECT, type AppState, type PluginIcons } from "../shared/types";
 import { takeDeleteLight } from "./ui/light";
 import { api } from "./api";
 import { queryClient } from "./queries";
@@ -187,7 +187,7 @@ export function ProjectSettingsPage({ project, cloud, onClose, onDelete, ...prop
     },
     {
       id: "memories", label: "Memories", icon: Brain,
-      content: <MemorySetting key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} why={noMemoriesWhy(project, cloud)} shared={!!(project.teamScope || project.remote)} />,
+      content: <MemorySetting key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} why={noMemoriesWhy(project, cloud)} shared={!!(project.teamScope || project.remote)} never={project.id === NO_PROJECT} />,
     },
     // Its skills, every agent of it gets (docs/design.md, Skills): its team's, kept on its server as its memories are; or, on no
     // team's list, this computer's, said after its name as Environment's are.

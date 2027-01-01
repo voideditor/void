@@ -321,12 +321,15 @@ export function noMemoriesWhy(project: Project, cloud: CloudState): string {
 
 /**
  * Agents write memories as they work. View the project's folder on this computer or its synced copy for a shared team. With
- * none here (No project, a team's project out of reach: `why`), it's there all the same, never dimmed or disabled: clicked,
- * an error popup says why (Mathew's call, Dec 31: "in place never disabled").
+ * none here now (a team's project out of reach: `why`), it's there all the same, never dimmed or disabled: clicked, an error
+ * popup says why (Mathew's call, Dec 31: "in place never disabled"). One that never has any (`never`: No project) has no
+ * button, a control it could never use (his rule: what a mode can never use isn't shown, its room kept), its row saying so.
  */
-export function MemorySetting({ scope, why, shared }: { scope: MemoryScope | null; why: string; shared: boolean }) {
+export function MemorySetting({ scope, why, shared, never = false }: { scope: MemoryScope | null; why: string; shared: boolean; never?: boolean }) {
   const view = useMutation({ mutationFn: (target: MemoryScope) => api.viewMemories(target) });
   useErrorPopup(view.error, "Couldn’t open the memories folder");
+  // Its row kept, as on every project's page, as tall (40, as with its button), its words in the button's place.
+  if (never) return <Setting label="Memories" scope={shared ? "shared" : "local"} value={why} className="setting-choice" />;
   const open = () => {
     if (!scope) return showError("Couldn’t open the memories folder", why);
     if (!view.isPending) view.mutate(scope);

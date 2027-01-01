@@ -2518,9 +2518,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Write a project memory: <name>`, `Update a project memory`, `Delete a project memory`, `Read project memories` or
   `Look for project memories about <words>`.
   For a local project (Sharing), **Only you** follows the row's name, as No project's (it doesn't sync). The button opens this computer's folder of
-  memories, one file each and a README. For No project or a team project out of reach (another team shown, signed out),
-  the button stays as it is, never disabled: clicked, an error popup says why (“No project doesn’t keep memories.”, “Sign in
-  to see Orbit’s memories.”, “Switch to Studio to see Orbit’s memories.”), its description saying it too.
+  memories, one file each and a README. A team project out of reach (another team shown, signed out) keeps its button,
+  never disabled: clicked, an error popup says why (“Sign in to see Orbit’s memories.”, “Switch to Studio to see Orbit’s
+  memories.”), its description saying it too. No project, which never has any, has no button, a control it could never use
+  (Mathew's rule: something a mode can never use isn't shown, its room kept): its row stays, as tall, as on every project's
+  page, saying “No project doesn’t keep memories.” by its name.
   For a shared project, **Syncs across the team** follows the row's name. The button opens the team's synced folder:
   a subfolder named for each teammate, one file per memory named for its topic (its name, its author, how it was made
   and when, then what it says), and a README saying so (the user's call, Dec 19: "memory folder
@@ -3318,9 +3320,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   signed in as it's removed here; each other's is in a folder of its own in Void's data (`accounts/`), gone as it's removed. A chat put on another
   account starts a conversation there, told what's been said.
   **One that's lost** (signed out, its program or its runtime not there, its key gone from the environment) without being removed
-  here stays where it was, faded (40%), saying why in `--danger` under its name (Signed out, Not on this computer, Not running,
-  Not connected), an agent's Sign in rightmost, and its models stay, disabled, a chat on one never put on another provider's (the user's call,
-  Dec 24: "just gets disabled instead of disappearing and picking something else"). Only what an agent says for sure counts: a
+  here stays where it was, and its models stay, disabled, a chat on one never put on another provider's (Andrew's call, Dec 24:
+  "just gets disabled instead of disappearing and picking something else"); never faded (Mathew's call, Dec 31: "in place never
+  disabled but make sure to keep everything andrew added"): its words say why, in `--danger` under its name (Signed out, Not on
+  this computer, Not running, Not connected), an agent's Sign in rightmost. Only what an agent says for sure counts: a
   check that's too slow, offline or crashes changes nothing, and one that was here is asked twice before it's taken for signed
   out. It's looked for again as it's shown (a minute apart at most) and as a chat on it is written to, and is back by itself once
   it's there. Claude Code and Codex

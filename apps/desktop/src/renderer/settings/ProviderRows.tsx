@@ -10,9 +10,10 @@ import { SignInTerminal } from "./SignInTerminal";
 /**
  * A provider connected: its logo, its name, whose account it is and how it's signed in by its name, and under it how much of
  * its plan's used, where it says; at its right, its trash (asked first), and for an agent that can have several, another
- * account's Sign in (`adds`), which goes on in a row under it. Lost since (signed out, say), it stays, faded, saying why, its
- * Sign in rightmost, where signing in brings it back, its terminal under it where it signs in in one. `title`: its name, and
- * whose it is where there are several of its, as a link to its Sign in says it.
+ * account's Sign in (`adds`), which goes on in a row under it. Lost since (signed out, say), it stays where it was (Andrew's
+ * call, Dec 24: "just gets disabled instead of disappearing"), never faded (Mathew's call, Dec 31: "in place never
+ * disabled"): its words say why, its Sign in rightmost, where signing in brings it back, its terminal under it where it signs
+ * in in one. `title`: its name, and whose it is where there are several of its, as a link to its Sign in says it.
  */
 export function ProviderRow({ provider, title, adds, onRemove }: { provider: ProviderStatus; title: string; adds: boolean; onRemove: () => void }) {
   const { id, name, off, usage } = provider;

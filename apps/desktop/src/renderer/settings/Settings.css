@@ -478,11 +478,7 @@
   left: 0;
 }
 
-/* Lost (signed out, say): faded, as what can't be used is; why, and its buttons, as dark as ever. */
-.provider-row[data-off] :is(.provider-icon, .setting-name, .provider-how) {
-  opacity: 0.4;
-}
-
+/* Lost (signed out, say): in place, never faded, its words saying why (docs/design.md, Providers). */
 .provider-off {
   color: var(--danger);
 }

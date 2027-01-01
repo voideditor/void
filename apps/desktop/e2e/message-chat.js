@@ -360,8 +360,9 @@ async function exercise(takeShots) {
     if (!takeShots) {
       await rejected(page);
       await answered(page);
-      await stoppedBefore(page);
+      // Before the one that stops that chat, which another chat's message doesn't wake.
       await wroteInstead(page);
+      await stoppedBefore(page);
       await earlierCalls(page);
     }
     assert.deepEqual(errors, []);

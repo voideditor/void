@@ -1,12 +1,15 @@
-import voidDark from "./assets/logos/void-dark.svg?raw";
-import voidLight from "./assets/logos/void.svg?raw";
-import { themed } from "./ui/logo";
+import cube from "./assets/void-cube.webp";
 
 /**
- * Void's logo, the app icon's cube as its brand draws it for small sizes (brand/void-logo/svg/favicon.svg, its edges on whole
- * pixels): its brand's own for dark there, its outline light so the cube's dark top doesn't sink into the page (docs/design.md, Logo).
+ * Void's logo: its cube as voideditor.com has had it from the start (Feb 2025: its logo_cube_noshadow.png, whose picture the site's
+ * header has, brand/cube.png), cut to the cube and drawn at twice its size (docs/design.md, Empty); the same on light and dark, its
+ * dark faces reading on both. Not the app icon's small drawing, a line cube (Mathew's call, Jan 1: "the logo looks like the temu
+ * void logo - use the one on the site should be like the legacy version on the website ~ year ago"). Read as the app loads, so
+ * it's whole in the first frame it's in.
  */
-const LOGO = themed(voidLight, voidDark);
+const picture = new Image();
+picture.src = cube;
+void picture.decode().catch(() => {});
 
 /**
  * A board with nothing on it yet, no session of anyone's and no PR bot: in its middle, over the box that makes its first, Void's
@@ -16,7 +19,7 @@ const LOGO = themed(voidLight, voidDark);
 export function BoardWelcome() {
   return (
     <div className="kanban-welcome">
-      <span className="kanban-welcome-logo" aria-hidden dangerouslySetInnerHTML={{ __html: LOGO }} />
+      <img className="kanban-welcome-logo" src={cube} alt="" draggable={false} />
       <h1>What should we work on?</h1>
     </div>
   );

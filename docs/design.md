@@ -403,7 +403,7 @@ color; where that would read as its negative or fade, its brand's own version fo
 its light one's place, `.logo-light`: `ui/logo.ts`'s `themed`), from its kit or site (`assets/logos/`) or drawn as its brand
 draws it, never the light one inverted or recolored: Hermes's girl on a disc, as Nous Research's seal for dark; Hugging
 Face's monochrome logo; Notion's block, Postman's astronaut, Zapier's wordmark and Datadog's Bits, white; Atlassian's blue
-for dark; Exa's logomark, white; Void's own cube, its outline light (an empty board's, `BoardWelcome`). Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
+for dark; Exa's logomark, white; Void's own cube, as its site has it, one picture on both, its white edges outlining it on dark (an empty board's, `BoardWelcome`). Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
 (`.logo-ink`). A server's icon from the registry: its own for dark, where its icons have one.
 
 ### Option — `.option`
@@ -2323,12 +2323,15 @@ box had only the question, nothing to answer in (the user: "this image attached 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
 it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
 instead, if there are any (A preview). A board with no session on it and no PR bot (`BoardWelcome`): in its middle, over its box,
-Void's logo, the app icon's cube (`--logo`, 40 square), and 12 under it “What should we work on?” (`--text-2xl` 500), nothing
-more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there; Mathew's, Dec 31: "should say What
-should we work on?", "the logo ... should be the standard logo", not the one-color line glyph that followed the words). The
-cube is its brand's drawing for small sizes (`brand/void-logo/svg/favicon.svg`, its edges on whole pixels; `assets/logos/void.svg`),
-and on dark its brand's own for dark, the same cube with its outline light (`void-dark.svg`), so its dark top doesn't sink
-into the page (Logo); not where its folder's disconnected, with no box to start one in. Behind it, and behind every board, the page's
+Void's logo, 72 wide (`--logo`; as tall as its cube is for that, 83, on whole pixels), and 12 under it “What should we work
+on?” (`--text-2xl` 500), nothing more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there;
+Mathew's, Dec 31: "should say What should we work on?", "the logo ... should be the standard logo", not the one-color line glyph
+that followed the words). The logo is its cube as voideditor.com has had it from the start (Feb 2025, `logo_cube_noshadow.png`,
+whose picture the site's header has), cut to the cube and drawn at twice its size (`assets/void-cube.webp`; Mathew's call, Jan 1:
+"the logo looks like the temu void logo - use the one on the site should be like the legacy version on the website ~ year ago",
+"the logo should be bigger"; the app icon's small drawing, 40 square, from Dec 31 till then). One picture for both themes: its
+faces dark on light, its white edges outlining it on dark (Logo). It's read as the app loads, so it's whole in the first frame
+it's in; not where its folder's disconnected, with no box to start one in. Behind it, and behind every board, the page's
 own background alone (Andrew's call, Jan 1: "mathew added some bg patters. pls remove them for now"; a dotted pattern for a day,
 `VoidArrival`, from #1159). Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own

@@ -11,7 +11,9 @@ const LEAST = 18;
 const LONGEST = 42;
 
 /** A number, with its sign, its currency and its unit: −85%, $4.50, 1,240 ms, 3 hours, $20/mo, 5 GB/s. */
-const NUMBER = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?\d[\d,]*(?:\.\d+)?\s?(?:%|×|[a-zµ]+)?(?:\s?\/\s?[a-zµ]+)?$/i;
+const NUMBER = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?\d[\d,]*(?:\.\d+)?\s?(?:%|×|[a-zµ]+)?(?:\s?\/\s?[a-zµ]*)*$/i;
+/** One still coming in: "$", "−", "4.". */
+const STARTED = /^[-−–+±~≈<>≤≥]?\s?[$€£¥]?(?:\d[\d,]*\.?)?$/;
 /** A cell with nothing to say. */
 const BLANK = /^(?:[-–—]|n\/a)?$/i;
 /** Where a line can break: at a space, and after a Chinese or Japanese character. */
@@ -45,23 +47,36 @@ const rowsOf = (table: Element): Element[][] =>
     .flatMap((part) => part.children.filter((row) => isElement(row, "tr")))
     .map((row) => row.children.filter((cell) => isElement(cell, "th", "td")));
 
-/** Whether a column's `values` (its head's not one) are numbers: two at least, as one may start a sentence. */
+/** Whether a column's `values` (its head's not one) are numbers: two at least, as one may start a sentence; its last may still be coming. */
 function areNumbers(values: readonly string[]): boolean {
   const said = values.filter((value) => !BLANK.test(value));
-  return said.length > 1 && said.every((value) => NUMBER.test(value));
+  return said.filter((value) => NUMBER.test(value)).length > 1 && said.every((value, i) => NUMBER.test(value) || (i === said.length - 1 && STARTED.test(value)));
+}
+
+/** The cell still being written, where the reply's `text` ends in `table`: the last of its `rows` with words, no | after it yet. */
+function cellComing(table: Element, rows: readonly Element[][], text: string): Element | undefined {
+  const written = text.trimEnd();
+  if (rows.length < 2 || /(?<!\\)\|$/.test(written) || (table.position?.end.offset ?? 0) < written.length) return undefined;
+  return rows.at(-1)?.filter((cell) => cell.children.length > 0).at(-1);
 }
 
 /**
- * The cell still being written, where the reply's `text` ends in `table`: the last of its `rows` with words, no | after it yet.
- * It says nothing of its column till it's whole: half a link is its whole address, half a bold number its **.
+ * What's half written at the end of a cell, as it shows once it's whole, so its column isn't as wide as what never shows: a link
+ * by its words, none of its address; a path in `code` by its name so far (`shown`); bold words without their **.
  */
-function cellComing(table: Element, rows: readonly Element[][], text: string): Element | undefined {
-  const written = text.trimEnd();
-  const { start, end } = table.position ?? {};
-  if (rows.length < 2 || written.endsWith("|") || (end?.offset ?? 0) < written.length) return undefined;
-  // Its rows written with no | at their end, its head's neither: it can't be told.
-  if (!/^.*\|[ \t]*\n/.test(text.slice(start?.offset))) return undefined;
-  return rows.at(-1)?.filter((cell) => cell.children.length > 0).at(-1);
+function asWhole(cell: Element, shown: (written: string) => string): void {
+  const { children } = cell;
+  const address = children.findIndex((node) => node.type === "text" && node.value.includes("]("));
+  const link = children[address];
+  if (link?.type === "text") {
+    link.value = link.value.slice(0, link.value.indexOf("]("));
+    children.splice(address + 1);
+    const opening = children.slice(0, address + 1).filter((node) => node.type === "text" && node.value.includes("[")).at(-1);
+    if (opening?.type === "text") opening.value = opening.value.replace(/\[(?=[^[]*$)/, "");
+  }
+  const last = children.at(-1);
+  if (last?.type !== "text") return;
+  last.value = last.value.replace(/`([^`]*)$/, (_, code: string) => shown(code)).replace(/(?:\*\*|__)(?=[^*_]*$)|\*+$/, "");
 }
 
 /** Lays out a table's column by what's in it, its head's cell first. */
@@ -110,8 +125,8 @@ export function markdownTables({ shown }: { shown: (written: string) => string }
         if (node.tagName !== "table") continue;
         const rows = rowsOf(node);
         const coming = cellComing(node, rows, String(file.value));
-        if (coming) coming.properties.className = ["coming"];
-        rows[0]?.forEach((_, i) => layOut(rows.flatMap((row) => row[i] ?? []).filter((cell) => cell !== coming), i === 0, shown));
+        if (coming) asWhole(coming, shown);
+        rows[0]?.forEach((_, i) => layOut(rows.flatMap((row) => row[i] ?? []), i === 0, shown));
       }
     };
     visit(tree);

@@ -174,11 +174,6 @@
   overflow-wrap: break-word;
 }
 
-/* One still being written is no wider than its column already is, wrapped there, so its column moves once, when it's whole. */
-.markdown td.coming {
-  max-width: 0;
-}
-
 /* In what scrolls, the keyboard's ring is inside its link (docs/design.md, Keyboard focus). */
 :root[data-tabbing] .table-scroll :focus-visible {
   outline-offset: -2px;

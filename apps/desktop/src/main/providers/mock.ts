@@ -14,13 +14,13 @@ import type { ProviderModel } from "./connections";
  * long", "/fail once" (last) and "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its
  * commands answer in words. A PR review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to
  * summarize, long enough to see it written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a
- * long one would take minutes, word by word).
+ * long one would take minutes, word by word); "(table)", with one, a few letters at a time.
  */
 
 /** What it was sent. */
 type MockCall = { prompt: Prompt; tools?: { name: string; description?: string | undefined }[] | undefined; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
-/** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call (`delay` ms before it, 100 if none). */
-type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string; delay?: number };
+/** Its answer: words, `delay` ms before they start and `gap` ms between them (`letters` at a time, where it's said); or a tool's call (`delay` ms before it, 100 if none). */
+type Answer = { say: string; delay: number; gap: number; letters?: number } | { tool: string; input: string; delay?: number };
 
 const failedOnce = new Set<string>();
 const promptText = (m: Prompt[number]) => (typeof m.content === "string" ? m.content : m.content.map((part) => (part.type === "text" ? part.text : "")).join(""));
@@ -67,7 +67,8 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
         return { stream: simulateReadableStream({ initialDelayInMs: answer.delay ?? 100, chunkDelayInMs: 10, chunks }) };
       }
       // Its words one by one; a summary's (no gap between them) at once.
-      const deltas = (answer.gap === 0 ? [answer.say] : answer.say.split(/(?<= )/)).map((delta) => ({ type: "text-delta" as const, id: "text", delta }));
+      const pieces = answer.gap === 0 ? [answer.say] : answer.say.split(answer.letters ? new RegExp(`(?<=^(?:[^]{${answer.letters}})+)`) : /(?<= )/);
+      const deltas = pieces.map((delta) => ({ type: "text-delta" as const, id: "text", delta }));
       const chunks = [{ type: "text-start" as const, id: "text" }, ...deltas, { type: "text-end" as const, id: "text" }, finish("stop", Math.ceil(answer.say.length / 4))];
       return { stream: simulateReadableStream({ initialDelayInMs: answer.delay, chunkDelayInMs: answer.gap, chunks }) };
     },
@@ -110,7 +111,7 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
     const result = last.content.find((part) => part.type === "tool-result");
     return words(`Tool result: ${JSON.stringify(result && "output" in result ? result.output : null).slice(0, 4000)}`, 100, 10);
   }
-  return words(mockReply(option, asked, call.maxOutputTokens), 300, 40);
+  return mockReply(option, asked, call.maxOutputTokens);
 }
 
 /** Its answers to compaction's requests, to a request too long ("/overflow"), to naming a task, and to its commands. */
@@ -183,10 +184,21 @@ function mockNoImages(prompt: Prompt): string {
   return `No images here: ${parts.filter((p) => p.type === "text" && p.text === NO_IMAGE).length} left out.`;
 }
 
-function mockReply(option: ModelOption, asked: string, maxOutputTokens: number | undefined): string {
-  if (asked.includes("(quiet)")) return "Noted.";
+/** A table with what moved one as it was written, and what its columns go by: links, a path, bold; a line break, prices, dates. */
+const TABLE = `| Change | What it does | Price | Date |
+| --- | --- | --- | --- |
+| [#1163](https://github.com/acme/shop/pull/1163) | Tables fill the reply,<br>whatever is in them | $20/mo | 1/2/2027 |
+| [#1164](https://github.com/acme/shop/pull/1164) | Right-click works everywhere | $125/mo | 1/3/2027 |
+| \`src/cart.ts\` | Adds up **every** item | $5/mo | 1/4/2027 |
+| **Last** | The end of it | **$150/mo** | 1/5/2027 |
+`;
+
+function mockReply(option: ModelOption, asked: string, maxOutputTokens: number | undefined): Answer {
+  if (asked.includes("(quiet)")) return words("Noted.", 300, 40);
+  if (asked.includes("(table)")) return { ...words(TABLE, 300, 25), letters: 4 };
   const table = ["| Provider | Model |", "| --- | --- |", `| ${PROVIDER_NAMES[option.provider] ?? option.provider} | \`${option.id}\` |`];
   const code = ["```ts", 'const reply = "done";', "```", "", "```bash", "echo mock-run-button", "```"];
   const most = maxOutputTokens ? ["", `At most ${maxOutputTokens} tokens.`] : [];
-  return [`**${option.label}** (mock) got:`, "", asked.replace(/^/gm, "> "), "", "- Streamed over IPC", "- Rendered as *Markdown*", "", ...code, "", ...table, ...most].join("\n");
+  const quoted = [`**${option.label}** (mock) got:`, "", asked.replace(/^/gm, "> "), "", "- Streamed over IPC", "- Rendered as *Markdown*", "", ...code, "", ...table, ...most].join("\n");
+  return words(quoted, 300, 40);
 }

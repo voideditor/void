@@ -365,9 +365,10 @@ any other HTML shows as written.
 Its columns go by what's in them (`markdownTables.ts`): one of short cells (lines of 24 characters or fewer) stays on one line; one with
 longer ones (its head too) wraps, never narrower than its longest word (18 characters at least, 42 at most), so no word breaks in
 its middle but one longer than that, and a file's path only at a slash or a hyphen; one of numbers, with a unit or not ("3 hours",
-"$20/mo"), is at the right, its head too, unless the Markdown says where. While a reply's written, the cell still coming in counts for
-nothing: it wraps in its column as it is, which moves once, when that cell's whole (the user's call, Jan 1: "ok fine yes ignore the
-cell"; with each of its letters till then, half a link its whole address wide). Wider than the reply,
+"$20/mo"), is at the right, its head too, unless the Markdown says where. While a reply's written, what's half written in
+its last cell shows as it will whole (`asWhole`), so no column is as wide as what never shows: a link by its words, with none of its
+address; a path in `code` by its name so far; bold words without their `**` (the user's call, Jan 1, on columns swinging as links came
+in: "ok fine yes ignore the cell"; ignored whole, a long one was squeezed as narrow as its heading, hundreds of pixels tall). Wider than the reply,
 it scrolls sideways, its edges sharp, with a standard scrollbar under it all the while (`--scrollbar`; `--scrollbar-hover`
 pointed at or dragged), never a fade (the user's call, Jan 1: "dont give it fade if too wide just let it scroll and show the
 scroll").

@@ -181,7 +181,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   const from = await page.locator(".composer .file-card-from").allTextContents();
   check(JSON.stringify(from) === JSON.stringify(["Claude Code chat"]), "its card says where it came from: Claude Code chat", from);
   const sendQuiet = () => send.evaluate((el) => el.classList.contains("quiet"));
-  check((await send.getAttribute("data-ready")) === "true" && !(await sendQuiet()), "it can go with no text: the file is the message, Send lit");
+  check((await send.getAttribute("data-ready")) === "true" && !(await sendQuiet()), "it can go with no text: the file is the message, Send solid");
   await shot("continue-composer");
   await page.locator('.composer .file-card button[aria-label="Remove"]').click();
   check((await page.locator(".composer .file-card").count()) === 0 && ((await send.getAttribute("data-ready")) === null) && (await sendQuiet()), "× takes the file off; with no text, there's nothing to send: Send quiet");

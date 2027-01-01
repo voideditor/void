@@ -126,6 +126,9 @@
   --control-sm: 24px;
   --control-md: 28px;
   --control-lg: 32px;
+  /* An input box's round buttons, Send (Stop, Resume) its solid circle, the mic and the +, and the way back down over it: 26
+     across, each where a 28 would be (Mathew's call, Jan 1: "circle back at 26 without a doubt"; 24 that morning, then 28). */
+  --control-round: 26px;
   /* A row's dot, saying what its task's agents are doing: round, Claude's size. */
   --dot: 8px;
   /* An image a tool gave, as the chat shows it under its line: big enough to make out (the user's call, Dec 23: "the png things

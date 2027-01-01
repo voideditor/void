@@ -187,7 +187,7 @@ const ROUND = ([boxes, chat]) => {
  * The input boxes' buttons (docs/design.md, Aligned to the pixel; the user's call, Jan 1: "need these buttons to be very
  * perfectly aligned nothing weird, pixel perfect"), drawn at `scale`: with a side chat in the column beside the chat, at widths
  * the split's percents come to fractions of a pixel at; with no column, the room round the box odd and even; then the board's
- * box. The +, the mic and Send 28 square, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 24;
+ * box. The +, the mic and Send 26 circles, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 26 too;
  * the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels (at 2x a half
  * pixel is a whole one: hence 1x too), the column --bar-past (20) in from the box at both sides. In Short messages, long
  * enough to scroll up from its end, so it shows its ↓.
@@ -212,8 +212,8 @@ async function boxButtons(app, page, scale) {
   };
   const checked = (where, got, count) => {
     const sizes = Object.values(got.round).flatMap((b) => b.sizes);
-    check(sizes.length === count && sizes.every(([w, h]) => w === 28 && h === 28) && (!got.down || got.down.every((n) => n === 24)), `${where}: the +, the mic and Send 28 square in each box${got.down ? ", the ↓ 24" : ""}`, got);
-    check(Object.values(got.round).every((b) => b.marks.join() === "16,20,20"), `${where}: their marks 16, 20 and 20`, got.round);
+    check(sizes.length === count && sizes.every(([w, h]) => w === 26 && h === 26) && (!got.down || got.down.every((n) => n === 26)), `${where}: the +, the mic and Send 26 circles in each box${got.down ? ", the ↓ 26 too" : ""}`, got);
+    check(Object.values(got.round).every((b) => b.marks.join() === "16,20,16"), `${where}: their marks 16, 20 and 16`, got.round);
     check(Object.values(got.round).every((b) => b.fromBottom.every((d) => d === 22)), `${where}: their middles${count === 3 && !got.down ? " and Just me's" : ""} on one line, 22 from the box's bottom`, got.round);
     check(got.off.length === 0, `${where}: ${got.down ? "the split's panes, each box, their buttons and marks, the ↓ and the messages' column" : "the box, its buttons and their marks"} on whole device pixels`, got.off);
     if (got.column) check(got.column.every((inset) => inset === 20), `${where}: the messages' column 20 in from the box at both sides`, got.column);

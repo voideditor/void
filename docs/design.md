@@ -160,7 +160,8 @@ for a bar's title, a primary or danger button; `--weight-bold`
 | `--tab-bar` | 28 (and its 1px line) | Tabs inside a pane: a pull request's, Changes' history, open files |
 | `--control-lg` | 32 | A dialog's buttons, the New tab's choices, Settings' list items |
 | `--control-md` | 28 | Buttons, fields, pills, icon buttons, list items, menu items |
-| `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list; a chat's ↓ (a circle) |
+| `--control-round` | 26 | An input box's round buttons: Send (Stop, Resume), the mic and the +, and the chat's ↓ over it |
+| `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list |
 | `--control-xs` | 20 | A tag: the Auto modes' tab on the input box |
 
 Icons are lucide's, their lines 1.75 wide (`LucideProvider`, in `main.tsx`): 16 in bars and icon buttons, 14 in rows,
@@ -1749,10 +1750,10 @@ What has a right-click menu of the app's keeps it, but for a field in it (a row'
 A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`PlusIcon`, an `.icon-button`, named Add), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
-other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20). An
-icon button (28), a circle as the mic and Send are, 8 from the box's edge as Send is from the other (the user's
-call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel perfect"), its + drawn as the mic is (An input box's marks). Its menu
-opens 10 over it, 2 over the box, at its left edge.
+other, on one line's middle as Send's; the words 7 after it, about its +'s room to the box's edge (Dec 20). A circle 26
+across as the mic and Send are (`--control-round`), 9 from the box's edge as Send is from the other (the user's call, Jan 1:
+"need these buttons to be very perfectly aligned nothing weird, pixel perfect"), its + drawn as the mic is (An input box's
+marks). Its menu opens 11 over it, 2 over the box, at its left edge.
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
 Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
@@ -1772,13 +1773,16 @@ user's call, Dec 19: "plus button should be on all chat bars ... not just the ag
 the board's task box, before its words as a chat's, or stacked at its bottom left, as Send is at its bottom right. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
 box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
-### An input box's marks — `MicIcon`, `PlusIcon`, `StopIcon`, `ScrollDownIcon`
+### An input box's marks — `SendIcon`, `MicIcon`, `PlusIcon`, `StopIcon`, `ScrollDownIcon`
 
 Ours (`ui/ComposerIcons.tsx`; the user's call, Dec 31: "this icon looks really shitty ... custom make those"; lucide's `Mic` 16
-till then). Send's arrow, drawn with them that day, is lucide's `ArrowUp` 20 again (Send). Each on a grid of 16 (the microphone's
-20), a unit of it a pixel, shown at that size in buttons 28 across (the ↓'s is 24): their lines 2 wide, round caps and joins, each
-about its box's middle. 2 is the one width whose edges fall on whole pixels at 1x and at 2x. Never shown at
-another size: at 14 their lines would be 1.75, off the pixels they're drawn on.
+till then; Send's lucide's `ArrowUp` 20 for a day, till Mathew's call, Jan 1: "with the custom icon we made"). Each on a grid of
+16 (the microphone's 20), a unit of it a pixel, shown at that size in circles 26 across: their lines 2 wide, round caps and
+joins, each about its box's middle. 2 is the one width whose edges fall on whole pixels at 1x and at 2x; the two arrows' are
+1.75, a little lighter than the marks beside them (Mathew's call, Jan 1: "slightly thinner fill"). Never shown at another size.
+
+- **Send** (`SendIcon`): an arrow up, its shaft 8 long, its head at 45°, its arms 3.5 across and as far down: 9 across, 10 tall,
+  as much room over it as under.
 
 - **Dictate** (`MicIcon`): a microphone, for 20, its capsule solid (5 by 9, its ends round), as Stop's square and Resume's triangle are:
   a microphone at a glance, where an outlined capsule's inside would be 2 across. Its cradle a half circle
@@ -1791,26 +1795,28 @@ another size: at 14 their lines would be 1.75, off the pixels they're drawn on.
   `Square` 12 till then: a 9 half a pixel off them at 1x, blurred; a 6 reads as a dot at 1x).
 - **Back down** (`ScrollDownIcon`: Scrolled up): an arrow, its shaft 8 long, its head at 45°, 9 across and 10 tall, in the round
   button over an input box (the user's call, Dec 31: "please custom make the downarrow thing for scroll to bottom indicator, the
-  icon"; lucide's `ArrowDown` 16 till then). That button is 24 across, outlined, where Send has nothing round it.
+  icon"; lucide's `ArrowDown` 16 till then), Send's arrow turned over. That button is 26 across, as Send is, outlined, where
+  Send's circle is filled.
 
 ### Send — `SendButton`, `.send`
 
-At an input box's bottom right, a mark alone, nothing behind it (Andrew's calls, Jan 1: "bring back the send button we had before
-which was jsut a plain arrow"; Dec 23: "the send button should just be a arrow no ... RING AROUND IT"; a solid circle from Dec 31
-to Jan 1, Mathew's: "It needs to be a solid circle"), in a button the mic's size and shape (Andrew's, Jan 1: "can u just make
-them the same size"): 28 (`--control-md`; 24 on main for a day), a circle, its middle 22 in from the box's corner, level with the + and its line's
-middle. Send, lucide's `ArrowUp` 20; in its place while a reply goes and the box is empty, Stop, a filled square (`StopIcon`, 10:
-Andrew's call, Jan 1, "make the stop icon slightly larger"); after a reply's stopped or cut off, Resume (`Play` 16, filled:
-Interrupted). All in the text's color, but Send only when it can send: something in the box (words, or a file) and nothing
-holding it (a teammate's chat still sending the last, or a Resume's or `/compact`'s spinner); else it's quiet (`.quiet`), its
-arrow in `--faint` (the user's call, Jan 1: "why does send button look prominent when no text and cannot send, fix"), in the
-text's color from the frame it can send and quiet again the frame it can't, at once, nothing moving or resizing; dictating into
-an empty box too. Pointed at, nothing changes but the pointing hand, quiet or not: no circle behind it, its mark's color as it was
+At an input box's bottom right, a circle 26 across (`--control-round`), the mic's size (Andrew's call, Jan 1: "can u just make
+them the same size"), its middle 22 in from the box's corner, level with the + and its line's middle, its mark in the middle.
+Send and Stop filled with the text's color, their marks the page's, as a primary button (Mathew's calls, Dec 31: "It needs to be
+a solid circle"; Jan 1: "circle back at 26 without a doubt but with the custom icon we made"; a plain arrow at 28 for a day,
+Andrew's: "bring back the send button we had before which was jsut a plain arrow"; 24 that morning). Send, `SendIcon` (An input
+box's marks); in its place while a reply goes and the box is empty, Stop, a filled square (`StopIcon`, 10: Andrew's call, Jan 1,
+"make the stop icon slightly larger"); after a reply's stopped or cut off, Resume, less than they are, a faint circle
+(`--selected`, "It needs a faint background at least"), its mark (`Play` 12, filled: Interrupted) in the text's color. Send
+solid only when it can send: something in the box (words, or a file) and nothing holding it (a teammate's chat still sending the
+last, or a Resume's or `/compact`'s spinner); else it's quiet (`.quiet`), Resume's faint circle, its arrow `--muted` (the user's
+call, Jan 1: "why does send button look prominent when no text and cannot send, fix"), solid from the frame it can send and
+quiet again the frame it can't, at once, nothing moving or resizing; dictating into an empty box too. Pointed at, nothing changes but the pointing hand, quiet or not: no circle behind it, its mark's color as it was
 (Mathew's call, Jan 1: "for send/dictate no color change, just cursor pointer thing; (dictate can get a bg on hover)"; `--hover`
 behind it, a circle, till then), so a message sent, emptying the box under the pointer, blinks nothing. Pressed, it looks as it
 does. The mic beside it shows the pointing hand too, and keeps its `--hover` circle.
 Quiet, Send is never off (no control refuses its click): pressed then, it puts the cursor in the box. While what's sent is
-saved (a Resume's, `/compact`), a `LoaderCircle` 16 turns in it, quiet. Every input box has
+saved (a Resume's, `/compact`), a `LoaderCircle` 12 turns in it, its line the arrow's, quiet. Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
 Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), in
 a board's box, a chat's and a side chat's: the +, the mic and Send one shape, 28 circles, their middles and Just me's on one
@@ -2094,7 +2100,7 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 A chat scrolled up from its end, or away from it by what's opened there (Space; a side chat, an agent's chat, a run's page and a
 teammate's too: every chat that can be left away from its end has its way back), has a round button 8 over its input box (over
 its messages' end where it has none), in the middle, on a whole pixel (an odd width's middle, rounded down: never half one in, which
-blurs its mark at 1x): `ScrollDownIcon` 16 (An input box's marks) in `--text`, 24 across (`--control-sm`), in the box's color
+blurs its mark at 1x): `ScrollDownIcon` 16 (An input box's marks) in `--text`, 26 across as Send is (`--control-round`), in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
 stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
 "when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button fades out;

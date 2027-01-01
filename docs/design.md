@@ -1290,7 +1290,8 @@ from Dec 22), so the two say different things (the user's call, Dec 31, over tha
 has meaning — but add tooltips too"). Each step's icon, and only it, has a tooltip (Tooltip) saying what it is in a word or two
 (the user's call, Dec 31: "the plan states (check blank, spinning, circlewithdot etc all need a 1-2 word tooltip)"): Done, To do,
 Cancelled, In progress (the turning ring, and the dot in a reply's line), Waiting (the dot while the plan waits on the user); the
-arrow over it, as over the rest of the row. A plan replaced, or its turn over, is back in
+arrow over it, the text cursor over the step's words, which are text. While a drag picks them out, the chat still follows its end as the
+reply writes, so the steps stay under the pointer. A plan replaced, or its turn over, is back in
 its reply, folded, without closing an open tool group, in the frame the box goes.
 
 A group containing a pending request shows “Waiting for you” even when another tool in the group is running. Individual tools

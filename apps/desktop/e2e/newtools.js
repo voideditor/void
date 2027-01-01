@@ -570,6 +570,14 @@ const server = http.createServer((req, res) => {
     await page.mouse.move(...across.from);
     await page.mouse.down();
     await page.mouse.move(...across.to, { steps: 8 });
+    // What's over the plan growing as it's dragged across, as a reply writing does: the chat keeps to its end, the plan still.
+    const planTop = () => currentPlan.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    const top = await planTop();
+    await page.evaluate(() => document.querySelector(".messages:not([hidden]) .chat-plan").before(Object.assign(document.createElement("div"), { id: "grown", style: "flex: none; height: 200px" })));
+    await frames(4);
+    check((await planTop()) === top, "the plan stays under the pointer as what's over it grows", { top, now: await planTop() });
+    await page.evaluate(() => document.getElementById("grown").remove());
+    await frames(4);
     await page.mouse.up();
     const picked = await page.evaluate(() => getSelection().toString().split("\n").map((words) => words.trim()).filter(Boolean));
     await page.evaluate(() => getSelection().removeAllRanges());

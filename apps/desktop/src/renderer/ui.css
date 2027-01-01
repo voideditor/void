@@ -256,12 +256,13 @@
 }
 
 /*
- * The mic: Send's size and shape beside it, its --hover a circle as Send is (the user's call, Dec 31: "the dictation background
- * should be circular. Since the send button is circular"); dictating, pressed (.on), the voice's meter in its place.
+ * The mic: Send's size and shape beside it (24), its --hover a circle as Send is (the user's calls, Dec 31: "the dictation
+ * background should be circular. Since the send button is circular", "probably mic too"; Jan 1: "sendbutton/dictate circle are
+ * still WAYYYYY too big"); dictating, pressed (.on), the voice's meter in its place.
  */
 .dictation {
-  width: var(--control-md);
-  height: var(--control-md);
+  width: var(--control-sm);
+  height: var(--control-sm);
   border-radius: 50%;
 }
 

@@ -62,16 +62,20 @@ const prepare = () => {
   if (canDictate) void api.prepareDictation().catch(() => {});
 };
 
-/** Five rounded bars, 2 wide and 4 apart (18 in all): each one's height at full volume, and how fast it sways. */
+/**
+ * Four rounded bars, 2 wide and 4 apart (14 in all, 5 clear of the mic's 24 each side): each one's height at full volume, and
+ * how fast it sways (five in 28 till the user's call, Jan 1: "the 2 buttons sendbutton/dictate circle are still WAYYYYY too big";
+ * five crowd a 24).
+ */
 const BARS = [
-  { height: 8, sway: 1.3 },
-  { height: 14, sway: 1.7 },
-  { height: 18, sway: 1.1 },
-  { height: 14, sway: 1.9 },
-  { height: 8, sway: 1.5 },
+  { height: 7, sway: 1.3 },
+  { height: 12, sway: 1.7 },
+  { height: 12, sway: 1.1 },
+  { height: 7, sway: 1.9 },
 ];
-/** Silent, a small still wave of them (in a button, five dots would read as ⋯): this share of their height, the voice the rest. */
-const REST = 0.3;
+const WIDE = 2 + 4 * (BARS.length - 1);
+/** Silent, a small still wave of them (in a button, dots would read as ⋯): this share of their height, the voice the rest. */
+const REST = 0.5;
 
 type MeterMode = "opening" | "listening" | "finishing";
 // Till the microphone's open (its model downloading too, which the box says), the still wave.
@@ -121,7 +125,7 @@ function Meter({ level, mode }: { level: RefObject<number>; mode: MeterMode }) {
       ctx.fillStyle = getComputedStyle(el).color;
       ctx.beginPath();
       // In the middle of the button, on whole pixels, as its mic was.
-      const from = Math.round((w - 18) / 2);
+      const from = Math.round((w - WIDE) / 2);
       BARS.forEach((bar, i) => {
         const sway = still ? 1 : 0.7 + 0.3 * Math.sin(s.phase * bar.sway + i * 1.7);
         const voice = mode === "opening" ? 0 : Math.max(lift, volume * sway);
@@ -154,7 +158,7 @@ function Dictation({ phase, toggle, level }: DictationProps) {
       <button type="button" className={clsx("icon-button dictation", phase && "on")} aria-label={phase === "finishing" ? "Finishing dictation" : label}
         aria-keyshortcuts={phase ? "Enter Escape Alt+D Control+Shift+D" : "Alt+D Control+Shift+D"}
         onPointerEnter={prepare} onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.detail <= 1 && toggle()}>
-        {phase ? <Meter level={level} mode={modes[phase]} /> : <MicIcon size={20} />}
+        {phase ? <Meter level={level} mode={modes[phase]} /> : <MicIcon />}
       </button>
     </Tip>
   );

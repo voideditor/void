@@ -159,14 +159,14 @@ for a bar's title, a primary or danger button; `--weight-bold`
 | `--bar` | 32 (and its 1px line) | The bars across the top of the chat and each pane |
 | `--tab-bar` | 28 (and its 1px line) | Tabs inside a pane: a pull request's, Changes' history, open files |
 | `--control-lg` | 32 | A dialog's buttons, the New tab's choices, Settings' list items |
-| `--control-md` | 28 | Buttons, fields, pills, icon buttons, Send and the mic beside it, list items, menu items |
-| `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list |
+| `--control-md` | 28 | Buttons, fields, pills, icon buttons, list items, menu items |
+| `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list; Send's and the mic's circles, and a chat's ↓ |
 | `--control-xs` | 20 | A tag: the Auto modes' tab on the input box |
 
 Icons are lucide's, their lines 1.75 wide (`LucideProvider`, in `main.tsx`): 16 in bars and icon buttons, 14 in rows,
 menus and buttons with words, 12 for a × or a chevron. Ours where lucide has none that's right (`ui/GroupIcon.tsx`: a group's
 tag and status symbols; the robot, a push), drawn for 14, their corners soft; an input box's Send arrow and microphone, and the
-arrow back down over it (`ui/ComposerIcons.tsx`: Send and dictation's marks), drawn for 20, their lines 2. A setting's row is 36.
+arrow back down over it (`ui/ComposerIcons.tsx`: Send and dictation's marks), drawn for 16, their lines 2. A setting's row is 36.
 
 ### Space
 
@@ -715,7 +715,7 @@ conversation, that's kept with the chat (`Thread.agentSession`'s `has`), and the
 it to go on. One not known to be there goes again, never lost: an ACP agent's, which can't say, or a reply's that failed. A
 conversation its agent no longer has starts anew, told the whole chat.
 When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
-the empty input box offers Resume in Send’s place (its circle faint: Send; its `Play` 16px, filled, tooltip “Resume”; the user's
+the empty input box offers Resume in Send’s place (its circle faint: Send; its `Play` 12px, filled, tooltip “Resume”; the user's
 call, Dec 23, "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
@@ -1702,20 +1702,24 @@ user's call, Dec 19: "plus button should be on all chat bars ... not just the ag
 the board's task box, before its words as a chat's, or stacked at its bottom left, as Send is at its bottom right. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
 box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
-### Send and dictation's marks — `SendIcon`, `MicIcon`, `ScrollDownIcon`
+### Send and dictation's marks — `SendIcon`, `MicIcon`, `StopIcon`, `ScrollDownIcon`
 
 An input box's two marks are ours, drawn as a pair (`ui/ComposerIcons.tsx`; the user's call, Dec 31: "this icon looks really
-shitty ... custom make those"; lucide's `ArrowUp` 20 and `Mic` 16 till then). Both on a grid of 20, a unit of it a pixel, shown
-at 20: their lines 2 wide, round caps and joins, each about its box's middle, 11 or 12 across, so they're as heavy and as big as
-each other side by side. Heavier than lucide's lines (1.75 of its 24: under 1.5 at 20), as a mark cut out of a filled disc has
-to be to hold (a done step's check is too), and 2 is the one width whose edges fall on whole pixels at 1x and at 2x. Never
-shown smaller: at 16 their lines would be 1.6, off the pixels they're drawn on.
+shitty ... custom make those"; lucide's `ArrowUp` 20 and `Mic` 16 till then). Both on a grid of 16, a unit of it a pixel, shown
+at 16 in circles 24 across (20 in 32, then 18 in 28, till the user's calls, Dec 31: "the send button in the new version is way
+too big circle and probably mic too", Jan 1: "the 2 buttons sendbutton/dictate circle are still WAYYYYY too big in main"; at each smaller size they were drawn again for it,
+never scaled): their lines 2 wide, round caps and joins, their straight lines on whole pixels, each about its box's middle, 9 or
+10 across, so they're as heavy and as big as each other side by side. Heavier than lucide's lines (1.75 of its 24: 1.2 at 16),
+as a mark cut out of a filled disc has to be to hold (a done step's check is too), and 2 is the one width whose edges fall on
+whole pixels at 1x and at 2x. Never shown at another size: at 14 their lines would be 1.75, off the pixels they're drawn on.
 
-- **Send** (`SendIcon`): an arrow up, its shaft 11 long, its head at 45°, its arms 4.5 across and as far down: 11 across, 13
+- **Send** (`SendIcon`): an arrow up, its shaft 8 long, its head at 45°, its arms 3.5 across and as far down: 9 across, 10
   tall, as much room over it as under.
-- **Dictate** (`MicIcon`): a microphone, its capsule solid (5 by 9, its ends round), as Send's disc, Stop's square and Resume's
-  triangle are: a microphone at a glance, where an outlined capsule's inside would be 2 across. Its cradle a half circle about
-  the capsule's lower end's middle, 1.5 clear of it all the way round, its arms a half up; then a stem. 12 across, 15 tall.
+- **Dictate** (`MicIcon`): a microphone, its capsule solid (4 by 7, its ends round), as Send's disc, Stop's square and Resume's
+  triangle are: a microphone at a glance, where an outlined capsule's inside would be under 2 across. Its cradle a half circle
+  about the capsule's lower end's middle, 1 clear of it all the way round, its arms a half up; then a stem. 10 across, 12 tall.
+- **Stop** (`StopIcon`): a square 8 across, its corners soft (1.5), on whole pixels, in Send's disc while a reply goes (lucide's
+  `Square` 12 till then: a 9 half a pixel off them at 1x, blurred; a 6 reads as a dot at 1x).
 - **Back down** (`ScrollDownIcon`: Scrolled up): Send's arrow turned over, nothing else changed, in the round button over an
   input box (the user's call, Dec 31: "please custom make the downarrow thing for scroll to bottom indicator, the icon"; lucide's
   `ArrowDown` 16 till then). That button is as big as Send, a little way from it, so the two hold one arrow, down and up; what
@@ -1728,9 +1732,13 @@ without), each looked at at its own size, at 1x and 2x, light and dark. The queu
 
 ### Send — `SendButton`, `.send`
 
-At an input box's bottom right, 8 in from its corner, a circle 28 across (`--control-md`, as every icon button: Andrew's call, Jan 1, of 32 for
-a day: "they are too big"): Send, its arrow (`SendIcon`) in the
-middle; in its place while a reply goes and the box is empty, Stop, a filled `Square` (12, as heavy in it as the arrow: his, "make the stop icon slightly larger"); after a reply's stopped or cut
+At an input box's bottom right, a circle 24 across (`--control-sm`), its middle 22 in from the box's corner, level with the +
+and its line's middle (32 across, 6 in, for a day; then 28, as every icon button: Andrew's call, Jan 1, "they are too big"; 24
+the user's calls, Dec 31: "the send button in the new version is way too big circle and probably mic too", Jan 1: "the 2
+buttons sendbutton/dictate circle are still WAYYYYY too big in main"; its middle where it was, so nothing else in the box
+moved): Send, its arrow (`SendIcon`) in the middle;
+in its place while a reply goes and the box is empty, Stop, a filled square (`StopIcon`, 8: as heavy in it as the arrow, Andrew's
+call, Jan 1: "make the stop icon slightly larger"; a `Square` 12 in 28 till then); after a reply's stopped or cut
 off, Resume (Interrupted). Send and Stop are filled with `--accent`, their marks `--on-accent`, as a primary button is (the
 user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background"; a bare arrow and
 square till then, a round `--hover` behind them pointed at: "It looks really stupid"). Resume, less than they are, has
@@ -1738,22 +1746,24 @@ square till then, a round `--hover` behind them pointed at: "It looks really stu
 their mark's color (12%, as any filled button: Button), Resume `--hover` over its fill: inside the circle, never a ring
 round it ("whatever the hover effect is ... goes around that outline"). Pressed, it looks as pointed at.
 Send is there as it is with nothing to send too, never dimmed or off (no control refuses its click): pressed then, it puts the
-cursor in the box. While what's sent is saved (a Resume's, `/compact`), a `LoaderCircle` (16) turns in it. Its arrow and the
+cursor in the box. While what's sent is saved (a Resume's, `/compact`), a `LoaderCircle` (12) turns in it. Its arrow and the
 mic are ours, drawn as a pair (Send and dictation's marks). Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
 
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
-call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 4 left of Send, as big and as round (28, its `--hover` a
-circle: the user's call, Dec 31, "the dictation background should be circular. Since the send button is circular").
+On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 16, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
+call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 4 left of Send, as big and as round (24, its `--hover` a
+circle: the user's calls, Dec 31, "the dictation background should be circular. Since the send button is circular", then of
+Send's size, "probably mic too"; Jan 1, "sendbutton/dictate circle are still WAYYYYY too big").
 Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,
 a canvas as big as the button) in the mic's place; pressed again, it stops, the words kept. No other button for it (the
 user's call, Dec 31: "the person speaking indicator thing should go where the check mark currently goes, and clicking it
 should start and stop the dictation, and the check button just shouldn't exist"; a `Check` till then, the meter after the
 words). Nothing else in the box moves.
-The meter: five rounded bars in its middle, 2 wide and 4 apart (18 in all), 8, 14, 18, 14 and 8 tall at full volume, each
-swaying a little on its own; silent, a small still wave of them, 30% of that (five dots would read as ⋯ in a button); quieter
+The meter: four rounded bars in its middle, 2 wide and 4 apart (14 in all, 5 clear of the circle's sides), 7, 12, 12 and 7
+tall at full volume (five in 28 till Jan 1: five crowd a 24), each swaying a little on its own; silent, a small still wave of
+them, half that (as dots they'd read as ⋯ in a button); quieter
 speech moves them more than its share. They rise quickly and settle more slowly. Until the microphone is open the wave is
 still, in the mic's `--muted`; as listening starts it's `--text`, and the bars spring open once and settle into the voice
 level over 320ms (no bounce with reduced motion, where the bars hold still). Finishing the last words, they settle back to
@@ -2005,7 +2015,7 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 
 A chat scrolled up from its end (a side chat, an agent's chat or a run's page too) has a round button 8 over its input box (over
 its messages' end where it has none), in the middle, on a whole pixel (an odd width's middle, rounded down: never half one in, which
-blurs its mark at 1x): `ScrollDownIcon` 20 (Send and dictation's marks) in `--text`, 28 across (`--control-md`), in the box's color
+blurs its mark at 1x): `ScrollDownIcon` 16 (Send and dictation's marks) in `--text`, 24 across (`--control-sm`), as big as Send, in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
 stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply

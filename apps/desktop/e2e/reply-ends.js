@@ -10,7 +10,8 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
-const STOP = /^I\|[^|]*\|lucide lucide-square;/;
+// Stop's square (ui/ComposerIcons.tsx StopIcon), as the frames name an icon: by its class.
+const STOP = /^I\|[^|]*\|stop-icon;/;
 const world = seed("reply-ends");
 
 (async () => {

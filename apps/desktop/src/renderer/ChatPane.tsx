@@ -40,7 +40,7 @@ function ScrollDown({ atBottom, onDown }: { atBottom: boolean; onDown: (animatio
   return (
     <div className="scroll-down-place">
       <button type="button" className="scroll-down" aria-label="Scroll to bottom" onClick={() => onDown(reducedMotion.matches ? "instant" : "smooth")}>
-        <ScrollDownIcon size={20} />
+        <ScrollDownIcon />
       </button>
     </div>
   );

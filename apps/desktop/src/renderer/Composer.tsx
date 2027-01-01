@@ -1,7 +1,7 @@
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { LoaderCircle, Play, Square } from "lucide-react";
+import { LoaderCircle, Play } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { AttachMenu } from "./AttachMenu";
@@ -16,7 +16,7 @@ import type { MenuEntry } from "./RightClickMenu";
 import { followLink } from "./settingsLinks";
 import { useSkillMenu } from "./SkillMenu";
 import { Tip } from "./Tip";
-import { SendIcon } from "./ui/ComposerIcons";
+import { SendIcon, StopIcon } from "./ui/ComposerIcons";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -283,7 +283,7 @@ function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProp
   if (onStop && !busy) {
     return (
       <button type="button" className="send" aria-label="Stop" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onStop())}>
-        <Square size={12} fill="currentColor" strokeWidth={0} />
+        <StopIcon />
       </button>
     );
   }
@@ -291,7 +291,7 @@ function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProp
     return (
       <Tip label="Resume">
         <button type="button" className="send resume" aria-label="Resume" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onResume())}>
-          <Play size={14} fill="currentColor" />
+          <Play size={12} fill="currentColor" />
         </button>
       </Tip>
     );
@@ -302,7 +302,7 @@ function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProp
   };
   return (
     <button type="submit" className="send" aria-label="Send" data-ready={ready || undefined} onClick={onClick}>
-      {busy ? <LoaderCircle size={16} className="spin" /> : <SendIcon size={20} />}
+      {busy ? <LoaderCircle size={12} className="spin" /> : <SendIcon />}
     </button>
   );
 }

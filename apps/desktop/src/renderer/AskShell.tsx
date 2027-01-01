@@ -2,7 +2,7 @@ import type { FormEvent, ReactNode } from "react";
 import { AskFoot, AskHead } from "./AskPager";
 
 interface ShellProps {
-  /** What it waits on the user for, over its box: Needs an answer, Permission, Key needed. */
+  /** What it waits on the user for, over its box: Needs an answer, Permission needed, Key needed. */
   what: string;
   about?: string | undefined;
   title: ReactNode;

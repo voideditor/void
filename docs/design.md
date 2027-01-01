@@ -1247,7 +1247,7 @@ report.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
 Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
-“Message permission” come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
+“Permission needed” come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
 every ask's are (Asks; the user's call, Dec 26; at its left, the main one first, from Dec 20). Only Approve sends. Folding the text leaves
 both buttons visible.
 Both agent permission cards omit Copy and its extra line below the message.
@@ -1822,8 +1822,8 @@ are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained",
 (520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, the orange dot
 (first, its left edge the box's: Andrew's call, Dec 31: "the user reads the text here left to right, and its closer to the dots on the left sidebar"),
 8 before what the one shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like
-nromal text for this type of thing"), its start the box's: Needs an answer (a question, a reply in the user's words), Permission
-(a tool to allow, a plugin, a session to start, move or archive, a trigger to add or remove, a PR bot to add or change), Key needed (a secret), Message permission (a message to send) ("needs an answer should not be part
+nromal text for this type of thing"), its start the box's: Needs an answer (a question, a reply in the user's words), Permission needed
+(a tool to allow, a plugin, a session to start, move or archive, a trigger to add or remove, a PR bot to add or change, a message to send: Andrew's call, Dec 31; Permission, and Message permission, till then), Key needed (a secret) ("needs an answer should not be part
 of that box but floating above it freely"). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
 around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
 it. A question's options (a take-an-action question's too: "typically 1 item per row"), a row each, as wide as the box (4 from

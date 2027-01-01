@@ -325,7 +325,7 @@ async function caller(cloud, page, who) {
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
       // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, the orange dot and
-      // Message permission; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
+      // Permission needed; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
       // "needs an answer should not be part of that box but floating above it freely", "the <n of N> should go in last row,
       // skip/select on right in that row").
       const shown = await ask.evaluate((el) => {
@@ -343,7 +343,7 @@ async function caller(cloud, page, who) {
           atRight: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && box.right - last.right < 20,
         };
       });
-      assert.deepEqual(shown, { head: "Message permission", dot: true, over: true, buttons: ["Reject", "Approve (filled)"], atRight: true }, JSON.stringify(shown));
+      assert.deepEqual(shown, { head: "Permission needed", dot: true, over: true, buttons: ["Reject", "Approve (filled)"], atRight: true }, JSON.stringify(shown));
       assert.equal(await outgoingRows.count(), next + 1, "one approval card, no extra Waiting for you call");
       // Alone in the box: no "‹ 1 of 3 ›", no options to pick.
       assert.equal(await thread.locator(".asks:visible").count(), 1);

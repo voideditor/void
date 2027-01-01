@@ -91,7 +91,7 @@ export function ProposalStep({ ask, onDone }: { ask: AskOf<Proposal["kind"]>; on
     </>
   );
   return (
-    <Shell what="Permission" about={ask.about} title={<span className="asks-plugin-title">{icon}<span>{title}</span></span>} buttons={buttons}>
+    <Shell what="Permission needed" about={ask.about} title={<span className="asks-plugin-title">{icon}<span>{title}</span></span>} buttons={buttons}>
       <div className="asks-plugin">
         {what && <span className="asks-plugin-source">{what}</span>}
         {runs && <span className="asks-plugin-source asks-runs"><TriggerIcon size={14} aria-hidden />{runs}</span>}

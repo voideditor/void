@@ -186,7 +186,7 @@ function ApprovalStep({ ask, onDone }: { ask: AskOf<"approval">; onDone: () => v
     </>
   );
   return (
-    <Shell what="Permission" about={ask.about} title={ask.outside ? <OutsideTitle {...ask.outside} /> : ask.title} onSubmit={() => answer(true)} buttons={buttons}>
+    <Shell what="Permission needed" about={ask.about} title={ask.outside ? <OutsideTitle {...ask.outside} /> : ask.title} onSubmit={() => answer(true)} buttons={buttons}>
       {ask.input !== undefined && <pre className="code asks-input">{ask.input}</pre>}
     </Shell>
   );

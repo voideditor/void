@@ -343,7 +343,7 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   await page.click(".page-back");
 
   // 3. Reply in the existing chat: streams, renders Markdown, is saved.
-  await send(page, "Show me some *Markdown*");
+  await send(page, "Show me some *Markdown*<br>on two lines");
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   const activity = page.locator(".messages:not([hidden]) .reply-pending");
   check(await activity.locator(".void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
@@ -357,6 +357,7 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   check(!(await activity.isVisible()), "the cube disappears at the end of the reply");
   check(await page.isVisible(".markdown table"), "markdown: table");
   check((await page.locator(".markdown td code").first().evaluate((code) => code.getClientRects().length)) === 1, "markdown: a table's short cell stays on one line");
+  check((await page.locator(".markdown blockquote br").count()) === 1 && !(await page.locator(".markdown blockquote").first().innerText()).includes("<br>"), "markdown: a <br> breaks its line");
   check(await page.isVisible(".markdown pre code"), "markdown: code block");
   check((await page.$$(".markdown li")).length === 2, "markdown: list");
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "reply from the picked model");

@@ -826,7 +826,9 @@ The first is 2 in from the bar's left (a side column's, 4), and the chat's + aft
 the + its own there, over the room the split line is grabbed by (Mathew's call, Dec 31: "this rightmost plus button ... has
 too much space to its right, more than the left most tab has to its left"); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
-strip of the bar, the insets inside what scrolls. A bar's + never scrolls with them, so it's always in sight: right after
+strip of the bar, the insets inside what scrolls. The side panel's, and its open files', fade out at an edge with more past it, over the first 24
+scrolled, as every scrolling area does (Nothing under a fade; Andrew's call, Jan 1: "fade instead of having a hard scroll
+cutoff"); the chat's are cut off sharp there. A bar's + never scrolls with them, so it's always in sight: right after
 the last tab while they fit, at the bar's end, 2 from what ends it, while they scroll (core controls stay put: the column
 beside the chat, opened, had pushed the chat's + past its column's edge, Dec 31). Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
 `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled by the
@@ -3013,6 +3015,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
   A browser tab's address, under it, ends where it does (the user's call, Dec 24: "too much padding right of search bar").
+  At the Side panel button's left, while the column's shown, Full screen (`Maximize2`; then Exit full screen, `Minimize2`; its tooltip its
+  name): the column has all of the chat's room, under the title bar, the sidebar where it was, and the chat is put away as it was
+  left (As it was left), its replies meanwhile new to you; then it's beside the chat again, as wide as it was (Andrew's call, Jan
+  1: "a fullscreen button that hides the central content pane allowing the right sidebar to get bigger"). Each tab's own, as the
+  rest of its column is, till the column's hidden. The chat asked for itself shows it again: its row clicked while its page is
+  shown, or while it has something for you (a question, a reply you haven't seen), a link to it, a notification's, a message ⌘K
+  found, a teammate's request. Keys that act where the user is act in the column then. The button takes no focus: what was typed
+  in beside the chat still is, both ways. Full screen, the terminal or side chat in front is typed in
+  once the user comes to it, or clicks or opens a tab there; never by what an agent opens, or the rest of what they're typing
+  would go to a shell. The button is in neither half: pressed, they're in the one they were in.
   Closing the last tab hides the column. Opening the empty column with its button shows a new tab.
   No board beside a chat (the user's call, Dec 16: a board is its own page; the sidebar lists a project's tasks). Every tab of a task's (Main
   agent, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of

@@ -99,9 +99,9 @@ const server = http.createServer((req, res) => {
     return layout();
   };
   const toggle = (label) => page.click(`button[aria-label="${label}"]`);
-  // The panels' buttons: the side panel's, and the board panel's (the sidebar's).
+  // The panels' buttons: the side panel's, and the board panel's (the sidebar's); not Full screen, which is never pressed.
   const pressed = () =>
-    page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".panel-toggles button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
+    page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".panel-toggles button[aria-pressed]")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
   /** Marks the terminal's view; drawn again from scratch, it loses its mark. */
   const mark = () =>
     page.evaluate(() => {
@@ -376,7 +376,7 @@ const server = http.createServer((req, res) => {
   await showTab("Panes");
 
   // ---- the side panel button hides the column, and shows it again as it was
-  const togglesBox = () => page.locator('.panel-toggles:has(button[aria-label="Side panel"])').evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
+  const togglesBox = () => page.locator('.panel-toggles button[aria-label="Side panel"]').evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
   const shownBox = await togglesBox();
   await toggle("Side panel");
   l = await settle([]);

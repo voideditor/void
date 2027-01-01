@@ -619,7 +619,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     "a line in Changes, pointed at, has no + (its lines take no comments)",
   );
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header has the side panel's button only (no board panel's): no Terminal, Changes or Browser", headerButtons);
+  check(JSON.stringify(headerButtons) === '["Full screen","Side panel"]', "the header has the side panel's buttons only (no board panel's): no Terminal, Changes or Browser", headerButtons);
   const togglesBox = () => page.locator(".panel-toggles").evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
   // The bar under the title bar: from the title bar's bottom to the chat's header's.
   const bar = await page.evaluate(() => ({ top: Math.round(document.querySelector(".page-title").getBoundingClientRect().bottom), bottom: Math.round(document.querySelector(".main-header").getBoundingClientRect().bottom) }));

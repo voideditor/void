@@ -12,6 +12,7 @@ import { moveTab, openNew, placeOf, shownTabs, tabsOf, type Half, type Panes, ty
 import { ariaKeys, NEW_SIDE_TAB_KEYS } from "./sideKeys";
 import { DRAG, dropClick } from "./sortableTabs";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
+import { focusSide } from "./sideFocus";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 import { TabClose } from "./ui/TabClose";
@@ -173,7 +174,7 @@ function SideTabItem({ tab, place, chats, selected, onClose }: { tab: SideTab; p
       // A side chat's messages read as its tab's reached: picked, it shows whole at once.
       {...(tab.kind === "chat" && { onPointerEnter: () => readAhead(tab.id), onFocus: () => readAhead(tab.id) })}
     >
-      <Tabs.Trigger value={tab.key} className="side-tab-main">
+      <Tabs.Trigger value={tab.key} className="side-tab-main" onClick={focusSide}>
         {Icon && <Icon size={13} />}
         <span className="label">{label}</span>
       </Tabs.Trigger>

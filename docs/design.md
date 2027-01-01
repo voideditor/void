@@ -1687,8 +1687,9 @@ macOS would add (Ask Siri, Writing Tools, Services): "i really just want the cop
 In a terminal: Copy, Paste, Select All, and no more (his call, Jan 1), as what's typed there is its shell's, with nothing to
 undo or cut; a background command's, only to read, has no Paste. Off a Mac no keys are shown beside them, ^C being its
 shell's; a background command's has no shell, so there they are, Ctrl+A and Ctrl+C doing as they say. Select All (the Edit
-menu's and ⌘A too) picks out its text to the last line with any, not the empty rows under it; in a background command's, what's
-selected stays so as more is printed. Every terminal made calls `terminalText` (`textMenu.ts`), which does all this.
+menu's and ⌘A too) picks out its text to the last line with any, not the empty rows under it. Every terminal made calls
+`terminalText` (`textMenu.ts`), which does all this. In a background command's (`CommandTerminal`), what's selected or
+scrolled to stays so as more is printed, however long it is, and no cursor shows.
 
 A right-click selects nothing ("i dont like right click selecting a word in general": his call, Dec 31), as Chromium does on a
 Mac: what was selected stays so, and with nothing selected, words have no menu, and a field's Cut and Copy are off.

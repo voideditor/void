@@ -265,6 +265,20 @@ async function run(app, page) {
     await page.waitForFunction((n) => document.querySelectorAll(".side-body .run-terminal .xterm-rows > div").length >= n + 2, was.rows, { timeout: 15000 });
     const now = { rows: await rows(), text: await taken(".side-body .run-terminal .xterm") };
     check(was.text.includes("line-2") && now.text === was.text, "one still printing: what's selected stays so as more comes", { was, now });
+
+    // ---- one past what's kept of its output (200,000 characters), its start cut each time: its end comes all the same
+    await page.locator(".side-body .sub-bar .crumb").first().click();
+    await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "seq 1 60000; for i in 1 2 3 4 5 6; do echo more-$i; sleep 1; done; echo its-end", "run_in_background": true}');
+    await page.keyboard.press("Enter");
+    await page.locator('.side-body .running-part[data-part="Running"] .running-row', { hasText: "seq" }).click();
+    const shows = (words) => page.waitForFunction((words) => document.querySelector(".side-body .run-terminal .xterm-rows")?.textContent.includes(words), words, { timeout: 20000 }).then(() => true, () => false);
+    await shows("more-2");
+    await menusOf(right(ran, { position: { x: 30, y: 8 } }));
+    await choose("Select All");
+    const long = await taken(".side-body .run-terminal .xterm");
+    const ended = await shows("its-end");
+    const still = await taken(".side-body .run-terminal .xterm");
+    check(ended && long.includes("more-2") && still === long, "a long one, selected as it ends: its end shows, what's selected still so", { ended, long: long.slice(-80), still: still.slice(-80) });
   }
 }
 

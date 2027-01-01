@@ -928,7 +928,8 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. No tooltip ("See history" for screen
-readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips"; a schedule's mark has one again: Schedule), no background pointed at, the pointing hand alone,
+readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips", the trigger marks' kept so by Mathew's choice of
+Dec 31: Triggers), no background pointed at, the pointing hand alone,
 on the board and in the sidebar (the user's calls, Dec 31: "I really don't like these things having a hover effect", "they should just be
 clickable"; Andrew's `--selected` from Dec 26 till then), `--selected` behind it while its menu is open, as every menu button has. A push
 shows an arrow up out of its line (`ArrowUpFromLine`, 14, `--muted`; the user's call, Dec 31, of the branch picker's `GitBranch` from Dec 24:
@@ -2366,7 +2367,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   - **PR bots**: its projects' (PR bots), a row each (`.review-row`), in the order they were made: its robot (Bot icon) where a
     session's title starts, then its name, 8 after it (the user's call, Dec 27: "tabbed out as if they were part of the text, not part
     of the area to the left"; renamed there as a session's is), then its trigger's
-    icon, a pull request's (`TriggerButton`, `GitPullRequest`, its tooltip Which pull requests: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
+    icon, a pull request's (`TriggerButton`, `GitPullRequest`, no tooltip, Which pull requests to a screen reader: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
     icon like eveywhere else"), its menu which pull requests (`PrRuleMenu`), changed there (one with nothing to check by yet too: every new one starts on every pull request but drafts; Andrew's call, Dec 29, over "Not set up yet"), and on All projects its
     project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
@@ -2753,9 +2754,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   buttons' icons are (`--faint` till Dec 31), in a button (Hover buttons): on its board row one 20 square,
   5 after its name, the arrow's background 5 after it (the user's call, Dec 29: "everything needs consistent margin"), as a PR bot's is after its own (Andrew's call, Dec 29: "put it between the text and the
   dropdown icon on sessions that have both"; as from Dec 27, before its name for a day on Dec 28), and at its title bar's right one of 24, before who made it (the chat the page is, an
-  agent's its own). Not in the sidebar. Its tooltip says what it is, "Schedule", a teammate's too (Mathew's call, Dec 31: "I have no idea
-  what it means. There's no tooltip"; none from Andrew's call of Dec 29 till then); when it runs is said to screen readers ("Every hour on
-  the hour"). A teammate's has the icon, no button; yours, clicked, its schedule's fields.
+  agent's its own). Not in the sidebar. No tooltip, nor on a PR bot's (Andrew's calls, Dec 27: "remove the Triggers and history tooltips";
+  Dec 29: "remove the Triggers tooltips"; back in force by Mathew's choice of Dec 31, over his ask that morning, "I have no idea what it
+  means. There's no tooltip", and a tooltip Schedule for part of that day): what it is ("Schedule") and when it runs ("Every hour on the
+  hour") are said to screen readers. A teammate's has the icon, no button; yours, clicked, its schedule's fields.
   **Its fields** (`SessionSchedule`: Schedule's, Fields in a menu), its mark's and its menus' alike, as simple as they can be (Mathew's calls,
   Dec 31: "no one's gonna read this text", "the schedule button didn't even disappear, you can just do two of them", "much simpler ...
   better layout, easier to follow"; a row each, rows that opened their fields, a bin and entries that added a schedule or pull requests,

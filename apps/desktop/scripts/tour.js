@@ -220,7 +220,7 @@ const shooter = (app, page) => async (name) => {
  * (schedule-chat-menu); a PR bot's page:
  * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
  * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a PR bot's pull request mark on the board,
- * its tooltip (pr-bot-trigger-tip), its menu (pr-bot-trigger) and a branch added there (pr-bot-trigger-branch); a new one's onboarding, a page each
+ * its menu (pr-bot-trigger) and a branch added there (pr-bot-trigger-branch); a new one's onboarding, a page each
  * (new-pr-bot-1 to new-pr-bot-3), and the page of one started with write my own (new-pr-bot).
  */
 async function boardScreens() {
@@ -381,13 +381,9 @@ async function boardScreens() {
   await sleep(300);
   await shot("pr-bot-rule");
   await shut();
-  // A PR bot's bolt on the board (Security's, on every branch): its tooltip, then its menu (its branches, All, and what starts a run), a branch added.
+  // A PR bot's mark on the board (Security's, on every branch), no tooltip: its menu (its branches, All, and what starts a run), a branch added.
   await board("shop");
   const bolt = page.locator('.kanban .review-row[data-bot="Security"] .trigger-mark');
-  await bolt.hover();
-  await page.locator(".tooltip").waitFor();
-  await sleep(200);
-  await shot("pr-bot-trigger-tip");
   await bolt.click();
   await rule.waitFor();
   await rest();

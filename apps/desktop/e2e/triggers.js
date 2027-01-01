@@ -177,10 +177,13 @@ const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) 
   await row("Compacted").waitFor();
   const marks = { feature: await row("Feature").locator(".trigger-mark").count(), compacted: await row("Compacted").locator(".trigger-mark").count(), watcher: await row("Watcher").locator(".trigger-mark").count() };
   check(same(marks, { feature: 1, compacted: 0, watcher: 0 }), "a session with a schedule has a mark by its name; one with none, or only an old pull request trigger, none", marks);
-  await row("Feature").locator(".trigger-mark").hover();
-  // Its tooltip says what it is (Mathew's call, Dec 31: "There's no tooltip. There should be a tooltip").
-  const markTip = await page.locator(".tooltip").textContent({ timeout: 5000 }).catch(() => null);
-  check(markTip === "Schedule", "its mark pointed at: its tooltip, Schedule", markTip);
+  const mark = row("Feature").locator(".trigger-mark");
+  await mark.hover();
+  // No tooltip (Andrew's calls, Dec 27 and Dec 29, Mathew's choice of Dec 31): what it is and when it runs are a screen reader's. One would
+  // be there by now (Tip's wait).
+  await sleep(900);
+  const markLook = { tips: await page.locator(".tooltip").count(), name: await mark.getAttribute("aria-label"), words: await mark.getAttribute("aria-description") };
+  check(same(markLook, { tips: 0, name: "Schedule", words: "Every day at 9:00 AM" }), "its mark pointed at: no tooltip; what it is and when it runs said to a screen reader", markLook);
   await page.mouse.move(0, 0);
   // Its row's menu: Schedule, no submenu (Mathew's call, Dec 31: "no nested hierarchy in menu, it should just say Schedule instead of
   // Triggers"); chosen, its schedule's fields alone in the menu's place, How often at Never with none.

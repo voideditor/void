@@ -102,6 +102,19 @@ async function run(app, page) {
   await page.locator(`${MAIN} .find-input`).fill("nothing like this");
   check(await countIs(MAIN, "0/0"), "none found: 0/0", await count(MAIN));
   check(await page.locator(`${MAIN} .find-bar button[aria-label="Next match"]`).isDisabled(), "Next is off with none");
+
+  // From the chat's end to a match far up it: the button back down is there in the first frame that shows it, not one later.
+  await page.locator(`${MAIN} .messages`).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.locator(`${MAIN} .scroll-down`).waitFor({ state: "detached", timeout: 5000 });
+  const jumped = await page.locator(`${MAIN} .find-input`).evaluate(async (input, main) => {
+    const scroll = document.querySelector(`${main} .messages`);
+    const from = scroll.scrollTop;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Looking into part 0");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    return { up: from - scroll.scrollTop, button: !!document.querySelector(`${main} .scroll-down`) };
+  }, MAIN);
+  check(jumped.up > 70 && jumped.button, "a match far up the chat: the button back down comes in the same frame", jumped);
   await page.locator(`${MAIN} .find-input`).fill("Looking into part");
   await page.keyboard.press("Enter");
   const mainWas = await count(MAIN);

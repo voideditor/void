@@ -356,6 +356,7 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   await settled(page);
   check(!(await activity.isVisible()), "the cube disappears at the end of the reply");
   check(await page.isVisible(".markdown table"), "markdown: table");
+  check((await page.locator(".markdown td code").first().evaluate((code) => code.getClientRects().length)) === 1, "markdown: a table's short cell stays on one line");
   check(await page.isVisible(".markdown pre code"), "markdown: code block");
   check((await page.$$(".markdown li")).length === 2, "markdown: list");
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "reply from the picked model");

@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { AppWindow, ArrowUpRight, Check, Copy, Play } from "lucide-react";
 import { cloneElement, createContext, Fragment, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
-import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type UrlTransform } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type Options, type UrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { linkedChat, linkedPreview } from "../shared/chatLinks";
 import { api, platform } from "./api";
@@ -13,6 +13,7 @@ import { useAppState } from "./queries";
 import { crumbsOf, taskOf } from "./chatCrumbs";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { showError } from "./ui/ErrorPopups";
+import { markdownTables } from "./markdownTables";
 import "./Markdown.css";
 
 const remarkPlugins = [remarkGfm];
@@ -245,13 +246,19 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
   );
 }
 
+/** A reply's table (docs/design.md, Table), scrolled sideways where it's wider than the reply. */
+function Table({ node: _node, ...props }: ComponentProps<"table"> & ExtraProps) {
+  return <div className="table-scroll"><table {...props} /></div>;
+}
+
 /** The same for every reply, so its text is parsed once (see `parsed`): what they do comes from `Reply`. */
-const components: Components = { pre: Pre, code: Code, a: Anchor, img: Img };
+const components: Components = { pre: Pre, code: Code, a: Anchor, img: Img, table: Table };
+const rehypePlugins: Options["rehypePlugins"] = [[markdownTables, { shown: fileName }]];
 
 /** Texts as parsed, latest last, a few long chats' worth: a chat shown again, or a reply drawn again as its links come, isn't parsed again. */
 const parsed = new Map<string, ReactElement>();
 function markdown(text: string): ReactElement {
-  const element = parsed.get(text) ?? ReactMarkdown({ children: text, remarkPlugins, components, urlTransform });
+  const element = parsed.get(text) ?? ReactMarkdown({ children: text, remarkPlugins, rehypePlugins, components, urlTransform });
   parsed.delete(text);
   parsed.set(text, element);
   for (const old of parsed.keys()) {

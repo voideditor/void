@@ -362,12 +362,22 @@
   cursor: pointer;
 }
 
-/* As a search's × is in it (.command-search). */
-.copy-field > .icon-button,
+/* As a search's × is in it. */
 .command-search > .icon-button {
   position: absolute;
   top: calc((var(--control-md) - var(--control-sm)) / 2);
   right: calc((var(--control-md) - var(--control-sm)) / 2);
+}
+
+/* Copy: 2 in from the field's end, top and bottom, square, whatever the field's height (20 in one 24 tall: Settings', Invite
+   people's), so it's in the field's middle, never past its edge (a small icon button's 24, 2 down, hung 2 under it there). */
+.copy-field > .icon-button {
+  position: absolute;
+  inset-block: 2px;
+  right: 2px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 /* Copied: a check, then "Copied", in --muted as its icon was, over the field's end (what's under it hidden), its background as the field's. */
@@ -376,6 +386,7 @@
   display: flex;
   gap: 4px;
   width: auto;
+  aspect-ratio: auto;
   padding: 0 6px;
   background: var(--input);
   color: var(--muted);

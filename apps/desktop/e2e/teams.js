@@ -221,6 +221,12 @@ const mutedNow = (page) => page.evaluate(() => {
   });
   check(notHand.length === 0, "the hand all over its invite link's field, its edges and Copy too", notHand);
   await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") !== "Copied", null, { timeout: 5000 }).catch(() => {});
+  // Copy in the field's middle: 2 in from its top, bottom and end, square (never hung past its edge, as a small icon button's 24 was).
+  const copyFit = await dialog.locator(".copy-field").evaluate((field) => {
+    const [input, copy] = [field.querySelector(".input"), field.querySelector(".icon-button")].map((el) => el.getBoundingClientRect());
+    return { size: [copy.width, copy.height], top: copy.top - input.top, bottom: input.bottom - copy.bottom, end: input.right - copy.right };
+  });
+  check(copyFit.size[0] === copyFit.size[1] && [copyFit.top, copyFit.bottom, copyFit.end].every((d) => Math.abs(d - 2) < 0.5), "Copy in the field's middle: square, 2 in from its top, bottom and end", copyFit);
   await dialog.locator(".copy-field").click({ position: { x: 1, y: 1 } });
   const cornerCopies = await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") === "Copied", null, { timeout: 3000 }).then(() => true, () => false);
   check(cornerCopies, "clicked at its very corner, it copies too");

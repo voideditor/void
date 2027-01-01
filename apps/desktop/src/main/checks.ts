@@ -139,29 +139,39 @@ function asked(t: CheckTarget): string {
 /** Where a target's checks stand; null, GitHub has no such thing; or why it couldn't be asked. */
 export type Answer = Standing | null | Error;
 
-/**
- * PR bots' reviews on this computer (prBotRuns.ts, which this knows nothing else of): `of`, a commit's bots, by name, going (asked for
- * too, whose checks may not be on GitHub yet) and done; `look`, the pull requests looked at, so a push just made is found.
- */
-interface Reviews { of: (commit: string) => Promise<{ going: string[]; done: string[] }>; look: () => Promise<void> }
+/** A commit's PR bots on this computer, by name: going (asked for too, whose checks may not be on GitHub yet), and how each done came out, the latest last. */
+export interface Reviewed {
+  going: string[];
+  done: { name: string; state: "passed" | "failed" | "canceled" | "none"; said: string | null; url: string | null }[];
+}
+/** Where that's from (prBotRuns.ts, which this knows nothing else of); `look`, a project's pull requests looked at, so a push just made is found. */
+interface Reviews { of: (commit: string) => Promise<Reviewed>; look: (projectId: string) => Promise<void> }
 let reviews: Reviews = { of: async () => ({ going: [], done: [] }), look: async () => {} };
 export const countReviews = (from: Reviews): void => void (reviews = from);
-/** The pull requests looked at now: whether they were in time, or it goes on by itself. */
-export const lookForReviews = (): Promise<boolean> => Promise.race([reviews.look().then(() => true, () => false), delay(ASK_MS / 2, false, { ref: false })]);
+/** A project's pull requests looked at now: whether that was in time, or it goes on by itself. */
+export const lookForReviews = (projectId: string): Promise<boolean> => Promise.race([reviews.look(projectId).then(() => true, () => false), delay(ASK_MS / 2, false, { ref: false })]);
 
-/** A commit's checks, a bot's told apart from CI's, with those reviewing it among them, going, where GitHub hasn't them. */
+/** How a review came out, as a check. One canceled is neither: someone stopped it, or a newer commit did. */
+const CAME_OUT = {
+  passed: { state: "passed", how: "passed" }, failed: { state: "failed", how: "failed" }, none: { state: "failed", how: "ended with no verdict" }, canceled: { state: "skipped", how: "was canceled" },
+} as const;
+
+/**
+ * A commit's checks with its bots' as this computer has them, not as GitHub does: it knows first, and for good (a check that couldn't be ended says
+ * Reviewing there, prCheck.ts, and nobody's to wait on it).
+ */
 async function withReviews(target: CheckTarget, answer: Answer): Promise<Answer> {
   if (!answer || answer instanceof Error || "run" in target) return answer;
-  const { going, done } = await reviews.of(answer.commit).catch(() => ({ going: [], done: [] }));
-  if (going.length + done.length === 0) return answer;
-  const [missing, bots] = [new Set(going), new Set([...going, ...done])];
-  // A job of CI's can have a bot's name, and is its own.
-  const all = answer.checks.map((c) => (c.job === null && bots.has(c.name) ? { ...c, bot: true } : c));
-  for (const c of all) if (c.bot && c.state === "going") missing.delete(c.name);
-  if (missing.size === 0) return { ...answer, checks: all };
+  const { going, done } = await reviews.of(answer.commit).catch((): Reviewed => ({ going: [], done: [] }));
+  const bots = new Map<string, Check>();
+  for (const { name, state, said, url } of done) bots.set(name, { name: oneLine(name), ...CAME_OUT[state], url, job: null, said: saidIn(said), bot: true });
   // One reviewing it again: what it said before isn't how it stands.
-  const others = all.filter((c) => !c.bot || !missing.has(c.name));
-  return { ...answer, checks: [...others, ...[...missing].map((name): Check => ({ name: oneLine(name), ...GOING, url: null, job: null, said: null, bot: true }))], done: false, settled: false };
+  for (const name of going) bots.set(name, { name: oneLine(name), ...GOING, url: null, job: null, said: null, bot: true });
+  if (bots.size === 0) return answer;
+  // A job of CI's can have a bot's name, and is its own.
+  const checks = [...answer.checks.filter((c) => c.job !== null || !bots.has(c.name)), ...bots.values()];
+  const isDone = !checks.some((c) => c.state === "going");
+  return { ...answer, checks, done: isDone, settled: isDone && answer.settled };
 }
 
 /** One request's targets, all on one host. It never throws: what it couldn't ask is each target's own answer. */

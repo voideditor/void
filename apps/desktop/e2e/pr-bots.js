@@ -325,13 +325,18 @@ async function together(gitHubApp) {
   await looked();
   check(!runs().some((r) => r.commit.sha === theirs), "a commit a teammate's computer has isn't reviewed here too", runs().map((r) => r.commit.sha));
 
-  // Deleted as it reviews: the review's stopped, and its check ended by its row, which goes with the bot.
+  // Deleted as it reviews: the review's stopped, and its check ended by its row, which goes with the bot. Refused, it goes on.
   const last = push(feature.tree, "c.md", "review slowly\n");
   await until(() => shownAs().length === 3 && ["app", "you"].includes(runs().find((r) => r.commit.sha === last)?.check));
   // Changed here, it's changed for everyone; deleted, its runs and learnings with it.
   await page.evaluate((bot) => window.api.setRepoReviewerInstructions(bot, "Check it twice."), mine);
   check(cloud.db.pr_bots.find((b) => b.id === mine)?.system_prompt === "Check it twice.", "its instructions changed are the team's", cloud.db.pr_bots);
   check(!!(await until(async () => (await state()).reviewRuns.some((r) => r.by === "Ana Lopez"), 15_000)), "a teammate's review is among its runs, by whom", (await state()).reviewRuns);
+  cloud.refusing["GET pr_bots.id"] = "Out of reach.";
+  const refused = await page.evaluate((bot) => window.api.deleteRepoReviewer(bot).then(() => null, (err) => err.message), mine);
+  const goesOn = runs().find((r) => r.commit.sha === last)?.review.state;
+  delete cloud.refusing["GET pr_bots.id"];
+  check(!!refused && goesOn === "running", "a team's bot that can't be deleted goes on with its review", { refused, goesOn });
   await page.evaluate((bot) => window.api.deleteRepoReviewer(bot), mine);
   check(!cloud.db.pr_bots.some((b) => b.id === mine) && !(await state()).repoReviewers.length && !runs().length, "deleted, it's gone for the team, and its runs here", (await state()).repoReviewers);
   check(shownAs().join() === (gitHubApp ? "running,passed,running,canceled" : "pending,success,pending,error"), "deleted as it reviews, its check doesn't go on saying Reviewing", shownAs());

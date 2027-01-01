@@ -107,7 +107,8 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     listed: true,
     going,
     since: run.at,
-    ended: going ? null : run.at,
+    // One from before runs kept when they ended, by when it began.
+    ended: going ? null : (run.ended ?? run.at),
     title: run.reviewer,
     // The commit by its short id alone (no subject: read as a task's, the user's call, Dec 17), at the row's right, before
     // when, lined up row to row (a status's icon and words lead a row; an id's at its end: the user's call, Dec 18).

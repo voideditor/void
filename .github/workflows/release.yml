@@ -71,7 +71,13 @@ jobs:
           if ! gh api "$ref" --silent 2>/dev/null; then
             gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
           fi
-          if [[ "$(gh api "$ref" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+          # Just made, GitHub can say for a moment that it isn't there (0.2.83's first run).
+          for wait in 2 5 10 0; do
+            at="$(gh api "$ref" --jq .object.sha 2>/dev/null || true)"
+            [[ "$at" =~ ^[0-9a-f]{40}$ ]] && break
+            sleep "$wait"
+          done
+          if [[ "$at" != "$GITHUB_SHA" ]]; then
             echo "::error::$TAG already points elsewhere. Retry the original run or bump the version."
             exit 1
           fi

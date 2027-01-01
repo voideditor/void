@@ -26,7 +26,7 @@ else if (what === "config") say("octo\\n");
 else if (what === "pr" && how === "list") say(all.prs.filter((p) => !args.includes("open") || p.state === "OPEN").map(full));
 else if (what === "pr" && how === "view") {
   const pr = all.prs.find((p) => String(p.number) === args[2]);
-  say({ ...full(pr), body: pr.body ?? "", additions: 1, deletions: 0, comments: (all.comments ?? []).filter((c) => c.pr === pr.number).map((c) => ({ id: String(c.id), author: { login: c.by }, body: c.body, createdAt: c.at })), reviews: [] });
+  say({ ...full(pr), body: pr.body ?? "", additions: 1, deletions: 0, comments: (all.comments ?? []).filter((c) => c.pr === pr.number).map((c) => ({ id: String(c.id), author: { login: c.by }, body: c.body, createdAt: c.at, url: "https://github.com/REPO/pull/" + pr.number + "#issuecomment-" + c.id })), reviews: [] });
 } else if (what === "pr" && how === "diff") {
   const pr = all.prs.find((p) => String(p.number) === args[2]);
   say(execFileSync("git", ["-C", ${JSON.stringify(bare)}, "diff", pr.baseRefName + "..." + pr.headRefName], { encoding: "utf8" }));
@@ -66,7 +66,7 @@ function fakeGitHub(work, repo) {
   const read = () => JSON.parse(fs.readFileSync(db, "utf8"));
   const save = (value) => fs.writeFileSync(db, JSON.stringify(value));
   save({ prs: [], comments: [] });
-  fs.writeFileSync(path.join(bin, "gh"), GH(db, bare).replace("com/REPO/", `com/${repo}/`), { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "gh"), GH(db, bare).replaceAll("com/REPO/", `com/${repo}/`), { mode: 0o755 });
   fs.writeFileSync(path.join(bin, "ssh"), SSH(root), { mode: 0o755 });
   const change = (number, to) => save({ ...read(), prs: read().prs.map((p) => (p.number === number ? { ...p, ...to } : p)) });
   return {

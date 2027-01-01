@@ -99,6 +99,22 @@ async function watching(): Promise<(StoredProject & { path: string })[]> {
 declare global {
   var prLooks: number | undefined;
 }
+/** Each project's last look: never two at once, which would both tell what happened. */
+const turns = new Map<string, Promise<void>>();
+function inTurn(project: StoredProject & { path: string }): Promise<void> {
+  const next = (turns.get(project.id) ?? Promise.resolve())
+    .then(() => lookAt(project))
+    .catch((err: unknown) => console.error(`Couldn't look at ${project.name}'s pull requests:`, err));
+  turns.set(project.id, next);
+  return next;
+}
+/** One project's looked at now, as an agent there asks how its checks stand: however many others there are. */
+export async function lookAtProject(id: string): Promise<void> {
+  if (repliesHeld()) return;
+  const project = (await watching()).find((p) => p.id === id);
+  if (project) await inTurn(project);
+}
+
 let asked = 0;
 let looking: Promise<void> | null = null;
 /** Every project's looked at now, one after another; asked for again meanwhile, once more after. GitHub not reached: at the next look. */
@@ -111,7 +127,7 @@ export function lookAtPrs(): Promise<void> {
 async function lookTillDone(): Promise<void> {
   for (let done = 0; done < asked; ) {
     done = asked;
-    for (const project of await watching()) await lookAt(project).catch((err: unknown) => console.error(`Couldn't look at ${project.name}'s pull requests:`, err));
+    for (const project of await watching()) await inTurn(project);
     if (checks) globalThis.prLooks = (globalThis.prLooks ?? 0) + 1;
   }
 }

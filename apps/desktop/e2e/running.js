@@ -508,7 +508,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const readRun = () => JSON.parse(fs.readFileSync(path.join(DATA, "review-runs.json"), "utf8"))[0];
   const byYou = await until(() => readRun().review.state === "canceled" && readRun(), 10000);
   const leftRunning = await until(async () => (await page.locator('.side-body .running-part[data-part="Running"] .running-row[data-running^="run:"]').count()) === 0, 5000);
-  check(byYou?.review.by === "you" && !byYou.comment && !!leftRunning, "Stop on a PR bot's review: canceled by you, nothing commented, no longer under Running", readRun());
+  check(byYou?.review.by === "you" && byYou.ended > byYou.at && Date.now() - byYou.ended < 15_000 && !byYou.comment && !!leftRunning, "Stop on a PR bot's review: canceled by you, nothing commented, no longer under Running", readRun());
   const pastHead = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
   if ((await pastHead.getAttribute("aria-expanded")) === "false") await pastHead.click();
   await review.click();

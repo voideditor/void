@@ -4,7 +4,7 @@ import { newSettings } from "../shared/chatSettings";
 import type { RepoReviewer, Review, ReviewRun, Thread, Worktree } from "../shared/types";
 import { aiSettings, interrupt, reply } from "./ai";
 import { learningHandlers } from "./botLearnings";
-import { countReviews } from "./checks";
+import { countReviews, type Reviewed } from "./checks";
 import { store, dataFile } from "./data";
 import { createWorktree, deleteWorktree } from "./git";
 import { stillOpen, thisApp, type AppProcess } from "./instances";
@@ -13,7 +13,7 @@ import { appMessage, branchName } from "./messages";
 import { openPullRequests, rangeOf, statOf, subjectOf, type OpenPr } from "./openPullRequests";
 import { commenting, showBegun, showEnds } from "./prCheck";
 import { comment } from "./prComment";
-import { lookAtPrs } from "./prWatch";
+import { lookAtProject } from "./prWatch";
 import { repliesHeld } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
@@ -30,7 +30,7 @@ const checks = process.argv.includes("--mock-ai");
 const EVERY = (checks && Number(process.env.VOID_REVIEW_EVERY_MS)) || 5000;
 const AT_ONCE = 2;
 /** How long a bot's deletion waits for its checks to be ended. */
-const GONE_MS = 10_000;
+const GONE_MS = 5000;
 
 type Project = StoredProject & { path: string };
 /** A review asked for: `task`, where the session that opened the pull request works; none, run by hand on one no session here did. */
@@ -59,14 +59,15 @@ function take(run: ReviewRun): boolean {
 const settings = dataFile<{ cancelStale?: boolean }>("pr-reviews.json", () => ({}));
 const cancelsStale = async (): Promise<boolean> => (await settings.read()).cancelStale !== false;
 
-/** A commit's bots here, by name: those with a review of it asked for or going, on GitHub or not yet, and those done. What an agent's wait on its checks goes by (checks.ts). */
-async function reviewsOf(sha: string): Promise<{ going: string[]; done: string[] }> {
+/** A commit's bots here, by name: those with a review of it asked for or going, on GitHub or not yet, and how those done came out. What an agent's wait on its checks goes by (checks.ts). */
+async function reviewsOf(sha: string): Promise<Reviewed> {
   const asked = [...wanted.values(), ...(starting ? [starting] : [])].filter((one) => one.pr.headRefOid === sha);
   const names = await Promise.all(asked.map(async (one) => (await repoReviewers.find(one.botId))?.name));
   const runs = (await reviewRuns.list()).filter((r) => r.commit.sha === sha && r.pr);
   return {
     going: [...names.flatMap((name) => name ?? []), ...runs.flatMap((r) => (r.review.state === "running" ? [r.reviewer] : []))],
-    done: runs.flatMap((r) => (r.review.state === "running" ? [] : [r.reviewer])),
+    done: runs.flatMap(({ review, reviewer, comment: said }) =>
+      review.state === "running" ? [] : [{ name: reviewer, state: review.state, said: "summary" in review ? review.summary : null, url: said && "url" in said ? said.url : null }]),
   };
 }
 
@@ -137,7 +138,7 @@ export function dropQueuedReviews(): void {
 
 /** From now on; what was being reviewed as an app last quit, settled first. */
 export function startPrBots(): void {
-  countReviews({ of: reviewsOf, look: lookAtPrs });
+  countReviews({ of: reviewsOf, look: lookAtProject });
   void queueFile
     .read()
     .then((left) => {
@@ -249,7 +250,7 @@ async function settle(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
   if (repo && worktree) await deleteWorktree(repo, worktree).catch((err: unknown) => console.error("couldn't remove a review's worktree:", err));
   const given = (await store.thread(run.chat))?.review;
   const review: Review = stopped ?? (given && given.state !== "running" ? given : { state: "none" });
-  const done = (await reviewRuns.change(run.id, (r) => ({ ...r, review }))) ?? { ...run, review };
+  const done = (await reviewRuns.change(run.id, (r) => ({ ...r, review, ended: Date.now() }))) ?? { ...run, review };
   emit("state:changed");
   const claimed = done.claimed === true;
   const others = (await reviewRuns.list()).filter((r) => r.reviewerId === run.reviewerId && r.id !== run.id && r.pr?.url === run.pr?.url);
@@ -305,11 +306,10 @@ export async function forgetBot(botId: string): Promise<void> {
   for (const [place, one] of wanted) if (one.botId === botId) wanted.delete(place);
   await keepQueue();
   const its = (await going()).filter((r) => r.reviewerId === botId && (!r.app || r.app.pid === thisApp.pid));
-  if (its.length === 0) return;
   await Promise.all(its.map((run) => stop(run, { state: "canceled", by: "you" })));
-  // Offline, it's deleted all the same.
-  await Promise.race([showEnds(), delay(GONE_MS)]);
-  void look();
+  // One done before whose check couldn't be ended yet, too. GitHub out of reach, it's deleted all the same.
+  await Promise.race([showEnds(botId), delay(GONE_MS)]);
+  if (its.length > 0) void look();
 }
 
 /** A session's folder deleted: what's asked for there forgotten, its reviews going stopped, and no longer said to be its. */

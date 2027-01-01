@@ -142,7 +142,7 @@ function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, turn, 
         />
       );
     case "pr":
-      return <PullRequestView key={tab.key} url={tab.url} part={tab.part} projectId={projectId} onChoose={(url) => update((p) => choosePullRequest(p, tab.key, url))} onPart={(part) => update((p) => pickPrPart(p, tab.key, part))} />;
+      return <PullRequestView key={tab.key} url={tab.url} part={tab.part} reveal={tab.reveal} projectId={projectId} onChoose={(url) => update((p) => choosePullRequest(p, tab.key, url))} onPart={(part) => update((p) => pickPrPart(p, tab.key, part))} />;
     case "running":
       return <RunningTab owner={owner} runs={runs} pick={tab.pick} cwd={cwd} onPick={(pick) => update((p) => openRunning(p, pick))} onOpenFile={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenBot={actions.openBot} />;
   }

@@ -29,7 +29,8 @@ export type SideTab = { key: string } & (
   | { kind: "browser"; id: string }
   | { kind: "chat"; id: string }
   | { kind: "running"; pick: RunningPick }
-  | { kind: "pr"; url: string | null; part: PrPart }
+  /** `reveal`: a comment there a link was to, gone to once for each click. */
+  | { kind: "pr"; url: string | null; part: PrPart; reveal?: { comment: string } }
   | Omit<FilesTab, "key">
 );
 
@@ -119,12 +120,15 @@ export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: str
   return show(panes, open || tabOf(kind, url));
 }
 
-/** A pull request a link opens, in its one tab: on its conversation, by a link to something said there (a PR bot's comment). */
+/** A pull request a link opens, in its one tab: by a link to a comment (a PR bot's), at it in its conversation; to a line's, on its files, where those are. */
 export function openPrLink(panes: Panes, link: string): Panes {
   const [url = link, at = ""] = link.split("#");
   const opened = openSide(panes, "pr", url);
-  const tab = /^(issuecomment|pullrequestreview)/.test(at) && tabsOf(opened).find((t) => t.kind === "pr" && t.url === url);
-  return tab ? pickPrPart(opened, tab.key, "conversation") : opened;
+  const tab = at && tabsOf(opened).find((t) => t.kind === "pr" && t.url === url);
+  if (!tab) return opened;
+  if (at.startsWith("discussion")) return pickPrPart(opened, tab.key, "files");
+  if (!at.startsWith("issuecomment")) return opened;
+  return inHalf(opened, tab.key, (half) => ({ ...half, side: half.side.map((t) => (t.key === tab.key && t.kind === "pr" ? { ...t, part: "conversation", reveal: { comment: at } } : t)) }));
 }
 
 /** A new tab, its key its own: for what's made in one as it's added (a side chat or a browser tab, by its keys: sideKeys.ts). */

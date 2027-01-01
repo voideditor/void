@@ -17,6 +17,7 @@ import { colorAhead, useKnown } from "./diff/read";
 import { roomFor, rowsOf, startsOpen, wordsOf, type ChangedFile, type Line } from "./diff/text";
 import "./DiffView.css";
 import { Kept, useDrawn, useShown } from "./kept";
+import { flash, whenDrawn } from "./moved";
 import { Near, NearList, NearView } from "./near";
 import type { PrPart } from "./sideTabs";
 import { ago } from "./time";
@@ -31,6 +32,8 @@ interface PullRequestViewProps {
   url: string | null;
   /** Its part in front (Conversation, Files changed), as its tab has it; picked, `onPart`. */
   part: PrPart;
+  /** A comment in its conversation to go to (openPrLink's). */
+  reveal?: { comment: string } | undefined;
   projectId: string | null;
   onChoose: (url: string) => void;
   onPart: (part: PrPart) => void;
@@ -40,13 +43,13 @@ interface PullRequestViewProps {
  * A pull request's tab: choosing one, then the pull request much as GitHub shows it, with comments to write on its lines. GitHub
  * isn't connected (the GitHub CLI reads them): asked for in its place.
  */
-export function PullRequestView({ url, part, projectId, onChoose, onPart }: PullRequestViewProps) {
+export function PullRequestView({ url, part, reveal, projectId, onChoose, onPart }: PullRequestViewProps) {
   const { cli } = useGitHub();
   const connect = useConnectGitHub();
   if (cli && !cli.signedIn) {
     return <EmptyState action={<button type="button" className="button primary" onClick={() => void connect()}>Connect GitHub</button>}>Connect GitHub to see this session’s pull requests</EmptyState>;
   }
-  return url ? <PullRequestPage url={url} part={part} projectId={projectId} onPart={onPart} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
+  return url ? <PullRequestPage url={url} part={part} reveal={reveal} projectId={projectId} onPart={onPart} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
 }
 
 /** The newest 30 of a project's pull requests, as the PR tab lists them. */
@@ -116,9 +119,21 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
   );
 }
 
-function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewProps, "url" | "onChoose"> & { url: string }) {
+/** Those gone to: each once, not again as its tab's shown again. */
+const revealed = new WeakSet();
+
+function PullRequestPage({ url, part, reveal, projectId, onPart }: Omit<PullRequestViewProps, "url" | "onChoose"> & { url: string }) {
   // Read again as the window's focused, while it's shown: kept out of sight, once it's shown again.
   const { data: pr, error, refetch } = useQuery({ ...prQuery(url, projectId), refetchOnWindowFocus: true, enabled: useShown() });
+  // The pull request's read again, as a bot writes over its one comment: at once where the comment's here, else once it is.
+  useEffect(() => {
+    if (!reveal || revealed.has(reveal)) return;
+    revealed.add(reveal);
+    const go = () => whenDrawn(`.pr-comment[data-comment="${CSS.escape(reveal.comment)}"]`, (el) => void flash(el, "itself"));
+    const here = pr?.conversation.some((c) => c.anchor === reveal.comment);
+    if (here) go();
+    void refetch().then(() => here || go());
+  }, [reveal, pr, refetch]);
   const files = useKnown(pr?.diff ?? "");
   const parts = useDrawn(part);
   useErrorPopup(error, "Couldn’t load the pull request", () => void refetch());
@@ -188,9 +203,9 @@ const VERDICTS: Record<NonNullable<PullRequestComment["review"]>, string> = {
   DISMISSED: "reviewed",
 };
 
-function Comment({ author, createdAt, body, review, empty }: { author: string; createdAt: number; body: string; review?: PullRequestComment["review"]; empty?: string }) {
+function Comment({ anchor, author, createdAt, body, review, empty }: { anchor?: string | undefined; author: string; createdAt: number; body: string; review?: PullRequestComment["review"]; empty?: string }) {
   return (
-    <article className="pr-comment">
+    <article className="pr-comment" data-comment={anchor}>
       <div className="pr-comment-head">
         <b>{author}</b>
         {review && <span className={clsx("pr-verdict", review.toLowerCase())}>{VERDICTS[review]}</span>}

@@ -188,7 +188,7 @@ const TOOLS: [string, Describe][] = [
   ["check_background task_output", (i) => step(Timer, "Check", "terminal", str(i.id))],
   ["stop_background task_stop", on(Timer, "Stop", field("id"), short)],
   // Finished as it was asked; still going, it's a line of the Background tab's (WorkLine).
-  ["watch_checks", () => step(ListChecks, "Check", "CI")],
+  ["watch_checks", () => step(ListChecks, "Read", "the checks")],
   ["run_in_terminal", (i) => step(SquareTerminal, "Run", `${programOf(command(i))} in the terminal`, `${command(i)} in the terminal`)],
   ["read_terminal", () => step(SquareTerminal, "Read", "the terminal")],
   ["exec", () => step(SquareTerminal, "Run", "code")],

@@ -1516,6 +1516,9 @@ at once in the column of the chat the link's in, where the user stays (no switch
 its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer doesn't have
 says so (Error popup, "Couldn’t open the preview").
 
+A link to a comment on a pull request (a PR bot's) opens it on its Conversation, read again, the comment scrolled to and ringed; one to a
+line's comment, on its Files changed (`openPrLink`).
+
 A site, a pull request or a preview open beside the chat already isn't opened again: its tab comes to the front (scrolled to
 in its bar, the column shown if it was hidden) and is lit, as what a link into Settings goes to is (Lit), so a click shows
 where it went even with that tab in front (the user's calls, Dec 23: "highlights the tab in a standard way"; Dec 24: "use the
@@ -2826,7 +2829,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   repository, or the bot's this computer's own), your GitHub account does. Nobody's mentioned by one (each @ is broken). One
   that couldn't be posted says why on its run's row.
   **Its check** (`main/prCheck.ts`; Andrew's call, Dec 30: "they should be checks") is on the commit, by the bot's name, among CI's:
-  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict (which is no pass), it says so. One begun is always ended, tried again till GitHub has it, offline or after a quit.
+  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict (which is no pass), it says so. One begun is ended, tried again till GitHub has it, offline or after a quit; where it can't be (a teammate deleted the bot), no agent here waits on it.
   Void's GitHub App makes it; where that can't, it's a commit status from your account, which GitHub lists the same. It blocks no merge,
   unless the repository requires it. An agent's watch_checks waits for it as for CI, from when it's asked for here, so before GitHub has it,
   and its report says what each found. Agents are told to read that before they merge or say it's ready, to fix what's really wrong,
@@ -3414,7 +3417,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   project's secrets hidden); a preview's server too, once it served (A preview). The chat shows a `SquareTerminal`
   report in the tool group. CI and PR bots an agent waits on (watch_checks, `main/agent/checks.ts`) is as a command in the background:
   its line and row say “checks”, its page how they stand, Stop ends the wait, and its report's line is whole (“Checks on
-  #12 finished: 17 passed, 1 failed”), opening to each that failed. Asked once they've finished, it's a line, “Checked CI”,
+  #12 finished: 17 passed, 1 failed”), opening to each that failed and what each PR bot said, as this computer has it, whatever GitHub says yet. Asked once they've finished, it's a line, “Read the checks”,
   opening to the same. Every chat waiting is one request to GitHub every 30 s, and no chat waits on that request; the app
   restarted, it goes on waiting (a command's gone). A command that runs away (an agent's, in the background or not, or a preview's server: past 256
   processes, or half the computer's memory, counted every 5 s, `main/runaway.ts`) is stopped at once, all of it, the end of

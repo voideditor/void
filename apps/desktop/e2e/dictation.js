@@ -98,7 +98,7 @@ async function check(app) {
     assert.equal(ready, typed);
     assert.equal(await send.evaluate((el) => el.classList.contains("quiet")), !ready);
   };
-  /** Send pointed at: ready, its arrow in the text's color, quiet, --faint; --hover behind it either way. */
+  /** Send pointed at: ready, its arrow in the text's color; quiet, --faint. --hover behind it either way. */
   const pointedAt = async (ready) => {
     await send.hover();
     const got = await send.evaluate((el) => {

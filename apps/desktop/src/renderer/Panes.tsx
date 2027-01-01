@@ -14,7 +14,7 @@ import { KeptViews } from "./kept";
 import { isBehind, useLinkedPreviews } from "./LinkedPreviews";
 import { PullRequestView } from "./PullRequestView";
 import { filesQuery, openWhenRead, prsQuery, queryClient, useProjectStatus } from "./queries";
-import { RunningTab } from "./RunningTab";
+import { RunningTab, useRunningCount } from "./RunningTab";
 import type { SideActions } from "./shellActions";
 import type { Column, KeptTabs } from "./SideChats";
 import { DropZone, NAMES, SideDrag, SideTabs, useDragging, type Kind } from "./SideTabBar";
@@ -105,7 +105,7 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
   );
 }
 
-function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner }, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab; find: FindScope }): ReactNode {
+function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner, runs }, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab; find: FindScope }): ReactNode {
   if (isKept(tab)) return kept(tab.key);
   switch (tab.kind) {
     case "terminal":
@@ -115,7 +115,7 @@ function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner }, c
     case "chat":
       return chat(tab.id);
     case "new":
-      return <NewTab key={`${column}\n${tab.key}`} column={column} tabKey={tab.key} cwd={cwd} projectId={projectId} chat={owner} canChat={canChat} coming={coming} actions={actions} />;
+      return <NewTab key={`${column}\n${tab.key}`} column={column} tabKey={tab.key} cwd={cwd} projectId={projectId} chat={owner} runs={runs} canChat={canChat} coming={coming} actions={actions} />;
   }
 }
 
@@ -194,20 +194,24 @@ function Choice({ icon: Icon, label, count, keys, read, onChoose }: { icon: Luci
   );
 }
 
+/** How many, after a choice's name, in words for a screen reader (`what`); none, nothing. */
+const counted = (n: number | undefined, what: string) => (n ? <span className="count" role="img" aria-label={`${n} ${what}`}>{n}</span> : undefined);
+
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
  * and Background (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
  * PR and CI (with no folder, Browser and PR alone). While the worktree is being made, its choices are already available.
  */
-function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions }: { column: string; tabKey: string; cwd: string | null; projectId: string | null; chat: string | null; canChat: boolean; coming: boolean; actions: SideActions }) {
+function NewTab({ column, tabKey, cwd, projectId, chat, runs, canChat, coming, actions }: { column: string; tabKey: string; cwd: string | null; projectId: string | null; chat: string | null; runs: Column["runs"]; canChat: boolean; coming: boolean; actions: SideActions }) {
   // Changes says how many lines its worktree has changed since it was made, as All changes (what it shows first) counts them;
-  // Browser, how many previews it offers, empty (LinkedPreviews).
+  // Browser, how many previews it offers, empty (LinkedPreviews); Background, how many it has under Running.
   const statuses = useProjectStatus(projectId);
   const lines = cwd ? statuses?.[cwd]?.total : undefined;
   const previews = useLinkedPreviews(chat)?.length;
+  const going = useRunningCount(chat, runs);
   const counts: Partial<Record<Kind, ReactNode>> = {
     changes: lines && <LineCounts lines={lines} />,
-    browser: previews ? <span className="count" role="img" aria-label={`${previews} ${previews === 1 ? "preview" : "previews"}`}>{previews}</span> : undefined,
+    browser: counted(previews, previews === 1 ? "preview" : "previews"),
   };
   const read = (kind: Kind) => KINDS[kind].read?.(cwd, projectId);
   const choose = (kind: Kind, behind: boolean) => {
@@ -247,7 +251,7 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
       {(canChat || coming || chat !== null) && (
         <div className="side-new-group">
           {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" keys={SIDE_KEYS.chat} onChoose={newChat} />}
-          {chat !== null && <Choice icon={Layers} label="Background" onChoose={running} />}
+          {chat !== null && <Choice icon={Layers} label="Background" count={counted(going, "running")} onChoose={running} />}
         </div>
       )}
       {groups.map((group) => (

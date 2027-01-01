@@ -69,7 +69,8 @@ def _run_git(cwd: str | os.PathLike, *args: str) -> subprocess.CompletedProcess:
 def _git(cwd: str | os.PathLike, *args: str, check: bool = True) -> str:
     proc = _run_git(cwd, *args)
     if check and proc.returncode != 0:
-        raise WorktreeError(f"`git {' '.join(args)}` failed in {cwd}:\n{proc.stderr.strip()}")
+        # Git's own words, which say why; the command only where it said nothing.
+        raise WorktreeError(proc.stderr.strip() or f"`git {' '.join(args)}` failed in {cwd} (exit code {proc.returncode})")
     return proc.stdout
 
 

@@ -332,7 +332,7 @@ async function caller(cloud, page, who) {
     const sent = attempts();
     const outgoingRows = thread.locator(".messages:visible .chat-message.outgoing");
     const next = await outgoingRows.count();
-    const text = "/tool message_chat " + JSON.stringify({ id: agent, message, ...(replaces && { replaces }) });
+    const text = "/tool send_message " + JSON.stringify({ to: agent, message, ...(replaces && { replaces }) });
     // How long its chat is before: the same message sent again, its result's the new one's, never the last one's.
     const before = await length();
     await box.fill(text);
@@ -373,7 +373,7 @@ async function caller(cloud, page, who) {
       await ask.getByRole("button", { name: answer, exact: true }).click();
       await ask.waitFor({ state: "hidden" });
     }
-    const call = await settled("message_chat", text, before, !answer);
+    const call = await settled("send_message", text, before, !answer);
     await thread.locator(send).waitFor();
     const status = call.state === "output-error" ? "failed" : call.output.status;
     const outgoing = outgoingRows.nth(next);
@@ -426,7 +426,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   target.conversation_id = conversation;
   assert.equal(stale.state, "output-error");
   assert.equal(db.chat_inbox.length, before);
-  console.log("ok   message_chat asks even with Full access and never sends on reject or to a replacement chat");
+  console.log("ok   send_message asks even with Full access and never sends on reject or to a replacement chat");
 
   const text = "Check the tax on returns.";
   const sent = await call(text, "Approve", async (_link, ask) => {
@@ -510,7 +510,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     [self.id, "Sam Rivera", note, true], [request.id, "Priya Shah", text, true],
   ]);
   assert.equal(db.chat_inbox.length, before + 2);
-  console.log("ok   message_chat auto-delivers on another device; teammates use Ask, attributed in the queue and shared transcript");
+  console.log("ok   send_message auto-delivers on another device; teammates use Ask, attributed in the queue and shared transcript");
 
   // Priya can let her AI send without Full access. Sam still decides whether to accept it.
   const access = viewer.locator(".thread[data-chat]:visible").getByRole("combobox", { name: "Permissions" });

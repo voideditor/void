@@ -172,7 +172,7 @@ const TOOLS: [string, Describe][] = [
     const { name, ended } = reportedAs(str(i.title));
     return named(Sparkles, `${clip(name, 60 - ended.length - 1)} ${ended}`);
   }],
-  // An earlier version's follow-up to a background agent (message_agent's now).
+  // An earlier version's follow-up to a background agent (send_message's now).
   ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
   ["ask_user_options ask_user ask_user_text wait_for_user", questions],
@@ -242,7 +242,7 @@ const TOOLS: [string, Describe][] = [
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
   ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
-  ["message_agent message_branch", on(MessagesSquare, "Message", (i) => agentLabel(pick(i, "agent branch")), clip)],
+  ["send_message message_agent message_branch", on(MessagesSquare, "Message", (i) => agentLabel(pick(i, "to agent branch")), clip)],
   ["interrupt_agent stop_agent", on(X, "Stop", (i) => agentLabel(str(i.agent)), clip)],
   ["kill_agent", on(X, "Close", (i) => agentLabel(str(i.agent)), clip)],
   // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.

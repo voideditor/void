@@ -87,14 +87,19 @@ function statusOf(part: Part, status: unknown, waiting: boolean): keyof typeof L
   return "unknown";
 }
 
+/** Whose chat it's to: as its result says, else as it was asked (`id`, an earlier version's message_chat). */
+function recipient(input: Record<string, unknown>, output: Record<string, unknown>): string {
+  const target = output.id ?? input.to ?? input.id;
+  return typeof target === "string" ? target : "";
+}
+
 export function OutgoingMessage({ part }: { part: Part }) {
   const input = inputOf(part);
   const output = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   const request = running(part) && use(PendingRequests).find((r) => r.id === part.toolCallId);
   if (request && request.kind === "message") return null;
   const status = statusOf(part, output.status, !!request);
-  const target = output.id ?? input.id;
-  const id = typeof target === "string" ? target : "";
+  const id = recipient(input, output);
   const title = typeof output.title === "string" ? output.title : "";
   const by = typeof output.by === "string" ? output.by : "";
   const destination = by ? { title, sharedId: id, sender: by } : { title, id };

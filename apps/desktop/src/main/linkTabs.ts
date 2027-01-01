@@ -59,7 +59,7 @@ function changeOf(chat: ThreadInfo, sessionOf: Old, archived: ReadonlySet<string
 
 /**
  * Each open agent under a closed chat, or one that's gone, put under the nearest open one over it, or, with none, made a session
- * of its own: only what's under an open chat has a row (Kanban.tsx rowsOf) and is reached by message_agent. Till Dec 24 a tab
+ * of its own: only what's under an open chat has a row (Kanban.tsx rowsOf) and is reached by name (send_message). Till Dec 24 a tab
  * was its session's whatever became of the one that started it, so it could be left so; looked at as the app starts, each time.
  */
 export async function liftFromClosed(store: Store): Promise<void> {

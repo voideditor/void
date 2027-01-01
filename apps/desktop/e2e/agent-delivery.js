@@ -226,7 +226,7 @@ for (const how of ["moved away", "deleted"]) {
     else {
       // As a move has it (main/sessionMoves.ts moveChat): its one link changed, owing the chat it left nothing, which is told so.
       await data.store.update(tests, (c) => (delete c.owed, delete c.parentId));
-      await report(page, "moved", 1, "[agent report] Tests left\n\nIt's a session of its own now: reach it with message_chat.");
+      await report(page, "moved", 1, "[agent report] Tests left\n\nIt's a session of its own now: reach it with send_message by id.");
       await settleParent(data.store, page);
     }
     const answers = await appLines(main);

@@ -14,14 +14,14 @@ function address(part: Part, helpers: Map<string, string>): Part {
   const name = getToolName(part);
   const output = fieldsOf(part.output);
   const input = fieldsOf(part.input);
-  const target = output.id ?? input.agent;
+  const target = output.id ?? input.agent ?? input.to;
   const known = typeof target === "string" ? helpers.get(target) : undefined;
   if (!(output.background ?? known)) return part;
   const agent = name === "message_parent" ? "parent agent" : output.name ?? known ?? target;
   return { ...part, type: "dynamic-tool", toolName: "message_background_agent", input: { ...input, agent } };
 }
 
-const relevant = new Set(["start_background_agent", "message_agent", "message_parent"]);
+const relevant = new Set(["start_background_agent", "send_message", "message_agent", "message_parent"]);
 const cached = new WeakMap<UIMessage, { starts: [string, string][]; shown: UIMessage }>();
 
 /** Only the display copy changes. Reuse older rows as a new reply streams in. */

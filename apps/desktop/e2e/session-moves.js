@@ -307,7 +307,7 @@ async function launch() {
   const near = saved(PLAN).messages.at(-1).text;
   await move(ICON, null);
   const far = saved(LOGS).messages.at(-1).text;
-  check(near.startsWith("[agent report] Draw the icon left\n") && near.includes("reach it with message_agent by name.") && far.startsWith("[agent report] Draw the icon left\n") && far.includes("reach it with message_chat."), "the chat one leaves is told how to reach it where it is now", { near, far });
+  check(near.startsWith("[agent report] Draw the icon left\n") && near.includes("reach it with send_message by name.") && far.startsWith("[agent report] Draw the icon left\n") && far.includes("reach it with send_message by id."), "the chat one leaves is told how to reach it where it is now", { near, far });
 
   // ---- its row dropped on its session's tab bar, one under it shown: that bar is its own (one bar for all of a session's chats,
   // whichever shows: the user's call, Dec 31), so nothing's lit, asked or moved; and one with triggers moved, them with it

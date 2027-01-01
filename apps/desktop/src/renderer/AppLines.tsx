@@ -159,7 +159,7 @@ export function SentToAgent({ part, parent, background = false }: { part: Part; 
   const chat = useContext(ChatOf);
   const input = inputOf(part);
   const out = fieldsOf(part.output);
-  const target = parent ? state?.threads.find((t) => t.id === chat)?.parentId : input.agent ?? input.branch;
+  const target = parent ? state?.threads.find((t) => t.id === chat)?.parentId : input.to ?? input.agent ?? input.branch;
   const key = out.id ?? target;
   const id = typeof key === "string" ? key : "";
   const fallback = agentLabel(id) === "agent" ? "" : id;

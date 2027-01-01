@@ -237,10 +237,10 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     assert.doesNotMatch(systemPrompt(context), /wrap_up|message_parent|you lead it|by default, not to you/);
     for (const old of ["wrap_up", "message_parent", "stop_agent"]) assert.equal(tools[old], undefined);
     assert.deepEqual(Object.keys(tools.list_agents.inputSchema.shape), []);
-    const schema = tools.message_agent.inputSchema;
-    assert.equal(schema.safeParse({ agent: "Main", message: "Which color?" }).success, true);
+    const schema = tools.send_message.inputSchema;
+    assert.equal(schema.safeParse({ to: "Main", message: "Which color?" }).success, true);
     assert.equal(schema.safeParse({ message: "Which color?" }).success, false);
-    assert.equal(schema.safeParse({ agent: "Main", message: " " }).success, false);
+    assert.equal(schema.safeParse({ to: "Main", message: " " }).success, false);
     // It's told of start_session, for work that deserves a session.
     if (tools.start_background_agent) assert.ok(tools.start_background_agent.description.includes("start_session"));
     // Sessions started, moved and archived, and triggers: any chat's but a background agent's (the user's calls, Dec 24: "nothing special
@@ -250,7 +250,10 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     for (const name of ["list_pr_bots", "create_pr_bot", "edit_pr_bot"]) assert.equal(!!tools[name], context.main && !!context.lead, name);
     for (const gone of ["run_reviewers", "list_reviewers", "set_reviewer_instructions", "set_bot_instructions", "start_agent", "kill_agent", "propose_session", "propose_session_move", "propose_trigger", "propose_pr_bot_edit", "propose_plugin"]) assert.equal(tools[gone], undefined, gone);
     for (const name of ["connect_plugin", "start_background_agent", "interrupt_agent", "archive_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
-    if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
+    // One tool for all it messages, its session's or not; one that only reads, its session's alone.
+    for (const old of ["message_agent", "message_chat"]) assert.equal(tools[old], undefined);
+    assert.equal(!!tools.check_message, !context.background?.readOnly);
+    assert.equal("replaces" in schema.shape, !context.background?.readOnly);
   }
   // A side chat's: nothing sends it messages by itself, and it isn't a session to archive.
   const side = createTools({ ...child, triggers: null }, {});
@@ -610,16 +613,21 @@ test("API and CLI models get plain chat prompts and tool schemas", async () => {
     const schema = await asSchema(tool.inputSchema).jsonSchema;
     assert.doesNotMatch(JSON.stringify([name, tool.description, schema]), itemProtocol, name);
   }
-  for (const name of ["bash", "read_file", "todo_write", "show_widget", "ask_user_text", "ask_user_options", "ask_user_env_var", "message_chat", "check_message"]) {
+  for (const name of ["bash", "read_file", "todo_write", "show_widget", "ask_user_text", "ask_user_options", "ask_user_env_var", "send_message", "check_message"]) {
     assert.ok(chatTools[name], name);
   }
   const reader = createTools({ ...ctx, background: { readOnly: true } }, {});
   assert.ok(reader.read_chat);
-  assert.equal(reader.message_chat, undefined, "read access does not allow sending");
+  // Its own session's agents alone: no other chat's, by ID or by name.
+  const me = { id: "reader", title: "Reader", projectId: "p", messages: [] };
+  const inside = createTools({ ...ctx, threadId: me.id, background: { readOnly: true } }, { need: async () => me, threads: async () => [me] });
+  for (const to of ["3f0d6c1e-8a4b-4c52-9d3e-5b7a1c2d4e6f", "Another session"]) {
+    await assert.rejects(inside.send_message.execute({ to, message: "Hi" }, { toolCallId: "call" }), /can't message anyone outside it/);
+  }
   // A PR bot's review: what a pull request says can have it do nothing but read, learn and give its verdict.
   assert.deepEqual(Object.keys(createTools({ ...ctx, review }, {})).filter((name) => name !== "read_skill").sort(), ["delete_learning", "finish_review", "glob", "grep", "pr_diff", "read_file", "save_learning"]);
   for (const [name, field] of Object.entries({
-    start_session: "items", start_background_agent: "items", message_agent: "items",
+    start_session: "items", start_background_agent: "items", send_message: "items",
     ask_user_text: "id", ask_user_options: "id", ask_user_env_var: "id", show_widget: "id",
   })) {
     assert.equal((await asSchema(chatTools[name].inputSchema).jsonSchema).properties[field], undefined, name);

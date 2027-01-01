@@ -39,11 +39,11 @@ export function readingTop(scroll: HTMLElement, saved?: ChatPosition): number | 
  * The chat's scrolling box's way to stop keeping it at its bottom (the library's), for a message gone to in it (scroll.ts
  * stopFollowing); again once it's `hidden` no more, as a view's box is only there once it's first shown.
  */
-function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBottomInstance, hidden: boolean, followed: RefObject<number>) {
+function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBottomInstance, hidden: boolean, followed: RefObject<number>, measure: () => void) {
   useEffect(() => {
     const scroll = scrollRef.current;
     if (!scroll || hidden) return;
-    stopsWith(scroll, stopScroll);
+    stopsWith(scroll, stopScroll, measure);
     // Check before the disclosure grows. Afterwards the new gap looks just like a user scrolling up; so does what a chat kept at
     // its bottom has grown since it was last followed (a reply streaming in, followed in the next frame or once the mouse is up).
     const toggle = (event: MouseEvent) => {
@@ -54,7 +54,7 @@ function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBotto
     };
     scroll.addEventListener("click", toggle, true);
     return () => scroll.removeEventListener("click", toggle, true);
-  }, [scrollRef, hidden, state, stopScroll, scrollToBottom, followed]);
+  }, [scrollRef, hidden, state, stopScroll, scrollToBottom, followed, measure]);
 }
 
 /**
@@ -132,12 +132,12 @@ export function useChatScroll(ready: boolean, fromTop = false) {
   const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = stick;
   /** How tall the chat was as it was last followed: its observer's last look, but while it waits on a mouse button. */
   const followed = useRef(0);
-  useStops(stick, hidden, followed);
   const opened = useRef(false);
   const follow = useRef<ResizeObserver | null>(null);
   const content = useRef<HTMLElement | null>(null);
   const hiddenNow = useRef(hidden);
   const { away, measure } = useAway(scrollRef, hiddenNow);
+  useStops(stick, hidden, followed, measure);
   useScrolledUp(stick, hidden, hiddenNow);
   useBoxResized(stick, hidden, measure);
   const follows = useCallback(() => {

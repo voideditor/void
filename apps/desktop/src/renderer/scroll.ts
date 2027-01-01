@@ -35,17 +35,30 @@ export function keepHeights(box: HTMLElement) {
   for (const [el, height] of kept) el.style.containIntrinsicBlockSize = `auto ${height}px`;
 }
 
-/** Each chat's scrolling box's way to stop keeping it at its bottom (useChatScroll's: the library's stopScroll). */
-const stops = new WeakMap<HTMLElement, () => void>();
+/**
+ * Each chat's scrolling box's way to stop keeping it at its bottom (useChatScroll's: the library's stopScroll), and to see anew
+ * whether it's away from its end (useAway).
+ */
+const chats = new WeakMap<HTMLElement, { stop: () => void; measure: () => void }>();
 
-/** How the chat scrolled in `scroll` stops being kept at its bottom (useChatScroll). */
-export function stopsWith(scroll: HTMLElement, stop: () => void): void {
-  stops.set(scroll, stop);
+/** How the chat scrolled in `scroll` stops being kept at its bottom, and sees whether it's away from its end (useChatScroll). */
+export function stopsWith(scroll: HTMLElement, stop: () => void, measure: () => void): void {
+  chats.set(scroll, { stop, measure });
 }
 
 /** The chat scrolled in `scroll` no longer kept at its bottom, as when the user scrolls up: a message gone to in it stays in view. */
 export function stopFollowing(scroll: HTMLElement | null): void {
-  if (scroll) stops.get(scroll)?.();
+  if (scroll) chats.get(scroll)?.stop();
+}
+
+/**
+ * A chat's box the app has just scrolled to something in it (⌘F's match), `up` or down: told at once, not by its scroll event, a
+ * frame later, so the button back down (ScrollDown) comes and goes in the frame that shows it there. No chat's: nothing.
+ */
+export function wentTo(scroll: Element, up: boolean): void {
+  const chat = scroll instanceof HTMLElement ? chats.get(scroll) : undefined;
+  if (up) chat?.stop();
+  chat?.measure();
 }
 
 /** Where the app last scrolled each box itself (scrollQuietly), down from its top. */

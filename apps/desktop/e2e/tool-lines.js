@@ -258,12 +258,14 @@ async function check(page) {
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
-  // As a line outside it is, but with nothing behind it pointed at (Andrew's call, Dec 29), its words as they were.
-  const row = calls.first().locator(".tool-call-head");
-  const behind = (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").content, getComputedStyle(el).color];
+  // As a line outside it is, but with nothing behind it pointed at (Andrew's call, Dec 29), its words as they were: the first of its
+  // lines that opens (the failed edit's, its error to open), a button, as one with nothing to open never takes the hover at all.
+  const row = calls.locator("button.tool-call-head").first();
+  const behind = (el) => [el.tagName, getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").content, getComputedStyle(el).color];
   const still = await row.evaluate(behind);
+  assert.equal(still[0], "BUTTON", "the opened run's line pointed at is one that opens");
   await row.hover();
-  assert.deepEqual(await row.evaluate(behind), ["rgba(0, 0, 0, 0)", "none", still[2]]);
+  assert.deepEqual(await row.evaluate(behind), ["BUTTON", "rgba(0, 0, 0, 0)", "none", still[3]]);
   await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");

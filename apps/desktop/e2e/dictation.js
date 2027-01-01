@@ -115,12 +115,11 @@ async function check(app) {
     await send.hover();
     const got = await send.evaluate(lookOf);
     assert.deepEqual([got.mark, got.behind, got.film, got.cursor], [ready ? got.text : got.faint, "rgba(0, 0, 0, 0)", "none", "pointer"], JSON.stringify(got));
+    // The mock's mic is always there (--mock-dictation).
     const mic = page.locator(".composer:visible .dictation").first();
-    if (await mic.count()) {
-      await mic.hover();
-      const heard = await mic.evaluate(lookOf);
-      assert.deepEqual([heard.behind, heard.cursor], [heard.hover, "pointer"], JSON.stringify(heard));
-    }
+    await mic.hover();
+    const heard = await mic.evaluate(lookOf);
+    assert.deepEqual([heard.behind, heard.cursor], [heard.hover, "pointer"], JSON.stringify(heard));
     await page.mouse.move(0, 0);
   };
   /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */

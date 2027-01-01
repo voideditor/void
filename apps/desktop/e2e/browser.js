@@ -65,6 +65,8 @@ fs.writeFileSync(path.join(REPO, "conf.js"), `var CONF = "IN-WORKTREE-JS";`);
 fs.writeFileSync(path.join(WORK, "outside", "other.txt"), "OTHER\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
+// Ask picked, for the uploads and files outside the worktree it allows and denies: a new install starts with Full access.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: false }));
 const earlier = randomUUID();
 fs.writeFileSync(
   path.join(DATA, "threads", `${earlier}.json`),

@@ -8,7 +8,8 @@ Before changing how the app runs Claude Code, Codex, Cursor or any other coding 
 
 Run the app from source with `pnpm --filter @void/desktop start`, or `node apps/desktop/scripts/dev-sign.mjs` before
 `electron .`: on a Mac with Glass Devtools' Developer ID, it signs the checkout's Electron as Void once, so it and the
-installed app share their Keychain key with no password asked.
+installed app share their Keychain key with no password asked. It shares the installed app's data folder too, so it won't
+start while that's running (its start would stop every reply going there): give it a folder of its own with `VOID_DATA_DIR`.
 
 ## UI
 

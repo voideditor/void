@@ -23,21 +23,22 @@ import { ChatBranch, ChatPickers } from "./ChatPickers";
 import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { useFarReplies } from "./farReplies";
-import { FileLinks } from "./fileLinks";
-import { ChatOf, Markdown } from "./Markdown";
+import { Markdown } from "./Markdown";
 import { useStableCallbacks } from "./queries";
 import { Interruption, Paused, useResume, useStoppedShown } from "./Resume";
-import { RightClickMenus, type MenuEntry } from "./RightClickMenu";
+import type { MenuEntry } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
-import { ChatPlan, checkedOff, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
+import { ChatPlan, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import type { ChatRepo } from "./target";
 import { inputOf, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { ReplyTurn, TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
 import { ResettingContext, UndoReset } from "./UserBubble";
+import { SentTimes } from "./sentTimes";
+import { ChatPane } from "./ChatPane";
 import { UserMessage } from "./UserMessage";
 import { Widget } from "./Widget";
 import { newAbove, newLineAt, useNewLine, useNewMark, type NewMark } from "./newMark";
@@ -51,8 +52,9 @@ type Send = (text: string, files: FileUIPart[], messageId?: string, how?: SteerH
 
 /**
  * The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
- * adds to queue", "if agent isn't running doesn't make sense to say add to queue thing"): Send a message; while a reply goes,
- * that ⌘↩ (Ctrl+Enter off a Mac) queues it for the turn's end, where Enter's goes into the reply 10 s after the last.
+ * adds to queue", "if agent isn't running doesn't make sense to say add to queue thing"; Mathew's, Dec 31, after a few hours of
+ * "sends when done": "cmdenter adds to queue is ok to say"): Send a message; while a reply goes, that ⌘↩ (Ctrl+Enter off a Mac)
+ * queues it for the turn's end, where Enter's goes into the reply 10 s after the last.
  */
 const SEND = "Send a message";
 const QUEUEING = `${SEND}, ${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`;
@@ -120,8 +122,10 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const active = isReplying(status, going) && !stopping;
   const replying = active || draft.sendingMessage;
   const { reply } = useInlineReply(thread, onSteer);
-  // Stopped, from the frame Stop's pressed, its turn's plan goes (the user's call, Dec 23: "stop should make the plan disappear").
-  const plan = useMemo(() => (stopping || thread.stopped ? null : checkedOff(latestPlan(messages), !replying)), [messages, replying, stopping, thread.stopped]);
+  // The turn's plan only while its turn runs, its reply working or waiting on the user's answer: over for any reason (its agent
+  // ended it, Stop from the frame it's pressed, a quit cut it off, it failed, it ran out of steps), none, its calls in its reply as
+  // their lines (the user's calls, Dec 31: "also when stopped the plan shouldnt show up"; Dec 23: "stop should make the plan disappear").
+  const plan = useMemo(() => (replying && !stopping && !thread.stopped ? latestPlan(messages) : null), [messages, replying, stopping, thread.stopped]);
   const steers = useSteers(thread, messages, draft.restoreInput);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /**
@@ -229,10 +233,13 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, onSay }: 
   const log = useMemo(() => logOf(thread, live), [thread, live]);
   const calls = useMemo(() => new Map(log.flatMap((m) => m.parts.filter(isToolUIPart)).map((part) => [part.toolCallId, part])), [log]);
   const [given, setGiven] = useState<ReadonlyMap<string, Fields>>(() => new Map());
+  // Answered: waited on no more from the frame it's answered, as its box hides it then (Asks), not once the app has the answer.
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
   const answer = useCallback<OnAnswer>((id, value) => {
     const request = requests.find((r) => r.id === id);
     const output = request && answeredAs(request, value);
     if (output) setGiven((was) => new Map(was).set(id, output));
+    setAnswered((was) => new Set(was).add(id));
     onAnswer(id, value);
   }, [requests, onAnswer]);
   const asks = useMemo(() => {
@@ -245,8 +252,8 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, onSay }: 
       else actions.push(ask);
     }
     questions.push(...waitingAsk(log, replying, say));
-    return { questions, actions, waiting: questions.length > 0 || actions.length > 0 };
-  }, [requests, calls, answer, log, replying, say]);
+    return { questions, actions, waiting: [...questions, ...actions].some((ask) => !answered.has(ask.key)) };
+  }, [requests, calls, answer, log, replying, say, answered]);
   return { ...asks, given };
 }
 
@@ -300,28 +307,15 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
-        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} stopping={stopping} end={end} saved={thread.messages} mark={mark}>
-          {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
-          <GitHubWanted messages={messages} onConnected={onGitHub} />
-          {children}
-        </MessageList>
+        <SentTimes messages={thread.messages}>
+          <MessageList plan={plan && { part: plan, state: planState(working) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} stopping={stopping} end={end} saved={thread.messages} mark={mark}>
+            {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
+            <GitHubWanted messages={messages} onConnected={onGitHub} />
+            {children}
+          </MessageList>
+        </SentTimes>
       </TurnEditsOf.Provider>
     </PendingRequests.Provider>
-  );
-}
-
-/** A chat's messages (`children`), scrolled by `scroll`; the files they mention, in `worktree`, linked to open; the chat (`chat`) they're in. */
-export function ChatPane({ scroll, chat = null, worktree, onOpenFile, children }: { scroll: ReturnType<typeof useChatScroll>; chat?: string | null; worktree: string | null; onOpenFile: ThreadViewProps["onOpenFile"]; children: ReactNode }) {
-  return (
-    <div className="messages" ref={scroll.scrollRef}>
-      <RightClickMenus>
-        <div className="messages-inner" ref={scroll.contentRef}>
-          <ChatOf.Provider value={chat}>
-            <FileLinks worktree={worktree} onOpen={onOpenFile}>{children}</FileLinks>
-          </ChatOf.Provider>
-        </div>
-      </RightClickMenus>
-    </div>
   );
 }
 
@@ -350,7 +344,7 @@ interface ItemProps {
 
 interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live" | "newFrom" | "workingPlan"> {
   messages: UIMessage[];
-  /** Last in the chat, under all that's been said, the activity line under it (placePlan). */
+  /** The turn's plan while its turn runs: last in the chat, under all that's been said, the activity line under it (placePlan). */
   plan?: ShownPlan | null;
   incoming?: ReadonlyMap<string, UIMessage>;
   edits?: ReadonlyMap<string, TurnEdits>;

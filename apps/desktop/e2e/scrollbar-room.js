@@ -118,21 +118,22 @@ function measure([scroller, content, outside]) {
     { before: chatTall, after: chatShort },
   );
 
-  // ---- Settings: its first section alone, then all of them
+  // ---- Settings: the page shown alone, then with every other section under it (each a page of its own, out of sight; shown
+  // here for the check, so it's taller than the window)
   await size(TALL);
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-page .settings-section").first().waitFor();
-  const settings = () => measured(".settings-page", ".settings-section");
-  // The others hidden for the check (the page shows them all, always), then shown again.
+  await page.locator('.settings-page .settings-section[data-state="active"]').waitFor();
+  const settings = () => measured(".settings-page", ".settings-section:not([hidden])");
   const others = (shown) =>
     page.evaluate((shown) => {
-      for (const el of document.querySelectorAll(".settings-page > .settings-section:not(:first-child)")) el.style.display = shown ? "" : "none";
+      for (const el of document.querySelectorAll('.settings-page > .settings-section:not([data-state="active"])')) el.hidden = !shown;
       return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     }, shown);
-  await others(false);
   const one = await settings();
   await others(true);
-  same("Settings, its first section alone, then all of them: it scrolls, its column as far in and as wide", one, await settings());
+  const all = await settings();
+  await others(false);
+  same("Settings, the page shown alone, then with the rest under it: it scrolls, its column as far in and as wide", one, all);
 
   check(errors.length === 0, "no errors in the page", errors);
   await app.close();

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { compactionShown } from "../shared/compacting";
 import { nextRun } from "../shared/schedule";
-import { NEXT_RUN, prText, ruleFrom, type NewTrigger, type Trigger } from "../shared/triggers";
+import { NEXT_RUN, ruleFrom, type NewTrigger, type Trigger } from "../shared/triggers";
 import { isAside, isHiddenChat, type Message, type Thread, type ThreadInfo } from "../shared/types";
 import { newestOf, repoDefaultBranch } from "./branches";
 import { store } from "./data";
@@ -11,9 +11,11 @@ import { liveProject, stateChanged, steered } from "./state";
 import { worktreeChanged } from "./status";
 
 /**
- * What sends sessions messages (docs/design.md, Triggers): kept with each chat (Thread.triggers), any of your sessions or an agent
- * under one alike (the user's call, Dec 26: "it should be allowed both on sessions and subsessions (nothing special about a root
- * item)"), and run here while the app's open. A schedule due while it was closed runs once, within a minute of it opening.
+ * What sends sessions messages (docs/design.md, Triggers): their schedules, kept with each chat (Thread.triggers), any of your sessions
+ * or an agent under one alike (the user's call, Dec 26: "it should be allowed both on sessions and subsessions (nothing special about a
+ * root item)"), and run here while the app's open. A schedule due while it was closed runs once, within a minute of it opening. Only
+ * PR bots run on pull requests (Mathew's call, Dec 31): a session's pull request trigger of before then is kept as it was, never run,
+ * and no new one's taken.
  */
 
 /** Whether a chat can have triggers: a session's own or an agent, not a side chat, a background agent or a review's. */
@@ -41,6 +43,7 @@ export async function setTriggers(threadId: string, asked: (NewTrigger & { id: s
   await store.update(threadId, (t) => {
     if (!takesTriggers(t)) throw new Error("Only a session can have triggers.");
     const was = t.triggers ?? [];
+    if (asked.some((a) => a.kind === "pull_request" && !was.some((w) => w.id === a.id))) throw new Error("Only PR bots run on pull requests: a session's runs on a schedule.");
     const next = asked.map((a) => keptTrigger(a.id, a, was.find((w) => w.id === a.id), now));
     if (next.length > 0) t.triggers = next;
     else delete t.triggers;
@@ -119,10 +122,6 @@ export async function runTrigger(threadId: string, triggerId: string): Promise<v
   await runSchedule(threadId, trigger);
   stateChanged();
 }
-
-/** A pull request took a trigger: its chat's told which, and what happened to it, then the trigger's own words. */
-export const firePr = (threadId: string, trigger: Trigger, ...said: Parameters<typeof prText>): Promise<void> =>
-  fire(threadId, `PR #${said[1].number}`, () => [prText(...said), trigger.text].filter(Boolean).join("\n\n"));
 
 /** The chats whose triggers run here: open ones, yours, with some. */
 export const triggered = async (): Promise<ThreadInfo[]> => (await store.threads()).filter((t) => !!t.triggers?.length && !t.archivedAt && takesTriggers(t));

@@ -52,9 +52,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // board's box focused, nothing drawn to see; and the projects' Existing folder and New folder, which make one. Nor a new PR bot
 // (PR bots' +, New ›, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling as
 // it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it. The
-// box's trigger is taken off again (Remove trigger): that's its undoing.
-// A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message.
-const DENY = "^(session$|new pr bot|pr bot$|send|stop|connect|delete|remove(?! trigger)|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
+// box's schedule is taken off again (Remove schedule): that's its undoing. A session's schedule's Never takes it off, its mark
+// gone with it, which nothing here puts back as it was.
+// A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message. A chat scrolled up's Scroll to bottom
+// (ScrollDown): it scrolls the chat smoothly to its end, everything moving as it should, frames neither before nor after;
+// kept-tabs.js does it. An entry's name is its words alone, its key left out (lib/crawl.js), so one named whole ends where its
+// words do, and one that asks first ends in … (picked, then its question shut).
+const DENY = "^(session$|new pr bot|pr bot$|send|stop|connect|delete|remove(?! schedule)|never|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to|scroll to bottom)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -154,7 +158,7 @@ async function sweep(part, names, only = []) {
   // A screen's `here`, a function and its argument, as page.waitForFunction takes them.
   const screen = (name, enter, [here, arg], roots, extra = {}) => ({ name, enter, here: () => page.evaluate(here, arg), roots, deny: DENY, ...extra });
   const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", "internal-prompts": "Internal prompts", sessions: "Archived sessions", archived: "Archived sidebar items", about: "About" };
-  const PROJECT_SECTIONS = { general: "General", "env-vars": "Environment variables", memories: "Memories", skills: "Skills" };
+  const PROJECT_SECTIONS = { general: "General", "env-vars": "Environment", memories: "Memories", skills: "Skills" };
   // Their groups, about as long as each other (Toggles' the longest), by a section's id: one in none is the rest's.
   const SECTION_GROUPS = { account: "Settings: Account and Team", share: "Settings: Account and Team", configurations: "Settings: Toggles" };
   const settingsScreens = (name, root, sections) => Object.entries(sections).map(([id, label]) => {
@@ -241,16 +245,14 @@ async function sweep(part, names, only = []) {
       await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     }, [() => document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent === "Runs" && !document.querySelector(".page.settings"), null], [".bot-page"], { group: "a bot" }),
     // A run's pull request, open at a PR bot's page's right (its × before Jump to session: done on the page above, it closes it
-    // there): Jump to session, what it shows of the pull request. Come back to, the page is as it was left, the pull request open;
-    // closed, opened again.
+    // there): Jump to session, what it shows of the pull request. Come back to, the page is as it was left, the pull request open
+    // (on its Instructions, as every bot opened is: its Runs picked again); closed, opened again.
     screen("a bot's run", async () => {
       await board("shop");
       await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
       await page.locator(".bot-page").waitFor();
-      if ((await page.locator(".bot-page .bot-transcript").count()) === 0) {
-        await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-        await page.locator(".bot-page .running-row").first().click();
-      }
+      await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
+      if ((await page.locator(".bot-page .bot-transcript").count()) === 0) await page.locator(".bot-page .running-row").first().click();
       await page.locator(".bot-page .bot-transcript .pr-conversation").waitFor();
     }, [() => !!document.querySelector(".bot-page .bot-transcript .pr") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"], { group: "a bot" }),
   ];

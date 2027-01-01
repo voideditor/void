@@ -40,7 +40,11 @@ button:is(.tool-call-head, .tool-group-head),
 /*
  * Pointed at, a line a click does something on has --hover behind it, as every row that folds has, its words, icons and caret as
  * they were (Andrew's call, Dec 28: "nothing should have color change on hover"; a step less dim with no background from Dec 27).
- * Its words stay where every line's are: the fill goes 6 past them and 1 over and under. One with nothing to open stays as it is.
+ * Its words stay where every line's are: the fill goes 6 past them and 1 over and under. That room's a click too (::after; a
+ * message's, its toggle's), all the fill shows and no more: a click on it, never past it, nor anywhere else on its line (the user's
+ * call, Dec 31: "just remove this weird whole row behavior i added do it the way before where u have to click on it no weird
+ * cursor or bg, not whole row, just fix the hitbox since it was broken and u need to be precise click not whole row"; a click in
+ * the fill past its words and caret went nowhere till then). One with nothing to open stays as it is.
  */
 button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
 .chat-message-head:has(.chat-message-toggle):hover::before {
@@ -51,6 +55,13 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):h
   border-radius: var(--radius-sm);
   background: var(--hover);
   pointer-events: none;
+}
+
+button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::after {
+  content: "";
+  position: absolute;
+  inset: -1px -6px;
+  z-index: -1;
 }
 
 /*
@@ -202,7 +213,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):h
  * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): in it, whatever draws one (a call's line, an
  * earlier plan's, a report's, a message's), each as it is in a reply, as far from the next, but with nothing behind it pointed at (Andrew's
  * call, Dec 29: "the sub tool items should not get a bg when hovered. they should basically appear ... the same way they appear
- * ooutside it"; rows filled across from Dec 23).
+ * ooutside it"; rows filled across from Dec 23), and so no room round it a click: its words and caret alone.
  */
 .tool-group-body {
   display: flex;
@@ -221,7 +232,8 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):h
 }
 
 .tool-group-body button:is(.tool-call-head, .tool-group-head):hover::before,
-.tool-group-body .chat-message-head:hover::before {
+.tool-group-body .chat-message-head:hover::before,
+.tool-group-body button:is(.tool-call-head, .tool-group-head)::after {
   content: none;
 }
 

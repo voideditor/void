@@ -50,8 +50,9 @@ export function inviteActions(s: Shell) {
 
 /**
  * Delete project… (a project's menu): its own settings, alone (no Settings under them: opened with it, Settings took the
- * focus and clicks, and its Team showed a frame first), at their end, Delete project lit there (the user's call, Dec 20:
- * delete is "in that project's settings and at the bottom"; it lit the project's row in Team, its trash there, till then).
+ * focus and clicks, and its Team showed a frame first), at their end, what Delete project asks open over them (the user's
+ * call, Dec 20: delete is "in that project's settings and at the bottom"; it lit the project's row in Team, its trash there,
+ * till then).
  */
 export function projectDeleteActions(s: Shell) {
   // Read the project's environment variable names and skills first, so its settings open whole.

@@ -20,9 +20,9 @@ function FolderRow({ label, get, set }: { label: string; get: () => Promise<Fold
   return (
     // Its path under its name (a line kept from the first frame: nothing moves as it's read); at its right, its picker
     // rightmost, its folder's name in it (another chosen, or dropped on it), Reset at its left where it's not the first one.
-    <Setting label={label} className="project-folder-row" disabled={!folder} tip={folder ? <FolderPath path={folder.path} /> : "\u00a0"}>
-      {folder?.custom && <IconAction label="Reset" disabled={change.isPending} onClick={() => change.mutate(null)}><DiscardIcon size={14} /></IconAction>}
-      <FolderPicker path={folder?.path} choose={(path) => void choose(path).catch((err: unknown) => showError("Couldn’t change the folder", err))} disabled={!folder || change.isPending} />
+    <Setting label={label} className="project-folder-row" tip={folder ? <FolderPath path={folder.path} /> : "\u00a0"}>
+      {folder?.custom && <IconAction label="Reset" busy={change.isPending} onClick={() => change.mutate(null)}><DiscardIcon size={14} /></IconAction>}
+      <FolderPicker path={folder?.path} choose={(path) => void choose(path).catch((err: unknown) => showError("Couldn’t change the folder", err))} busy={!folder || change.isPending} />
     </Setting>
   );
 }

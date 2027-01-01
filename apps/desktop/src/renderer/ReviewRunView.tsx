@@ -63,7 +63,10 @@ function SentByVoid({ run, asked }: { run: ReviewRun; asked: string }) {
         </span>
         {changed && (
           <span className="void-message-files">
-            {changed.name} <span className="void-message-added">+{changed.added}</span> <span className="void-message-removed">−{changed.removed}</span>
+            {/* Its lines after it, a side with none left out (docs/design.md, Line counts). */}
+            {changed.name}
+            {changed.added > 0 && <> <span className="void-message-added">+{changed.added}</span></>}
+            {changed.removed > 0 && <> <span className="void-message-removed">−{changed.removed}</span></>}
           </span>
         )}
         {instructions && <InstructionsFile text={instructions} />}

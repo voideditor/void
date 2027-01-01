@@ -1,5 +1,5 @@
 /// <reference path="../src/renderer/env.d.ts" />
-// Project settings › Environment variables and Settings › Team, using a folderless project and a local fake cloud.
+// Project settings › Environment and Settings › Team, using a folderless project and a local fake cloud.
 // Usage: node e2e/team-keys.js [screenshot-folder]
 const { _electron: electron } = require("playwright-core");
 const { z } = require("zod");
@@ -71,7 +71,7 @@ void (async () => {
     await old.waitFor({ state: "detached" });
     assert.deepEqual(cloud.db.projectKeys.map((k) => k.name), ["TEAM_TOKEN"]);
     await settings.getByRole("button", { name: "Open Storefront settings", exact: true }).click();
-    await page.locator(".project-settings .settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
+    await page.locator(".project-settings .settings-nav").getByRole("button", { name: "Environment", exact: true }).click();
     const ui = controls(page, cloud);
     await checkMemberAccess(ui);
     await checkCancelAndFailure(ui);

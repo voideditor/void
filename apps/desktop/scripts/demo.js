@@ -92,7 +92,7 @@ const TRIGGERED = [
     ],
   },
   {
-    id: TRIAGE, title: "Bug triage", branch: "bug-triage", how: null, triggers: [every(hourly), { id: randomUUID(), kind: "pull_request", rule: { types: ["opened"], branches: ["main"], paths: ["src/checkout/**"] }, since: Date.now(), text: "If this fixes a bug you’re on, stop work on it and close its session." }],
+    id: TRIAGE, title: "Bug triage", branch: "bug-triage", how: null, triggers: [every(hourly)],
     asked: "Look for new bugs in our GitHub issues. Start an agent for each: find the code it’s in, reproduce it, and if the fix is small, open a pull request.\n\nIf it isn’t, write up the cause and where to look, and ask who should take it.",
     runs: [
       [hour(25), "One new issue: order emails are sent twice when a payment is retried. I started an agent to fix it."],
@@ -110,7 +110,7 @@ const TRIGGERED = [
   },
 ];
 
-const anyPr = { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] };
+const anyPr = { types: ["opened", "synchronize", "ready_for_review"], branches: [] };
 /** The team's PR bots: what each checks, which pull requests, and what it's learned. */
 const PR_BOTS = [
   { id: QUALITY, name: "Code quality", trigger: { ...anyPr, branches: ["main"] }, instructions: "Check that the code is as simple as it can be: no duplicated logic, dead code, needless abstraction or complexity. Fail on anything a reader would have to work to follow.", learned: ["Dates are formatted with the helpers in src/dates.ts, never by hand.", "Generated files under src/api/ aren’t written by people. Don’t review them.", "Money is in cents everywhere but the cart’s total."] },

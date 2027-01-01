@@ -77,7 +77,7 @@ async function shot(app, name) {
 async function send(page, text) {
   await page.fill(".composer [role=textbox]", text);
   // The next draft can be typed while a queued message is still saving. Enter is enabled with Send.
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor({ timeout: 5000 });
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor({ timeout: 5000 });
   await page.press(".composer [role=textbox]", "Enter");
 }
 
@@ -99,16 +99,14 @@ const popupsStill = (page) =>
     .waitForFunction(() => !document.querySelector('.error-popup[data-state="closed"]') && !document.getAnimations().some((a) => a.playState === "running" && a.effect?.target?.closest?.(".error-popups")), null, { timeout: 5000 })
     .catch(() => {});
 
-/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
-const litIn = (page, selector) =>
-  page.evaluate((selector) => {
-    const el = document.querySelector(selector);
-    const view = document.querySelector(".settings-page");
-    if (!el || !view) return null;
-    const box = el.getBoundingClientRect();
-    const page = view.getBoundingClientRect();
-    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
-  }, selector);
+/** Settings on Providers, their list open, its search focused, nothing lit (docs/design.md, Lit): what Add provider opens. */
+const listOpen = (page) =>
+  page.evaluate(() => ({
+    chosen: document.querySelector('.settings-nav-item[aria-current="true"]')?.textContent ?? null,
+    focused: !!document.activeElement?.matches('.page.settings [data-section="providers"] .connect-list .command-input'),
+    lit: document.querySelectorAll("[data-linked]").length,
+  }));
+const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 0;
 
 (async () => {
   fs.rmSync(WORK, { recursive: true, force: true });
@@ -126,12 +124,15 @@ const litIn = (page, selector) =>
 
   let { app, page } = await launch();
 
-  // 1. A new chat with no provider: it isn't sent. It stays in the box, and Settings opens at Add a provider.
+  // 1. A new chat with no provider: it isn't sent. It stays in the box, and Settings opens on Providers, their list open.
   await pickWorktree(page);
   await send(page, "Hello there");
-  await page.waitForSelector(".page.settings .connect-another[data-linked]", { timeout: 5000 }).catch(() => {});
-  check((await litIn(page, '.page.settings [data-section="providers"] .connect-another'))?.lit === true, "no provider: sending opens Settings, Add a provider lit");
+  await page.waitForSelector(".page.settings .connect-list .command-input", { timeout: 5000 }).catch(() => {});
+  const sentOpen = await until(async () => { const got = await listOpen(page); return ready(got) && got; }, 3000);
+  check(!!sentOpen, "no provider: sending opens Settings on Providers, their list open, its search focused, nothing lit", sentOpen || (await listOpen(page)));
   check(!fs.existsSync(path.join(DATA, "threads")) || threads().length === 0, "no provider: no chat is made");
+  // Escape steps back out of the list first, then shuts Settings.
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached", timeout: 5000 });
   check((await page.locator(".composer [role=textbox]").innerText()).trim() === "Hello there", "no provider: what was typed is still in the box");
@@ -152,7 +153,7 @@ const litIn = (page, selector) =>
 
   // 2. Settings: connect, disconnect and connect providers with keys (fake encryptor), pick a model.
   await page.click('.composer button.pill:has-text("Add provider")'); // opens Settings
-  await page.waitForSelector(".page.settings .connect-another");
+  await page.waitForSelector(".page.settings .connect-list .command-input");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
     JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
@@ -160,9 +161,9 @@ const litIn = (page, selector) =>
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");
-  // With none connected too, where one's connected: Add a provider, lit (Lit), under Claude Code's and Codex's rows.
-  const addLit = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
-  check(!!addLit?.lit && addLit.inView, "settings: with none connected, Add provider lights Add a provider", addLit);
+  // With none connected too, where one's connected: their list open, under Claude Code's and Codex's rows, its search focused.
+  const pillOpen = await until(async () => { const got = await listOpen(page); return ready(got) && got; }, 3000);
+  check(!!pillOpen, "settings: with none connected, Add provider opens their list, its search focused, nothing lit", pillOpen || (await listOpen(page)));
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
     return { section: color(".settings-page h2.settings-heading"), setting: color(".settings-page .setting-name") };
@@ -171,8 +172,17 @@ const litIn = (page, selector) =>
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
   await section("Toggles");
   const defaultModel = page.getByRole("combobox", { name: "Default model", exact: true });
-  check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "Default model stays visible and disabled without a provider");
+  check(
+    (await defaultModel.isVisible()) && (await defaultModel.isEnabled()) && (await defaultModel.innerText()) === "No provider yet",
+    "Default model stays in place without a provider, never disabled, saying there's none yet",
+  );
   await shot(app, "2-settings-empty.png");
+  // Clicked, it goes to what's missing (Mathew's call, Dec 31: "in place never disabled"): Providers, their list open, as Add
+  // provider opens it.
+  await defaultModel.click();
+  await page.waitForFunction(() => document.activeElement?.matches(".page.settings .connect-list .command-input"), null, { timeout: 5000 }).catch(() => {});
+  const toAdd = await listOpen(page);
+  check(ready(toAdd), "and clicked, it opens Providers, their list open, its search focused", toAdd);
   await section("Providers");
 
   /** Picks a provider in the list, opening it if it isn't, and types its key. */
@@ -190,7 +200,7 @@ const litIn = (page, selector) =>
   check(saved?.hint === "ABCD" && Buffer.from(saved.encrypted, "base64").toString() === anthropicKey, "save key: stored via the fake encryptor");
   check(!keysFile.includes(anthropicKey), "save key: plain key not in the file");
   await section("Toggles");
-  check((await defaultModel.isEnabled()) && (await defaultModel.innerText()).includes("Claude Opus 5.5"), "connecting a provider enables Default model with Claude Opus 5.5");
+  check((await defaultModel.isEnabled()) && (await defaultModel.innerText()).includes("Claude Opus 5.5"), "connecting a provider: Default model shows Claude Opus 5.5");
   await section("Providers");
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
   check(!pageKnows.includes(anthropicKey) && pageKnows.includes("API key ••••ABCD"), "page only learns the hint");
@@ -201,7 +211,11 @@ const litIn = (page, selector) =>
   // Gone from the list at once; its key cleared as it's answered.
   check(await until(() => !("anthropic" in readJson("api-keys.json"))), "disconnect: the key removed from the file");
   await section("Toggles");
-  check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "disconnecting the last provider disables Default model in place");
+  await defaultModel.filter({ hasText: "No provider yet" }).waitFor({ timeout: 5000 }).catch(() => {});
+  check(
+    (await defaultModel.isVisible()) && (await defaultModel.isEnabled()) && (await defaultModel.innerText()) === "No provider yet",
+    "disconnecting the last provider leaves Default model in place, saying there's none yet, never disabled",
+  );
   await section("Providers");
 
   await typeKey("Anthropic", anthropicKey);
@@ -234,19 +248,23 @@ const litIn = (page, selector) =>
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await section("Toggles");
-  await page.click(".page-back", { force: true }); // force: it's aria-disabled
+  await page.click(".page-back");
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: trying to close shows the unsaved key, as typed");
   // Closing or showing Providers is one choice, as Back's asked (SettingsModal's onOpenChange), and nothing eases it shut:
   // Providers shown, it's stayed open.
   check(await page.isVisible(".page.settings"), "settings: an unsaved key keeps it open");
-  check((await page.getAttribute(".page-back", "aria-disabled")) === "true", "settings: Back is grayed out meanwhile");
+  const back = await page.evaluate(() => {
+    const el = document.querySelector(".page-nav > .page-back");
+    return { off: el.getAttribute("aria-disabled") ?? el.disabled, opacity: getComputedStyle(el).opacity };
+  });
+  check(back.off === false && back.opacity === "1", "settings: Back never dimmed or off meanwhile (pressed, it shows the unsaved sign-in)", back);
   // No × (the user's call, Dec 19: "there shouldnt be an x button in settings"): Back, pressed anyway, keeps it open, on its
   // unsaved sign-in.
   check((await page.locator(".page .dialog-close").count()) === 0, "settings: no ×, Back and Escape its ways out");
   const closeSettings = page.locator(".page-nav > .page-back");
   await section("Toggles");
-  await closeSettings.click({ force: true });
+  await closeSettings.click();
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: Back, pressed anyway, protects an unsaved sign-in");
   await page.mouse.move(4, 300); // a click closes a tooltip until the pointer comes back
@@ -261,7 +279,12 @@ const litIn = (page, selector) =>
   await page.keyboard.press("Escape");
   await page.locator('form[aria-label="Connect OpenAI API"]').waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   check((await page.isVisible(".connect-list")) && (await page.isVisible(".page.settings")), "settings: Escape goes back to the providers' list, Settings still open");
-  check((await page.getAttribute(".page-back", "aria-disabled")) === null, "settings: what was typed dropped, nothing unsaved");
+  // What was typed dropped, nothing's unsaved: Back closes it now (opened again, it's on Providers, as it was left).
+  await closeSettings.click();
+  const shut = await page.waitForSelector(".page.settings", { state: "detached", timeout: 3000 }).then(() => true, () => false);
+  check(shut, "settings: what was typed dropped, nothing unsaved: Back closes it");
+  await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
+  await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 5000 });
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await page.click('button[aria-label="Connect OpenAI API"]');
   await page.waitForSelector("text=API key ••••WXYZ");
@@ -323,7 +346,7 @@ const litIn = (page, selector) =>
   await send(page, "Show me some *Markdown*");
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   const activity = page.locator(".messages:not([hidden]) .reply-pending");
-  check(await activity.locator("canvas.void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
+  check(await activity.locator(".void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
   const reply = page.locator(".messages:not([hidden]) .messages-inner > .reply").last();
   await reply.locator(".markdown").first().waitFor();
   const length = (await reply.textContent()).length;
@@ -354,7 +377,8 @@ const litIn = (page, selector) =>
     "and the model and permissions under it at the right",
     { bar, pickerBox, permissionsBox },
   );
-  check((await page.textContent('.composer button[aria-label="Permissions"]')) === "Ask", "permissions: asks first by default");
+  // An install from before (a project on file), none picked: it asks first. A new install starts with Full access (welcome.js).
+  check((await page.textContent('.composer button[aria-label="Permissions"]')) === "Ask", "permissions: asks first, none picked on an install from before");
   check((await page.locator('.composer button[aria-label="Model"] .lucide-sparkles').count()) === 0, "the model picker has no sparkle icon");
 
   // Picking a model updates this chat and the starting model for new tasks.

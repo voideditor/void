@@ -195,8 +195,8 @@ function TitleField({ label }: { label: Label }) {
 
 /**
  * A menu's Group › for sessions (`chats`, one or many picked): its look picked while all of them are in one group, None while
- * none of them is in one. G opens it, and a look's number (1 to 9, the tags in order) picks it: right-click, G, 1, the first,
- * the menu shut (the user's call, Dec 22).
+ * none of them is in one. → opens it (a › entry has no letter: Mathew's call, Dec 31; G till then), and a look's number (1 to 9,
+ * the tags in order) picks it: right-click, →, 1, the first, the menu shut (the user's call, Dec 22).
  */
 export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
   const ids = chats.map((c) => c.id);
@@ -204,7 +204,7 @@ export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
   const [first = null] = groups;
   const picked = groups.every((g) => g === first) ? first : null;
   const none = groups.length > 0 && groups.every((g) => g === null);
-  return { label: "Group", key: "g", submenu: [{ id: "groups", panel: <GroupPicker labels={labels} picked={picked} none={none} onPick={(id) => setLabel(ids, id)} close={shut} /> }] };
+  return { label: "Group", submenu: [{ id: "groups", panel: <GroupPicker labels={labels} picked={picked} none={none} onPick={(id) => setLabel(ids, id)} close={shut} /> }] };
 }
 
 /**

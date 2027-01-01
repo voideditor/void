@@ -319,18 +319,25 @@ async function closeWatched(page, label, result) {
   await closePopups(page);
 }
 
-// A menu's items, and the one of them that's picked (a picker's value, a radio item's), in the last menu or dialog open.
+// A menu's items, and the one of them that's picked (a picker's value, a radio item's), in the last menu or dialog open. Each
+// named by its words as a screen reader has them: not its key (Keys, hidden from it), so a name ends where its words do (DENY's
+// whole names; one that asks first, ending in …).
 const ITEMS = "[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option]";
 function itemsOf(sel) {
   const open = [...document.querySelectorAll(".menu, .alert, [role=dialog], [role=alertdialog]")].at(-1);
   if (!open) return [];
   const menu = open.matches(".menu");
+  const words = (el) => {
+    const text = (el.innerText || "").trimEnd();
+    const key = el.querySelector(":scope > kbd")?.innerText.trim() ?? "";
+    return key && text.endsWith(key) ? text.slice(0, -key.length) : text;
+  };
   return [...open.querySelectorAll(menu ? sel : "button")]
     .filter((el) => !el.matches(":disabled, [aria-disabled=true], [data-disabled]"))
     .map((el, i) => {
       const r = el.getBoundingClientRect();
       const picked = el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-checked") === "true" || el.hasAttribute("data-checked");
-      return { i, name: (el.getAttribute("aria-label") || el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 40), menu, sub: el.getAttribute("aria-haspopup") === "menu", picked, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      return { i, name: (el.getAttribute("aria-label") || words(el) || "").replace(/\s+/g, " ").trim().slice(0, 40), menu, sub: el.getAttribute("aria-haspopup") === "menu", picked, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
     });
 }
 

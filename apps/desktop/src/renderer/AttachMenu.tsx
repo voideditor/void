@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { platform } from "./api";
 import { fieldOf, isAttachShortcut, pickFor } from "./FileCards";
 import { usePopupBounds } from "./popups";
-import { escapeAgain, useMenu, type MenuEntry } from "./RightClickMenu";
+import { useMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
@@ -19,14 +19,14 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
   disabled: boolean;
   /** No + in a box that doesn't (a teammate's task's). */
   takesFiles: boolean;
-  /** What else it adds, under its files (a trigger). */
+  /** What else it adds, under its files (a session's Schedule and Triggers). */
   adds?: MenuEntry[] | undefined;
 }) {
   const bounds = usePopupBounds();
   const more = useMenu(adds, DropdownMenu);
   if (!takesFiles) return null;
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={(open) => !open && more.reset()}>
       <Tip label="Add">
         <DropdownMenu.Trigger asChild>
           <button type="button" className="icon-button composer-add" aria-label="Add" aria-keyshortcuts={shortcut} disabled={disabled}>
@@ -37,7 +37,8 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu" side="top" sideOffset={10} align="start" {...bounds}
           onKeyDown={(event) => {
-            escapeAgain(event);
+            // Escape over a tooltip, and what else it adds by its letter (Schedule S, Triggers T), as in any menu.
+            more.content.onKeyDown(event);
             if (!isAttachShortcut(event.nativeEvent)) return;
             event.preventDefault();
             if (!event.repeat) event.currentTarget.querySelector<HTMLElement>('[role="menuitem"]')?.click();
@@ -46,12 +47,15 @@ export function AttachMenu({ box, disabled, takesFiles, adds = NONE }: {
             event.preventDefault();
             fieldOf(box.current)?.focus();
           }}>
-          <DropdownMenu.Item className="menu-item" aria-keyshortcuts={shortcut} onSelect={() => void pickFor(box.current)}>
-            <Paperclip size={14} />
-            <span className="label">{mac ? "Add file or folder" : "Add file"}</span>
-            <Keys keys={mac ? "⌘U" : "Ctrl+U"} className="menu-key" hidden />
-          </DropdownMenu.Item>
-          {!mac && (
+          {/* What one of what else it adds opens (a schedule's fields) is the menu's, in its place. */}
+          {!more.opened && (
+            <DropdownMenu.Item className="menu-item" aria-keyshortcuts={shortcut} onSelect={() => void pickFor(box.current)}>
+              <Paperclip size={14} />
+              <span className="label">{mac ? "Add file or folder" : "Add file"}</span>
+              <Keys keys={mac ? "⌘U" : "Ctrl+U"} className="menu-key" hidden />
+            </DropdownMenu.Item>
+          )}
+          {!mac && !more.opened && (
             <DropdownMenu.Item className="menu-item" onSelect={() => void pickFor(box.current, "folder")}>
               <Folder size={14} />
               <span className="label">Add folder</span>

@@ -16,6 +16,7 @@
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .bar.page-title.board-bar > .board-title[data-renames]:hover,
+.bar.page-title > .session-title:hover,
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
@@ -32,7 +33,6 @@
 .kanban-heading:hover::before,
 .kanban-group:has(> .heading-tools > :is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 :is(.internal-prompt-trigger, .skill-trigger):hover,
-.send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
 .ci-item[href]:hover,
@@ -72,7 +72,7 @@
 .sidebar-head [aria-expanded="true"] > .row-button,
 .pill-remove:hover,
 .side-tab-close:hover,
-.main-tab-close:hover:enabled,
+.main-tab-close:hover,
 .file-tab-close:hover,
 .pr-comment-delete:hover,
 .main-tab-item.selected,
@@ -149,14 +149,10 @@
   white-space: nowrap;
 }
 
-/* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as is Back while it's off, and
-   a changed file's caret or buttons while they are. */
+/* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as a changed file's caret or
+   buttons while they are. Never in Settings (docs/design.md, Settings: in place, never disabled). */
 .button:disabled,
 .button[aria-disabled="true"],
-.setting[aria-disabled="true"],
-.setting[data-disabled] > :not(.setting-label),
-.page-back[aria-disabled="true"],
-.main-tab-item:hover .main-tab-close:disabled,
 .changed-file-toggle[data-disabled] .caret,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;
@@ -214,10 +210,12 @@
 }
 
 /* Pointed at, a button in its own color has a film of its words' color
-   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
+   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. Send's circle too,
+   the film inside it. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.update-card:hover > .update-button {
+.update-card:hover > .update-button,
+.send:hover {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
 
@@ -257,12 +255,17 @@
   color: var(--faint);
 }
 
-/* A check while listening, a spinner only while the final words come in. */
-.dictation:not(:disabled) .dictation-face {
-  color: var(--text);
+/*
+ * The mic: Send's size and shape beside it, its --hover a circle as Send is (the user's call, Dec 31: "the dictation background
+ * should be circular. Since the send button is circular"); dictating, pressed (.on), the voice's meter in its place.
+ */
+.dictation {
+  width: var(--control-lg);
+  height: var(--control-lg);
+  border-radius: 50%;
 }
 
-/* Drawn just after the words. No movement or active color until the microphone is ready. */
+/* No movement or active color until the microphone is ready: the mic's own --muted till then. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */
   contain: strict;
@@ -272,9 +275,8 @@
   pointer-events: none;
 }
 
-.dictation-meter[data-opening],
-.dictation .dictation-opening {
-  color: var(--faint);
+.dictation-meter[data-opening] {
+  color: var(--muted);
 }
 
 .dictating {
@@ -335,7 +337,9 @@
 /*
  * A value to copy, in a field (a team's invite link): read-only, cut short at its end, Copy (a small icon button) inside it
  * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
- * copies it: its words picked out, Copy a check in --muted (its icon's color) for 1.5s.
+ * copies it, nothing picked out, Copy a check in --muted (its icon's color) for 1.5s; so over it, the hand, never the text
+ * cursor, as nothing in it can be selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't
+ * select it").
  */
 .copy-field {
   position: relative;
@@ -348,7 +352,7 @@
   padding-right: calc(var(--control-sm) + 8px);
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: text;
+  cursor: pointer;
 }
 
 /* As a search's × is in it (.command-search). */
@@ -676,7 +680,8 @@
 
 /* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
 .bar.page-title > .crumb:hover,
-.bar.page-title.board-bar > .board-title[data-renames]:hover {
+.bar.page-title.board-bar > .board-title[data-renames]:hover,
+.bar.page-title > .session-title:hover {
   background-clip: padding-box;
 }
 
@@ -1214,8 +1219,9 @@ svg.group-icon {
 
 /*
  * Chips (ui/Chips.tsx): a few short values in one field, 28 tall as any field, more lines as they need them. Each a chip (20 tall, on --bubble,
- * --radius-xs, in --font-mono --text-sm: a branch or a glob, as typed), its × (10, in 16) at its end, --hover behind it pointed at;
- * after them, what's typed, the field's placeholder there with none. Outlined --accent while it's typed in, as a field.
+ * --radius-xs, in the words' own font, --text-sm: a branch or a glob, as typed; never mono, Mathew's call, Dec 31: "branches shouldn't be in
+ * mono font"), its × (10, in 16) at its end, --hover behind it pointed at; after them, what's typed, the field's placeholder there with
+ * none. Outlined --accent while it's typed in, as a field.
  */
 .chips {
   display: flex;
@@ -1245,9 +1251,15 @@ svg.group-icon {
   padding-left: 6px;
   border-radius: var(--radius-xs);
   background: var(--bubble);
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
   cursor: default;
+}
+
+/* What none means (Branches' All): a chip as the others are, but its words --muted and no ×, so a value named all is never taken for it. */
+.chip.chip-all {
+  padding-right: 6px;
+  color: var(--muted);
+  cursor: text;
 }
 
 .chip-label {
@@ -1292,6 +1304,11 @@ svg.group-icon {
 
 .chips-input::placeholder {
   color: var(--faint);
+}
+
+/* Beside All (`hint`): said only while it's typed in, its room kept, so nothing moves as it shows. */
+.chips-input.hint:not(:focus)::placeholder {
+  color: transparent;
 }
 
 /* One offered, not there yet: outlined, a + before it, at the field's end. */
@@ -1417,6 +1434,11 @@ svg.group-icon {
   margin-right: calc(5px - var(--fold-gap, 0px));
 }
 
+/* Nothing to open now (a plugin not connected): its room kept, nothing in it (docs/design.md, Caret). */
+.caret[data-room] {
+  visibility: hidden;
+}
+
 .caret.open,
 [aria-expanded="true"] > .caret,
 [aria-expanded="true"] > .heading-fold > .caret,
@@ -1500,6 +1522,12 @@ svg.group-icon {
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* A link out of the app (Finder, the browser): an arrow after its words, in their color, 2 after them, as a chat link's. */
+.away-link > svg.away {
+  margin-left: 2px;
+  vertical-align: -1px;
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
@@ -1697,11 +1725,34 @@ svg.group-icon {
     transform: rotate(360deg);
   }
 }
-/* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, drawn on a canvas as round dots, in the color
-   around it: large, 3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). */
+/* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, as round dots, in the color around it: large,
+   3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). A window the cube's size... */
 .void-braille {
   display: block;
   flex: none;
+  overflow: hidden;
+}
+
+/* ...its frames, side by side, going past it a frame at a time: the line's color through the frames' dots (a mask), moved by
+   the compositor in steps, so the page being busy never holds a frame back. Still, its first frame, for reduced motion. */
+.void-braille-strip {
+  display: block;
+  background: currentColor;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  animation: braille-turn 1s infinite;
+}
+
+@keyframes braille-turn {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .void-braille-strip {
+    animation: none;
+  }
 }
 
 /* Menus (Radix's menus, selects and context menus; cmdk's lists): raised, outlined, 4 in; their items rows. Like dialogs,
@@ -1721,35 +1772,47 @@ svg.group-icon {
 }
 
 /*
- * A menu's fields (docs/design.md, Fields in a menu: a trigger's schedule, Schedule.tsx, or its pull requests, PrRule.tsx): 344 wide
- * whatever they are, a line each, as tall as a field (28), 6 apart; each line's name (--muted) in a column of its own, 48 wide, its
- * fields 8 after it, 8 apart; the words between them --muted. Its fields are the app's own: fields, a picker (outlined, as a
- * setting's), a segmented control, checkboxes, a switch.
+ * A thing's settings in its menu (docs/design.md, Fields in a menu: a trigger's schedule, Schedule.tsx, which pull requests,
+ * PrRule.tsx): 280 wide whatever's in them, rows that touch, each pointed at with a row's --hover and pressed as one (Mathew's calls,
+ * Dec 31: "half of the lines are hoverable half of them aren't", "there's this gap here between the options"). A row with a control
+ * (FieldRow, ui/Fields.tsx) is 28 tall: its name, a plain word or two (--muted), at its left, its control (24 tall, as Settings'
+ * are) at its right; a choice (CheckRow) and a line that folds (More options) are entries, 24; a name over choices (Run when) is a
+ * row of its own, as dark as a row's name, nothing to press.
  */
 .fields {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 344px;
-  padding: 4px var(--inset-row) 8px;
+  width: 280px;
 }
 
-.fields-line {
+.fields-row {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: var(--control-md);
+  padding: 2px var(--inset-row);
+  border-radius: var(--radius-xs);
 }
 
-.fields-line.top {
+.fields-row.top {
   align-items: flex-start;
+}
+
+.fields-row:hover {
+  background: var(--hover);
 }
 
 .fields-label {
   flex: none;
-  width: 48px;
+  margin-right: auto;
   color: var(--muted);
-  line-height: var(--control-md);
+  line-height: var(--control-sm);
+}
+
+.fields-heading {
+  padding: 0 var(--inset-row);
+  color: var(--muted);
+  line-height: var(--control-sm);
 }
 
 .fields-words {
@@ -1763,10 +1826,20 @@ svg.group-icon {
   line-height: var(--leading-sm);
 }
 
+/* What they come to, under them all (a schedule's next run): a line of its own, its words where the names start; nothing to press. */
+.fields-note {
+  margin: 0;
+  padding: 2px var(--inset-row) 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
 /* A picker among them: outlined, as a setting's is, its words in --text, as wide as its longest choice needs, its chevron at its end. */
 .fields .pill {
   justify-content: space-between;
-  min-width: 136px;
+  min-width: 120px;
+  height: var(--control-sm);
   padding: 0 6px 0 8px;
   border: 1px solid var(--border);
   background: var(--input);
@@ -1777,19 +1850,67 @@ svg.group-icon {
   color: var(--muted);
 }
 
-/* What shows the rest of them (More options): a line that only folds, its caret after its words, where their names are. */
-.fields-more {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
+.fields :is(.stepper, .input) {
   height: var(--control-sm);
-  margin-left: -6px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
+}
+
+.fields .chips {
+  min-height: var(--control-sm);
+  padding: 1px;
+}
+
+/*
+ * A button in a row, pointed at (a picker, a stepper's arrow, a day, a chip's ×): its own room darker, --selected, the row's --hover
+ * kept round it, and the pointing hand (Mathew's call, Dec 31: "where there's a button on a hoverable row, we darken the button and keep
+ * the row hovered when you hover over the button, and we also show a cursor pointer").
+ */
+.fields-row :is(.pill, .stepper-arrows > button:enabled, .schedule-day, .chip-remove, .chip.suggested) {
+  cursor: pointer;
+}
+
+.fields-row :is(.pill:is(:hover, [data-state="open"]), .stepper-arrows > button:hover:enabled, .schedule-day:not([aria-pressed="true"]):hover, .chip-remove:hover, .chip.suggested:hover) {
+  background: var(--selected);
+}
+
+/* What shows the rest of them (More options): an entry that only folds, its caret right after its words, quieter than a choice. */
+.menu-item.fields-more {
   color: var(--muted);
 }
 
-/* A week's days: round, 28 across, each its letter; on, the accent's own (--on-accent on --accent), as a checkbox checked is. */
+/*
+ * A choice that's on or off (CheckRow): an entry, its bullet 8 before its words; on, its bullet says so, its row never --selected as a
+ * menu's entry picked is. The bullet (14, --muted): off, a ring; on, a disc with its check cut out, in what's under it (--input).
+ */
+.menu-item.check-row[data-state="checked"]:not([data-highlighted], :hover) {
+  background: none;
+}
+
+.check-bullet {
+  flex: none;
+  color: var(--muted);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25px;
+}
+
+.check-bullet.on > circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.check-bullet.on > path {
+  stroke: var(--input);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A panel's entry pointed at while a field of its menu has the keys (keepTyping, which leaves them there): lit all the same. */
+.menu-item.panel-item:hover {
+  background: var(--hover);
+}
+
+/* A week's days: round, 24 across, each its letter; on, the accent's own (--on-accent on --accent), as a checkbox checked is. */
 .schedule-days {
   display: flex;
   gap: 4px;
@@ -1799,8 +1920,8 @@ svg.group-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-md);
-  height: var(--control-md);
+  width: var(--control-sm);
+  height: var(--control-sm);
   border-radius: var(--radius-full);
   color: var(--muted);
   cursor: pointer;
@@ -1813,7 +1934,7 @@ svg.group-icon {
 
 .input.schedule-time {
   flex: none;
-  width: 104px;
+  width: 96px;
   font: inherit;
 }
 
@@ -2071,8 +2192,20 @@ svg.group-icon {
   display: contents;
 }
 
-/* Before a submenu's chevron, what's picked in it, or its key: the chevron right after it. */
-:is(.menu-value, .menu-key) + .menu-sub-chevron {
+/* Right after an entry's words, faint: a pull request's number after its title, as its tab has it; the title cut short first: at
+   140 where its lines share the line (a row's history: the user's call, Dec 31, "the actual title ... can be significantly shorter
+   in this little display"), else at the menu's edge (Review PR's, the title all that tells them apart). */
+.menu-tag {
+  flex: none;
+  color: var(--faint);
+}
+
+.menu-item:has(> .menu-tag ~ .menu-value) > .label {
+  max-width: 140px;
+}
+
+/* Before a submenu's chevron, what's picked in it: the chevron right after it (an entry with a submenu has no key: Menu). */
+.menu-value + .menu-sub-chevron {
   margin-left: 0;
   padding-left: 6px;
 }
@@ -2285,13 +2418,35 @@ svg.group-icon {
   white-space: nowrap;
 }
 
-/* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH), in the model menu's size. */
+/* Effort's levels: a few short names, so a small menu, in the model menu's size. */
 .menu.effort-menu {
   width: 112px;
   min-width: 0;
   box-shadow: none;
   font-size: var(--text-sm);
   box-shadow: none;
+}
+
+/* Six levels at most: never scrolled, so what bridges its gap to Effort (below) isn't cut off. */
+.menu.effort-menu[data-radix-menu-content] {
+  position: relative;
+  max-height: none;
+  overflow: visible;
+}
+
+/* Its gap to the model menu (ModelPicker's LEVELS_GAP), and that menu's own edge to Effort's row, bridged: nothing to point at
+   on the way from Effort to its levels but the two of them, at whichever side they open. */
+.menu.effort-menu::before {
+  content: "";
+  position: absolute;
+  inset-block: -1px;
+  right: 100%;
+  width: 10px;
+}
+
+.menu.effort-menu[data-side="left"]::before {
+  right: auto;
+  left: 100%;
 }
 
 /* A provider's logo (ProviderIcon), 14 square in the color of what it's in; with none known, its name's first letter on a square. */
@@ -2314,6 +2469,10 @@ svg.group-icon {
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   line-height: 1;
+}
+
+.provider-letter::before {
+  content: attr(data-letter);
 }
 
 

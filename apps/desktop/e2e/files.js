@@ -212,9 +212,17 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await finder.click();
   await until(() => opened().length > 0, 5000);
   check(same(opened(), [`-R ${FEATURE}/src/app.ts`]), "its Open in › Finder shows that file in its folder there", opened());
+  // A folder's the same (the user's call, Dec 31: "I can't right click on folders"), its Finder opening it there.
   await node("src").click({ button: "right" });
-  await sleep(300);
-  check((await page.locator(".menu").count()) === 0, "a folder has no menu");
+  check(same(await menuItems(), FILE_MENU), "right-clicking a folder in the tree: the same menu", await menuItems());
+  await page.locator(".menu .menu-item", { hasText: /^Open in$/ }).hover();
+  const folderFinder = await finder.boundingBox();
+  await page.mouse.move(folderFinder.x + folderFinder.width / 2, folderFinder.y + folderFinder.height / 2, { steps: 12 });
+  await finder.click();
+  await until(() => opened().length > 1, 5000);
+  check(same(opened().at(-1), `${FEATURE}/src`), "a folder's Open in › Finder opens it there", opened());
+  // A click in a row's menu is the menu's alone: the folder stays open, as it was.
+  check((await nodes()).includes("src/app.ts"), "and picking from a folder's menu leaves it open", await nodes());
   await page.locator(".file-tab", { hasText: "app.ts" }).click({ button: "right" });
   check(same(await menuItems(), FILE_MENU), "nor does a file's tab differ: the same menu", await menuItems());
   await page.keyboard.press("Escape");
@@ -223,7 +231,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   // ---- no setting picks a default to open in: Settings › Toggles has no Editor
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
-  await page.locator(".settings-page .setting").first().waitFor();
+  await page.locator('.settings-page .settings-section[data-state="active"] .setting').first().waitFor();
   check((await page.locator('.settings-page button[aria-label="Editor"]').count()) === 0, "Settings › Toggles has no Editor to pick a default from");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
@@ -478,7 +486,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     wide: Math.round(document.querySelector(".side .changes").getBoundingClientRect().width) === Math.round(document.querySelector(".side .review").getBoundingClientRect().width),
   }));
   check(
-    same(bar.pickers, ["All changes", "4 files"]) && /^\+\d+ −\d+$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
+    same(bar.pickers, ["All changes", "4 files"]) && /^(\+[1-9]\d*( −[1-9]\d*)?|−[1-9]\d*)$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
     "Changes: a bar over them (All changes, 4 files, the lines all told at its right), nothing beside them, their width the column's",
     bar,
   );
@@ -512,7 +520,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
       })(),
       folderCut: folder.scrollWidth > folder.clientWidth,
       folderEnd: last.right <= at(folder).right + 0.5 && last.left >= at(folder).left - 0.5,
-      lines: at(lines).right <= at(row).right + 0.5 && lines.textContent.replace(/\s+/g, " ") === "+1 −0",
+      // A side with none left out (docs/design.md, Line counts): its +1 alone, ending at the entry's right as a pair would.
+      lines: at(lines).right <= at(row).right + 0.5 && lines.textContent.replace(/\s+/g, " ") === "+1",
     };
   });
   await shot("files-deep");

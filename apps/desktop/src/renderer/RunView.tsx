@@ -9,7 +9,8 @@ import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
 import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
-import { ChatPane, MessageList } from "./ThreadView";
+import { ChatPane } from "./ChatPane";
+import { MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
 import { PageLoading } from "./ui/PageLoading";
 

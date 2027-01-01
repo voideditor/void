@@ -116,6 +116,11 @@ export interface Project {
   repo: string | null;
   /** New sessions need a checkout or folder first. Existing sessions and project settings remain available. */
   needsSetup: boolean;
+  /**
+   * Needing setup, a checkout of its repository already in the default project location (main/state.ts foundCheckout): Set up
+   * offers Reconnect, and connects it by itself (`auto`) unless the folder was disconnected on purpose.
+   */
+  found?: { folder: string; auto: boolean };
   /** Its folder's other worktrees: the repository's own checkout isn't one of them. */
   worktrees: Worktree[];
   /** Worktrees archived out of the sidebar, their folders moved out of the way (into .archived, beside where they were) until restored. */
@@ -330,7 +335,10 @@ export type CodeKind = "signup" | "recovery";
 export type Editor = { id: string; name: string };
 
 /** What a keyboard shortcut asks the app to do. */
-export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats";
+export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats" | SideCommand;
+
+/** The column beside a chat's keys (renderer/sideKeys.ts): a new tab at its end, a side chat, or a kind of tab, as its New tab offers them. */
+export type SideCommand = "new-side-tab" | "side-chat" | "open-background" | "open-changes" | "open-files" | "open-browser" | "open-pr" | "open-ci";
 
 /** A chat's own fields, without its messages and steers: what a chat listed (ThreadInfo) and a chat read whole (Thread) share. */
 export interface ThreadHead extends CutOff {

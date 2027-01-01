@@ -2,9 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Code, Eye, Folder, FolderOpen } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Tree, type NodeApi, type NodeRendererProps } from "react-arborist";
+import { Tree, type NodeApi, type NodeRendererProps, type RowRendererProps } from "react-arborist";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import type { FileUIPart } from "ai";
@@ -17,7 +17,7 @@ import { fileQuery, filesQuery, refreshWorktree } from "./queries";
 import { attachmentOf, attachmentText, isAttachment, previewImage } from "./attachmentFiles";
 import { useConfirm } from "./ConfirmDialog";
 import { closeFileTab, draftOf, setDraft, useDrafts } from "./fileDrafts";
-import { useFileMenu } from "./fileMenu";
+import { copyPathEntry, useFileMenu, useOpenIn } from "./fileMenu";
 import { Kept, useDrawn, useShown } from "./kept";
 import { MarkdownFile } from "./MarkdownFile";
 import { isMarkdown } from "./markdownPieces";
@@ -154,7 +154,7 @@ export function FilesView({ cwd, tab, onOpen, onShow, onSource, onClose }: Files
     <div className="files" onKeyDown={onKeyDown}>
       <Group orientation="horizontal" className="files-split">
         <Panel id="file-tree" defaultSize="36%" minSize="120px" className="file-tree-pane">
-          {files.isLoading ? <PageLoading label="Listing the files" /> : <Explorer entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`, null)} />}
+          {files.isLoading ? <PageLoading label="Listing the files" /> : <Explorer cwd={cwd} entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`, null)} />}
         </Panel>
         <Separator className="split-handle" />
         <Panel id="file-editor" minSize="160px" className="file-editor-pane">{open}</Panel>
@@ -207,8 +207,12 @@ function AttachmentView({ file, reads }: { file: FileUIPart | null; reads: Reads
  */
 const OpenInTree = createContext<string | null>(null);
 
-/** The worktree's files as a tree, drawn only as far as it's in view; clicking a file opens it. */
-function Explorer({ entries, selected, onOpen }: { entries: Entry[]; selected: string | null; onOpen: (path: string) => void }) {
+/**
+ * The worktree's files as a tree, drawn only as far as it's in view; clicking a file opens it. Right-clicked under them, the
+ * worktree's own menu, as a folder's (Open in, Copy path: the user's call, Dec 31, "below all the ... folders").
+ */
+function Explorer({ cwd, entries, selected, onOpen }: { cwd: string; entries: Entry[]; selected: string | null; onOpen: (path: string) => void }) {
+  const openIn = useOpenIn();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Measured before it's first drawn, and drawn again in the frame its size changes: no frame shows it empty, or at the size it was.
@@ -223,35 +227,53 @@ function Explorer({ entries, selected, onOpen }: { entries: Entry[]; selected: s
     return () => observer.disconnect();
   }, []);
   return (
-    <div className="file-tree" ref={box}>
-      <OpenInTree.Provider value={selected}>
-        {size.height > 0 && (
-          <Tree<Entry>
-            className="file-tree-list"
-            data={entries}
-            width={size.width}
-            height={size.height}
-            rowHeight={24}
-            // A folder's files and folders with their icons under its name.
-            indent={19}
-            padding={4}
-            openByDefault={false}
-            disableDrag
-            disableDrop
-            disableEdit
-            disableMultiSelection
-            {...(selected !== null && { selection: selected })}
-            onActivate={(node: NodeApi<Entry>) => (node.isInternal ? node.toggle() : onOpen(node.id))}
-          >
-            {FileNode}
-          </Tree>
-        )}
-      </OpenInTree.Provider>
+    <RightClickMenu entries={[openIn(cwd), copyPathEntry(cwd)]}>
+      <div className="file-tree" ref={box}>
+        <OpenInTree.Provider value={selected}>
+          {size.height > 0 && (
+            <Tree<Entry>
+              className="file-tree-list"
+              data={entries}
+              width={size.width}
+              height={size.height}
+              rowHeight={24}
+              // A folder's files and folders with their icons under its name.
+              indent={19}
+              padding={4}
+              openByDefault={false}
+              disableDrag
+              disableDrop
+              disableEdit
+              disableMultiSelection
+              {...(selected !== null && { selection: selected })}
+              onActivate={(node: NodeApi<Entry>) => (node.isInternal ? node.toggle() : onOpen(node.id))}
+              renderRow={FileRow}
+            >
+              {FileNode}
+            </Tree>
+          )}
+        </OpenInTree.Provider>
+      </div>
+    </RightClickMenu>
+  );
+}
+
+/**
+ * A row as the tree draws its own, but clicked only on it: a click in its menu (drawn apart, in a portal, which React still
+ * passes up to the row) picks that entry alone, never opening or shutting a folder as well.
+ */
+function FileRow({ node, attrs, innerRef, children }: RowRendererProps<Entry>) {
+  const click = (e: MouseEvent<HTMLDivElement>) => {
+    if (e.target instanceof Node && e.currentTarget.contains(e.target)) node.handleClick(e);
+  };
+  return (
+    <div {...attrs} ref={innerRef} onFocus={(e) => e.stopPropagation()} onClick={click}>
+      {children}
     </div>
   );
 }
 
-/** A file or folder in the tree; right-clicking a file opens its menu. */
+/** A file or folder in the tree; right-clicked, its menu: Open in (a folder opened there, a file shown in its folder), Copy path, Copy relative path. */
 function FileNode({ node, style }: NodeRendererProps<Entry>) {
   const drafts = useDrafts();
   const fileMenu = useFileMenu();
@@ -259,7 +281,7 @@ function FileNode({ node, style }: NodeRendererProps<Entry>) {
   const FolderIcon = node.isOpen ? FolderOpen : Folder;
   const open = useContext(OpenInTree);
   return (
-    <RightClickMenu entries={node.isLeaf ? fileMenu(node.data.path, node.id) : []} disabled={!node.isLeaf}>
+    <RightClickMenu entries={fileMenu(node.data.path, node.id)}>
       {/* Only an open file is picked: a folder opened or shut isn't. */}
       <div style={style} className={clsx("file-node", !node.isLeaf && "folder", node.isLeaf && node.id === open && "selected")} data-path={node.id}>
         {node.isLeaf ? <FileIcon name={node.data.name} size={14} /> : <FolderIcon size={14} />}

@@ -1,7 +1,7 @@
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { ArrowUp, LoaderCircle, Play, Square } from "lucide-react";
+import { LoaderCircle, Play, Square } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { AttachMenu } from "./AttachMenu";
@@ -16,6 +16,7 @@ import type { MenuEntry } from "./RightClickMenu";
 import { followLink } from "./settingsLinks";
 import { useSkillMenu } from "./SkillMenu";
 import { Tip } from "./Tip";
+import { SendIcon } from "./ui/ComposerIcons";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -175,7 +176,7 @@ function useSending({ onSubmit, onSubmitAlt, answeredElsewhere }: ComposerProps,
 }
 
 /**
- * Its words edited (`also`, what else hears of it first), drawn with the edit, in its frame (its placeholder gone, Send lit), and
+ * Its words edited (`also`, what else hears of it first), drawn with the edit, in its frame (its placeholder gone, Send ready), and
  * never behind it: the next is made to what's drawn.
  */
 function edited(update: ViewUpdate, { onTextChange, onClearError }: ComposerProps, also: () => void) {
@@ -224,9 +225,8 @@ export function Composer(composer: ComposerProps) {
       >
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
-        {/* The picker would take the focus, which ends dictation. */}
-        <AttachMenu box={box} disabled={busy || voice.active} takesFiles={!!onAttach} adds={composer.adds} />
-        {voice.meter}
+        {/* Pressed while dictating, it takes the focus, which ends dictation, its words kept, as any control does. */}
+        <AttachMenu box={box} disabled={busy} takesFiles={!!onAttach} adds={composer.adds} />
         <MessageField
           ref={input}
           draftId={composer.draftId}
@@ -256,7 +256,7 @@ export function Composer(composer: ComposerProps) {
         <div className="composer-actions">
           {beside}
           {voice.button}
-          <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
+          <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} onIdle={() => input.current?.focus()} />
         </div>
       </div>
       <div className="composer-footer">
@@ -272,11 +272,14 @@ export function Composer(composer: ComposerProps) {
  * it nor a double-click's second stops the reply. Stopped, never a spinner (the user's call, Dec 23: "when I stop there's a
  * loading symbol fuck that"): the chat's shown as the stop leaves it from the frame it's pressed (ThreadView). Stop's and
  * Resume's clicks do nothing else: the button's drawn again as they're handled, Send by then if words are back in the box (a
- * reset's), and the click mustn't send them.
+ * reset's), and the click mustn't send them. Send's there as it is with nothing to send too, never dimmed or turned off (the
+ * user's rule: no control refuses its click): pressed then, it puts the cursor in the box (`onIdle`). `data-ready`: something's
+ * there to go.
  */
-/* Its marks bare, no ring round them, a play mark filled (the user's call, Dec 23: "the send button should just be a arrow no
-   ... RING AROUND IT", "whenever u use a play button make it filled in not unfilled"). */
-function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean }) {
+/* Send and Stop a solid circle in the text's color, Resume a faint one, their marks inside, a play mark filled (docs/design.md,
+   Send; the user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background", of
+   Resume: "It needs a faint background at least"; Dec 23: "whenever u use a play button make it filled in not unfilled"). */
+function SendButton({ ready, busy, onStop, onResume, onIdle }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean; onIdle: () => void }) {
   if (onStop && !busy) {
     return (
       <button type="button" className="send" aria-label="Stop" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onStop())}>
@@ -287,15 +290,19 @@ function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy
   if (onResume && !busy) {
     return (
       <Tip label="Resume">
-        <button type="button" className="send" aria-label="Resume" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onResume())}>
+        <button type="button" className="send resume" aria-label="Resume" onClick={(e) => (e.preventDefault(), e.detail <= 1 && onResume())}>
           <Play size={16} fill="currentColor" />
         </button>
       </Tip>
     );
   }
+  const onClick = (e: ReactMouseEvent) => {
+    if (e.detail > 1 || !ready) e.preventDefault();
+    if (e.detail <= 1 && !ready) onIdle();
+  };
   return (
-    <button type="submit" className="send" disabled={!ready} aria-label="Send" onClick={(e) => e.detail > 1 && e.preventDefault()}>
-      {busy ? <LoaderCircle size={16} className="spin" /> : <ArrowUp size={20} />}
+    <button type="submit" className="send" aria-label="Send" data-ready={ready || undefined} onClick={onClick}>
+      {busy ? <LoaderCircle size={16} className="spin" /> : <SendIcon size={20} />}
     </button>
   );
 }

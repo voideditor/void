@@ -231,9 +231,9 @@ const bots = () => {
   // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "2" && prs.totals.icon?.includes("lucide-git-branch") &&
+    prs.totals.label === "See history" && prs.totals.words === "2" && prs.totals.icon?.includes("lucide-git-commit-horizontal") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows the branch icon and how many pushes for those after a PR opens, and a merge icon alone for a subsequent merge",
+    "history shows the push icon and how many pushes for those after a PR opens, and a merge icon alone for a subsequent merge",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -259,37 +259,43 @@ const bots = () => {
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
   check(same(receiptTitle, ["label"]) && (await justMe("Add the receipt")) === 1, "without history, all its work committed, a private task's title is its name alone; Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-marks > .line-counts:first-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts are first at its right; Just me in its who column");
-  // Pointed at, no tooltip (Andrew's call, Dec 27; again, Dec 29), and a button's background, pointed at or its menu
-  // open (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead of getting no bg when hovered").
+  // Pointed at, no tooltip (Andrew's call, Dec 27; again, Dec 29), and no background, the pointing hand alone (the user's calls, Dec
+  // 31: "I really don't like these things having a hover effect", "they should just be clickable"); pressed while its menu's open.
   const boardHistory = row("Fix the totals").locator(".row-pr");
   const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
   const plain = await background();
   await boardHistory.hover();
   await sleep(700);
   const historyHover = { tip: await page.locator(".tooltip").evaluateAll((all) => all.map((el) => el.firstChild?.textContent ?? "")), background: await background() };
-  check(same(historyHover.tip, []) && plain === "rgba(0, 0, 0, 0)" && historyHover.background !== plain, "its history pointed at: no tooltip, a button's background", { plain, ...historyHover });
+  check(same(historyHover.tip, []) && plain === "rgba(0, 0, 0, 0)" && historyHover.background === plain, "its history pointed at: no tooltip, no background", { plain, ...historyHover });
   await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
+  const tags = await page.locator(".menu .menu-item .menu-tag").allInnerTexts();
   const openBackground = await background();
-  check(openBackground === historyHover.background, "its history's menu open: still a button's background", openBackground);
-  // A push is only said, its age at its right: nothing to pick (Changes can't show what one push sent; the user's call, Dec 22).
-  const pushLine = await page.locator(".menu .menu-item", { hasText: "2 pushes" }).evaluate((el) => ({ note: el.matches(".menu-note[data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
-  check(pushLine.note && !!pushLine.age, "a push in history is a line with its age, nothing to pick", pushLine);
-  await page.keyboard.press("Escape");
+  check(openBackground !== plain, "its history's menu open: a pressed button's background", openBackground);
+  // A push's line, its age at its right, opens its branch's pushes on GitHub (the user's call, Dec 31: "you should be able to click on it").
+  await app.evaluate(({ shell }) => void (shell.openExternal = async (url) => void (globalThis.openedOutside = url)));
+  const pushLine = page.locator(".menu .menu-item", { hasText: "2 pushes" });
+  const pushLook = await pushLine.evaluate((el) => ({ note: el.matches(".menu-note, [data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
+  await pushLine.click();
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(listed, ["2 pushes", "#5 Totals, first go", "#7 In a PR"]), "history: the latest pushes, one after another, in one line, over both pull requests; a closed one by when it closed", listed);
+  const outside = await app.evaluate(() => globalThis.openedOutside ?? null);
+  check(!pushLook.note && !!pushLook.age && outside === "https://github.com/acme/demo/activity?ref=in-pr", "a push in history is a line with its age, opening its branch's pushes on GitHub", { ...pushLook, outside });
+  // A pull request as its tab names it: its title, its number after it (the user's call, Dec 31).
+  check(same(listed, ["2 pushes", "Totals, first go", "In a PR"]) && same(tags, ["#5", "#7"]), "history: the latest pushes, one after another, in one line, over both pull requests, each its title then its number; a closed one by when it closed", { listed, tags });
   const counts = row("Fix the totals").locator(".task-marks > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
+  // A side with none isn't drawn (docs/design.md, Line counts: never +3 −0).
   check(
-    inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed",
-    "line counts show what the session hasn't committed (+3, not its commit's line too), never its agent's, though that's more (+7)",
+    inPrWork.text === "+3" && inPrWork.label === "Changes: 3 lines added, 0 removed",
+    "line counts show what the session hasn't committed (+3, not its commit's line too; no −0), never its agent's, though that's more (+7)",
     inPrWork,
   );
   await counts.hover();
   await sleep(900);
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
-  check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
+  check(countsTip === 0, "pointed at, +3 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
   // The same counts and history in the sidebar. Even an owned session keeps the last slot free for ⋯.
@@ -321,10 +327,10 @@ const bots = () => {
   // Its agent's row under it has the agent's own (the user's call, Dec 25: "the changes appear on the session parent even tho
   // they should appear on the child"), as their tabs do (below).
   const agentCounts = await page.locator('.project-tasks .row.sub[data-title="Agent 1"] .line-counts').textContent({ timeout: 5000 }).catch(() => null);
-  check(agentCounts === "+7−0", "its agent's row under it in the sidebar shows the agent's own lines", agentCounts);
-  // Pointed at there, a background as its ⋯ has (the user's call, Dec 22: "add it like a normal button there").
-  const sideBackground = await historyButton.evaluate((el) => getComputedStyle(el).backgroundColor);
-  check(sideBackground !== "rgba(0, 0, 0, 0)", "the sidebar's history pointed at: a background, as its ⋯ has", sideBackground);
+  check(agentCounts === "+7", "its agent's row under it in the sidebar shows the agent's own lines (no −0)", agentCounts);
+  // Pointed at there, no background either, the pointing hand alone (the user's calls, Dec 31).
+  const sideBackground = await historyButton.evaluate((el) => ({ fill: getComputedStyle(el).backgroundColor, cursor: getComputedStyle(el).cursor }));
+  check(sideBackground.fill === "rgba(0, 0, 0, 0)" && sideBackground.cursor === "pointer", "the sidebar's history pointed at: the pointing hand, no background", sideBackground);
   await historyButton.click();
   await page.locator(".menu .menu-item").first().waitFor();
   const sideHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
@@ -342,7 +348,7 @@ const bots = () => {
     await page.keyboard.press("Escape");
     await page.locator(".menu").waitFor({ state: "detached" });
   }
-  check(same(agentHistory, [["#8 Agent's part"], ["#8 Agent's part"]]), "an agent's pull request is in its own row's history, on the board and in the sidebar, not its session's", agentHistory);
+  check(same(agentHistory, [["Agent's part"], ["Agent's part"]]), "an agent's pull request is in its own row's history, on the board and in the sidebar, not its session's", agentHistory);
 
   // ---- nested on the board as in the sidebar (the user's call, Dec 25: "in the board, nested sessions should appear basically
   // exactly the way they do in the sidebar"): the agent's row right under its session's, as far in, its arrow as far from its
@@ -360,7 +366,7 @@ const bots = () => {
       };
       return { sidebar: look(".project-tasks .row", ".row-main > .label"), board: look(".kanban .task-row", ".task-title > .label") };
     });
-  const [openLook, foldedLook] = [{ open: "true", arrow: 0, agent: { in: 22, counts: "+7−0", dot: false, arrow: false } }, { open: "false", arrow: 0, agent: null }];
+  const [openLook, foldedLook] = [{ open: "true", arrow: 2, agent: { in: 22, counts: "+7", dot: false, arrow: false } }, { open: "false", arrow: 2, agent: null }];
   const nestedLook = await nesting();
   check(same(nestedLook, { sidebar: openLook, board: openLook }), "on the board, a session's agent is under it just as in the sidebar", nestedLook);
   await row("Fix the totals").locator(".row-expand").click();
@@ -383,7 +389,7 @@ const bots = () => {
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
   const mergedHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
-  check(same(mergedHistory, ["#3 Ship the login", "1 push"]), "a merged PR stays above its earlier push", mergedHistory);
+  check(same(mergedHistory, ["Ship the login", "1 push"]), "a merged PR stays above its earlier push", mergedHistory);
   await page.locator(".menu .menu-item", { hasText: "#3" }).click();
   const beside = await until(() => page.locator(".side-tab", { hasText: "PR 3" }).count(), 5000);
   const loginPage = await page.locator(".page-title .bar-title").textContent();
@@ -455,7 +461,7 @@ const bots = () => {
   // Its totals are drawn empty till the changes are read (ChangesBar): waited for.
   const totals = await until(() => page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null), 10000);
   const opened = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
-  check(same(opened, { front: "Changes", totals: "+4 −0" }), "Changes opens on all the Main agent's lines since it was made (its commit's too), not Agent 1's", opened);
+  check(same(opened, { front: "Changes", totals: "+4" }), "Changes opens on all the Main agent's lines since it was made (its commit's too), not Agent 1's (no −0)", opened);
   const agentTab = page.locator(`.main-tab-item[data-place="Agent 1"]`);
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
@@ -463,16 +469,17 @@ const bots = () => {
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
     tabs.map((t) => [t instanceof HTMLElement ? t.dataset.place : null, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null]),
   );
-  // The counts sit 8px after the label, then the tab's state's slot at its end, 2 after them: the ×'s room (18), 4 from the tab
-  // edge, blank or its dot (the user's calls, Dec 24: "the status indicator dot should go on right side of tabs"; "tab dot/x
-  // button should be same size, so we have placeholder for status dot/xbutton"; Dec 26, again).
+  // The counts sit 8px after the label (a side with none not drawn: +3 alone, where the pair was), then the tab's state's slot at
+  // its end, 2 after them: the ×'s room (18), 4 from the tab edge, blank or its dot (the user's calls, Dec 24: "the status
+  // indicator dot should go on right side of tabs"; "tab dot/x button should be same size, so we have placeholder for status
+  // dot/xbutton"; Dec 26, again).
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
     all.every((lines) => {
       const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
       const tab = lines.closest(".main-tab-item");
       const [box, words, edge, mark] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect(), tab.querySelector(".tab-mark").getBoundingClientRect()];
       const style = getComputedStyle(lines);
-      const end = lines.querySelector(".removed").getBoundingClientRect().right;
+      const end = lines.lastElementChild.getBoundingClientRect().right;
       return style.fontSize === "11px" && style.transform === "none" && said.every((s) => Math.abs(s.top - said[0].top) < 1) &&
         Math.abs(box.left - words.right - 8) <= 1 && Math.abs(mark.left - end - 2) <= 1 && Math.abs(mark.width - 18) <= 0.5 && Math.abs(edge.right - mark.right - 4) <= 1;
     }),
@@ -491,8 +498,8 @@ const bots = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Main agent", "+3", "−0"], ["Agent 1", "+7", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its uncommitted lines at 11px, its state after them; pointed at, its × over its state, without changing width",
+    same(tabLines, [["Main agent", "+3", null], ["Agent 1", "+7", null]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab shows its uncommitted lines at 11px (no −0), its state after them; pointed at, its × over its state, without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Idle, nothing in its state's place: on its tab and its row in the sidebar alike, an agent's as its session's (the user's calls,
@@ -580,7 +587,7 @@ const bots = () => {
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const restoredTo = await until(async () => (await statusOf("Add the receipt").catch(() => ({ group: null }))).group === "sessions" && "sessions", 5000);
   check(
-    !!offBoard && same(reading, { title: "Add the receipt", words: ["Archived", "Restore this worktree to continue."], border: "none", input: 0, popups: 0 }) && !!back && restoredTo === "sessions",
+    !!offBoard && same(reading, { title: "Add the receipt", words: ["Archived", "Restore this worktree to continue."], border: "solid", input: 0, popups: 0 }) && !!back && restoredTo === "sessions",
     "archived: off the board, no Archived group; a link to it, its page only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in Sessions",
     { offBoard: !!offBoard, reading, back, restoredTo },
   );
@@ -647,8 +654,8 @@ const bots = () => {
     };
   });
   check(
-    same(made?.rule, { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: [] }) && made.instructions.length > 0 && madePage === "Tests" && itsWords === made.instructions && same(bot, { name: "Tests", rule: "All PRs", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "an example started: a PR bot of the project's, with its name and words, its page opened on them; back on the board, in PR bots, its name and which pull requests it reviews, in a task's columns (its robot first; no personal owner; its ⋯ at its right end); GitHub not asked for",
+    same(made?.rule, { types: ["opened", "synchronize", "ready_for_review"], branches: [] }) && made.instructions.length > 0 && madePage === "Tests" && itsWords === made.instructions && same(bot, { name: "Tests", rule: "All PRs", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "an example started: a PR bot of the project's, with its name and words (opened, new commits and drafts marked ready, by default), its page opened on them; back on the board, in PR bots, its name and which pull requests it reviews, in a task's columns (its robot first; no personal owner; its ⋯ at its right end); GitHub not asked for",
     { made, madePage, itsWords, bot },
   );
   const withOne = await botsGroup();

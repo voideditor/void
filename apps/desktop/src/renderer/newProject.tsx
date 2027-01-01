@@ -20,7 +20,7 @@ export function useNewProjectMenu(ask: (what: NewProjectAsk) => void): { entries
   const picked = suggestions.length > 0;
   const entries: MenuEntry[] = picking
     ? [
-        { label: "Choose folder…", icon: <FolderPlus size={14} />, run: () => ask({ add: undefined }) },
+        { label: "Choose folder…", key: "c", icon: <FolderPlus size={14} />, run: () => ask({ add: undefined }) },
         "separator",
         ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: () => ask({ add: s.path }) })),
       ]

@@ -20,7 +20,7 @@ import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import type { Box, Shell } from "./shell";
 import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
-import { boxTriggerEntries, BoxTrigger, triggersEntry } from "./Triggers";
+import { boxScheduleEntries, BoxTrigger } from "./Triggers";
 import { light } from "./ui/light";
 
 const NEW_WORKTREE = "__new_worktree__";
@@ -59,10 +59,11 @@ function useAsked(projectId: string | null, asked: (lit: boolean) => void) {
 }
 
 /**
- * The box's placeholder, a question (the user's words, Dec 20). Nothing of its keys: ⌘↩ (Ctrl+Enter off a Mac) sends it and stays on
- * the board, never said here ("dont mention this in the chatbar").
+ * The box's placeholder, what to do in it, coding or chatting (Mathew's call, Dec 31: the empty board's heading asks "What should
+ * we work on?" now, so the box doesn't too: "maybe say Build or chat ... you decide"). Nothing of its keys: ⌘↩ (Ctrl+Enter off a
+ * Mac) sends it and stays on the board, never said here ("dont mention this in the chatbar").
  */
-const HINT = "What should we work on?";
+const HINT = "Ask or build anything";
 
 /** What the box sends: its name (blank, the model names it), who sees it, and what sends it messages from then on. */
 export type NewTask = { title: string; visibility: Visibility; trigger?: NewTrigger | undefined };
@@ -142,7 +143,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
     box.write("", []);
     setError(null);
     try {
-      actions.makeTask(here, { text: typed, files, task: { title: "", visibility: justMe.on ? "private" : "shared", ...(trigger && { trigger }) }, stay });
+      actions.makeTask(here, { text: typed, files, task: { title: "", visibility: justMe.on ? "private" : "shared", ...(trigger?.kind === "schedule" && { trigger }) }, stay });
       if (justMe.on) setIncognito(justMe.on, false);
       box.setTrigger(null);
       return Promise.resolve();
@@ -171,11 +172,11 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
           // One a box: it's changed, or taken off, by its pill.
-          adds={target.projectId !== null ? [triggersEntry(boxTriggerEntries(box.trigger, target.projectId, box.setTrigger))] : undefined}
+          adds={target.projectId !== null ? boxScheduleEntries(box.trigger, box.setTrigger) : undefined}
           beside={justMe.pill}
           trailing={
             <div className="composer-settings">
-              {box.trigger && <BoxTrigger trigger={box.trigger} projectId={target.projectId} onChange={box.setTrigger} />}
+              {box.trigger && <BoxTrigger trigger={box.trigger} onChange={box.setTrigger} />}
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>

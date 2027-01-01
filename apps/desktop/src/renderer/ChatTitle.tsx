@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { ownsSession, type ThreadInfo } from "../shared/types";
 import { NameIn } from "./ui/NameIn";
 import { NameInput } from "./NameInput";
@@ -6,7 +6,7 @@ import { renameThread } from "./queries";
 import type { Shell } from "./shell";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 
-/* A page's title bar's crumbs and title (App.tsx): its project's board, the chats over its own, then its own chat's title. */
+/* A page's title bar's crumbs and title (App.tsx): its project's board, then its session's title. */
 
 /** A page's crumbs, before its title: its project's board, and first, for one opened from there, All projects'. */
 export function Crumb({ shell: { back, allBoard, openCrumb } }: { shell: Shell }) {
@@ -45,28 +45,15 @@ function SessionTitle({ task }: { task: ThreadInfo }) {
   );
 }
 
-/** The chats over a page's own (its tab bar's), a crumb each, its session's own first: clicked, that one's page. */
-function OverCrumbs({ shell }: { shell: Shell }) {
-  return shell.over.map((chat) => (
-    <Fragment key={chat.id}>
-      <button type="button" className="crumb" onClick={() => shell.openThread(chat.id)}>
-        {chat.title}
-      </button>
-      <CrumbSeparator />
-    </Fragment>
-  ));
-}
-
 /**
- * A chat's page's crumbs and title: its project › the chats over its tab bar's own › that one's title, yours to rename (the
- * user's call, Dec 24: agents "treated as swarm manager", each with a page of its own).
+ * A chat's page's crumbs and title: its project › its tab bar's own chat's title, its session's (pageOf), yours to rename, the same
+ * on each of its tabs (the user's call, Dec 31: every agent of a session on one bar, nothing moving as another's picked).
  */
 export function ChatTitle({ shell }: { shell: Shell }) {
   const { state, agentThread, taskRoot, page } = shell;
   return (
     <>
       <Crumb shell={shell} />
-      <OverCrumbs shell={shell} />
       {page && taskRoot && ownsSession(taskRoot, state.accountId) ? (
         <SessionTitle key={page.id} task={page} />
       ) : (

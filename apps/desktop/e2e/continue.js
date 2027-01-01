@@ -180,10 +180,10 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "the chat attached as a Markdown file, named after it", await chips());
   const from = await page.locator(".composer .file-card-from").allTextContents();
   check(JSON.stringify(from) === JSON.stringify(["Claude Code chat"]), "its card says where it came from: Claude Code chat", from);
-  check(await send.isEnabled(), "it can go with no text: the file is the message");
+  check((await send.getAttribute("data-ready")) === "true", "it can go with no text: the file is the message");
   await shot("continue-composer");
   await page.locator('.composer .file-card button[aria-label="Remove"]').click();
-  check((await page.locator(".composer .file-card").count()) === 0 && (await send.isDisabled()), "× takes the file off; with no text, there's nothing to send");
+  check((await page.locator(".composer .file-card").count()) === 0 && ((await send.getAttribute("data-ready")) === null), "× takes the file off; with no text, there's nothing to send");
   await page.locator(".new-chat-agent", { hasText: "Refactor the API" }).click();
   await page.locator(".composer .file-card").waitFor();
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "picked again, it's attached again", await chips());
@@ -273,9 +273,9 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   // ---- just the file: the chat is named after it
   await page.press(".composer [role=textbox]", "Enter");
   await until(() => threads().length === 2);
-  // The worktree's second chat of the app's: its task's (finish the refactor's) agent, shown as it was made, on its own bar, its
-  // tab first (the user's call, Dec 24: "the selected thing should mean that it's viewing that selected agent as first tab").
-  await shows("Refactor the API", "Main agent");
+  // The worktree's second chat of the app's: its task's (finish the refactor's) agent, shown as it was made, on its tab on the
+  // task's bar, the task's title over it (the user's call, Dec 31: "it should show everything down from root agent in tabs").
+  await shows("finish the refactor", "Agent 1");
   await page.waitForFunction(() => document.querySelector(".messages-inner > .reply")?.textContent.includes("Provider"), null, { timeout: 20000 });
   const second = threads()[1];
   check(

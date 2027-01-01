@@ -269,6 +269,8 @@ const firstLine = (m) => m.text.split("\n")[0];
   await page.evaluate((id) => window.api.archiveThread(id, true), M);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   await closedChats();
+  // Archived sessions, a page of its own.
+  await settings.locator(".settings-nav-item", { hasText: /^Archived sessions$/ }).click();
   const sessions = settings.locator('[data-section="sessions"] .archived');
   await sessions.getByRole("button", { name: `Restore ${saved(M).title}` }).waitFor();
   const labels = await sessions.locator("li .label").allTextContents();

@@ -66,11 +66,17 @@ function bridge() {
 
 const IN_LINE = ":scope > :is(.tool-group-head, .tool-call-head) > .tool-lines";
 
-/** What's in each of `rows`' lines: [added, removed] as it reads, or null. */
+/**
+ * What's in each of `rows`' lines: [added, removed] as it reads, or null. A side with none isn't drawn (docs/design.md, Line
+ * counts: +3 alone, never +3 −0), so one not there reads 0, and one drawn as 0 reads NaN, which matches nothing.
+ */
 const countsOf = (rows) => rows.evaluateAll((els, inLine) => els.map((el) => {
   const counts = el.querySelector(inLine);
   if (!counts) return null;
-  return [".added", ".removed"].map((side) => Number(counts.querySelector(side).textContent.replace(/^[+−]/, "")));
+  return [".added", ".removed"].map((side) => {
+    const said = counts.querySelector(side)?.textContent;
+    return said === undefined ? 0 : Number(said.replace(/^[+−]/, "")) || NaN;
+  });
 }), IN_LINE);
 
 /**
@@ -91,7 +97,7 @@ async function aligned(rows) {
       probe.remove();
       return at;
     };
-    return { gap: el.getBoundingClientRect().left - words.getBoundingClientRect().right, caret, baseline: baseline(el.querySelector(".added")) - baseline(words) };
+    return { gap: el.getBoundingClientRect().left - words.getBoundingClientRect().right, caret, baseline: baseline(el.firstElementChild) - baseline(words) };
   }));
   const fits = ({ gap, caret, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(caret - 5) <= 0.5 && Math.abs(baseline) <= 0.5;
   assert.ok(offsets.length && offsets.every(fits), JSON.stringify(offsets));
@@ -166,6 +172,27 @@ async function check(page) {
   await capture("folded-pointed");
   await page.mouse.move(0, 0);
   await capture("folded");
+  // What it lights a click, and no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
+  // click not whole row"): its fill goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
+  // one 5 before its words shuts it. Where the line is, each time: opened, its run grows the chat, which keeps to its end, so the
+  // line moves up (out of sight under the bar, in this short chat).
+  const edge = async () => {
+    await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    return toggle.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, y: r.top + r.height / 2 };
+    });
+  };
+  let at = await edge();
+  await page.mouse.click(at.right + 8, at.y);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click past its fill does nothing");
+  at = await edge();
+  await page.mouse.click(at.right + 5, at.y);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true", "a click in its fill past its caret opens it");
+  at = await edge();
+  await page.mouse.click(at.left - 5, at.y);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click in its fill before its words shuts it");
+  await page.mouse.move(0, 0);
 
   // Opened, each call's own; none for a read, nor a failed edit.
   await toggle.click();

@@ -268,7 +268,10 @@ async function run(page, app) {
   const moved = await closeTab("Changes");
   check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
 
-  // ---- a PR bot's page: Runs, a run's pull request open; Instructions and back; the board and back
+  // ---- a PR bot's page: Runs, a run's pull request open; Instructions and back; the board and its row again, on its Instructions
+  // as every bot opened is (Mathew's call, Dec 31: "when you click on a PR bot it should take you to instructions as the first
+  // thing"), the run's pull request still open beside them, as it stays while the tabs change; its Runs, out of the page while
+  // Instructions shows (kept.tsx: nothing in them to read then), as they were left, the run still picked
   await showBoard();
   await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
   await page.locator(".bot-page").waitFor();
@@ -288,7 +291,8 @@ async function run(page, app) {
   await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
   await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
   await showBoard();
-  await back("the board, then its row again", page.locator('.kanban .review-row[data-bot="Code quality"]'), botPlace, botWas);
+  await back("the board, then its row again: on its Instructions, the pull request still open", page.locator('.kanban .review-row[data-bot="Code quality"]'), botPlace, { ...botWas, tab: "Instructions", picked: null });
+  await back("then its Runs", botTab("Runs"), botPlace, botWas);
 
   // ---- a chat left partway up, then more chats shown than are kept (KeptChats.tsx): drawn anew, at the message it was left at
   await openTask("Long talk");
@@ -311,6 +315,19 @@ async function run(page, app) {
   for (const title of ["Fix totals", "Add a receipt page", "Write the docs", "Set up the repo", "Add the checkout flow"]) await openTask(title);
   await showBoard();
   await back("more chats shown since than are kept, then it again", page.locator('.kanban .task-row[data-title="Long talk"]'), chatPlace, chatWas);
+
+  // Partway up, a round button 8 over its box, in its middle (docs/design.md, Scrolled up), there from the frame it shows (above);
+  // clicked, the chat goes back down to its end, smoothly, and the button's gone there.
+  const thread = page.locator(".chat-place .thread:visible");
+  const down = thread.locator(".scroll-down");
+  const [button, field] = await Promise.all([down.boundingBox(), thread.locator(".composer-box").boundingBox()]);
+  check(!!button && !!field && Math.abs(button.y + button.height + 8 - field.y) <= 1 && Math.abs(button.x + button.width / 2 - (field.x + field.width / 2)) <= 1, "partway up, a round button 8 over the box, in its middle", { button, field });
+  await down.click();
+  const ended = await page.waitForFunction(() => {
+    const el = document.querySelector(".chat-place .messages:not([hidden])");
+    return !!el && el.scrollHeight - el.clientHeight - el.scrollTop <= 2 && !el.closest(".thread")?.querySelector(".scroll-down");
+  }, null, { timeout: 5000 }).then(() => true, () => false);
+  check(ended, "clicked, the chat at its end and the button gone");
 }
 
 (async () => {

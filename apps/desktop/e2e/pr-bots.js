@@ -129,10 +129,12 @@ async function alone() {
   // Its trigger's icon after its name, as a session's (the user's call, Dec 27), its menu changing it there, saved.
   const mark = row.locator(".trigger-mark");
   const before = await mark.getAttribute("aria-description");
-  // Pointed at, no tooltip (Andrew's call, Dec 29). One would be there by now (Tip's wait).
+  // Its pull request's icon (Mathew's call, Dec 31: a PR bot's trigger "a PR-looking icon"). Pointed at, no tooltip (Andrew's call, Dec 29;
+  // Mathew's choice, Dec 31). One would be there by now (Tip's wait).
   await mark.hover();
   await sleep(900);
-  check((await page.locator(".tooltip").count()) === 0, "its trigger's icon pointed at: no tooltip");
+  const icon = await mark.locator("svg").getAttribute("class");
+  check((await page.locator(".tooltip").count()) === 0 && /lucide-git-pull-request\b/.test(icon ?? ""), "its trigger's icon, a pull request's, pointed at: no tooltip", { icon });
   await mark.click();
   await page.locator('.pr-rule [aria-label="Branches"]').fill("main");
   // Its menu shut as it's typed: what's typed is saved.
@@ -143,6 +145,11 @@ async function alone() {
   await rule({});
   check(before === "All PRs" && !!branches && words === "PRs into main" && (await page.locator(".kanban").isVisible()), "its board row has its trigger's icon, which changes it there", { before, branches, words });
   await row.click();
+  // Its page opens on its Instructions (the user's call, Dec 31), its onboarding over them, as they're next to nothing: shut.
+  await page.locator(".ro-onboard").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".ro-onboard").waitFor({ state: "detached" });
+  await page.locator(".bot-page .main-tab-item", { hasText: "Runs" }).click();
   await page.locator(".bot-page .running-row").first().waitFor();
   await page.locator(".bot-page .running-row").first().click();
   await page.locator(".bot-transcript .side-tab", { hasText: "#7" }).waitFor();
@@ -284,8 +291,10 @@ async function together(gitHubApp) {
   }, { gitHubApp });
   cloud.signIn(world.data, ME);
   const { app, page, errors, state, looked } = await world.launch({ VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" });
-  const up = await until(() => cloud.db.pr_bots.find((b) => b.id === mine) && cloud.db.pr_bot_learnings.length === 1 && cloud.db.pr_bots.find((b) => b.id === mine));
-  check(up?.trigger?.types.length === 4 && read("repo-reviewers").length === 0 && !read("bot-learnings")[mine], "a bot made here goes up to its project's team, with what it learned, and from here", { bots: cloud.db.pr_bots, learnings: cloud.db.pr_bot_learnings });
+  // Up, then what it learned, then gone from here, each in turn (prBotLife.ts): waited on till the last, so `up` is only found gone from here.
+  const gone = () => read("repo-reviewers")?.length === 0 && !!read("bot-learnings") && !read("bot-learnings")[mine];
+  const up = await until(() => cloud.db.pr_bot_learnings.length === 1 && gone() && cloud.db.pr_bots.find((b) => b.id === mine));
+  check(up?.trigger?.types.length === 4, "a bot made here goes up to its project's team, with what it learned, and from here", { bots: cloud.db.pr_bots, learnings: cloud.db.pr_bot_learnings, here: [read("repo-reviewers"), read("bot-learnings")] });
   const shown = await until(async () => {
     const { repoReviewers } = await state();
     return repoReviewers.some((b) => b.teamId === TEAM) && repoReviewers;

@@ -24,7 +24,7 @@ function record(box, text) {
         draft: box.textContent,
         spinner: !!box.closest(".composer").querySelector(".send .spin"),
         queued: !!sent[0]?.closest(".steer-queue") || (sent[0] && getComputedStyle(sent[0].closest(".message")).outlineStyle === "dashed"),
-        activity: !!log.querySelector(".reply-pending canvas.void-braille"),
+        activity: !!log.querySelector(".reply-pending .void-braille"),
       };
       // A resize observer scrolls the pane before paint. Check the result once that frame has been drawn.
       requestAnimationFrame(() => {

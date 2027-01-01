@@ -159,11 +159,14 @@ async function check(page, app) {
   const viewer = page.locator(".image-viewer");
   const button = (name) => viewer.getByRole("button", { name, exact: true });
   const menu = page.getByRole("menu");
-  const openMenu = async (image) => {
+  // An image's menu: Open where it's small (a thumbnail's), then Copy image and Save image… (the user's call, Dec 31: "with images you
+  // have to be able to ... click"); none of these read from a file on this computer, so none has Show in Finder.
+  const THUMBNAIL = ["Open", "Copy image", "Save image…"];
+  const openMenu = async (image, labels = ["Copy image", "Save image…"]) => {
     assert.equal(await image.evaluate((img) => img.draggable), false);
     await image.click({ button: "right" });
     await menu.waitFor();
-    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Copy image", "Save image"]);
+    assert.deepEqual(await menu.locator(".menu-item .label").allTextContents(), labels);
   };
   const copy = async (index) => {
     await menu.getByText("Copy image").click();
@@ -284,7 +287,7 @@ async function check(page, app) {
   });
   assert.deepEqual(mixed.map((m) => m.wrapped), [true, true], JSON.stringify(mixed));
   assert.ok(mixed.every(({ left, counts }) => Math.abs(left) <= 2 && counts), JSON.stringify(mixed));
-  await openMenu(thumbs.first().locator("img"));
+  await openMenu(thumbs.first().locator("img"), THUMBNAIL);
   await copy(0);
   assert.ok(await viewer.isHidden());
   const second = thumbs.nth(1);
@@ -355,12 +358,24 @@ async function check(page, app) {
   const calls = group.locator(".tool-call");
   assert.equal(await group.locator(":scope > .tool-aside").count(), 0, "opened, the run's own row of pictures is gone (Andrew's call, Dec 29)");
   assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 0, 1, 2]);
+  // A call that came back with pictures has nothing to fold; its line opens its first, as its thumbnail does.
   const imageCalls = page.locator(".tool-call:has(.tool-thumbnail)");
-  assert.equal(await imageCalls.locator("button.tool-call-head, .caret, .tool-call-body").count(), 0);
+  assert.equal(await imageCalls.locator(".caret, .tool-call-body").count(), 0);
+  assert.equal(await imageCalls.locator('button.tool-call-head[data-opens="picture"]').count(), await imageCalls.count());
   await aligned();
   await capture("expanded");
-  await openMenu(calls.nth(2).locator(".tool-thumbnail img"));
+  await openMenu(calls.nth(2).locator(".tool-thumbnail img"), THUMBNAIL);
   await save(1, "header.png");
+  // Its menu's Open, and its line, open the viewer at it.
+  await openMenu(calls.nth(2).locator(".tool-thumbnail img"), THUMBNAIL);
+  await menu.locator(".menu-item", { hasText: "Open" }).click();
+  await selected(1);
+  await page.keyboard.press("Escape");
+  await viewer.waitFor({ state: "hidden" });
+  await calls.nth(2).locator(".tool-call-head").click();
+  await selected(1);
+  await page.keyboard.press("Escape");
+  await viewer.waitFor({ state: "hidden" });
   await calls.nth(2).locator(".tool-call-head").click({ button: "right" });
   await menu.getByText("Copy input").waitFor();
   await page.keyboard.press("Escape");
@@ -412,7 +427,9 @@ async function check(page, app) {
   await viewer.waitFor({ state: "hidden" });
   console.log("ok a single image opens on its own");
 
-  const report = page.locator(".reply button.tool-call-head");
+  // The report's line, the reply's one that folds (its report under it once opened), not the picture's ("Read final.png", a
+  // button too, since it opens the picture, but nothing to fold).
+  const report = page.locator(".reply button.tool-call-head[aria-expanded]");
   await report.click();
   const icon = page.locator(".tool-call-report img");
   await icon.evaluate((img) => img.decode());
@@ -423,7 +440,8 @@ async function check(page, app) {
 
   // The same bytes as the first tool result, but a separate card with its own open and close animation.
   const card = page.locator(".file-card-open");
-  await openMenu(card.locator("img"));
+  // Small, as a thumbnail is: Open first.
+  await openMenu(card.locator("img"), THUMBNAIL);
   await save(0, "sample.png", true);
   assert.ok(await viewer.isHidden());
   console.log("ok canceling Save image on an attachment leaves no file");

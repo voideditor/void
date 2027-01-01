@@ -5,9 +5,9 @@
 /*
  * 2 in from the bar's left, as its tabs are from its top and bottom (no Back before them: the title bar's crumbs go back). As
  * wide as its tabs and their +, no wider, so what follows them (Create PR) is right after them, the bar's own room (moving
- * the window) after that; more tabs than fit, it narrows and they scroll. Its list runs out to the bar's edges (or to what
- * follows it), the bar's insets inside it: scrolled, its tabs go right to them, never cut off short of them over a strip of
- * the bar.
+ * the window) after that; more tabs than fit, it narrows and they scroll, its + staying put at its end. Its list runs out to
+ * the bar's edges (or to what follows it: the +), the bar's insets inside it: scrolled, its tabs go right to them, never cut
+ * off short of them over a strip of the bar.
  */
 .main-tabs {
   position: relative;
@@ -23,9 +23,9 @@
 }
 
 /*
- * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own scrollbar hidden:
- * useTabScrollbar's), never the page. The room between them is to see, not a gap to point at: each reaches halfway across
- * it (below), so a pointer going along them is always over one or another (the user's call, Dec 17).
+ * A bar's tabs, 2 apart (the chat's + 2 after them, outside their list): more than fit scroll sideways in their list (its
+ * own scrollbar hidden: useTabScrollbar's), never the page. The room between them is to see, not a gap to point at: each
+ * reaches halfway across it (below), so a pointer going along them is always over one or another (the user's call, Dec 17).
  */
 .main-tab-list,
 .side-tab-list {
@@ -37,14 +37,18 @@
   scrollbar-width: none;
 }
 
+/*
+ * 2 at both ends: the + after the last tab as far from what ends the bar (the side panel's toggle, or the column's edge) as the
+ * first tab is from its left (Mathew's call, Dec 31: "this rightmost plus button ... has too much space to its right, more
+ * than the left most tab has to its left"). The chat's + is outside the list, as the column's is, so it's always in sight
+ * (core controls stay put: the column beside the chat, opened, pushed it past the chat's column's edge, Dec 31): right after
+ * the list, so after the last tab while they fit and at the bar's end while they scroll, the list's 2 at its end between them
+ * (room for the last tab's strip, and for the line a tab dragged after it shows).
+ */
 .main-tab-list {
   flex: 1;
   align-items: center;
-  padding: 0 8px 0 2px;
-}
-
-.main-tabs:last-child > .main-tab-list {
-  padding-right: 6px;
+  padding: 0 2px;
 }
 
 .side-tab-list {
@@ -199,10 +203,6 @@
   cursor: pointer;
 }
 
-.main-tab-close:disabled {
-  cursor: default;
-}
-
 /* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same; 1 after
    its list's 1 of room at its end (where its last tab's strip reaches: the list's scrolling clips what's outside it). */
 .icon-button.tab-add {
@@ -251,13 +251,27 @@
   position: relative;
 }
 
+/* The chat's +, in its bar's middle, right after its list's 2 of room at its end and 2 from what ends the bar: with the side
+   panel open, its column's edge, all of it its own, over the room the split line there is grabbed by (4 either side of it),
+   as the first tab is over the sidebar's. */
+.icon-button.main-tab-add {
+  z-index: 1;
+  align-self: center;
+  margin-right: 2px;
+}
+
 .icon-button.tab-add::before {
   left: -3px;
   width: 3px;
 }
 
-/* Either bar's +: the hand as its tabs and their × have it (an icon button elsewhere keeps the arrow). */
-.icon-button:is(.tab-add, .main-tab-add) {
+/*
+ * Either bar's +, and the side panel's button at the end of whichever bar it's in: the hand as its tabs and their × have it (an
+ * icon button elsewhere keeps the arrow), every clickable thing in a bar of tabs alike (the user's call, Dec 31: "the hover
+ * effects ... are consistently done").
+ */
+.icon-button:is(.tab-add, .main-tab-add),
+.panel-toggles > .icon-button {
   cursor: pointer;
 }
 
@@ -426,6 +440,16 @@
   flex-direction: column;
   gap: 2px;
   width: min(240px, 100%);
+}
+
+/* A choice's key (sideKeys.ts), at its right, as a menu's entry's (.menu-key): faint, the small size, on its words' line. */
+.side-new-key {
+  position: relative;
+  top: -1px;
+  margin-left: auto;
+  padding-left: 20px;
+  color: var(--faint);
+  font-size: var(--text-sm);
 }
 
 /* An empty browser tab's previews (docs/design.md, A preview): as wide as the longest needs. */
@@ -714,11 +738,14 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--removed);
 }
 
-/* What triggers a session or a PR bot (TriggerButton), right after its name, before its fold arrow: a button too, in --faint. */
+/*
+ * What runs a session or a PR bot by itself (TriggerButton: a session's schedule's repeat, a PR bot's pull request), right after its name,
+ * before its fold arrow: a button too, its icon in --muted as a row's buttons' are, so it reads at 12 (--faint till Dec 31).
+ */
 .trigger-mark {
   flex: none;
   margin-left: -4px;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 /* A teammate's, not yours to change: as big as the button, nothing to click. */
@@ -729,7 +756,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   height: var(--control-sm);
 }
 
-/* The task box's trigger, once it has one: its icon, its picker and what takes it off, together. */
+/* The task box's schedule, once it has one: its icon, its picker and what takes it off, together. */
 .box-trigger {
   display: inline-flex;
   align-items: center;
@@ -737,136 +764,11 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--muted);
 }
 
-/*
- * Which pull requests (PrRule.tsx), a menu's fields as a schedule's are (ui.css .fields): what happens to one, a checkbox each with its
- * words, 16 apart; its files' globs and what they do, under how they're taken.
- */
-.pr-rule-events {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-
-.pr-rule-event {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--control-sm);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.pr-rule-event > .checkbox {
-  margin-top: 0;
-}
-
+/* Which pull requests (PrRule.tsx), a menu's fields as a schedule's are (ui.css .fields): its files' globs and what they do, under how they're taken. */
 .pr-rule-files {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-}
-
-/*
- * A session's triggers (TriggerList.tsx), in their menu, 344 wide whatever's in it. A row each, a menu's entry of two lines: its kind's
- * icon, level with its first; when it runs, its caret right after; under that, --muted --text-sm, when it next runs or on what, in whole
- * words, on as many lines as they take. Its Remove over its end; its fields under it, open, from where its words start. Then, after a
- * line, what adds one: two buttons (outlined, 28 tall, as a button is), side by side; and what's coming, --faint.
- */
-/*
- * Its menu's as wide whether or not it's long enough to scroll: the scrollbar's room comes out of the list, never added to the menu.
- * And a little taller than a menu of entries gets (460, where there's room): two triggers and a rule with all its options open fit.
- */
-.menu[data-radix-menu-content]:has(> div > .trigger-list) {
-  width: 354px;
-  max-height: min(460px, var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, 100vh)));
-}
-
-.trigger-head {
-  position: relative;
-}
-
-.menu-item.trigger-row {
-  align-items: flex-start;
-  height: auto;
-  padding: 5px calc(var(--control-sm) + 8px) 5px var(--inset-row);
-  white-space: normal;
-}
-
-.trigger-row > svg {
-  margin-top: 3px;
-}
-
-.trigger-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.trigger-name {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  line-height: var(--leading-md);
-}
-
-.trigger-about {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-/* There while its row's pointed at, the keys are in its trigger, or it's open. */
-.trigger-remove {
-  position: absolute;
-  top: 3px;
-  right: 4px;
-  visibility: hidden;
-}
-
-.trigger-head:is(:hover, :focus-within) > .trigger-remove,
-.trigger[data-open] .trigger-remove {
-  visibility: visible;
-}
-
-.trigger-fields > .fields {
-  width: auto;
-  padding-left: calc(var(--inset-row) + 22px);
-}
-
-.trigger-add {
-  display: flex;
-  gap: 8px;
-  padding: 4px var(--inset-row);
-}
-
-.trigger-add > .menu-item {
-  flex: 1;
-  justify-content: center;
-  gap: 6px;
-  height: var(--control-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.trigger-add > .menu-item > .label {
-  flex: none;
-}
-
-.trigger-what,
-.trigger-note {
-  margin: 0;
-  padding: 4px var(--inset-row);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-.trigger-what {
-  color: var(--muted);
-}
-
-.trigger-note {
-  color: var(--faint);
 }

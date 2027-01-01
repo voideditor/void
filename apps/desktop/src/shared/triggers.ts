@@ -8,6 +8,14 @@ export const PR_EVENTS = ["opened", "synchronize", "ready_for_review", "reopened
 export type PrEvent = (typeof PR_EVENTS)[number];
 
 /**
+ * What a new PR bot's rule is on for unless it's told otherwise (Mathew's call, Dec 31: "whatever the average company would want ...
+ * would they be frustrated by any of these? If so, disable it"; every event till then): opened, and each new commit (looping on its
+ * review is the point); a draft marked ready, as drafts are left out, or a pull request opened as one would never be looked at; not
+ * reopened, which mostly brings back a commit looked at already. A new bot's alone (ruleFrom): a rule that lists none is on for all four.
+ */
+export const DEFAULT_PR_EVENTS: readonly PrEvent[] = ["opened", "synchronize", "ready_for_review"];
+
+/**
  * Which pull requests set off a trigger, as a GitHub Actions workflow's `on: pull_request` says it: on which events (`types`), into
  * which branches (`branches`, globs; none, any), and with a change to which files (`paths`, or all but `pathsIgnore`: one or the
  * other, as there; neither, any). Drafts only where `drafts` says.
@@ -21,8 +29,9 @@ export interface PrRule {
 }
 
 /**
- * What sends a session a message (docs/design.md, Triggers): a schedule, next due at `nextAt` (ms since the epoch), or its
- * project's pull requests, those opened from your sessions on this computer. `text`, what it says; none, the app's words for it.
+ * What sends a session a message (docs/design.md, Triggers): a schedule, next due at `nextAt` (ms since the epoch). `text`, what it says;
+ * none, the app's words for it. A pull request one is what a session could have till Dec 31, kept as it was but never run: only PR bots
+ * run on pull requests now (Mathew's call: "triggers for running after PR shouldn't exist in sessions").
  */
 export type Trigger = { id: string; text?: string } & ({ kind: "schedule"; schedule: Schedule; nextAt: number } | { kind: "pull_request"; rule: PrRule; since: number });
 export type TriggerKind = Trigger["kind"];
@@ -32,9 +41,6 @@ export type NewTrigger = { text?: string | undefined } & ({ kind: "schedule"; sc
 
 /** What a schedule says with no words of its own. */
 export const NEXT_RUN = "It’s time for your next run.";
-
-/** Every event, into any branch, whatever it changes, but drafts: what a new one is. */
-export const anyPullRequest = (): PrRule => ({ types: [...PR_EVENTS], branches: [] });
 
 /** A pull request as a rule sees it. */
 export interface PrFacts {
@@ -77,14 +83,18 @@ const MOST_GLOBS = 50;
 const globsOf = (value: unknown): string[] =>
   Array.isArray(value) ? [...new Set(value.flatMap((v) => (typeof v === "string" && v.trim() ? [v.trim().slice(0, 300)] : [])))].slice(0, MOST_GLOBS) : [];
 
-/** A rule from what was saved or sent (a teammate's app, an agent), whole: anything it can't be left out; no events, all of them. */
-export function ruleFrom(value: unknown): PrRule {
+/**
+ * A rule from what was saved or sent (a teammate's app, an agent), whole: anything it can't be left out. No events listed (a bot's from
+ * before PR rules, a team's row, an agent's change that leaves them out), `none`: all four, as Void 0.2.83 reads one, so a teammate on
+ * it and this build agree on what such a bot reviews (Mathew's call, Dec 31); a new bot's, DEFAULT_PR_EVENTS.
+ */
+export function ruleFrom(value: unknown, none: readonly PrEvent[] = PR_EVENTS): PrRule {
   const given: Partial<Record<keyof PrRule, unknown>> = typeof value === "object" && value !== null ? value : {};
   const asked: unknown[] = Array.isArray(given.types) ? given.types : [];
   const types = PR_EVENTS.filter((event) => asked.includes(event));
   const [paths, ignored] = [globsOf(given.paths), globsOf(given.pathsIgnore)];
   return {
-    types: types.length ? types : [...PR_EVENTS],
+    types: types.length ? types : [...none],
     branches: globsOf(given.branches),
     ...(paths.length > 0 && { paths }),
     // One or the other, as GitHub has it.
@@ -98,13 +108,4 @@ export function ruleText({ branches }: PrRule): string {
   if (branches.length === 0) return "All PRs";
   if (branches.length > 2) return `PRs into ${branches.length} branches`;
   return `PRs into ${branches.join(" or ")}`;
-}
-
-/** Several at once, the first of these. */
-const SAID: readonly [PrEvent, string][] = [["synchronize", "has a new commit"], ["opened", "was opened"], ["reopened", "was reopened"], ["ready_for_review", "is ready for review"]];
-
-/** What a pull request trigger says: the pull request, and what happened to it. */
-export function prText(events: readonly PrEvent[], pr: { number: number; title: string; url: string; sha: string }): string {
-  const what = SAID.find(([event]) => events.includes(event))?.[1] ?? "changed";
-  return `Pull request #${pr.number} (${JSON.stringify(pr.title)}) ${what}, now at ${pr.sha.slice(0, 7)}: ${pr.url}`;
 }

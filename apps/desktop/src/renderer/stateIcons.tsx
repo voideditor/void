@@ -1,25 +1,39 @@
-import { createLucideIcon, Radio, TriangleAlert } from "lucide-react";
+import { createLucideIcon, TriangleAlert } from "lucide-react";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 
 /** What a task's agents are doing, by its row's dot: at work (breathing), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
 
-/** A session's triggers', wherever they're named: a signal it's listening for. Never a bolt, which is Fast's (the user's call, Dec 26). */
-export const TriggerIcon = Radio;
+/**
+ * A session's schedule, wherever it's named (its mark, Schedule in its menus, the box's, the board's filter, an agent's card): a media
+ * player's repeat, two arrows round a rounded rectangle, their heads solid, Mathew's pick for Repeats of Dec 20 (22 of the icon gallery,
+ * "use 22 repeats instead"), back for what runs again by itself (his call, Dec 31: "for scheduled either use the one we were using a bit
+ * back or custom make it"; lucide's Radio, a signal "no wifi-looking icon anywhere", till then). A PR bot's is the pull request's own.
+ */
+export const ScheduleIcon = createLucideIcon("Schedule", [
+  ["path", { d: "M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5h10", key: "top" }],
+  ["path", { d: "M17.5 4.25 20.5 6.5 17.5 8.75Z", fill: "currentColor", key: "top-head" }],
+  ["path", { d: "M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5h-10", key: "bottom" }],
+  ["path", { d: "M6.5 15.25 3.5 17.5 6.5 19.75Z", fill: "currentColor", key: "bottom-head" }],
+]);
 
 /**
- * A bot's robot, our own, drawn as Claude's icons are: a squircle head (17 by 12.5, between a square and an oval, curved all
- * the way round: the user's pick, Dec 20, robot 20 of the icon gallery), a short antenna with a dot on it, two upright eyes;
- * round caps and joins, lucide's weight. Its head in its box's middle (12.5, as words' lowercase letters are beside it; the
- * antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly"). Made a lucide
- * icon, so it's drawn as theirs are wherever a robot is (an agent's chat linked, a subagent's step).
+ * A bot's robot, our own, drawn in the app's icon style: a squircle head (15.5 by 12, between a square and an oval, curved all
+ * the way round: the user's pick, Dec 20, robot 20 of the icon gallery, made taller), an ear on each side, a short antenna with a
+ * dot on it, two round eyes; round caps and joins, lucide's weight. Ears and round eyes so it reads as a robot's head at 14 (the
+ * user's call, Dec 31: "the bot icon looks like shit"; a wide head on its stick, its eyes two short strokes, read as a power
+ * button till then). Its head in its box's middle (12.5, as words' lowercase letters are beside it; the antenna light above:
+ * the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly"). Made a lucide icon, so it's drawn as
+ * theirs are wherever a robot is (an agent's chat linked, a subagent's step).
  */
 export const BotIcon = createLucideIcon("Bot", [
-  ["path", { d: "M20.5 12.5C20.5 17.5 18.8 18.75 12 18.75C5.2 18.75 3.5 17.5 3.5 12.5C3.5 7.5 5.2 6.25 12 6.25C18.8 6.25 20.5 7.5 20.5 12.5Z", key: "head" }],
-  ["path", { d: "M12 6.25V3.95", key: "antenna" }],
+  ["path", { d: "M19.75 12.5C19.75 17.3 18.2 18.5 12 18.5C5.8 18.5 4.25 17.3 4.25 12.5C4.25 7.7 5.8 6.5 12 6.5C18.2 6.5 19.75 7.7 19.75 12.5Z", key: "head" }],
+  ["path", { d: "M2.75 11.25v2.5M21.25 11.25v2.5", key: "ears" }],
+  ["path", { d: "M12 6.5V4", key: "antenna" }],
   // Its dot a bit bigger than lucide's 1.5 (the user's call, Dec 20: "the dot on the antenna ought to be bit bigger").
-  ["circle", { cx: "12", cy: "2.1", r: "1.85", fill: "currentColor", stroke: "none", key: "tip" }],
-  ["path", { d: "M9.25 11.75v1.5M14.75 11.75v1.5", key: "eyes" }],
+  ["circle", { cx: "12", cy: "2.25", r: "1.7", fill: "currentColor", stroke: "none", key: "tip" }],
+  ["circle", { cx: "9.25", cy: "12.5", r: "1.5", fill: "currentColor", stroke: "none", key: "left-eye" }],
+  ["circle", { cx: "14.75", cy: "12.5", r: "1.5", fill: "currentColor", stroke: "none", key: "right-eye" }],
 ]);
 
 /**
@@ -33,8 +47,9 @@ export const DiscardIcon = createLucideIcon("Discard", [
 ]);
 
 /**
- * A plan's current step while its reply waits on the user or has stopped: lucide's CircleDot, its dot filled and twice as wide,
- * 8 of its 24 across (the user's call, Dec 22: "the dot needs to be bigger"; lucide's is 4).
+ * A plan's current step while its reply waits on the user's answer, and in a plan's line in its reply (PlanSteps): lucide's
+ * CircleDot, its dot filled and twice as wide, 8 of its 24 across (the user's call, Dec 22: "the dot needs to be bigger"; lucide's
+ * is 4).
  */
 export const StepDotIcon = createLucideIcon("StepDot", [
   ["circle", { cx: "12", cy: "12", r: "10", key: "ring" }],

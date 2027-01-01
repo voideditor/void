@@ -1,11 +1,12 @@
 import { StateEffect, StateField, type TransactionSpec } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { Check, LoaderCircle, Mic } from "lucide-react";
+import clsx from "clsx";
 import { useLayoutEffect, useRef, useState, type CompositionEvent, type FocusEvent, type KeyboardEvent as ReactKeyEvent, type RefObject } from "react";
 import { api, canDictate, on } from "./api";
 import { useShown } from "./kept";
 import { spoken, WORDS } from "./MessageField";
 import { Tip } from "./Tip";
+import { MicIcon } from "./ui/ComposerIcons";
 import { showError } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -31,13 +32,8 @@ export function dictationShortcut(event: KeyboardEvent) {
 }
 
 type Phase = "starting" | "installing" | "listening" | "finishing";
-const hints: Record<Phase, string> = {
-  // The meter shows when the microphone is ready; only a download needs a label.
-  starting: "",
-  installing: "Downloading the speech model…",
-  listening: "",
-  finishing: "",
-};
+/** What an empty box says: its model downloading, or, once the microphone's open, that it's heard; else its own words. */
+const hints: Partial<Record<Phase, string>> = { installing: "Downloading the speech model…", listening: "Listening…" };
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 const wordsOf = (text: string) => [...segmenter.segment(text)].filter((part) => part.isWordLike);
@@ -74,27 +70,24 @@ const BARS = [
   { height: 14, sway: 1.9 },
   { height: 8, sway: 1.5 },
 ];
-
-/** Where the words end, in the canvas: 6 after the last one, on its line's middle; at its start, with none. */
-function after(input: EditorView | null, canvas: HTMLCanvasElement) {
-  const box = canvas.getBoundingClientRect();
-  const end = input?.state.doc.toString().trimEnd().length ?? 0;
-  const at = input?.coordsAtPos(end, -1);
-  if (!at) return { x: 0, y: box.height / 2 };
-  return { x: end ? at.right - box.left + 6 : 0, y: (at.top + at.bottom) / 2 - box.top };
-}
+/** Silent, a small still wave of them (in a button, five dots would read as ⋯): this share of their height, the voice the rest. */
+const REST = 0.3;
 
 type MeterMode = "opening" | "listening" | "finishing";
-// Downloading the model, the box says so in its place instead.
-const modes: Record<Phase, MeterMode | null> = { starting: "opening", installing: null, listening: "listening", finishing: "finishing" };
+// Till the microphone's open (its model downloading too, which the box says), the still wave.
+const modes: Record<Phase, MeterMode> = { starting: "opening", installing: "opening", listening: "listening", finishing: "finishing" };
 
 /** A single bounce as the mic opens: peak 80ms in, then ease back into the actual voice level. */
 function bounce(ms: number) {
   return ms > 0 && ms < 320 ? 0.65 * Math.sin(Math.PI * Math.sqrt(ms / 320)) ** 2 : 0;
 }
 
-/** Still dots until listening; then the bars follow the voice, quick to rise and slower to settle. */
-function Meter({ input, level, mode }: { input: RefObject<EditorView | null>; level: RefObject<number>; mode: MeterMode }) {
+/**
+ * The voice's level, in the mic's place while it listens (the user's call, Dec 31: "the person speaking indicator thing should
+ * go where the check mark currently goes ... replace out the microphone with the voice indicator thing"): a still wave until
+ * listening; then the bars follow the voice, quick to rise and slower to settle; finishing, they settle back to the wave.
+ */
+function Meter({ level, mode }: { level: RefObject<number>; mode: MeterMode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Kept across renders, so finishing eases it down from where it was.
   const state = useRef({ shown: 0, phase: 0 });
@@ -122,62 +115,46 @@ function Meter({ input, level, mode }: { input: RefObject<EditorView | null>; le
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, w, h);
       el.dataset.level = s.shown.toFixed(2);
-      // Never over the words: with no room after them on their line, it waits for the next.
-      const { x: from, y: mid } = after(input.current, el);
-      if (from + 18 <= w) {
-        // Quieter speech moves it more than its share. Silence leaves dots.
-        const volume = still ? 0.5 : s.shown * (2 - s.shown);
-        const lift = mode === "listening" && !still ? bounce(now - started) : 0;
-        ctx.fillStyle = getComputedStyle(el).color;
-        ctx.beginPath();
-        BARS.forEach((bar, i) => {
-          const sway = still ? 1 : 0.7 + 0.3 * Math.sin(s.phase * bar.sway + i * 1.7);
-          const height = mode === "opening" ? 2 : 2 + (bar.height - 2) * Math.max(lift, volume * sway);
-          ctx.roundRect(from + i * 4, mid - height / 2, 2, height, 1);
-        });
-        ctx.fill();
-      }
+      // Quieter speech moves it more than its share. Silence leaves the still wave.
+      const volume = still ? 0.5 : s.shown * (2 - s.shown);
+      const lift = mode === "listening" && !still ? bounce(now - started) : 0;
+      ctx.fillStyle = getComputedStyle(el).color;
+      ctx.beginPath();
+      // In the middle of the button, on whole pixels, as its mic was.
+      const from = Math.round((w - 18) / 2);
+      BARS.forEach((bar, i) => {
+        const sway = still ? 1 : 0.7 + 0.3 * Math.sin(s.phase * bar.sway + i * 1.7);
+        const voice = mode === "opening" ? 0 : Math.max(lift, volume * sway);
+        const height = 2 + (bar.height - 2) * (REST + (1 - REST) * voice);
+        ctx.roundRect(from + i * 4, h / 2 - height / 2, 2, height, 1);
+      });
+      ctx.fill();
       if (mode !== "opening") frame = requestAnimationFrame(draw);
     };
-    if (mode === "opening") {
-      const redraw = () => draw(performance.now());
-      const resize = new ResizeObserver(redraw);
-      resize.observe(el);
-      const scroll = input.current?.scrollDOM;
-      scroll?.addEventListener("scroll", redraw);
-      return () => {
-        resize.disconnect();
-        scroll?.removeEventListener("scroll", redraw);
-      };
-    }
     draw(started);
     return () => cancelAnimationFrame(frame);
-  }, [input, level, mode]);
+  }, [level, mode]);
   return <canvas ref={canvas} className="dictation-meter" data-opening={mode === "opening" || undefined} aria-hidden="true" />;
 }
 
 interface DictationProps {
   phase: Phase | null;
   toggle: () => void;
-  busy: boolean;
+  level: RefObject<number>;
 }
 
-function Dictation({ phase, toggle, busy }: DictationProps) {
-  const finishing = phase === "finishing";
-  // Even while warming up, clicking the mic again stops it.
-  const face = () => {
-    if (!phase) return <Mic size={16} />;
-    if (phase === "starting" || phase === "installing") return <Mic size={16} className="dictation-opening" />;
-    if (phase === "listening") return <Check size={16} className="dictation-face" />;
-    return <LoaderCircle size={16} className="spin dictation-face" />;
-  };
+/**
+ * The mic; while dictating, the voice's meter in its place, and pressed again (even while warming up) it stops, the words kept.
+ * Never turned off (no control refuses its click): finishing, or the box sending, a press does nothing more.
+ */
+function Dictation({ phase, toggle, level }: DictationProps) {
   const label = phase ? "Stop dictation" : "Start dictation";
   return (
     <Tip label={<>{label}<Keys keys={phase ? "↩" : "⌥D"} className="tip-keys" /></>}>
-      <button type="button" className="icon-button dictation" aria-label={finishing ? "Finishing dictation" : label}
-        aria-keyshortcuts={phase ? "Enter Escape Alt+D Control+Shift+D" : "Alt+D Control+Shift+D"} disabled={busy || finishing}
+      <button type="button" className={clsx("icon-button dictation", phase && "on")} aria-label={phase === "finishing" ? "Finishing dictation" : label}
+        aria-keyshortcuts={phase ? "Enter Escape Alt+D Control+Shift+D" : "Alt+D Control+Shift+D"}
         onPointerEnter={prepare} onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.detail <= 1 && toggle()}>
-        {face()}
+        {phase ? <Meter level={level} mode={modes[phase]} /> : <MicIcon size={20} />}
       </button>
     </Tip>
   );
@@ -354,8 +331,6 @@ export function useDictation(input: RefObject<EditorView | null>, draft: Draft) 
     current.current = recording;
     void api.startDictation(session).catch(done);
   };
-  const button = canDictate && <Dictation phase={phase} busy={draft.busy} toggle={toggle} />;
-  const mode = phase && modes[phase];
-  const meter = mode && <Meter input={input} level={level} mode={mode} />;
-  return { button, meter, ...events, focus: prepare, active: !!phase, hint: phase && hints[phase] };
+  const button = canDictate && <Dictation phase={phase} level={level} toggle={toggle} />;
+  return { button, ...events, focus: prepare, active: !!phase, hint: phase && hints[phase] };
 }

@@ -230,7 +230,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await page.press(".thread-composer [role=textbox]", "Enter");
   const titles = () => page.locator(".messages:not([hidden]) .reply .compacted .tool-call-title").allInnerTexts();
   const activity = page.locator(".messages:not([hidden]) .reply-pending .tool-group-title");
-  const cubes = () => page.locator(".messages:not([hidden]) canvas.void-braille").count();
+  const cubes = () => page.locator(".messages:not([hidden]) .void-braille").count();
   const going = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 5000);
   const spun = await page.locator(".messages:not([hidden]) .reply .spin").count();
   check(!!going && (await cubes()) === 1 && spun === 0 && !(await titles()).includes("Compacting"), "Compacting is the activity line's, its one cube, no line or spinner of its own", { titles: await titles(), cubes: await cubes(), spun });

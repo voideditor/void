@@ -1,9 +1,7 @@
 import clsx from "clsx";
-import { LayoutGrid, Plug, Plus } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
+import { LayoutGrid, Plus } from "lucide-react";
 import { offWords } from "../shared/providers";
 import type { ModelOption, ProviderStatus } from "../shared/types";
-import { usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
 import { reachLink } from "./settingsLinks";
 import { Tip } from "./Tip";
@@ -58,26 +56,16 @@ export function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Grou
 }
 
 /**
- * The providers' +: clicked, says what it's for, a menu of one at its left, level with it, Add provider, which shuts the model menu and opens
- * Settings on Providers (`onAdd`), where one's added: Settings read as the + is reached (reachLink), so it opens whole.
+ * The providers' +, named by its tooltip, at its left as the others' are (the user's call, Dec 31: "it should just be this plus
+ * button and then a tooltip"): clicked, it shuts the model menu and opens Settings on Providers with their list open, its
+ * search ready to type in (`onAdd`). Settings read as the + is reached (reachLink), so it opens whole.
  */
 function AddProvider({ onAdd }: { onAdd: () => void }) {
-  const bounds = usePopupBounds();
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button type="button" className="icon-button small" aria-label="Add provider" onPointerEnter={reachLink} onFocus={reachLink}>
-          <Plus size={14} />
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" side="left" align="center" sideOffset={6} {...bounds}>
-          <DropdownMenu.Item className="menu-item" onSelect={onAdd}>
-            <Plug size={14} />
-            <span className="label">Add provider</span>
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <Tip label="Add provider" side="left">
+      <button type="button" className="icon-button small" aria-label="Add provider" onPointerEnter={reachLink} onFocus={reachLink} onClick={onAdd}>
+        <Plus size={14} />
+      </button>
+    </Tip>
   );
 }

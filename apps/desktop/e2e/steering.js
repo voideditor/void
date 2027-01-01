@@ -16,7 +16,7 @@ async function enter(page, text) {
   await input.press("Enter");
 }
 
-/** All that's queued sent now, by the words under it (Send, or Send above): an agent that can't be cut into is stopped for it. */
+/** The last queue sent now, by the words under it (Send, or Send queue): an agent that can't be cut into is stopped for it. */
 const sendNow = (page) => page.locator(".messages:not([hidden]) .steer-queue-actions").last().getByRole("button", { name: /^Send/ }).click();
 
 async function attach(page, name) {
@@ -110,20 +110,20 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   const send = async (text) => {
     const input = page.locator(".composer [role=textbox]:visible");
     await input.fill(text);
-    await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+    await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
     await input.press("Enter");
   };
   await send("Review checkout");
   const log = page.locator(".messages:not([hidden])");
   await log.getByText("Working on turn 1").waitFor();
   await log.locator(".chat-plan").waitFor();
-  await log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille").waitFor();
+  await log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending .void-braille").waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
   assert.equal(await page.locator(".composer [role=textbox]:visible").getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
   // A background agent's report waits for the turn, out of sight; the user's message, sent now, interrupts it.
-  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  const cube = await log.locator(".reply-pending .void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
   await send("Also check refunds");
@@ -153,7 +153,7 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   assert.deepEqual(await control.evaluate((c) => c.stopped), [1]);
   assert.ok(JSON.stringify(await control.evaluate((c) => c.prompts[1])).includes("Also check refunds"));
   assert.ok(await cube.isVisible(), "the same cube from the send into the next turn");
-  assert.equal(await log.locator("canvas.void-braille").count(), 1);
+  assert.equal(await log.locator(".void-braille").count(), 1);
   assert.equal(await log.locator(".steers").count(), 0);
   assert.equal(await sent("Also check refunds").count(), 1);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
@@ -262,11 +262,11 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   });
   const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Review checkout");
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
-  const thinkingAfterPlan = log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille");
+  const thinkingAfterPlan = log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending .void-braille");
   await thinkingAfterPlan.waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   const steer = (text) => control.evaluate((c, [id, text]) => c.steer(id, text), [id, text]);
@@ -294,7 +294,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await card.getByRole("button", { name: "Deny" }).click();
   assert.equal(await control.evaluate((c) => c.answer), false);
   await card.waitFor({ state: "detached" });
-  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  const cube = await log.locator(".reply-pending .void-braille").elementHandle();
   const queued = await savedChat(page, id);
   assert.deepEqual(queued.steers.map((s) => s.text), [report, burst]);
   await control.evaluate((c) => c.ready.resolve());
@@ -315,8 +315,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan follows the chat's end,
   // under the messages taken in as its reply went.
   const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Reading cart.ts" });
-  await active.locator("canvas.void-braille").waitFor();
-  assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
+  await active.locator(".void-braille").waitFor();
+  assert.equal(await log.locator(".void-braille").count(), 1, "one cube, on the activity line");
   const planAfter = (text) => sent(text).evaluate((node) => {
     const plan = node.closest(".messages")?.querySelector(".chat-plan");
     return !!plan && !!(node.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -360,8 +360,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await page.waitForTimeout(1200);
   await toggle.getByText("Reading totals.ts").waitFor();
   assert.equal(await log.locator(".reply-pending").count(), 1);
-  // Prose after it: the run's its reply's, saying what it did (its plan and reports not counted), still open, and the
-  // line below says Thinking.
+  // Prose after it: the run's its reply's, saying what it did (reports not counted; the plan, current, is the box, not in it),
+  // still open, and the line below says Thinking.
   await emit({ type: "text", delta: "Checking fees" });
   await log.getByText("Checking fees").waitFor();
   await toggle.getByText("Read 2 files").waitFor();
@@ -375,13 +375,15 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   const said = (who) => `Received a message from ${who}`;
   const titles = ["Read cart.ts", "Updated the plan", "Received the result from Agent 1", said("Agent 4"), ...Array.from({ length: 14 }, (_, i) => said(i % 2 ? "Shipping" : "Refunds")), "Read totals.ts"];
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
-  await group.getByText("Updated the plan").click();
+  // Its own line, by its words exactly: the run's line says it too ("Read 2 files, updated the plan").
+  await group.getByText("Updated the plan", { exact: true }).click();
   assert.deepEqual(await group.locator(".todo-step.completed").allTextContents(), ["Totals", "Refunds", "Tax"]);
   await group.getByText("Received a message from Refunds").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();
   await toggle.click();
+  // A run says its plan, last, as the plan's line does, once it's no longer the current one: alone, its words (never Ran tools).
   assert.deepEqual(await log.locator(".user-message .message-text, .reply .tool-group-title").allTextContents(),
-    ["Review checkout", "Ran tools", burst, "Read 2 files"]);
+    ["Review checkout", "Made a plan", burst, "Read 2 files, updated the plan"]);
   // The active plan leads the next group. When it rejoins the two reads, the group must not remount.
   for (const path of ["fees.ts", "rates.ts"]) {
     await emit({ type: "tool-start", id: path, server: null, name: "read_file", input: { path } });
@@ -393,8 +395,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await rows.nth(1).waitFor();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
-  // Done, it stays shown, checked off, till the next message the user sends (its turn's: the user's call, Dec 23); its earlier
-  // version leads the group, Updated the plan.
+  // Done, it stays shown, checked off, while its turn runs (the user's calls: Dec 23, its turn's; Dec 31, none once its turn's
+  // over); its earlier version leads the group, Updated the plan.
   await log.locator(".chat-plan .todo-step.completed").nth(4).waitFor();
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
   await rows.nth(2).waitFor();
@@ -424,7 +426,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await log.getByText("Follow-up complete").waitFor();
   await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
-  assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
+  assert.equal(await log.locator(".chat-plan").count(), 0, "its turn over, the completed plan's lines are in history, no plan box");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
   assert.deepEqual(actual.prompts.map(asked), ["Review checkout", "Next turn"]);
   const fromChat = actual.received.find((r) => JSON.stringify(r).includes("The labels print"));
@@ -482,7 +484,7 @@ test("before the first output, another sent now is a message of its own: the rep
   assert.deepEqual(errors, []);
 });
 
-test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s wait for its turn to end: each its own; × puts one back above what's typed, Send now sends one, Send above all", { timeout: 60000 }, async (t) => {
+test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s wait for its turn to end: each its own; × puts one back above what's typed, Send now sends one, a queue's Send queue that queue alone", { timeout: 60000 }, async (t) => {
   const { app, page, errors } = await folderless(t, "--queue-wait=1500");
   const agent = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -532,7 +534,7 @@ test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s
   assert.deepEqual(await queued(), {});
   const users = (await savedChat(page, id)).messages.filter((m) => m.role === "user").map((m) => m.text);
   assert.deepEqual(users, ["Start", "Now one", "Now two", "Later one"]);
-  // A message's × (Cancel) takes it back, the queue's Cancel above all that's above it: above what's typed, never over it.
+  // A message's × (Cancel) takes it back, its queue's Cancel queue all of that queue: above what's typed, never over it.
   const later = log.locator('.steer-queue[data-queue="later"]');
   for (const text of ["Later A", "Later B", "Later C"]) {
     await input.fill(text);
@@ -546,13 +548,15 @@ test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s
   await later.locator(".queued-row").first().getByRole("button", { name: "Cancel" }).click();
   assert.ok(await until(async () => (await typedIn(input)) === "Later A\ntyped already"), "×: back in the box, above what's typed");
   await later.hover();
-  // Under the queue, always shown, words for all that's above (the user's call, Dec 23: "send/cancel above"); one, Cancel and Send.
-  assert.deepEqual(await later.locator(".steer-queue-actions button").allTextContents(), ["Cancel above", "Send above"]);
-  await later.locator(".steer-queue-actions").getByRole("button", { name: "Cancel above" }).click();
-  assert.ok(await until(async () => (await typedIn(input)) === "Later B\n\nLater C\nLater A\ntyped already"), "Cancel above: all of it back, above what's typed");
+  // Under the queue, always shown, words for it alone (Mathew's call, Dec 31: "cancel queue for queue and act accordingly and also
+  // send queue"); one, Cancel and Send.
+  assert.deepEqual(await later.locator(".steer-queue-actions button").allTextContents(), ["Cancel queue", "Send queue"]);
+  await later.locator(".steer-queue-actions").getByRole("button", { name: "Cancel queue" }).click();
+  assert.ok(await until(async () => (await typedIn(input)) === "Later B\n\nLater C\nLater A\ntyped already"), "Cancel queue: all of it back, above what's typed");
   assert.deepEqual(await queued(), {});
   assert.equal((await savedChat(page, id)).steers, undefined);
-  // A message's Send now sends it alone; Send above, both queues', in the order they're shown waiting: Enter's first, though typed last.
+  // A message's Send now sends it alone; a queue's Send, that queue alone, the other left queued (the later one's here, then the
+  // send-now one's).
   await input.fill("Later D");
   await input.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
   await enter(page, "Now three");
@@ -565,11 +569,16 @@ test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s
   assert.match(await agent.evaluate((a) => String(a.seen.prompts.at(-1))), /Now four$/);
   assert.deepEqual(await queued(), { now: ["Now three"], later: ["Later D"] }, "the rest left queued");
   await sendNow(page);
-  assert.ok(await until(async () => (await turns()) === 4), "the reply interrupted for all of it");
-  assert.match(await agent.evaluate((a) => String(a.seen.prompts.at(-1))), /Now three\n\nLater D$/);
-  assert.deepEqual(await agent.evaluate((a) => a.seen.aborted), [1, 2]);
+  assert.ok(await until(async () => (await turns()) === 4), "the reply interrupted for the later queue");
+  assert.match(await agent.evaluate((a) => String(a.seen.prompts.at(-1))), /Later D$/);
+  assert.ok(!(await agent.evaluate((a) => String(a.seen.prompts.at(-1)))).includes("Now three"), "the later queue alone");
+  assert.deepEqual(await queued(), { now: ["Now three"] }, "the send-now queue left queued");
+  await log.locator('.steer-queue[data-queue="now"] .steer-queue-actions').getByRole("button", { name: "Send", exact: true }).click();
+  assert.ok(await until(async () => (await turns()) === 5), "the reply interrupted for the send-now queue");
+  assert.match(await agent.evaluate((a) => String(a.seen.prompts.at(-1))), /Now three$/);
+  assert.deepEqual(await agent.evaluate((a) => a.seen.aborted), [1, 2, 3]);
   assert.deepEqual(await queued(), {});
-  await agent.evaluate((a) => a.finish(3));
+  await agent.evaluate((a) => a.finish(4));
   assert.deepEqual(errors, []);
 });
 

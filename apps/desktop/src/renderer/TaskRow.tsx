@@ -32,7 +32,10 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
  * What was done with a task's work, as its row's history lists it: a push (to which branch), or a pull request (opened, or merged
  * or closed since).
  */
-export type RowEvent = { kind: "push"; at: number; branch: string } | { kind: "pr"; at: number; pr: RowPr };
+export type RowEvent = { kind: "push"; at: number; branch: string } | { kind: "pr"; at: number | null; pr: RowPr };
+
+/** A history's order, newest first; a pull request with no date (a teammate's GitHub hasn't listed: remoteHistory), last. */
+export const newestFirst = (a: RowEvent, b: RowEvent) => (b.at ?? 0) - (a.at ?? 0);
 
 /** When a pull request was last moved on: merged, closed, else opened. */
 const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | "closedAt">) => pr.mergedAt || (pr.state === "CLOSED" ? pr.closedAt : 0) || pr.createdAt;
@@ -89,19 +92,20 @@ export function historyOf(status: WorktreeStatus | undefined): RowEvent[] {
   const pushes = (status?.pushes ?? []).map(({ at, branch }): RowEvent => ({ kind: "push", at, branch }));
   const prs = (status?.prs ?? []).map((pr): RowEvent => ({ kind: "pr", at: prAt(pr), pr }));
   // Pushes have second precision. Prefer the PR when both timestamps are identical.
-  return [...prs, ...pushes].sort((a, b) => b.at - a.at);
+  return [...prs, ...pushes].sort(newestFirst);
 }
 
 /**
  * A teammate's task's pull request (their app shares it while it's open or merged), as GitHub lists it (`prs`, by its URL):
  * its state, and when it was merged, closed or opened. One not listed, as the team's cloud has it: open, or merged once its
- * task's Done (when, its task's last change), a guess, as Done's set by hand.
+ * task's Done, a guess, as Done's set by hand; with no date, as the cloud has none of a pull request's own, never its task's last
+ * change in one's place (the user's call, Jan 1: "pr/merge obviously").
  */
 export function remoteHistory(task: RemoteTask, prs: ReadonlyMap<string, PullRequestSummary>): RowEvent[] {
   if (!task.prNumber || !task.prUrl) return [];
   const listed = prs.get(task.prUrl);
   if (listed) return [{ kind: "pr", at: prAt(listed), pr: listed }];
-  return [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }];
+  return [{ kind: "pr", at: null, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }];
 }
 
 const prsByUrl = (lists: { data?: PullRequestSummary[] | undefined }[]): ReadonlyMap<string, PullRequestSummary> => new Map(lists.flatMap((q) => q.data ?? []).map((pr) => [pr.url, pr]));
@@ -284,13 +288,20 @@ function PrLines({ pr: { additions = 0, deletions = 0 } }: { pr: RowPr }) {
 /**
  * A pull request's line's end in a row's history: its lines as GitHub counts them, then when it was merged (a closed one, when it
  * closed; else when it was opened: its event's `at`, prAt), where a push's line has its time (the user's calls, Jan 1: "for pr
- * like here include time too to right", "pr/merge obviously"; none from Dec 31 till then).
+ * like here include time too to right", "pr/merge obviously"; none from Dec 31 till then). With no date (remoteHistory), no age,
+ * its room kept, so nothing moves once GitHub lists it.
  */
-function PrEnd({ pr, at }: { pr: RowPr; at: number }) {
+function PrEnd({ pr, at }: { pr: RowPr; at: number | null }) {
   return (
     <>
       <PrLines pr={pr} />
-      <span className="menu-when">{since(at)}</span>
+      {at === null ? (
+        <span className="menu-when" data-none="" aria-hidden>
+          now
+        </span>
+      ) : (
+        <span className="menu-when">{since(at)}</span>
+      )}
     </>
   );
 }

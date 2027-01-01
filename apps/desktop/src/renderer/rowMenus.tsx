@@ -13,7 +13,7 @@ import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
-import { agentsOf, holds, RowHistory, type Row, type RowEvent } from "./TaskRow";
+import { agentsOf, holds, newestFirst, RowHistory, type Row, type RowEvent } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
@@ -68,7 +68,7 @@ const withUnder = (row: Row): Row[] => [row, ...agentsOf(row).flatMap(withUnder)
 function historyOf(rows: readonly Row[]): RowEvent[] {
   const seen = new Set<string>();
   const once = (e: RowEvent) => e.kind !== "pr" || (!seen.has(e.pr.url) && !!seen.add(e.pr.url));
-  return rows.flatMap((r) => r.history).filter(once).sort((a, b) => b.at - a.at);
+  return rows.flatMap((r) => r.history).filter(once).sort(newestFirst);
 }
 
 /**

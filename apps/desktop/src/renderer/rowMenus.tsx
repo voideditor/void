@@ -6,9 +6,9 @@ import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu } from "./GroupMenu";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
-import { markRead, markUnread } from "./queries";
+import { deletionRead, markRead, markUnread, readDeletion } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import { canTrigger, triggerEntries } from "./Triggers";
+import { canTrigger, scheduleEntries } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
@@ -27,7 +27,8 @@ export function renameMenu(chat: ThreadInfo, context: MenuContext): MenuEntry[] 
 }
 
 function worktreeMenu(worktree: Worktree, { openIn }: MenuContext): MenuEntry[] {
-  return [openIn(worktree.path), { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) }];
+  // Copy worktree, its name copied: shorter, so the menu's narrower (Mathew's call, Dec 31; Copy worktree name till then).
+  return [openIn(worktree.path), { label: "Copy worktree", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) }];
 }
 
 /** A menu's parts, those with something in them, a line between each (never one at its top or its end). */
@@ -66,7 +67,7 @@ function historyOf(rows: readonly Row[]): RowEvent[] {
  * A row's lines and pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false: folded), its own and every one's under it, at any depth, added up, so a folded session never
  * hides what its agents did (the user's call, Dec 26: it did, a bug). Open, each row says its own (taskTabs.ts linesOf).
  */
-export function rowDetails(row: Row, { statuses, actions }: Pick<MenuContext, "statuses" | "actions">, open: boolean | null = null) {
+export function rowDetails(row: Row, { statuses, actions, projects }: Pick<MenuContext, "statuses" | "actions" | "projects">, open: boolean | null = null) {
   const rows = open === false ? withUnder(row) : [row];
   const lines = rows.reduce((all, r) => {
     const own = r.kind === "local" ? linesOf(statuses, r.worktreePath, r.overPath) : { added: 0, removed: 0 };
@@ -75,7 +76,7 @@ export function rowDetails(row: Row, { statuses, actions }: Pick<MenuContext, "s
   const shown = rows.length > 1 ? { ...row, history: historyOf(rows) } : row;
   return {
     lines: row.kind === "local" ? <LineCounts lines={lines} /> : null,
-    history: shown.history.length > 0 && <RowHistory row={shown} onOpen={(url) => openPr(row, url, actions)} />,
+    history: shown.history.length > 0 && <RowHistory row={shown} repo={projects.find((p) => p.id === projectOf(row))?.repo ?? null} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }
 
@@ -106,7 +107,8 @@ export function readOf({ chat, unread }: Pick<LocalRow, "chat" | "unread">): Men
  */
 const awayOf = ({ chat }: LocalRow, { actions }: MenuContext): MenuEntry[] => [
   { label: "Archive", key: "a", run: () => actions.archiveSession(chat.id) },
-  { label: "Delete…", key: "d", danger: true, run: () => actions.deleteSession(chat.id) },
+  // What it asks read as it's reached, so the question shows as the menu shuts; chosen before (its key, at once), once it's read.
+  { label: "Delete…", key: "d", danger: true, read: () => void readDeletion(chat.id).catch(() => {}), wait: () => (deletionRead(chat.id) ? null : readDeletion(chat.id)), run: () => actions.deleteSession(chat.id) },
 ];
 
 /** Where a session's own chat works, opened or named. */
@@ -126,10 +128,12 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  const triggers: MenuEntry[] = canTrigger(chat, context.accountId) ? [{ label: "Triggers", key: "t", submenu: triggerEntries(chat) }] : [];
+  // Its schedule's fields, right there in the menu, no submenu (Mathew's call, Dec 31: "it should just say Schedule instead of Triggers");
+  // then its Triggers, what's coming besides, said there too.
+  const schedule: MenuEntry[] = canTrigger(chat, context.accountId) ? scheduleEntries(chat, { icons: false }) : [];
   const group = GROUPS_ON && ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
   // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
-  return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...triggers], awayOf(row, context));
+  return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...schedule], awayOf(row, context));
 }
 
 /** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */

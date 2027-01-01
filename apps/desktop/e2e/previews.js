@@ -71,6 +71,8 @@ fs.writeFileSync(path.join(MAIN, "slow.js"), `setTimeout(() => require("http").c
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
+// Ask picked, for the servers and files outside the worktree it allows: a new install starts with Full access.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: false }));
 const threads = () => savedChats(DATA);
 const saved = (id) => threads().find((t) => t.id === id);
 

@@ -27,7 +27,10 @@ export function ConnectStep({ onDone }: { onDone: () => void }) {
   });
   const toggleAll = () => setUnchecked(new Set(keys.length ? offered.map((server) => server.key) : []));
 
+  // While they're brought over, nothing's dimmed or off (Mathew's call, Dec 31: "in place never disabled"): Continue, the
+  // checkboxes and Select all look as ever, a click on them doing nothing more.
   const go = () => {
+    if (going) return;
     setGoing(true);
     // Brought over, the flow goes on: they connect meanwhile, each showing how it went on the Plugins page.
     (keys.length > 0 ? api.importServers(keys, false) : Promise.resolve()).then(onDone, (err: unknown) => {
@@ -46,19 +49,18 @@ export function ConnectStep({ onDone }: { onDone: () => void }) {
             <div className="connect-step-head">
               <h2 className="section-label">In your other apps</h2>
               {bulk && (
-                <button type="button" className="button ghost small" onClick={toggleAll} disabled={going}>
+                <button type="button" className="button ghost small" aria-busy={going || undefined} onClick={() => !going && toggleAll()}>
                   {keys.length ? "Deselect all" : "Select all"}
                 </button>
               )}
             </div>
-            <div className="plugins-list plugin-imports">
+            <div className="plugins-list plugin-imports" aria-busy={going || undefined}>
               {offered.map((server) => (
                 <label key={server.key} className="option" data-plugin={server.key}>
                   <Checkbox.Root
                     className="checkbox"
                     checked={!unchecked.has(server.key)}
-                    disabled={going}
-                    onCheckedChange={(on) => check(server.key, on === true)}
+                    onCheckedChange={(on) => !going && check(server.key, on === true)}
                     aria-label={server.name}
                     aria-description={[server.app, ...server.alsoIn].join(", ")}
                   >
@@ -80,7 +82,7 @@ export function ConnectStep({ onDone }: { onDone: () => void }) {
         )}
       </div>
       <div className="connect-step-actions">
-        <button type="button" className="button primary large connect-step-go" disabled={going} onClick={go}>Continue</button>
+        <button type="button" className="button primary large connect-step-go" aria-busy={going || undefined} onClick={go}>Continue</button>
         {bulk && <span role="status">{keys.length} selected</span>}
       </div>
       {adding.dialog}

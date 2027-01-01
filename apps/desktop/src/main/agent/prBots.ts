@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { asTyped } from "../../shared/instructions";
-import { PR_EVENTS, ruleFrom, ruleText, type PrEvent, type PrRule } from "../../shared/triggers";
+import { DEFAULT_PR_EVENTS, PR_EVENTS, ruleFrom, ruleText, type PrEvent, type PrRule } from "../../shared/triggers";
 import type { RepoReviewer } from "../../shared/types";
 import { nameNewBot } from "../botNames";
 import * as repoReviewers from "../repoReviewers";
@@ -18,17 +18,17 @@ const INSTRUCTIONS = z.string().trim().min(1).max(20_000).describe("Its full ins
 const WHY = z.string().trim().min(1).max(500).describe("Why, in one short sentence. The user reads this on the card.");
 /** Which pull requests it reviews. */
 const RULE = {
-  types: z.array(z.enum(PR_EVENTS)).optional().describe("When it reviews, by GitHub Actions' names. synchronize is a new commit. Give all of these fields together to change when it reviews."),
+  types: z.array(z.enum(PR_EVENTS)).optional().describe("When it reviews, by GitHub Actions' names. synchronize is a new commit. If you leave this out, a new bot reviews on opened, synchronize and ready_for_review, and a bot whose other review settings you change reviews on all four. Give all of these fields together to change when it reviews."),
   branches: z.array(z.string()).optional().describe("Only pull requests into these branches. Globs work."),
   paths: z.array(z.string()).optional().describe("Only pull requests that change files matching one of these globs."),
   paths_ignore: z.array(z.string()).optional().describe("Not pull requests that only change files matching these globs."),
   drafts: z.boolean().optional().describe("Include drafts."),
 };
 
-/** What's asked to change: when it reviews, whole, if any of that's given. */
-function editOf({ name, instructions, paths_ignore: pathsIgnore, ...when }: Asked): Edit {
+/** What's asked to change: when it reviews, whole, if any of that's given; no events listed, `none` (ruleFrom: a new bot's, the defaults). */
+function editOf({ name, instructions, paths_ignore: pathsIgnore, ...when }: Asked, none: readonly PrEvent[] = PR_EVENTS): Edit {
   const rule = { ...when, pathsIgnore };
-  const edit = { ...(name && { name }), ...(instructions && { instructions }), ...(Object.values(rule).some((v) => v !== undefined) && { rule: ruleFrom(rule) }) };
+  const edit = { ...(name && { name }), ...(instructions && { instructions }), ...(Object.values(rule).some((v) => v !== undefined) && { rule: ruleFrom(rule, none) }) };
   if (Object.keys(edit).length === 0) throw new Error("Say what to change.");
   return edit;
 }
@@ -74,7 +74,7 @@ export function prBotTools(ctx: ToolContext, { projectId }: Pick<TaskLead, "proj
         "Make a new PR bot for this project, which reviews its pull requests by itself and comments on them. The user sees what it would say on a card, and nothing is made unless they add it. In a team, everyone shares these bots, so only do this when the user wants one.",
       inputSchema: z.strictObject({ name: NAME, instructions: INSTRUCTIONS, ...RULE, reason: WHY }),
       execute: async ({ reason, ...asked }, { toolCallId }) => {
-        const edit = editOf(asked);
+        const edit = editOf(asked, DEFAULT_PR_EVENTS);
         const { name, instructions } = asked;
         const shared = await team.isTeams(projectId);
         const no = await declined(ctx, toolCallId, reason, (why) => ({ kind: "pr-bot", bot: null, ...edit, name, reason: why, ...(shared && { shared: true as const }) }));

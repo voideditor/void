@@ -65,9 +65,11 @@ export function tabBarOf({ taskRoot: root, page, state }: Pick<Shell, "taskRoot"
 export const closeOf = ({ taskRoot, state }: Pick<Shell, "taskRoot" | "state">, chat: ThreadInfo, actions: ShellActions): (() => void) | null =>
   taskRoot && ownsSession(taskRoot, state.accountId) ? () => actions.closeTab(chat.id) : null;
 
+/** A bar's tabs after its own: every agent of its session's (shell.ts agentsOf), each its own lines, none where the chat it reports to works. */
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
-  const { agentChats, page, openTab } = shell;
+  const { agentChats, openTab } = shell;
   const going = goingOf(shell.state);
+  const overPath = (chat: ThreadInfo) => shell.state.threads.find((t) => t.id === chat.parentId)?.worktreePath;
   const toTab = (agent: AgentChat, label: string): AgentTab => ({
     ...tabOf(agent, label),
     drag: draggedOf(shell, agent.chat, label),
@@ -76,7 +78,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     key,
     label,
     state: tabState(shell, chat, going),
-    lines: linesOf(statuses, chat.worktreePath, page?.worktreePath),
+    lines: linesOf(statuses, chat.worktreePath, overPath(chat)),
     read: () => readAhead(chat.id),
     onPick: () => openTab(chat.id),
     onClose: closeOf(shell, chat, actions),

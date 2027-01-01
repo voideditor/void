@@ -57,16 +57,26 @@ function LinkedFile({ file, name }: { file: Attachment; name: string }) {
 function CardContent({ file, name }: { file: Attachment; name: string }) {
   const open = useContext(OpenAttachment);
   if (file.mediaType === LINKED_FILE) return <LinkedFile file={file} name={name} />;
-  if (previewImage(file.mediaType)) return (
-    <MenuOn entries={() => imageMenu(file)}>
-      <button type="button" className="file-card-open" aria-label={name} onClick={(e) => viewFrom([file], e.currentTarget)}>
+  if (previewImage(file.mediaType)) return <ImageCard file={file} name={name} />;
+  const label = <FileLabel icon={file.mediaType === FOLDER_TYPE ? Folder : FileText} name={name} from={file.from || UNKNOWN_FROM} />;
+  if (!open) return <span className="file-card-open">{label}</span>;
+  return <button type="button" className="file-card-open" aria-label={name} onClick={() => open(file)}>{label}</button>;
+}
+
+/** An image's card: clicked, or opened from its menu, bigger over the window. */
+function ImageCard({ file, name }: { file: Attachment; name: string }) {
+  // The card its menu's for: right-clicked just before (its menu's MenuOn's, which keeps a ref of its own).
+  const clicked = useRef<HTMLElement | null>(null);
+  const view = () => {
+    if (clicked.current) viewFrom([file], clicked.current);
+  };
+  return (
+    <MenuOn entries={() => imageMenu(file, view)}>
+      <button type="button" className="file-card-open" aria-label={name} onContextMenu={(e) => (clicked.current = e.currentTarget)} onClick={(e) => viewFrom([file], e.currentTarget)}>
         <img src={file.url} alt="" draggable={false} />
       </button>
     </MenuOn>
   );
-  const label = <FileLabel icon={file.mediaType === FOLDER_TYPE ? Folder : FileText} name={name} from={file.from || UNKNOWN_FROM} />;
-  if (!open) return <span className="file-card-open">{label}</span>;
-  return <button type="button" className="file-card-open" aria-label={name} onClick={() => open(file)}>{label}</button>;
 }
 
 /**
@@ -193,10 +203,20 @@ function Viewer({ files, start, from }: Viewing) {
   const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MS;
   useLayoutEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButton.current?.focus({ preventScroll: true });
+    const focusIn = () => closeButton.current?.focus({ preventScroll: true });
+    focusIn();
+    // Opened from a menu (an image's Open), that menu shuts as it opens, taking the focus with it: the viewer's again a frame on,
+    // so its keys (Escape, the arrows) are its own.
+    const frame = requestAnimationFrame(() => {
+      if (!closeButton.current?.parentElement?.contains(document.activeElement)) focusIn();
+    });
     if (from?.isConnected && image.current) image.current.animate([asCard(from, image.current), AS_ITSELF], { duration: ms, easing: EASE });
     dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE });
-    return () => before?.focus({ preventScroll: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      // Back where it was; that gone (the menu's entry it was opened from), on the card or thumbnail it was opened from.
+      (before?.isConnected ? before : from?.closest("button"))?.focus({ preventScroll: true });
+    };
   }, [from, ms]);
   useLayoutEffect(() => {
     if (!from || index !== start) return;
@@ -330,7 +350,7 @@ const locked = (field: Element) => field.matches("[readonly], [aria-readonly=tru
 export async function pickFor(box: HTMLElement | null, kind?: "file" | "folder") {
   const target = [...targets].find((item) => item.element === box);
   const field = fieldOf(box);
-  // Not while its button is off either: during dictation the picker would take the focus and end it.
+  // Not while its button is off either (the box sending). Dictating, the picker takes the focus, which ends it, its words kept.
   if (!target || !field || locked(field) || box?.querySelector(".composer-add:disabled")) return;
   try {
     await addTo(target, await api.pickAttachments(kind));

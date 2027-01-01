@@ -11,7 +11,9 @@ import { useConfirm } from "../ConfirmDialog";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
+import { ProviderIcon } from "../ProviderIcon";
 import { aiSettingsKey, aiSettingsQuery, removeProvider, setAutoApprove, setDefaultModel, showAiSettings, useAiSettings, useDrawnWithChanges } from "../queries";
+import { followLink } from "../settingsLinks";
 import { SearchField } from "../ui/SearchField";
 import { Setting } from "./ProjectSettings";
 import { ProviderRow, SuggestedRow } from "./ProviderRows";
@@ -43,21 +45,28 @@ const signsInHere = (providers: ProviderStatus[], agent: string) => {
   return its.length > 0 ? its.some((p) => p.off && p.off !== "missing") : SUGGESTED.some((s) => s.name === agent);
 };
 
+/** A link that opens Providers on something (SettingsLink): their list to add one from, or a coding agent's Sign in. */
+export type ProvidersLink = { to: "add-provider" } | { to: "sign-in"; agent: string };
+
 /**
  * Settings › Providers: those replies can come from (connected here, found in the environment, or running on this
- * computer), those lost since among them, disabled; Claude Code and Codex, each with its Sign in, till they're connected; and
+ * computer), those lost since among them, in place (Andrew's call, Dec 24: "just gets disabled instead of disappearing"),
+ * never faded, saying why (Mathew's call, Dec 31: "in place never disabled"); Claude Code and Codex, each with its Sign in,
+ * till they're connected; and
  * connecting another, as OpenCode does: any of models.dev's providers, each in its ways of signing in, or any
- * OpenAI-compatible API. `signIn`, a link to a coding agent's Sign in (signed out, a reply's popup said so): its row's, or
- * where it has none its form's, opened as it comes, each such link afresh.
+ * OpenAI-compatible API. `link`, each afresh as it comes: Add provider's (the model menu's +, the input box's, a reply that
+ * needs one), their list open, its search ready to type in (the user's call, Dec 31: "the added provider thing should start
+ * opened"); or a coding agent's Sign in (signed out, a reply's popup said so): its row's, or where it has none its form's,
+ * opened.
  */
-export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: Steps & { signIn: { agent: string } | null }) {
+export function ProviderSettings({ onUnsavedChange, onEscapeChange, link }: Steps & { link: ProvidersLink | null }) {
   const { settings, connect } = useAiSettingsChange();
   const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
-  const [linked, setLinked] = useState<{ link: { agent: string }; n: number } | null>(null);
-  if (settings && signIn && signIn !== linked?.link) {
-    setLinked({ link: signIn, n: (linked?.n ?? 0) + 1 });
-    setConnecting(!signsInHere(settings.providers, signIn.agent));
+  const [linked, setLinked] = useState<{ link: ProvidersLink; n: number } | null>(null);
+  if (settings && link && link !== linked?.link) {
+    setLinked({ link, n: (linked?.n ?? 0) + 1 });
+    setConnecting(link.to === "add-provider" || !signsInHere(settings.providers, link.agent));
   }
   if (!settings) return null;
   const { providers } = settings;
@@ -85,7 +94,7 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: St
         <ConnectProvider
           key={linked?.n ?? 0}
           providers={providers}
-          agent={linked?.link.agent ?? null}
+          agent={linked?.link.to === "sign-in" ? linked.link.agent : null}
           onConnect={(id, method, values) => connect(() => api.connectProvider(id, method, values)).then(done)}
           onSignedIn={done}
           onCancel={done}
@@ -93,13 +102,12 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: St
           onEscapeChange={onEscapeChange}
         />
       ) : (
-        // Its words, at the left, as the page's other buttons are; while one's being added, the list or its form in its place.
-        <div className="connect-buttons">
-          <button type="button" className="button add-row connect-another" onClick={() => show(true)}>
-            <Plus size={14} />
-            Add a provider
-          </button>
-        </div>
+        // Under them, the card's whole row, its words at the left (an Add row: Settings.css); while one's being added, the list
+        // or its form in its place.
+        <button type="button" className="add-row connect-another" onClick={() => show(true)}>
+          <Plus size={14} />
+          <span className="label">Add a provider</span>
+        </button>
       )}
     </>
   );
@@ -119,8 +127,9 @@ interface ConnectProviderProps extends Steps {
 
 /**
  * The providers to connect, searched, popular ones first (Claude Code and Codex, Recommended: its tag after their names; one
- * there already, Connected), × at the search's right (as Escape) going back to those connected; then the one picked's ways of
- * signing in.
+ * there already, Connected), each its logo before its name as a connected one's row has it (its name's first letter where
+ * there's none), × at the search's right (as Escape) going back to those connected; then the one picked's ways of signing
+ * in. Its search has the focus as it opens, its outline saying so, as a field's does.
  */
 function ConnectProvider({ providers, agent, onConnect, onSignedIn, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
   const choices = useQuery({ queryKey: ["provider-choices"], queryFn: api.providerChoices });
@@ -157,6 +166,7 @@ function ConnectProvider({ providers, agent, onConnect, onSignedIn, onCancel, on
     <Command.Group heading={heading}>
       {choices.data?.filter(shown).map((c) => (
         <Command.Item key={c.id} value={c.id} keywords={[c.name]} className="menu-item" onSelect={() => setChosen(c)}>
+          <ProviderIcon provider={c} />
           <span className="label">{c.name}</span>
           {tag(c) && <span className="count">{tag(c)}</span>}
         </Command.Item>
@@ -216,7 +226,9 @@ function ConnectForm({ choice, another, onConnect, onSignedIn, onBack, onUnsaved
   useEffect(() => onUnsavedChange(unsaved), [unsaved, onUnsavedChange]);
   // Gone (Settings closed, say), nothing of it is unsaved.
   useEffect(() => () => onUnsavedChange(false), [onUnsavedChange]);
-  const missing = option.fields.some((f) => !f.optional && !valueOf(f).trim());
+  // Connect's never off (Mathew's call, Dec 31: "in place never disabled"): pressed with a field missing, an error popup says
+  // what, its field focused, as signing up's does (Welcome); while it connects, a press does nothing more.
+  const missing = option.fields.find((f) => !f.optional && !valueOf(f).trim());
   const submit = () => {
     setBusy(true);
     setError(null);
@@ -234,7 +246,10 @@ function ConnectForm({ choice, another, onConnect, onSignedIn, onBack, onUnsaved
       aria-label={`Connect ${choice.name}`}
       onSubmit={(e) => {
         e.preventDefault();
-        if (!missing && !busy) submit();
+        if (busy) return;
+        if (!missing) return submit();
+        setError(`Enter the ${inSentence(missing.label)}.`);
+        e.currentTarget.querySelector<HTMLElement>(`[aria-label="${CSS.escape(`${fieldPrefix} ${missing.label}`)}"]`)?.focus();
       }}
     >
       <div className="connect-head">
@@ -267,7 +282,7 @@ function ConnectForm({ choice, another, onConnect, onSignedIn, onBack, onUnsaved
       {/* Its words, as a plugin's Connect: a + here read as Add provider while one's being added. */}
       {option.method !== "cli" && (
         <div className="connect-buttons">
-          <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
+          <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} aria-busy={busy || undefined}>
             Connect
           </button>
         </div>
@@ -275,6 +290,9 @@ function ConnectForm({ choice, another, onConnect, onSignedIn, onBack, onUnsaved
     </form>
   );
 }
+
+/** A field's name inside a sentence: its first letter small, but an acronym's (Region, “the region”; API key, “the API key”). */
+const inSentence = (label: string) => (/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label);
 
 /** A coding agent's Sign in (SignIn.tsx), its terminal over it where it signs in in one. */
 function AgentSignIn({ choice, another, onDone }: { choice: ProviderChoice; another: boolean; onDone: () => void }) {
@@ -304,7 +322,9 @@ const modelGroups = ({ providers, models, model }: Settings) =>
 
 /**
  * Settings › Toggles controls the default model and permissions for new tasks. Each choice shows at once and is
- * then saved (queries.ts's aiSetting).
+ * then saved (queries.ts's aiSetting). Never dimmed or disabled (Mathew's call, Dec 31: "in place never disabled"): with no
+ * provider, Default model goes to what's missing, Providers' list to add one (as Add provider does); till they're read, a
+ * click on either does nothing.
  */
 export function ChatSettings() {
   const settings = useAiSettings();
@@ -312,11 +332,12 @@ export function ChatSettings() {
   const permission = settings?.autoApprove ? "full" : "ask";
   return (
     <>
-      <Setting label="Default model" disabled={!hasModels}>
+      <Setting label="Default model">
         <Picker
           label="Default model"
           value={hasModels ? settings.model ?? "" : ""}
-          disabled={!hasModels}
+          waiting={!settings}
+          instead={settings && !hasModels ? () => followLink({ to: "add-provider" }) : undefined}
           placeholder={settings ? "No provider yet" : ""}
           groups={settings ? modelGroups(settings) : []}
           onChange={setDefaultModel}
@@ -324,8 +345,8 @@ export function ChatSettings() {
         />
       </Setting>
       {/* Picked as the input box's Permissions is, from the same two. */}
-      <Setting label="Permissions" className="setting-choice" disabled={!settings}>
-        <Picker label="Permissions" disabled={!settings} value={settings ? permission : ""} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
+      <Setting label="Permissions" className="setting-choice">
+        <Picker label="Permissions" waiting={!settings} value={settings ? permission : ""} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
       </Setting>
     </>
   );

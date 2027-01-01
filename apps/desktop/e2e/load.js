@@ -405,6 +405,9 @@ const heaviest = (profile, n) => {
   // draws and its timer's ticks; its process's CPU.
   await toKanban("big");
   await page.waitForFunction(() => !document.querySelector(".side .browser-view"), null, { timeout: 10000 }).catch(() => {});
+  // A project page's arrival (VoidArrival.tsx) draws for its first 3 s, and previews out of sight draw as the window does
+  // meanwhile (Mathew's call, Dec 31: it plays on every project page, its 3 s accepted): watched once it's still.
+  await page.locator('.void-arrival[data-arrival="settled"]').waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
   await idle();
   const counters = () =>
     app.evaluate(async ({ webContents, session }) => {

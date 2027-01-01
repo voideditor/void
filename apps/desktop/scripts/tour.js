@@ -92,7 +92,7 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
 const CHAT = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
 thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at, model: "claude-opus-5-5" });
-// An unfinished checklist, paused between steps.
+// An unfinished checklist, its turn over: a line in its reply, no plan box.
 const todos = [
   { content: "Round totals to cents", status: "completed" },
   { content: "Round refunds the same way", status: "in_progress" },
@@ -212,11 +212,15 @@ const shooter = (app, page) => async (name) => {
 /**
  * A team's board and what's opened from it, on the demo's sample data (demo.js): the board, its PR bots, your sessions and your
  * team's (board-lists); its filter open, two people picked (board-filter), then two statuses instead, shut (board-filtered);
- * every project's (board-all); a session's triggers' menu, a row each (triggers), a schedule's open there (triggers-schedule; how it
- * repeats, its choices: triggers-schedule-repeat; every 3 months, Custom's: triggers-schedule-monthly), a pull request trigger's instead
- * (triggers-prs), one alone, its fields right there (triggers-one), and what adds one, with none (triggers-add); the box's (box-trigger-menu, then box-trigger, a schedule picked, its menu open); a session with triggers, its mark in its title bar, and its agents' tabs (triggers-session); a PR bot's page:
+ * every project's (board-all); a session's schedule from its mark, its fields right there (schedule; how often, its choices:
+ * schedule-how-often; every week: schedule-weekly; every 3 months, Custom's: schedule-custom); a row's menu, Schedule in it (schedule-row-menu),
+ * chosen with none yet, How often at Never in the menu's place (schedule-none), its Triggers chosen, what's coming (schedule-triggers); the
+ * box's + (box-schedule-menu), then its schedule's pill, its
+ * menu open (box-schedule); a session with a schedule, its mark in its title bar, and its agents' tabs (schedule-session), its chat's +
+ * (schedule-chat-menu); a PR bot's page:
  * its runs (pr-bot-runs), one's pull request beside them (pr-bot-pr), what it can be run on (pr-bot-run), what it's learned
- * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a new one's onboarding, a page each
+ * (pr-bot-learnings), what it checks (pr-bot-instructions) and which pull requests (pr-bot-rule); a PR bot's pull request mark on the board,
+ * its menu (pr-bot-trigger) and a branch added there (pr-bot-trigger-branch); a new one's onboarding, a page each
  * (new-pr-bot-1 to new-pr-bot-3), and the page of one started with write my own (new-pr-bot).
  */
 async function boardScreens() {
@@ -251,82 +255,87 @@ async function boardScreens() {
   await shot("board-filtered");
   await filter(["Clear"]);
   await page.locator(".menu").waitFor({ state: "detached" });
-  // A session's triggers, from the mark after its name: a schedule and its project's pull requests, a row each; each unfolded there.
+  // A session's schedule, from the mark after its name: its fields right there (How often, Minutes past the hour, when it next runs).
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const panel = page.locator(".menu .schedule").last();
   const entry = (name) => page.getByRole("menuitem", { name, exact: true });
   await row("Bug triage").locator(".trigger-mark").click();
-  await page.locator(".menu .trigger-list").waitFor();
-  await rest();
-  await sleep(300);
-  await shot("triggers");
-  await entry("Every hour on the hour").click();
   await panel.waitFor();
   await rest();
   await sleep(300);
-  await shot("triggers-schedule");
+  await shot("schedule");
   /** A picker's choice picked: its list opened from its pill, the one named clicked. */
   const pick = async (label, option) => {
     await panel.locator(`[aria-label="${label}"]`).click();
     await page.getByRole("option", { name: option, exact: true }).click();
     await page.getByRole("option").first().waitFor({ state: "detached" });
   };
-  await panel.locator('[aria-label="Repeat"]').click();
+  await panel.locator('[aria-label="How often"]').click();
   await page.getByRole("option", { name: "Weekdays", exact: true }).waitFor();
   await sleep(300);
-  await shot("triggers-schedule-repeat");
+  await shot("schedule-how-often");
   await page.keyboard.press("Escape");
   await page.getByRole("option").first().waitFor({ state: "detached" });
-  await pick("Repeat", "Every month");
-  await pick("Repeat", "Custom…");
+  await pick("How often", "Every week");
+  await rest();
+  await sleep(200);
+  await shot("schedule-weekly");
+  await pick("How often", "Every month");
+  await pick("How often", "Custom…");
   await panel.locator('[aria-label="How many months"]').fill("3");
   await rest();
   await sleep(200);
-  await shot("triggers-schedule-monthly");
-  await entry("PRs into main").click();
-  await page.locator(".menu .pr-rule").waitFor();
-  await rest();
-  await sleep(300);
-  await shot("triggers-prs");
+  await shot("schedule-custom");
   await shut();
-  // One alone: its fields right there.
-  await row("Morning summary").locator(".trigger-mark").click();
-  await panel.waitFor();
-  await rest();
-  await sleep(300);
-  await shot("triggers-one");
-  await shut();
-  // None yet, in a row's menu: what adds one.
+  // A row's menu: Schedule, no submenu; chosen, its schedule's fields in the menu's place (none yet: How often, Never).
   await row("Round totals to cents").click({ button: "right" });
-  await entry("Triggers").hover();
   await entry("Schedule").waitFor();
   await sleep(300);
-  await shot("triggers-add");
+  await shot("schedule-row-menu");
+  await entry("Schedule").click();
+  await panel.waitFor();
+  await rest();
+  await sleep(300);
+  await shot("schedule-none");
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  // The box's: what can be added, then a schedule picked, its menu open.
-  await page.locator(".kanban .new-chat .composer-add").click();
-  await page.getByRole("menuitem", { name: "Triggers" }).hover();
-  await page.getByRole("menuitem", { name: "Schedule" }).waitFor();
+  // Its Triggers, beside Schedule: chosen, what's coming, a quiet line in the menu's place.
+  await row("Round totals to cents").click({ button: "right" });
+  await entry("Triggers").click();
+  await page.locator(".menu .menu-item.empty").waitFor();
+  await rest();
   await sleep(300);
-  await shot("box-trigger-menu");
-  await page.locator(".menu .menu-item", { hasText: "Schedule" }).click();
-  await panel.waitFor();
+  await shot("schedule-triggers");
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  // The box's: what can be added, then its Schedule, Every day picked, then its pill's menu.
+  await page.locator(".kanban .new-chat .composer-add").click();
+  await entry("Schedule").waitFor();
+  await sleep(300);
+  await shot("box-schedule-menu");
+  await entry("Schedule").click();
+  await pick("How often", "Every day");
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
   await page.fill(".kanban .new-chat [role=textbox]", "Check for flaky tests and fix the worst one");
-  await page.locator('.kanban .new-chat [aria-label="How often"]').click();
+  await page.locator('.kanban .new-chat .box-trigger [aria-label="How often"]').click();
   await panel.waitFor();
   await sleep(300);
-  await shot("box-trigger");
+  await shot("box-schedule");
   await shut();
-  await page.locator('.kanban .new-chat [aria-label="Remove trigger"]').click();
+  await page.locator('.kanban .new-chat [aria-label="Remove schedule"]').click();
   await page.fill(".kanban .new-chat [role=textbox]", "");
   await row("Bug triage").locator(".task-title > .label").click();
   await page.locator(".thread").waitFor();
   await rest();
   await sleep(500);
-  await shot("triggers-session");
+  await shot("schedule-session");
+  // Its chat's +: what can be added, Schedule S and Triggers T with their icons, as the box's.
+  await page.locator(".thread .composer-add").click();
+  await entry("Schedule").waitFor();
+  await sleep(300);
+  await shot("schedule-chat-menu");
+  await shut();
   // A PR bot's page.
   await board("shop");
   await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
@@ -363,12 +372,29 @@ async function boardScreens() {
   const rule = page.locator(".menu .pr-rule");
   await rule.waitFor();
   await rule.locator(".fields-more").click();
-  await rule.locator('[aria-label="Files"] .tab', { hasText: "Only" }).click();
+  await rule.locator('[aria-label="Files"]').click();
+  await page.getByRole("option", { name: "Only", exact: true }).click();
+  await page.getByRole("option").first().waitFor({ state: "detached" });
   await rule.locator('[aria-label="Which files"]').fill("src/**");
   await page.keyboard.press("Enter");
   await rest();
   await sleep(300);
   await shot("pr-bot-rule");
+  await shut();
+  // A PR bot's mark on the board (Security's, on every branch), no tooltip: its menu (its branches, All, and what starts a run), a branch added.
+  await board("shop");
+  const bolt = page.locator('.kanban .review-row[data-bot="Security"] .trigger-mark');
+  await bolt.click();
+  await rule.waitFor();
+  await rest();
+  await sleep(300);
+  await shot("pr-bot-trigger");
+  await rule.locator('input[aria-label="Branches"]').fill("release");
+  await page.keyboard.press("Enter");
+  await rest();
+  await sleep(200);
+  await shot("pr-bot-trigger-branch");
+  await rule.locator('input[aria-label="Branches"]').press("Backspace");
   await shut();
   // A new one's onboarding, then its page.
   await board("shop");
@@ -438,13 +464,11 @@ async function teamScreens() {
   await page.mouse.move(0, 0);
   await shot("settings-team-rename");
   await page.keyboard.press("Escape");
+  // Add a member: its team's invite link focused, its outline saying so.
   await acme.locator(".share-add .add-row").click();
-  await page.locator("[data-linked]").waitFor();
+  await page.waitForFunction(() => document.activeElement?.matches(".copy-field > .input"));
   await page.mouse.move(0, 0);
-  // Hold the ring for both color schemes. The animation finishes after one flash.
-  await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
-  await shot("settings-team-invite-lit");
-  await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => a.finish()));
+  await shot("settings-team-invite-focused");
   await page.locator(".share-new .button").click();
   await page.keyboard.type("Design");
   await page.mouse.move(0, 0);
@@ -531,8 +555,6 @@ async function teamScreens() {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
   };
-  /** What a link lit (Lit), its ring held on for the picture: it flashes once, 0.9 s in all, and a shot's two schemes take longer. */
-  const holdLit = () => page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   /** The New tab's choices shown (all at once: nothing's folded). */
   const openByHand = async () => {
     await page.locator(".side-body .side-new-option").first().waitFor();
@@ -775,7 +797,7 @@ async function teamScreens() {
   await page.locator(".project-tasks").waitFor();
   await sleep(600);
   await shot("sidebar-tasks");
-  // A session's history pointed at: a background, as its ⋯ has.
+  // A session's history pointed at: the pointing hand, no background (its menu open, pressed).
   await page.locator('.project-tasks .row-pr[aria-label="See history"]').first().hover();
   await shot("sidebar-history");
   await page.mouse.move(0, 0);
@@ -914,7 +936,7 @@ async function teamScreens() {
     await page.fill(".thread-composer [role=textbox]", '/tool bash {"command":"sleep 30"}');
     await page.press(".thread-composer [role=textbox]", "Enter");
     const sentAt = Date.now();
-    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator("canvas.void-braille").waitFor();
+    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator(".void-braille").waitFor();
     // The reply's activity line names the call it's on (the user's call, Dec 22), not Running tools.
     await page.mouse.move(0, 0);
     await sleep(500);
@@ -1020,8 +1042,14 @@ async function teamScreens() {
 
   await openTask("Fix totals");
   await page.locator(".thread-composer [role=textbox]").waitFor();
-  await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();
-  await shot("chat-plan-paused");
+  // Its turn over, no plan box (the user's call, Dec 31): its plan's call a line in its reply's run, opened to its steps as they were,
+  // its current step a circled dot.
+  const run = page.locator(".messages:not([hidden]) .reply .tool-group").last();
+  await run.locator(":scope > .tool-group-head").click();
+  await run.locator(".todo > .tool-call-head").click();
+  await run.locator(".todo .todo-step.in_progress").waitFor();
+  await page.mouse.move(0, 0);
+  await shot("chat-plan-line");
   if (!ONLY.length || ONLY.includes("chat-disclosures")) {
     await page.locator(".messages:not([hidden]) .incoming .chat-message-toggle").hover();
     await shot("chat-disclosures");
@@ -1034,7 +1062,8 @@ async function teamScreens() {
   }
   if (!ONLY.length || ONLY.includes("chat-compacted")) {
     const group = page.locator(".messages:not([hidden]) .tool-group");
-    await group.locator(".tool-group-head").click();
+    // Opened already when the plan's line was shown (chat-plan-line): the same run, so not clicked shut again.
+    if (!(await group.locator(".compacted .tool-call-head").isVisible())) await group.locator(".tool-group-head").click();
     await group.locator(".compacted .tool-call-head").click();
     await group.locator(".compacted-summary").waitFor();
     await shot("chat-compacted");
@@ -1081,20 +1110,29 @@ async function teamScreens() {
     await shot(name);
     await find.press("Escape");
   };
-  // Open Project settings from the board's ⋯ menu.
+  // Open Project settings from the board's ⋯ menu: Settings › Team, the project's row ringed (`ringShot`, a shot of it, its
+  // ring held on for both color schemes), then its link there.
   const projectSettings = page.locator(".page.project-settings");
-  const openProjectSettings = async () => {
+  const openProjectSettings = async (ringShot) => {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-    await page.locator('.page.settings [data-section="share"] .team-projects[data-current] .team-project-row[data-linked] .project-settings-link[aria-label$=" settings"]').click();
+    const row = page.locator('.page.settings [data-section="share"] .team-projects[data-current] .team-project-row[data-linked]');
+    const label = await row.locator('.project-settings-link[aria-label$=" settings"]').getAttribute("aria-label");
+    if (ringShot) {
+      await page.mouse.move(0, 0);
+      await row.evaluate((el) => el.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
+      await shot(ringShot);
+      await row.evaluate((el) => el.getAnimations().forEach((a) => a.finish()));
+    }
+    await page.locator(".page.settings .team-projects[data-current]").getByRole("button", { name: label, exact: true }).click();
   };
   const returnToBoard = async () => {
     await projectSettings.waitFor({ state: "detached" });
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
   };
-  if (!ONLY.length || ONLY.includes("project-settings")) {
-    await openProjectSettings();
+  if (!ONLY.length || ONLY.includes("project-settings") || ONLY.includes("settings-project-ringed")) {
+    await openProjectSettings("settings-project-ringed");
     await projectSettings.locator(".project-settings-title").waitFor();
     await shot("project-settings");
     await page.keyboard.press("Escape");
@@ -1246,17 +1284,16 @@ async function teamScreens() {
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
-  // A link into Settings (docs/design.md, Lit): what it points at in the middle of the page, lit 5 s. The model menu's + ›
-  // Add provider, Providers' Add a provider; an error popup's (here a reply's refused before it's begun) Settings › Providers,
-  // a coding agent signed out, a link to the agent's Sign in, its row's.
+  // A link into Settings (docs/design.md, Lit): its page, what it asks for ready there, never ringed. The model menu's +:
+  // Providers' list, open, its search focused; an error popup's (here a reply's refused before it's begun) Settings ›
+  // Providers, a coding agent signed out, a link to the agent's Sign in, its row's, focused.
   await openTask("Add the checkout flow");
   await page.click('.thread-composer button[aria-label="Model"]');
   await page.locator('.model-menu-rail button[aria-label="Add provider"]').click();
-  await page.locator(".menu .menu-item", { hasText: "Add provider" }).click();
-  await page.locator(".page.settings .connect-another[data-linked]").waitFor();
+  await page.waitForFunction(() => document.activeElement?.matches(".page.settings .connect-list .command-input"));
   await page.mouse.move(0, 0);
-  await holdLit();
   await shot("settings-linked");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
   const signedOut = page.locator('.error-popup[data-state="open"]', { hasText: "isn't signed in" });
@@ -1268,9 +1305,8 @@ async function teamScreens() {
   await sleep(400);
   await shot("error-popup-settings-link");
   await signedOut.getByRole("button", { name: "Settings › Providers" }).click();
-  await page.locator('.page.settings .provider-row[data-sign-in="Claude Code"] [data-linked]').waitFor();
+  await page.waitForFunction(() => document.activeElement?.matches('.page.settings .provider-row[data-sign-in="Claude Code"] > .button.primary'));
   await page.mouse.move(0, 0);
-  await holdLit();
   await shot("settings-linked-sign-in");
   await page.locator(".page-back").click();
   await page.locator(".page.settings").waitFor({ state: "detached" });
@@ -1387,7 +1423,7 @@ async function teamScreens() {
   pluginServer.close();
 
   if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
-  if (!ONLY.length || ONLY.some((name) => /^(board-(lists|filter|all)|triggers|box-trigger|pr-bot|new-pr-bot)/.test(name))) await boardScreens();
+  if (!ONLY.length || ONLY.some((name) => /^(board-(lists|filter|all)|schedule|box-schedule|pr-bot|new-pr-bot)/.test(name))) await boardScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

@@ -315,9 +315,18 @@ const threads = () =>
   await active.getByRole("button", { name: "Open No project settings", exact: true }).click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "No project", "No project has its own settings page");
+  // Its Memories row kept, as on every project's page, as tall as a row with a button; none in it (it never has memories: a
+  // control it could never use isn't shown), its words saying so.
+  const noMemories = await projectPage.evaluate((page) => {
+    const row = page.querySelector('[data-section="memories"] .setting');
+    return { words: row.innerText.replace(/\s+/g, " ").trim(), buttons: row.querySelectorAll("button").length, height: row.getBoundingClientRect().height, withButton: page.querySelector('[data-section="general"] .setting')?.getBoundingClientRect().height };
+  });
+  check(noMemories.words === "Memories No project doesn’t keep memories." && noMemories.buttons === 0 && noMemories.height === noMemories.withButton, "No project's Memories row: no button, saying it doesn't keep memories, as tall as its other rows", noMemories);
   await projectPage.locator(".page-nav > .page-back").click();
   await projectPage.waitFor({ state: "detached" });
-  check((await settings.isVisible()) && (await activeSection()) === "Team", "Back returns to the project links under Team");
+  // Its row lit there, where the user came back to (docs/design.md, Lit: "when you click back, you can show the indicator on it").
+  const cameBack = await active.locator(".team-project-row[data-linked]").evaluateAll((rows) => rows.map((r) => r.querySelector("[data-project-id]")?.getAttribute("aria-label")));
+  check((await settings.isVisible()) && (await activeSection()) === "Team" && same(cameBack, ["Open No project settings"]), "Back returns to the project links under Team, No project's row lit", cameBack);
   await closeSettings();
 
   // ---- no project to pick: a Kanban's box starts a task in its project; a worktree picked in it, the Kanban stays, the box set
@@ -482,7 +491,7 @@ const threads = () =>
   await kanbanOf("Launch");
   const setUp = page.locator('.kanban .notice[aria-label="Set up"]');
   await setUp.waitFor({ timeout: 5000 });
-  check(!(await page.locator(".kanban .composer").count()) && same(await setUp.locator(".notice-words p").allTextContents(), ["Folder disconnected", "Pick a location for this project."]) &&
+  check(!(await page.locator(".kanban .composer").count()) && same(await setUp.locator(".notice-words p").allTextContents(), ["Folder disconnected", "Choose the project’s folder."]) &&
     same(await setUp.locator("button").allTextContents(), ["Choose folder…"]) &&
     same((await kanbanTasks()).sort(), ["plan the launch", toolMessage.slice(0, 80)].sort()),
     "after Disconnect folder, Launch keeps its chats and offers only Choose folder… in place of the composer");
@@ -498,15 +507,13 @@ const threads = () =>
   // Asked first, as Delete is (the user's call, Dec 24).
   await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await add.waitFor();
-  await projectPage.locator(".page-back").click();
-  await projectPage.waitFor({ state: "detached" });
   await askDeleteProject(page, "Launch");
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });
   check(
     (await alert.locator(".alert-title").textContent()) === "Delete “Launch”?" &&
       (await alert.locator(".alert-description").textContent()) === "This permanently deletes the project from Void. Local files stay on disk.",
-    "Deleting a folderless project from Team asks first",
+    "Deleting a folderless project from its settings asks first",
     await alert.textContent(),
   );
   await alert.getByRole("button", { name: "Delete project" }).click();

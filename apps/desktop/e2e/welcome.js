@@ -125,6 +125,8 @@ const error = (page) => until(async () => (await popupOf(page))?.message ?? null
 const noted = (page) => page.locator('.error-popup[data-state="open"]').count();
 const fake = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "fake-account.json"), "utf8"));
 const saved = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "analytics.json"), "utf8"));
+/** What new chats start with (chat-settings.json), once the app's started: null before. */
+const latest = (dir) => (fs.existsSync(path.join(dir, "chat-settings.json")) ? JSON.parse(fs.readFileSync(path.join(dir, "chat-settings.json"), "utf8")) : null);
 const button = (page, name) => page.locator(".welcome").getByRole("button", { name, exact: true });
 const field = (page, name) => page.locator(`.welcome input[placeholder="${name}"]`);
 const waiting = (page) => page.locator(".welcome .welcome-waiting").count();
@@ -144,6 +146,9 @@ const pastConnections = async (page) => {
   {
     const { app, page, logs } = await launch(FRESH);
     check((await shown(page)) === "welcome", "with nothing set up, getting started shows instead of the app", await shown(page));
+    // A new install's new chats have Full access (the user's call, Dec 31), kept as its latest; the chats from before go by Ask.
+    const access = await until(() => latest(FRESH)?.before && latest(FRESH));
+    check(access?.autoApprove === true && access.before.autoApprove === false, "a new install: its new chats start with Full access", access);
     // As the app's theme draws it (Playwright pins a page to light otherwise).
     await page.emulateMedia({ colorScheme: null });
     const theme = await app.evaluate(({ nativeTheme }) => ({ source: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors }));
@@ -336,12 +341,24 @@ const pastConnections = async (page) => {
     await pastConnections(page);
     const opened = await until(async () => (await shown(page)) === "app");
     check(opened === true, "the code right: the app opens", await shown(page));
-    // Nothing on its board yet: that said in its middle, over the box that makes the first.
+    // Nothing on its board yet: in its middle, over the box that makes the first, Void's logo (its brand's own for the theme
+    // shown, one of its two) over a question; the box says what to do in it.
     const empty = await page.locator(".kanban-welcome").evaluate((el) => {
       const [words, board, box] = [el, document.querySelector(".kanban-scroll"), document.querySelector(".kanban .composer")].map((part) => part.getBoundingClientRect());
-      return { text: el.innerText.replace(/\s+/g, " "), logo: el.querySelectorAll("h1 > svg").length, middle: Math.abs(words.left + words.width / 2 - (board.left + board.width / 2)) <= 8, over: words.bottom <= box.top };
+      const theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const logos = [...el.querySelectorAll(".kanban-welcome-logo > svg")].filter((svg) => getComputedStyle(svg).display !== "none");
+      const [logo, heading] = [logos[0], el.querySelector("h1")].map((part) => part?.getBoundingClientRect());
+      return {
+        text: el.innerText.replace(/\s+/g, " "), logo: logos.map((svg) => `${svg.getAttribute("class") === `logo-${theme}` ? "the theme's" : svg.getAttribute("class")} ${logo.width}x${logo.height}`),
+        above: !!logo && logo.bottom <= heading.top, middle: Math.abs(words.left + words.width / 2 - (board.left + board.width / 2)) <= 8, over: words.bottom <= box.top,
+        hint: document.querySelector(".kanban .composer [role=textbox]").ariaPlaceholder,
+      };
     });
-    check(JSON.stringify(empty) === JSON.stringify({ text: "Welcome to Void Start your first session below.", logo: 1, middle: true, over: true }), "a board with nothing on it: Welcome to Void, its logo, and where to start", empty);
+    check(
+      JSON.stringify(empty) === JSON.stringify({ text: "What should we work on?", logo: ["the theme's 40x40"], above: true, middle: true, over: true, hint: "Ask or build anything" }),
+      "a board with nothing on it: Void's logo, the theme's one, over What should we work on?, the box under them saying Ask or build anything",
+      empty,
+    );
     const after = await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);
     const kept = JSON.parse(fs.readFileSync(path.join(FRESH, "getting-started.json"), "utf8"));
     check(kept.done === true && saved(FRESH).privacy === false && after === "dark", "getting started's kept as done, sharing's on (as it is unless turned off), and the theme's back to the app's own (dark, none picked)", { kept, saved: saved(FRESH), after });
@@ -466,6 +483,8 @@ const pastConnections = async (page) => {
   {
     const { app, page, logs } = await launch(USED);
     check((await shown(page)) === "app", "with projects on file from before, it goes straight to the app", await shown(page));
+    // None picked there: it still asks first, never given Full access unasked.
+    check(latest(USED)?.autoApprove === undefined && latest(USED)?.before?.autoApprove === false, "and, none picked, its new chats still ask first", latest(USED));
     check(logs.length === 0, "no errors", logs);
     await app.close();
   }

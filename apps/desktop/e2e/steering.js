@@ -110,20 +110,20 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   const send = async (text) => {
     const input = page.locator(".composer [role=textbox]:visible");
     await input.fill(text);
-    await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+    await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
     await input.press("Enter");
   };
   await send("Review checkout");
   const log = page.locator(".messages:not([hidden])");
   await log.getByText("Working on turn 1").waitFor();
   await log.locator(".chat-plan").waitFor();
-  await log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille").waitFor();
+  await log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending .void-braille").waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
   assert.equal(await page.locator(".composer [role=textbox]:visible").getAttribute("aria-placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
   // A background agent's report waits for the turn, out of sight; the user's message, sent now, interrupts it.
-  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  const cube = await log.locator(".reply-pending .void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
   await send("Also check refunds");
@@ -153,7 +153,7 @@ test("a message sent now as the reply goes stops it: shown sent as it stops, on 
   assert.deepEqual(await control.evaluate((c) => c.stopped), [1]);
   assert.ok(JSON.stringify(await control.evaluate((c) => c.prompts[1])).includes("Also check refunds"));
   assert.ok(await cube.isVisible(), "the same cube from the send into the next turn");
-  assert.equal(await log.locator("canvas.void-braille").count(), 1);
+  assert.equal(await log.locator(".void-braille").count(), 1);
   assert.equal(await log.locator(".steers").count(), 0);
   assert.equal(await sent("Also check refunds").count(), 1);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
@@ -262,11 +262,11 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   });
   const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Review checkout");
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
-  const thinkingAfterPlan = log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille");
+  const thinkingAfterPlan = log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending .void-braille");
   await thinkingAfterPlan.waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   const steer = (text) => control.evaluate((c, [id, text]) => c.steer(id, text), [id, text]);
@@ -294,7 +294,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await card.getByRole("button", { name: "Deny" }).click();
   assert.equal(await control.evaluate((c) => c.answer), false);
   await card.waitFor({ state: "detached" });
-  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  const cube = await log.locator(".reply-pending .void-braille").elementHandle();
   const queued = await savedChat(page, id);
   assert.deepEqual(queued.steers.map((s) => s.text), [report, burst]);
   await control.evaluate((c) => c.ready.resolve());
@@ -315,8 +315,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan follows the chat's end,
   // under the messages taken in as its reply went.
   const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Reading cart.ts" });
-  await active.locator("canvas.void-braille").waitFor();
-  assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
+  await active.locator(".void-braille").waitFor();
+  assert.equal(await log.locator(".void-braille").count(), 1, "one cube, on the activity line");
   const planAfter = (text) => sent(text).evaluate((node) => {
     const plan = node.closest(".messages")?.querySelector(".chat-plan");
     return !!plan && !!(node.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -360,8 +360,8 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await page.waitForTimeout(1200);
   await toggle.getByText("Reading totals.ts").waitFor();
   assert.equal(await log.locator(".reply-pending").count(), 1);
-  // Prose after it: the run's its reply's, saying what it did (its plan and reports not counted), still open, and the
-  // line below says Thinking.
+  // Prose after it: the run's its reply's, saying what it did (reports not counted; the plan, current, is the box, not in it),
+  // still open, and the line below says Thinking.
   await emit({ type: "text", delta: "Checking fees" });
   await log.getByText("Checking fees").waitFor();
   await toggle.getByText("Read 2 files").waitFor();
@@ -375,13 +375,15 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   const said = (who) => `Received a message from ${who}`;
   const titles = ["Read cart.ts", "Updated the plan", "Received the result from Agent 1", said("Agent 4"), ...Array.from({ length: 14 }, (_, i) => said(i % 2 ? "Shipping" : "Refunds")), "Read totals.ts"];
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
-  await group.getByText("Updated the plan").click();
+  // Its own line, by its words exactly: the run's line says it too ("Read 2 files, updated the plan").
+  await group.getByText("Updated the plan", { exact: true }).click();
   assert.deepEqual(await group.locator(".todo-step.completed").allTextContents(), ["Totals", "Refunds", "Tax"]);
   await group.getByText("Received a message from Refunds").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();
   await toggle.click();
+  // A run says its plan, last, as the plan's line does, once it's no longer the current one: alone, its words (never Ran tools).
   assert.deepEqual(await log.locator(".user-message .message-text, .reply .tool-group-title").allTextContents(),
-    ["Review checkout", "Ran tools", burst, "Read 2 files"]);
+    ["Review checkout", "Made a plan", burst, "Read 2 files, updated the plan"]);
   // The active plan leads the next group. When it rejoins the two reads, the group must not remount.
   for (const path of ["fees.ts", "rates.ts"]) {
     await emit({ type: "tool-start", id: path, server: null, name: "read_file", input: { path } });
@@ -423,7 +425,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await log.getByText("Follow-up complete").waitFor();
   await idle(page);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
-  assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
+  assert.equal(await log.locator(".chat-plan").count(), 0, "its turn over, the completed plan's lines are in history, no plan box");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
   assert.deepEqual(actual.prompts.map(asked), ["Review checkout", "Next turn"]);
   const fromChat = actual.received.find((r) => JSON.stringify(r).includes("The labels print"));

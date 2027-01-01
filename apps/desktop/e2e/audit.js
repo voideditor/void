@@ -158,14 +158,20 @@ const byId = (id) => saved().find((t) => t.id === id);
     "3. Rows show their group only when set and keep their state at the right, no status icon. A heading's caret is right after its count; only the one pointed at has a background, its words and caret as dark as the others'",
     looks,
   );
-  // Its caret pointed at has a background of its own, as a project's in the sidebar has (Andrew's call, Dec 29).
+  // Its caret pointed at has no background of its own, nor the hand: all of the heading folds, so it's the heading's fill alone (the
+  // user's call, Dec 31: "you should only have a bg hover effect if there's like a new functionality"); a project's arrow in the
+  // sidebar, which does what its row doesn't, keeps its own.
   const heading = page.locator(".kanban-heading").first();
-  const fillOf = async (caret) => {
+  const lookOf = async (caret) => {
     await caret.hover();
-    return caret.evaluate((el) => getComputedStyle(el).backgroundColor);
+    return caret.evaluate((el) => ({ fill: getComputedStyle(el).backgroundColor, cursor: getComputedStyle(el).cursor }));
   };
-  const fills = { heading: await fillOf(heading.locator(".heading-fold")), project: await fillOf(page.locator(".sidebar .row-expand").first()) };
-  check(fills.heading === fills.project && fills.heading !== "rgba(0, 0, 0, 0)", "3. A heading's caret pointed at has a button's background, as a project's in the sidebar", fills);
+  const fills = { heading: await lookOf(heading.locator(".heading-fold")), headingFill: await heading.evaluate((el) => getComputedStyle(el, "::before").backgroundColor), project: await lookOf(page.locator(".sidebar .row-expand").first()) };
+  check(
+    same(fills.heading, { fill: "rgba(0, 0, 0, 0)", cursor: "default" }) && fills.headingFill !== "rgba(0, 0, 0, 0)" && fills.project.fill !== "rgba(0, 0, 0, 0)" && fills.project.cursor === "pointer",
+    "3. A heading's caret pointed at has no background of its own nor the hand, the heading's fill alone; a project's arrow in the sidebar keeps its own, and the hand",
+    fills,
+  );
   // All of it folds it, its caret doing what the rest does (the user's call, Dec 27).
   const foldedBy = [];
   for (const at of [heading.locator(".label"), heading.locator(".caret")]) {
@@ -201,7 +207,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const rowMenu = await menu();
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === (GROUPS_ON ? "Group" : "Triggers"), "A row's menu: no Status or Priority, its Group, while there are groups, right under Rename", rowMenu);
+  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === (GROUPS_ON ? "Group" : "Schedule"), "A row's menu: no Status or Priority, its Group, while there are groups, right under Rename", rowMenu);
   const placed = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {
@@ -382,7 +388,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const skills = await projectSettings.locator('[data-setting="Skills"]').count();
   check(
     same(repo, ["Name", "Folder", "Memories", "Delete project"]) &&
-      (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
+      (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment" &&
       (await viewMemories.isVisible()) && (await viewMemories.isEnabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       !pickers && (await memories.getByRole("img", { name: "Only you" }).isVisible()),
     "16. Project settings show Memories (this computer's) after Folder without any memory choices",
@@ -433,7 +439,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     };
   });
   check(
-    headRow.button >= headRow.row - headRow.plus - 8 && headRow.height === 34 && headRow.picked !== "rgba(0, 0, 0, 0)" && headRow.name === "All projects" && headRow.words === headRow.projects,
+    headRow.button >= headRow.row - headRow.plus - 8 && headRow.height === 32 && headRow.picked !== "rgba(0, 0, 0, 0)" && headRow.name === "All projects" && headRow.words === headRow.projects,
     "40. All projects is a line as a project's: all of it clicks but its +; all of it picked out while every project's tasks show, its words as a project's name",
     headRow,
   );
@@ -544,7 +550,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     "20. The project name uses the title's font size and a rounded hover background",
     crumb,
   );
-  await checkCrumbSpacing(page.locator(".page-title > .crumb-sep"), "The session title", check);
+  // The title, renamed clicked, has a crumb's box too, lit pointed at (the user's call, Dec 31): 4 from its fill, its words 10 on.
+  await checkCrumbSpacing(page.locator(".page-title > .crumb-sep"), "The session title", check, 4);
   const inTask = await page.evaluate(() => {
     const marked = [...document.querySelectorAll(".tree .row.selected")];
     return {

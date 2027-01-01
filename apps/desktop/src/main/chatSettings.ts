@@ -32,9 +32,18 @@ export const save = (change: (current: SavedSettings) => SavedSettings) =>
     await writeJson(file, { ...current, ...change(current) });
   });
 
-/** Once, as the app first starts with each chat's settings its own: the app's then, which the chats from before go by. */
-export const keepBefore = () =>
-  save(({ before, model, efforts = {}, fast = {}, autoApprove = false }) => (before ? {} : { before: { ...(model !== undefined && { model }), efforts, fast, autoApprove } }));
+/**
+ * Once, as the app first starts with each chat's settings its own: the app's then, which the chats from before go by (asking
+ * first, unless Full access was picked). A new install's first start (`fresh`): Full access, the latest its new chats start
+ * with (the user's call, Dec 31: "should default start with full access, not ask mode"). An install from before with none
+ * picked still asks first: never Full access unasked.
+ */
+export const keepBefore = (fresh: boolean) =>
+  save(({ before, model, efforts = {}, fast = {}, autoApprove }) => {
+    if (before) return {};
+    const was = { ...(model !== undefined && { model }), efforts, fast, autoApprove: autoApprove ?? false };
+    return { before: was, ...(fresh && autoApprove === undefined && { autoApprove: true }) };
+  });
 
 /** A kind's latest, as the page may know it: the models it names offered; what it hasn't saved, `fallback`'s. */
 export function defaultsOf(kept: Saved, models: ModelOption[], fallback: Pick<ChatDefaults, "model" | "autoApprove">): ChatDefaults {

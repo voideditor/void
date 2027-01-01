@@ -11,7 +11,8 @@ import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, nativeTools, noReply, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
 import { teamPrompt } from "./agent/team";
-import { providerOf, track, trackNotStarted, trackReply } from "./analytics";
+import { firstRun } from "./account";
+import { newInstall, providerOf, track, trackNotStarted, trackReply } from "./analytics";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
 import { checkpointed } from "./checkpoints";
 import { CliAgents } from "./cli-agents";
@@ -132,6 +133,8 @@ export async function sendSteers(threadId: string): Promise<void> {
 
 export async function aiSettings(): Promise<AiSettings> {
   const [{ providers, models }, kept] = await Promise.all([app().providers.list(), saved()]);
+  // None picked: asking first, as an install from before does. A new install has Full access saved as it first starts
+  // (keepBefore).
   const first = { model: firstModel(models)?.id ?? null, autoApprove: false };
   const latest = defaultsOf(kept, models, first);
   const own = { side: defaultsOf(kept.side ?? {}, models, latest), before: defaultsOf(kept.before ?? kept, models, first) };
@@ -198,7 +201,8 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   const plugins = new PluginStore(store.dir, encryptor);
   ai = { store, providers, envVars, onChange };
   keepSettingsIn(path.join(store.dir, "chat-settings.json"));
-  await keepBefore();
+  // A new install's first start, as analytics' first_open has it (main.ts): its new chats have Full access.
+  await keepBefore(newInstall() && (await firstRun(store.dir)));
   // Which chats are busy, replying or asked to: how many of a chat's background agents are at work (backgroundChats.ts).
   onBusy(() => [...replies.keys()]);
   const andSettings = (change: Promise<unknown>) => change.then(() => settings());

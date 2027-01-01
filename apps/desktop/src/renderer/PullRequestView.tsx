@@ -11,6 +11,7 @@ import { useErrorPopup } from "./ui/ErrorPopups";
 import { PageLoading } from "./ui/PageLoading";
 import { useLate } from "./ui/useLate";
 import { FileDiff } from "./diff/FileDiff";
+import { usePrFileMenu } from "./fileMenu";
 import { spotsOf, type Notes } from "./diff/Lines";
 import { colorAhead, useKnown } from "./diff/read";
 import { roomFor, rowsOf, startsOpen, wordsOf, type ChangedFile, type Line } from "./diff/text";
@@ -23,6 +24,7 @@ import { ago } from "./time";
 import { Markdown } from "./Markdown";
 import { PullRequestIcon, pullRequestState } from "./PullRequestIcon";
 import { prQuery, prsQuery, readPr, readWithFiles, usePendingComments, useReadChoice, useSubmitReview } from "./queries";
+import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import "./PullRequestView.css";
 
@@ -151,8 +153,16 @@ function PullRequestPage({ url, part, reveal, projectId, onPart }: Omit<PullRequ
         </h2>
         <div className="pr-meta">
           <span className={clsx("pr-state", state)}><PullRequestIcon pr={pr} size={13} />{label}</span>
-          <span className="pr-branches"><b>{pr.author}</b> · <code>{pr.headRefName}</code> → <code>{pr.baseRefName}</code></span>
-          <span className="pr-counts"><span className="added">+{pr.additions}</span> <span className="removed">−{pr.deletions}</span></span>
+          {/* Its branches in the words' own font, never mono (Mathew's call, Dec 31: "the branches shouldn't be in mono font"), each on --bubble as a branch's chip is. */}
+          <span className="pr-branches"><b>{pr.author}</b> · <span className="pr-branch">{pr.headRefName}</span> → <span className="pr-branch">{pr.baseRefName}</span></span>
+          {/* Its lines, a side with none left out, the one left where the pair was; none, nothing (docs/design.md, Line counts). */}
+          {pr.additions + pr.deletions > 0 && (
+            <span className="pr-counts">
+              {pr.additions > 0 && <span className="added">+{pr.additions}</span>}
+              {pr.additions > 0 && pr.deletions > 0 && " "}
+              {pr.deletions > 0 && <span className="removed">−{pr.deletions}</span>}
+            </span>
+          )}
         </div>
       </header>
       {/* Where a review happens, as on GitHub: the files, with their comments; at first. */}
@@ -167,7 +177,7 @@ function PullRequestPage({ url, part, reveal, projectId, onPart }: Omit<PullRequ
           shown={part}
           view={(shown) => (
             <Tabs.Content value={shown} forceMount className="pr-tab-content">
-              {shown === "conversation" ? <Conversation pr={pr} /> : <FilesChanged pr={pr} files={files ?? NO_FILES} />}
+              {shown === "conversation" ? <Conversation pr={pr} /> : <FilesChanged pr={pr} files={files ?? NO_FILES} projectId={projectId} />}
             </Tabs.Content>
           )}
         />
@@ -229,12 +239,17 @@ function byPath<T extends { path: string }>(items: T[]): Map<string, T[]> {
 }
 
 const NO_FILES: ChangedFile[] = [];
+const NO_MENU: MenuEntry[] = [];
 const NO_REVIEW_COMMENTS: ReviewComment[] = [];
 const NO_PENDING: PendingComment[] = [];
 
-/** Its files' changes, with the comments on their lines; clicking a line's number writes one, pending until the review's submitted. */
-function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: ChangedFile[] }) {
+/**
+ * Its files' changes, with the comments on their lines; clicking a line's number writes one, pending until the review's submitted.
+ * Right-clicked, a file this computer has gets its menu, as in Changes (usePrFileMenu).
+ */
+function FilesChanged({ pr, files, projectId }: { pr: PullRequestDetails; files: ChangedFile[]; projectId: string | null }) {
   const pending = usePendingComments(pr.url);
+  const menuOf = usePrFileMenu(projectId, pr.headRefName);
   const submit = useSubmitReview(pr.url);
   useErrorPopup(submit.error, "Couldn’t submit the review");
   useErrorPopup(pr.diffError, "Couldn’t load the changes");
@@ -260,7 +275,7 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: ChangedFil
         <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))} wordsOf={(file) => wordsOf(file, isOpen(file))}>
           {(file) => {
             const { key, path } = file;
-            const props = { file, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null, open: isOpen(file), setOpen, onToggled: near.look };
+            const props = { file, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null, open: isOpen(file), setOpen, onToggled: near.look, menuOf };
             return <PullRequestFile key={key} {...props} comments={comments.get(path) ?? NO_REVIEW_COMMENTS} pending={pendingByPath.get(path) ?? NO_PENDING} />;
           }}
         </NearList>
@@ -281,6 +296,8 @@ interface PullRequestFileProps {
   open: boolean;
   setOpen: (key: string, open: boolean) => void;
   onToggled: () => void;
+  /** Its menu, where this computer has it. */
+  menuOf: (path: string) => MenuEntry[] | null;
 }
 
 /** A pull request's file, drawn once it's near the view. */
@@ -289,7 +306,7 @@ const PullRequestFile = memo(function PullRequestFile(props: PullRequestFileProp
   return <Near id={file} room={roomFor(file, open)} words={() => wordsOf(file, open)} path={file.path}>{() => <PullRequestChanges {...props} />}</Near>;
 });
 
-function PullRequestChanges({ file, url, comments, pending, draft, onDraft, open, setOpen, onToggled }: PullRequestFileProps) {
+function PullRequestChanges({ file, url, comments, pending, draft, onDraft, open, setOpen, onToggled, menuOf }: PullRequestFileProps) {
   const lineClick = useCallback((line: Line) => onDraft(spotOf(file.path, line)), [onDraft, file]);
   const { notes, outdated } = useMemo(() => {
     const places = comments.length + pending.length > 0 ? placesIn(file) : new Set<string>();
@@ -313,7 +330,10 @@ function PullRequestChanges({ file, url, comments, pending, draft, onDraft, open
       {outdated}
     </div>
   );
-  return <FileDiff file={file} notes={notes} onLineClick={lineClick} footer={footer} open={open} onOpenChange={(to) => setOpen(file.key, to)} onToggled={onToggled} />;
+  const diff = <FileDiff file={file} notes={notes} onLineClick={lineClick} footer={footer} open={open} onOpenChange={(to) => setOpen(file.key, to)} onToggled={onToggled} />;
+  // Always in its box, a menu or not, so it isn't drawn anew as the folder's files are read.
+  const menu = menuOf(file.path);
+  return <RightClickMenu entries={menu ?? NO_MENU} disabled={!menu}><div>{diff}</div></RightClickMenu>;
 }
 
 /** Changes the pull request's pending comments: once changed, those left. */

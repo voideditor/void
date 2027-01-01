@@ -1,7 +1,7 @@
 // A PR bot's page (docs/design.md, PR bots): its row on its board opens it, as a task's row opens a task's: its project › its
-// name, Run at its right; under it Instructions (what it checks, typed in at once and saved as it's typed, and under it, which pull
-// requests it reviews, its model and its Onboard me), Learnings (what it's learned, each there to delete), then Runs (picked as
-// it opens: its reviews under the pull requests they're of, newest first, each the row its session's Background tab has;
+// name, Review PR at its right; under it Instructions (picked as it opens: what it checks, typed in at once and saved as it's typed,
+// and under it, which pull requests it reviews, its model and its Onboard me), Learnings (what it's learned, each there to delete),
+// then Runs (its reviews under the pull requests they're of, newest first, each the row its session's Background tab has;
 // clicked, its pull request, atop it Jump to session; none, "No runs yet"). The review's chat is its session's Background tab's.
 // ⌘←, ⌘W and the project's name go back to the board it came from (All
 // projects too), ⌘→ forward to it again; the sidebar keeps its project picked out. One made by its board's PR bots' + opens on
@@ -170,14 +170,25 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     await page.keyboard.press("Meta+ArrowLeft");
   };
-  /** Where the page's bars' pieces are: its project's name, its title and its first tab (to line up with a task's). */
+  /**
+   * Where the page's bars' pieces are: its project's name, its title's words (a session's title has a crumb's box round them, lit
+   * pointed at: its words are where it starts), and its first tab (to line up with a task's).
+   */
   const bars = () =>
     page.evaluate(() => {
       const box = (selector) => {
         const r = document.querySelector(selector)?.getBoundingClientRect();
         return r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null;
       };
-      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
+      const words = (selector) => {
+        const el = document.querySelector(selector);
+        if (!el) return null;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top)];
+      };
+      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: words(".page-title .bar-title"), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
   /**
@@ -200,27 +211,31 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const fills =
         look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
         Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!title && title.bottom <= r.top && Math.abs(title.left - r.left) <= 0.5 && Math.abs(title.width - r.width) <= 0.5 && !!foot && foot.top >= r.bottom;
-      // Which pull requests it reviews.
+      // Which pull requests it reviews, a pull request's icon before it (as its board row's mark has).
       const timing = document.querySelector('.bot-page .bot-instructions-foot button[aria-label="Which pull requests"]');
       const noteWords = timing?.querySelector(".pill-label")?.textContent.trim() ?? "";
-      return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, robot: !!timing?.querySelector("svg.bot-icon"), fills };
+      return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, prIcon: !!timing?.querySelector(":scope > svg.lucide-git-pull-request:first-child") && !timing.querySelector("svg.bot-icon"), fills };
     });
   const NOTE = "PRs into main";
-  /** How a review's row is drawn, its words aside: its verdict's icon, its bot's robot and its words, each where it starts, how big each icon is, and in what color. */
-  // Each part's place from the row's start, the verdict's from its end (every status rightmost: the user's call, Dec 24).
+  /**
+   * How a review's row is drawn: its bot's robot and name, each where it starts and in what color, and its verdict's icon, how big
+   * and in what color (where it is differs: on its bot's Runs right before its word, after the name, the user's call, Dec 31; in the
+   * Background tab, with no word, at the row's end, as every status there is).
+   */
   const rowLook = (row) =>
     row.evaluate((r) => {
-      const look = (part, fromEnd = false) => {
+      const look = (part) => {
         const el = r.querySelector(part);
         const [box, edge] = [el?.getBoundingClientRect(), r.getBoundingClientRect()];
-        return el ? { at: Math.round(fromEnd ? edge.right - box.right : box.left - edge.left), width: Math.round(box.width), color: getComputedStyle(el).color, drawn: el.innerHTML } : null;
+        return el ? { at: Math.round(box.left - edge.left), width: Math.round(box.width), color: getComputedStyle(el).color, drawn: el.innerHTML } : null;
       };
-      const { at, color } = look(".label");
-      return { verdict: look(".reviewer-icon", true), robot: look(".running-kind .bot-icon"), words: { at, color } };
+      const verdict = look(".reviewer-icon");
+      const name = look(":scope > .label");
+      return { verdict: verdict && { width: verdict.width, color: verdict.color, drawn: verdict.drawn }, robot: look(".running-kind .bot-icon"), name: name && { at: name.at, color: name.color } };
     });
 
-  // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs, Runs (picked:
-  // the user's call, Dec 22) and Instructions; its project still picked out in the sidebar
+  // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs, Instructions (picked:
+  // the user's call, Dec 31), Learnings and Runs; its project still picked out in the sidebar
   await openBoard();
   const names = await page.locator(".kanban .review-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
   check(same(names, ["Tests", "Docs"]), "the board's PR bots: Tests and Docs", names);
@@ -256,7 +271,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return {
       crumb: bot.querySelector(".page-title .crumb")?.textContent ?? null,
       title: bot.querySelector(".page-title .bar-title")?.textContent ?? null,
-      // Run at its right, nothing else (its model's at its Instructions' foot).
+      // Review PR at its right, nothing else (its model's at its Instructions' foot).
       facts: [...bot.querySelectorAll(".page-title .pill")].map((p) => p.getAttribute("aria-label")),
       tools: [...bot.querySelectorAll(".page-title > .bot-tools button")].map((b) => b.textContent),
       backs: bot.querySelectorAll(".main-header .bar-back").length,
@@ -272,19 +287,35 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     };
   });
   check(
-    same(opened, { crumb: "demo", title: "Tests", facts: [], tools: ["Run"], backs: 0, tabs: ["Instructions", "Learnings", "Runs"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Runs", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Tests, Run at its right, no Back under it, Instructions, Learnings, then Runs (picked), none with room after its words; no text box",
+    same(opened, { crumb: "demo", title: "Tests", facts: [], tools: ["Review PR"], backs: 0, tabs: ["Instructions", "Learnings", "Runs"], roomAfter: [0, 0, 0], icons: [[], [], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Tests, Review PR at its right, no Back under it, Instructions (picked: the user's call, Dec 31, \"it should take you to instructions as the first thing\"), Learnings, then Runs, none with room after its words; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
   const botBars = await bars();
-  // ---- Run: its project's open pull requests, one to pick (the user's call, Dec 26: "can also manually trigger if really want")
+  // ---- Review PR: its project's open pull requests, one to pick (the user's call, Dec 26: "can also manually trigger if really want";
+  // Dec 31, ▶ Run till then, a play button whose effect couldn't be told), each as a pull request's named everywhere (Mathew's call,
+  // Dec 31, "basically always"): its title, then its number right after it, faint
   await page.locator(".bot-page .run-bot").click();
   await page.locator(".menu .menu-item", { hasText: "#7" }).waitFor({ timeout: 5000 });
-  const runnable = await page.locator(".menu .menu-item > .label").allInnerTexts();
+  const runnable = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--faint)";
+    document.querySelector(".menu").append(probe);
+    const faint = getComputedStyle(probe).color;
+    probe.remove();
+    return [...document.querySelectorAll(".menu .menu-item")].map((item) => {
+      const [label, tag] = [item.querySelector(":scope > .label"), item.querySelector(":scope > .label + .menu-tag")];
+      return { title: label?.textContent ?? null, number: tag?.textContent ?? null, faint: !!tag && getComputedStyle(tag).color === faint, after: !!tag && Math.round(tag.getBoundingClientRect().left - label.getBoundingClientRect().right) };
+    });
+  });
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(runnable, ["#7 Round totals to cents", "#6 Add the receipt page"]), "Run: a menu of its project's open pull requests, newest first", runnable);
+  check(
+    same(runnable, [{ title: "Round totals to cents", number: "#7", faint: true, after: 8 }, { title: "Add the receipt page", number: "#6", faint: true, after: 8 }]),
+    "Review PR: a menu of its project's open pull requests, newest first, each its title, then its number right after it, faint",
+    runnable,
+  );
   // ---- its Learnings: what it's learned, oldest first, each there to delete, asked first
   await tab("Learnings").click();
   const learnings = page.locator(".bot-page .bot-learnings-list > li");
@@ -310,86 +341,122 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator(".bot-page .bot-instructions-box").waitFor({ timeout: 3000 });
   const instructions = await instructionsOf();
   check(
-    same(instructions, { title: "Tests", text: TESTS, note: NOTE, robot: true, fills: true }),
-    "its Instructions: its name as the page's title, right under it what it checks, as typed, every line, plain words on the page as Linear's description (no box, no background), in a column in the tab's middle; its robot and which pull requests it reviews under them, at the tab's foot; no input box",
+    same(instructions, { title: "Tests", text: TESTS, note: NOTE, prIcon: true, fills: true }),
+    "its Instructions: its name as the page's title, right under it what it checks, as typed, every line, plain words on the page (no box, no background), in a column in the tab's middle; which pull requests it reviews under them, at the tab's foot, a pull request's icon before it (as its board row's mark), not a robot; no input box",
     instructions,
   );
 
   // Its words 12 under its name; at the tab's very bottom, under its words, one line of what it is (the user's call, Dec 19:
-  // "this row shouldnt go between title and instructions ... either on top or very bottom"): its robot where its name and
-  // words start and which pull requests, its model's picker, its Onboard me, 12 under its words and 16 over the tab's bottom.
+  // "this row shouldnt go between title and instructions ... either on top or very bottom"): which pull requests, its pull
+  // request icon (14, as a pill's icon, in the line's --muted, as its board row's mark is) where its name and words start, its
+  // model's picker, its Onboard me, 12 under its words and 16 over the tab's bottom.
   const footLine = await page.evaluate(() => {
     const tab = document.querySelector(".bot-page .bot-instructions").getBoundingClientRect();
     const title = document.querySelector(".bot-page .bot-instructions-title").getBoundingClientRect();
     const foot = document.querySelector(".bot-page .bot-instructions-foot");
     const line = foot.getBoundingClientRect();
-    const robot = foot.querySelector('button[aria-label="Which pull requests"] svg.bot-icon').getBoundingClientRect();
+    const prIcon = foot.querySelector('button[aria-label="Which pull requests"] svg.lucide-git-pull-request');
+    const icon = prIcon.getBoundingClientRect();
+    const probe = document.createElement("span");
+    probe.style.color = "var(--muted)";
+    foot.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
     const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
     const parts = [...foot.querySelectorAll(":scope button")].map((el) => el.getAttribute("aria-label") ?? el.textContent.trim());
     // Its three parts' words on one level, each a pixel up as words beside icons are.
     const bottoms = ['button[aria-label="Which pull requests"] .pill-label', 'button[aria-label="Model"] .pill-label', ".bot-onboard > .button > .label"].map((q) => foot.querySelector(q)?.getBoundingClientRect().bottom ?? NaN);
     const level = Math.max(...bottoms) - Math.min(...bottoms) <= 0.5;
-    return { wordsUnder: Math.round(box.top - title.bottom), robotAtName: Math.round(robot.left - title.left), parts, level, underWords: Math.round(line.top - box.bottom), overBottom: Math.round(tab.bottom - line.bottom) };
+    return { wordsUnder: Math.round(box.top - title.bottom), iconAtName: Math.round(icon.left - title.left), iconSize: [icon.width, icon.height], iconMuted: getComputedStyle(prIcon).color === muted, parts, level, underWords: Math.round(line.top - box.bottom), overBottom: Math.round(tab.bottom - line.bottom) };
   });
   check(
-    same(footLine, { wordsUnder: 12, robotAtName: 0, parts: ["Which pull requests", "Model", "Onboard me"], level: true, underWords: 12, overBottom: 16 }),
-    "its words 12 under its name; at the tab's very bottom, 12 under its words, one line: its robot (where its name starts) and which pull requests, its model's picker, Onboard me, their words on one level",
+    same(footLine, { wordsUnder: 12, iconAtName: 0, iconSize: [14, 14], iconMuted: true, parts: ["Which pull requests", "Model", "Onboard me"], level: true, underWords: 12, overBottom: 16 }),
+    "its words 12 under its name; at the tab's very bottom, 12 under its words, one line: which pull requests, its pull request icon (14, --muted) where its name starts, its model's picker, Onboard me, their words on one level",
     footLine,
   );
 
-  // ---- which pull requests, as a GitHub Actions workflow says it (the user's call, Dec 26: "ok copy gh actions"): on what, into
-  // which branches, changing which files, and drafts too; each saved as it's picked or made a chip, the pill saying which
+  // ---- which pull requests, by what GitHub says of each (the user's call, Dec 26), as simply as it can be followed (Mathew's
+  // calls, Dec 31): into which branches, what starts a run, then under More options which files, and drafts too;
+  // each saved as it's picked or made a chip, the pill saying which
   const rulePill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Which pull requests"]');
   const ruleOf = () => reviewers().find((r) => r.id === "b-tests")?.rule;
   const rule = page.locator(".menu .pr-rule");
+  const choiceRow = (words) => rule.locator(".check-row", { hasText: words });
   const fieldsNow = () =>
     rule.evaluate((el) => {
       // A field's chips, each as typed; null where the field isn't there (its files', with Any).
       const chips = (label) => {
         const field = el.querySelector(`input[aria-label="${label}"]`);
-        return field ? [...field.closest(".chips").querySelectorAll(".chip:not(.suggested) .chip-label")].map((c) => c.textContent) : null;
+        return field ? [...field.closest(".chips").querySelectorAll(".chip:not(.suggested, .chip-all) .chip-label")].map((c) => c.textContent) : null;
       };
+      const choices = [...el.querySelectorAll(".check-row")];
+      const drafts = choices.find((c) => c.textContent === "Include drafts");
       return {
-        names: [...el.querySelectorAll(".fields-label")].map((l) => l.textContent).filter(Boolean),
-        on: [...el.querySelectorAll('.pr-rule-event .checkbox[data-state="checked"]')].map((b) => b.getAttribute("aria-label")),
+        names: [...el.querySelectorAll(".fields-label, .fields-heading")].map((l) => l.textContent).filter(Boolean),
+        on: choices.filter((c) => c !== drafts && c.getAttribute("data-state") === "checked").map((c) => c.textContent),
         into: chips("Branches"),
-        files: el.querySelector('[aria-label="Files"] [aria-checked="true"]')?.textContent ?? null,
+        files: el.querySelector('[aria-label="Files"] .pill-label')?.textContent ?? null,
         which: chips("Which files"),
-        drafts: el.querySelector('[aria-label="Include drafts"]')?.getAttribute("data-state") ?? null,
+        drafts: drafts?.getAttribute("data-state") ?? null,
       };
     });
+  /** Files' choice picked from its list. */
+  const files = async (name) => {
+    await rule.locator('[aria-label="Files"]').click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await page.getByRole("option").first().waitFor({ state: "detached" });
+  };
   await rulePill.click();
   await rule.waitFor();
-  // At first its branch and the two things most rules go by; the rest under More options.
+  // At first its branches and what starts a run; the rest under More options.
   const ruleShort = await fieldsNow();
   await rule.locator(".fields-more").click();
   const ruleFirst = await fieldsNow();
-  await rule.locator('.checkbox[aria-label="Reopened"]').click();
+  await choiceRow("On reopen").click();
   // One typed again is kept once: main's there already.
   await rule.locator('input[aria-label="Branches"]').fill("main, release/**");
   await rule.locator('input[aria-label="Branches"]').press("Enter");
-  await rule.locator('[aria-label="Files"] .tab:text-is("Only")').click();
+  await files("Only");
   await rule.locator('input[aria-label="Which files"]').fill("src/**");
   await rule.locator('input[aria-label="Which files"]').press("Enter");
-  await rule.locator('[aria-label="Include drafts"]').click();
+  await choiceRow("Include drafts").click();
   const CHANGED = { types: ["opened", "synchronize", "ready_for_review"], branches: ["main", "release/**"], paths: ["src/**"], drafts: true };
   const ruleSaved = await until(() => same(ruleOf(), CHANGED), 5000);
   const ruleAfter = { fields: await fieldsNow(), pill: (await rulePill.locator(".pill-label").textContent())?.trim() };
   // Back as it was: Backspace in a field with nothing typed takes its last chip off; Any, its files with it.
-  await rule.locator('.checkbox[aria-label="Reopened"]').click();
+  await choiceRow("On reopen").click();
   await rule.locator('input[aria-label="Branches"]').press("Backspace");
-  await rule.locator('[aria-label="Files"] .tab:text-is("Any")').click();
-  await rule.locator('[aria-label="Include drafts"]').click();
+  await files("Any");
+  await choiceRow("Include drafts").click();
   const ruleBack = await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
+  // What starts a run in his words (Mathew's call, Dec 31: "on open, on new commit, on ready for review, on reopen").
+  const EVENTS = ["On open", "On new commit", "On ready for review", "On reopen"];
   check(
-    same(ruleShort, { names: ["Into", "When"], on: ["Opened", "New commits"], into: ["main"], files: null, which: null, drafts: null }) &&
-      same(ruleFirst, { names: ["Into", "When", "Also", "Files", "Drafts"], on: ["Opened", "New commits", "Ready for review", "Reopened"], into: ["main"], files: "Any", which: null, drafts: "unchecked" }) &&
-      !!ruleSaved && same(ruleAfter, { fields: { names: ["Into", "When", "Also", "Files", "Drafts"], on: ["Opened", "New commits", "Ready for review"], into: ["main", "release/**"], files: "Only", which: ["src/**"], drafts: "checked" }, pill: "PRs into main or release/**" }) && !!ruleBack,
-    "which pull requests: its branches and what happens at once, the rest under More options, each by name, each saved as it's changed, its pill saying which; changed back, as it was",
+    same(ruleShort, { names: ["Branches", "Run when"], on: EVENTS, into: ["main"], files: null, which: null, drafts: null }) &&
+      same(ruleFirst, { names: ["Branches", "Run when", "Files"], on: EVENTS, into: ["main"], files: "Any", which: null, drafts: "unchecked" }) &&
+      !!ruleSaved && same(ruleAfter, { fields: { names: ["Branches", "Run when", "Files"], on: EVENTS.slice(0, 3), into: ["main", "release/**"], files: "Only", which: ["src/**"], drafts: "checked" }, pill: "PRs into main or release/**" }) && !!ruleBack,
+    "which pull requests: its branches and what starts a run at once, the rest under More options, each by name, each saved as it's changed, its pill saying which; changed back, as it was",
     { ruleShort, ruleFirst, ruleAfter, now: ruleOf() },
   );
+  // With no branch, All, faded, nothing to take off; a branch added takes its place, and gone, All's back.
+  await rulePill.click();
+  await rule.waitFor();
+  const allOf = () => rule.locator(".chips").evaluate((c) => ({ all: c.querySelector(".chip-all")?.textContent ?? null, removes: c.querySelectorAll(".chip-remove").length }));
+  await rule.locator('input[aria-label="Branches"]').press("Backspace");
+  const allNone = await allOf();
+  await rule.locator('input[aria-label="Branches"]').fill("all");
+  await rule.locator('input[aria-label="Branches"]').press("Enter");
+  const allNamed = await allOf();
+  await rule.locator('input[aria-label="Branches"]').press("Backspace");
+  const allAgain = await allOf();
+  await rule.locator('input[aria-label="Branches"]').fill("main");
+  await rule.locator('input[aria-label="Branches"]').press("Enter");
+  await until(() => same(ruleOf(), RULE), 5000);
+  await page.keyboard.press("Escape");
+  await rule.waitFor({ state: "detached" });
+  check(same(allNone, { all: "All", removes: 0 }) && same(allNamed, { all: null, removes: 1 }) && same(allAgain, allNone), "no branch: All, with no ×; a branch named all is a chip of its own, All gone; it taken off, All back", { allNone, allNamed, allAgain });
 
   // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model
   // picker every box has; the user's call, Dec 19): one made before bots had their own shows your default chat model (its
@@ -475,19 +542,21 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const atEnd = await box.evaluate((el) => ({ focused: el === document.activeElement, end: el.selectionStart === el.value.length && el.selectionEnd === el.value.length }));
   check(atEnd.focused && atEnd.end, "pressed beside its words (its tab's margin): typing in it, at their end", atEnd);
 
-  // ---- Runs: as the Background tab lists what ran (RunningList): its own runs alone, newest first, a row each (36 tall): its
-  // verdict's icon, its bot's robot, then its words (the user's call, Dec 22: "[check | fail looking glass] [bot icon]
-  // [thing]"): how it came out and what it found, and at its right which commit and when (no button of its own: Jump to
-  // session is atop its pull request)
+  // ---- Runs: as the Background tab lists what ran (RunningList): its own runs alone, newest first, a row each (36 tall), its
+  // words in this order (the user's call, Dec 31): its bot's robot and name ("just so it's clear"), its verdict's icon right
+  // before its word ("because it literally represents what the verdict is"), what it found, and at its right which commit (its
+  // tooltip saying so) and when; no button of its own (Jump to session is atop its pull request). In its Instructions' column,
+  // its headings' words where their title starts, so going from one tab to the other moves nothing (Dec 31: "the title here
+  // looks completely off"; 462 wide from Dec 19).
+  const titleLeft = await page.locator(".bot-page .bot-instructions-title").evaluate((el) => Math.round(el.getBoundingClientRect().left));
   await tab("Runs").click();
   const pastCards = ".bot-page .running-part .running-row";
   await page.locator(pastCards).first().waitFor({ timeout: 3000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>
     all.map((c) => {
       const heading = c.closest(".running-part").querySelector(".kanban-heading .label").getBoundingClientRect();
-      const pieces = [".running-kind .bot-icon", ".label"].flatMap((part) => c.querySelector(part)?.getBoundingClientRect() ?? []);
-      const verdictAt = c.querySelector(".reviewer-icon")?.getBoundingClientRect();
-      const lastBefore = [...c.children].filter((el) => !el.matches(".reviewer-icon") && el.getBoundingClientRect().width > 0).at(-1)?.getBoundingClientRect();
+      const box = (part) => c.querySelector(part)?.getBoundingClientRect();
+      const [robot, name, icon, word] = [":scope > .running-kind .bot-icon", ":scope > .label", ":scope > .running-verdict > .reviewer-icon", ":scope > .running-verdict > .label"].map(box);
       const colorOf = (token) => {
         const probe = document.createElement("span");
         probe.style.color = `var(${token})`;
@@ -496,47 +565,52 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         probe.remove();
         return color;
       };
-      const meta = c.querySelector(".running-meta");
+      const sha = c.querySelector(":scope > .running-sha");
       return {
         run: c.dataset.running,
         verdict: c.querySelector(".reviewer-icon")?.dataset.verdict,
         group: c.closest(".running-part")?.dataset.part,
-        // Its bot's robot, then its word, 8 after it, the word in the text's own color; its verdict's icon at its right end,
-        // after everything else.
-        apart: pieces.slice(1).map((piece, i) => Math.round(piece.left - pieces[i].right)),
-        verdictLast: !!verdictAt && !!lastBefore && verdictAt.left >= lastBefore.right,
-        verdictEnd: verdictAt ? Math.round(c.getBoundingClientRect().right - verdictAt.right) : null,
-        status: c.querySelector(".label")?.textContent,
-        plain: getComputedStyle(c.querySelector(".label")).color === colorOf("--text"),
+        // Its bot's robot, its name 8 after it, then its verdict's icon 8 after that and its word 4 after the icon: the two one thing.
+        apart: robot && name && icon && word ? [Math.round(name.left - robot.right), Math.round(icon.left - name.right), Math.round(word.left - icon.right)] : null,
+        name: c.querySelector(":scope > .label")?.textContent,
+        status: c.querySelector(":scope > .running-verdict > .label")?.textContent,
+        plain: [":scope > .label", ":scope > .running-verdict > .label"].every((part) => getComputedStyle(c.querySelector(part)).color === colorOf("--text")),
         found: c.querySelector(".running-result")?.textContent ?? null,
         foundPlain: c.querySelector(".running-result") ? getComputedStyle(c.querySelector(".running-result")).color === colorOf("--muted") : null,
-        // Which commit, at its right before when.
-        commit: meta?.textContent ?? null,
-        metaEnd: meta ? Math.round(meta.getBoundingClientRect().right) : null,
+        // Which commit, at its right before when; no state at the row's end, its verdict saying it already.
+        commit: sha?.textContent ?? null,
+        shaEnd: sha ? Math.round(sha.getBoundingClientRect().right) : null,
+        endIcons: c.querySelectorAll(":scope > .state-icon").length,
         when: c.querySelector(".list-time")?.textContent,
         tall: Math.round(c.getBoundingClientRect().height),
-        under: Math.round(pieces[0].left - heading.left),
+        under: robot ? Math.round(robot.left - heading.left) : null,
         buttons: c.querySelectorAll("button").length,
       };
     }),
   );
-  const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
-  // Its column 462 wide at most (440 and its robot), in the page's middle (the user's calls, Dec 18; Dec 19: "the runs box
-  // ought to have a smaller maxwidth ... the rows are still way too big").
+  // Each heading its pull request's title, then its number, no count (Dec 31: "there shouldn't be a count").
+  const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) =>
+    all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded"), f.querySelector(".kanban-number")?.textContent ?? null, f.querySelectorAll(".kanban-count").length]),
+  );
   const runsColumn = await page.evaluate(() => {
-    const [page, column] = [document.querySelector(".bot-page .running-page").getBoundingClientRect(), document.querySelector(".bot-page .running-page > .messages-inner").getBoundingClientRect()];
-    return { width: Math.round(column.width), centered: Math.abs(page.left + page.width / 2 - (column.left + column.width / 2)) <= 1 };
+    const [page, column, words] = [document.querySelector(".bot-page .running-page").getBoundingClientRect(), document.querySelector(".bot-page .running-page > .messages-inner").getBoundingClientRect(), document.querySelector(".bot-page .running-part > .kanban-heading > .label").getBoundingClientRect()];
+    return { width: Math.round(column.width), centered: Math.abs(page.left + page.width / 2 - (column.left + column.width / 2)) <= 1, wordsLeft: Math.round(words.left) };
   });
-  check(runsColumn.width <= 462 && runsColumn.centered, "Runs: its column 462 wide at most, in the page's middle", runsColumn);
+  check(runsColumn.width <= 742 && runsColumn.centered && Math.abs(runsColumn.wordsLeft - titleLeft) <= 1, "Runs: in its Instructions' column, in the page's middle, its headings' words where its Instructions' title starts", { runsColumn, titleLeft });
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
-    same(listed.map(({ when: _, metaEnd: __, verdictEnd: ___, ...r }) => r), [
-      { run: "run:run-totals", verdict: "failed", group: "#7 Round totals to cents", apart: [8], verdictLast: true, status: "Failed", plain: true, found: "Nothing tests the rounding", foundPlain: true, commit: SHORT, tall: 36, under: 12, buttons: 0 },
-      { run: "run:run-receipt", verdict: "passed", group: "#6 Add the receipt page", apart: [8], verdictLast: true, status: "Passed", plain: true, found: null, foundPlain: null, commit: SHA.receipt.slice(0, 7), tall: 36, under: 12, buttons: 0 },
-    ]) && listed.every((r) => / ago$/.test(r.when ?? "") && r.verdictEnd !== null && r.verdictEnd <= 12) && new Set(listed.map((r) => r.metaEnd)).size === 1 && new Set(listed.map((r) => r.verdictEnd)).size === 1 && same(parts, [["#7 Round totals to cents", "true"], ["#6 Add the receipt page", "true"]]) && runsPicked === "Runs",
-    "Runs (picked): the pull requests it reviewed, each under its number and title (open), the latest run's first, none for a run of a commit alone, from before; under each, a row a review of its commits (36 tall): a level in from its heading, its bot's robot 12 past its heading's name, as a board's rows are, then its word 8 after it (Passed, Failed: the text's own color), then what it found (a fail's, muted), and at its right which commit (lined up row to row), when, then its verdict's icon, the only colored part, at its right end (lined up row to row); no button",
+    same(listed.map(({ when: _, shaEnd: __, ...r }) => r), [
+      { run: "run:run-totals", verdict: "failed", group: "Round totals to cents", apart: [8, 8, 4], name: "Tests", status: "Failed", plain: true, found: "Nothing tests the rounding", foundPlain: true, commit: SHORT, endIcons: 0, tall: 36, under: 12, buttons: 0 },
+      { run: "run:run-receipt", verdict: "passed", group: "Add the receipt page", apart: [8, 8, 4], name: "Tests", status: "Passed", plain: true, found: null, foundPlain: null, commit: SHA.receipt.slice(0, 7), endIcons: 0, tall: 36, under: 12, buttons: 0 },
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && new Set(listed.map((r) => r.shaEnd)).size === 1 && same(parts, [["Round totals to cents", "true", "#7", 0], ["Add the receipt page", "true", "#6", 0]]) && runsPicked === "Runs",
+    "Runs: the pull requests it reviewed, each under its title and its number (open), no count, the latest run's first, none for a run of a commit alone, from before; under each, a row a review of its commits (36 tall): a level in from its heading, its bot's robot 12 past its heading's name, as a board's rows are, its name 8 after it, then its verdict's icon and word, 4 apart (Passed, Failed: the text's own color, the icon the only colored part), then what it found (a fail's, muted), and at its right which commit (lined up row to row) and when; nothing at its end; no button",
     { listed, parts, runsPicked },
   );
+  // Its commit pointed at: what it is, said (the user's call, Dec 31: "whatever this hash is i have no idea ... there should probably be a tooltip for it").
+  await page.locator(`${pastCards} .running-sha`).first().hover();
+  const shaTip = await page.locator(".tooltip").textContent({ timeout: 3000 }).catch(() => null);
+  await page.mouse.move(2, 400);
+  check(shaTip === "Commit", "a run's commit pointed at: its tooltip says Commit", shaTip);
 
   // Its model's picker on its Instructions tab alone (the user's call, Dec 18: "only on the instructions page").
   const modelOnRuns = await page.evaluate(() => [...document.querySelectorAll('.bot-page button[aria-label="Model"]')].some((b) => b.checkVisibility()));
@@ -632,7 +706,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // The same row in both, its words aside (the user's call, Dec 22: "exactly as it appears in the other place. make sure those
   // two places are synced").
   const inBackground = await rowLook(listRow);
-  check(!!inBackground.robot && same(onRuns, inBackground), "the review's row there is the one on its bot's Runs, its words aside: the same verdict's icon and robot, as big, in the same colors and places", { onRuns, inBackground });
+  check(
+    !!inBackground.robot && !!inBackground.verdict && same(onRuns, inBackground),
+    "the review's row there is the one on its bot's Runs: its robot and its bot's name in the same places and colors, its verdict's icon as big and in the same color (there beside its word, here at its end)",
+    { onRuns, inBackground },
+  );
   await listRow.click();
   await page.locator(`${RUN} .run-view .message`).first().waitFor({ timeout: 5000 });
   const ASK = `Review #7, “Round totals to cents”, at ${SHORT}, against your instructions.`;
@@ -786,8 +864,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const docs = await until(() => instructionsOf().then((c) => (c?.text ? c : null)), 3000);
   check(docs?.text === "Check the docs read well.", "instructions an earlier version saved under a `# Instructions` line: shown without it", docs);
 
-  // ---- ⌘←, ⌘W and its project's name: its board. From All projects, All projects › demo › its name: ⌘← goes back there,
-  // and ⌘→ in the board's box, empty, goes forward to the page it left, on the tab it had; All projects goes there too
+  // ---- ⌘←, ⌘W and its project's name: its board. From All projects, All projects › demo › its name, on its Instructions though
+  // it was left on its Runs, as every bot opened is (Mathew's call, Dec 31: "when you click on a PR bot it should take you to
+  // instructions as the first thing"): ⌘← goes back there, and ⌘→ in the board's box, empty, goes forward to the page it left,
+  // on the tab it had then (Runs); All projects goes there too
   await goBack();
   const viaBack = await boardShown("demo");
   await openBot("Tests");
@@ -802,22 +882,25 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "next-chat", false)));
   await sleep(400);
   const viaNext = (await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).count()) === 1 && (await page.locator(".kanban").count()) === 0;
+  await tab("Runs").click();
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
   await page.locator('.kanban .review-row[data-bot="Tests"]').click();
   await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).waitFor({ timeout: 5000 });
-  await tab("Instructions").click();
+  const pickedTab = () => page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null);
+  const fromAll = await pickedTab();
   const allCrumbs = await page.locator(".bot-page .page-title .crumb").allInnerTexts();
+  await tab("Runs").click();
   await goBack();
   const viaAll = await boardShown("All projects");
   await page.locator(".kanban .composer [role=textbox]").press("Meta+ArrowRight");
-  const forward = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Instructions", 3000);
+  const forward = await until(async () => (await pickedTab()) === "Runs", 3000);
   await page.locator(".bot-page .page-title .crumb", { hasText: "All projects" }).click();
   const viaAllCrumb = await boardShown("All projects");
   check(
-    !!viaBack && !!viaClose && !!viaName && !!viaNext && same(allCrumbs, ["All projects", "demo"]) && !!viaAll && !!forward && !!viaAllCrumb,
-    "⌘←, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects, All projects › demo › its name, ⌘← back there; ⌘→ (the box empty) forward to it, on the tab it had (Instructions); All projects there too",
-    { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
+    !!viaBack && !!viaClose && !!viaName && !!viaNext && fromAll === "Instructions" && same(allCrumbs, ["All projects", "demo"]) && !!viaAll && !!forward && !!viaAllCrumb,
+    "⌘←, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects (left on its Runs), All projects › demo › its name, on its Instructions; ⌘← back there; ⌘→ (the box empty) forward to it, on the tab it had (Runs); All projects there too",
+    { viaBack, viaClose, viaName, viaNext, fromAll, allCrumbs, viaAll, forward, viaAllCrumb },
   );
 
   // ---- its Instructions' Onboard me (the user's calls, Dec 18: "it should just be a Onboard me"; Dec 19, version C: the last
@@ -1112,10 +1195,19 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "New PR bot", 10000);
   await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);
   const blank = (await instructionsOf())?.text;
-  // With nothing to check by, it's run on nothing.
-  const runOff = await page.locator(".bot-page .run-bot").isDisabled();
+  // With nothing to check by, Review PR is never off (the user's call, Dec 15: "disabling ... is shit ux"): its one entry, Write
+  // instructions (its key W, as a menu's fixed entries have one), takes you to them, typed in at their end. Each entry's words,
+  // then its key, as the bot's own menus are read (botMenu).
+  await page.locator(".bot-page .run-bot").click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  const runEntries = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((i) => `${i.querySelector(".label")?.textContent}${i.querySelector("kbd") ? ` ${i.querySelector("kbd").textContent}` : ""}`));
+  await page.locator(".menu .menu-item", { hasText: "Write instructions" }).click();
+  await page.locator(".menu").waitFor({ state: "detached" });
+  const writeTo = await until(() => page.evaluate(() => document.activeElement?.matches(".bot-page .bot-instructions-box")), 3000);
+  const runOff = { disabled: await page.locator(".bot-page .run-bot").isDisabled(), entries: runEntries, writeTo: !!writeTo };
   // The model names it as its page is left (the user's call, Dec 18: "bots are autonamed ... following similar rules to how it
   // works for sessions"), its Title Case saved in sentence case (Dec 19: "no All Cap Titles, it should be Sentence caps").
+  // A new bot reviews a pull request opened, given new commits or made ready, not one reopened (shared/triggers.ts DEFAULT_PR_EVENTS).
   const WRITTEN = "Check the copy reads well\nNo jargon.\nAI title: Copy Check";
   await page.keyboard.type(WRITTEN);
   const made = await until(() => reviewers().find((r) => r.instructions === WRITTEN), 5000);
@@ -1127,8 +1219,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await goBack();
   const madeNamed = await until(async () => (await botRow("Copy check").count()) === 1 && reviewers().find((r) => r.id === made?.id)?.name === "Copy check", 10000);
   check(
-    !!madeShown && blank === "" && runOff && made?.name === "New PR bot" && made.projectId === "p-demo" && same(made.rule, { ...RULE, branches: [] }) && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
-    "its Write my own: a New PR bot, its page opened on its Instructions, blank, its Run off, typed in at once (every line saved as typed), on any pull request, with a new session's model; its page left, named by the model, in sentence case",
+    !!madeShown && blank === "" && same(runOff, { disabled: false, entries: ["Write instructions W"], writeTo: true }) && made?.name === "New PR bot" && made.projectId === "p-demo" && same(made.rule, { types: ["opened", "synchronize", "ready_for_review"], branches: [] }) && typeof made.model === "string" && same(madePage, { picked: "Instructions", crumbs: ["demo"], onboardings: 0 }) && !!madeNamed,
+    "its Write my own: a New PR bot, its page opened on its Instructions, blank, its Review PR's one entry Write instructions (W; never off), typed in at once (every line saved as typed), on any pull request, with a new session's model; its page left, named by the model, in sentence case",
     { madeShown, blank, runOff, made, madePage, madeNamed },
   );
   await openBot("Copy check");
@@ -1207,15 +1299,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
 
   // ---- a bot with next to nothing written (under 5 words) opens on its onboarding as its Instructions are come to (the
   // user's call, Dec 18: "if the user gets to the instructions page and there's very little text like <5 words, just open
-  // the onboarding to begin with"), not on its Runs, where it opens; closed (Escape), it's drawn into its Onboard me, which is
-  // lit then (Dec 19: "if u close out of it it should show the Onboard me thing move back to its location so the user knows
-  // they can click it again"); one with 5 or more (Docs) doesn't.
+  // the onboarding to begin with"): its row clicked, as its page opens on them (Dec 31); closed (Escape), it's drawn into its
+  // Onboard me, which is lit then (Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
+  // so the user knows they can click it again"); one with 5 or more (Docs) doesn't.
   await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Lint", instructions: "Check the lint" }));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   await openBoard();
   await openBot("Lint");
-  const overRuns = await onboard.count();
-  await tab("Instructions").click();
+  const pickedFirst = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   const autoOpened = await onboard.waitFor({ timeout: 3000 }).then(() => true, () => false);
   const autoStep = autoOpened ? (await pageLook()).step : null;
   const autoInto = await drawnInto(".bot-onboard > .button");
@@ -1230,9 +1321,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await sleep(400);
   const notForDocs = await onboard.count();
   check(
-    overRuns === 0 && autoOpened && autoStep === "3 of 3" && autoInto === true && autoLit === 1 && notForDocs === 0,
-    "a bot with under 5 words written opens on its onboarding as its Instructions are come to, not on its Runs (seen before: on Pick a starter PR bot); closed (Escape), drawn into its Onboard me, which flashes blue then; one with 5 (Docs) doesn't",
-    { overRuns, autoOpened, autoStep, autoInto, autoLit, notForDocs },
+    pickedFirst === "Instructions" && autoOpened && autoStep === "3 of 3" && autoInto === true && autoLit === 1 && notForDocs === 0,
+    "a bot with under 5 words written, its row clicked: its page on its Instructions, its onboarding over them (seen before: on Pick a starter PR bot); closed (Escape), drawn into its Onboard me, which flashes blue then; one with 5 (Docs) doesn't",
+    { pickedFirst, autoOpened, autoStep, autoInto, autoLit, notForDocs },
   );
 
   check(logs.length === 0, "no errors", logs);

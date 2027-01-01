@@ -193,9 +193,14 @@ const HELPERS = () => {
 
   // ---- a conversation: tool calls' lines, a run of them, a checklist, files sent, a shell block, the composer
   await open("Conversation");
-  await page.locator(".messages .reply .tool-group").waitFor({ timeout: 10000 });
-  await page.locator(".reply .tool-group > .tool-group-head").click();
+  await page.locator(".messages .reply .tool-group").first().waitFor({ timeout: 10000 });
+  await page.locator(".reply .tool-group > .tool-group-head").first().click();
   await page.locator(".reply .tool-group-body .tool-call-head").first().waitFor();
+  // Its plan, its turn over, a line in its reply's second run, not a box (the user's call, Dec 31: "also when stopped the plan
+  // shouldnt show up"): that run opened, and the line, to its steps as they were.
+  await page.locator(".reply .tool-group > .tool-group-head").nth(1).click();
+  await page.locator(".reply .tool-group-body .todo > .tool-call-head").click();
+  await page.locator(".reply .todo .todo-step").first().waitFor();
   await themes("conversation", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
@@ -227,16 +232,18 @@ const HELPERS = () => {
         // it (Andrew's call, Dec 29), so all in one column.
         runLines: [...body.querySelectorAll(":scope > * > .tool-call-head")].flatMap((h) => [a.round(a.box(h).left - inside - 12), a.round(a.words(label(h)).left - a.box(h).left), h.offsetHeight - q(".tool-group-head", group).offsetHeight]),
         box: a.round(a.box(body).left - a.words(q(".tool-group-title", group)).left),
-        steps: [...document.querySelectorAll(".messages-inner > .chat-plan:last-child .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
+        steps: [...document.querySelectorAll(".messages .reply .todo .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
         // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
         sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
         sentFileInChip: a.centered(q(".messages .file-card-open"), q(".messages .file-card-words")),
-        // A one-line command's Run in terminal under it (the user's call, Dec 23: "the command on 1 line then the 2 buttons on
-        // next line"): its icon's left at the command's first letter, on the line below; 0 when so.
+        // A one-line command's Run in terminal and Copy at its top right, on its line, as every code block's Copy is (the user's
+        // call, Dec 31: "do whatever is standard / looks best"): their row's middle on its line's lowercase letters' middle and 8 from
+        // its right; 0 when so.
         runButton: (() => {
-          const icon = a.box(q(".messages .run-button svg"));
-          const words = a.words(q(".messages .code-block code"));
-          return icon.top >= words.baseline ? a.round(icon.left - words.left) : 99;
+          const block = q(".messages .code-block.runnable");
+          const actions = a.box(q(".code-block-actions", block));
+          const words = a.words(q("code", block));
+          return Math.abs(actions.mid - words.xMid) <= 1.5 ? a.round(a.box(block).right - actions.right - 8) : 99;
         })(),
       };
     });
@@ -264,7 +271,7 @@ const HELPERS = () => {
     check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its lines 12 in, as tall as one outside it`, { runLines: got.runLines, box: got.box });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
-    check(near([got.runButton]), `${theme}: a shell block's run button under its command, at its first letter`, got.runButton);
+    check(near([got.runButton]), `${theme}: a shell block's run and copy buttons at its top right, on its line, 8 from its right`, got.runButton);
     check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
 
@@ -404,8 +411,8 @@ const HELPERS = () => {
         // Its pickers' icons on their words' lowercase letters' middle, and their words and its totals on the bar's middle.
         pills: pills.map((p) => a.off(q("svg", p), q(".pill-label", p))),
         middles: [...pills.map((p) => q(".pill-label", p)), q(".review-totals", bar)].map((el) => a.round(a.words(el).xMid - a.box(bar).mid)),
-        // Its totals at its end, 8 in.
-        end: a.round(a.box(bar).right - a.box(q(".review-totals .removed", bar)).right),
+        // Its totals at its end, 8 in (the last drawn: a side with none isn't, docs/design.md, Line counts).
+        end: a.round(a.box(bar).right - a.box(q(".review-totals > :last-child", bar)).right),
         header: [header.querySelector(".changed-file-name > .caret"), header.querySelector(".file-icon"), ...buttons.map((b) => q("svg", b))].map((icon) => a.off(icon, q(".changed-file-name", header))),
         // Its ⋯ (its last button) as far in from its end as from its top and bottom (docs/design.md, Hover buttons).
         headerEnd: (() => {

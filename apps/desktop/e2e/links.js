@@ -52,6 +52,8 @@ fs.mkdirSync(path.join(REPO, "docs"));
 fs.writeFileSync(path.join(REPO, "docs/guide.md"), "# Guide\n\nOne.\nTwo.\nThree.\n\n[The port](../src/app.ts#L250), [the end](#the-end)\n\n" + "More.\n\n".repeat(80) + "## The end\n");
 fs.mkdirSync(path.join(REPO, "assets"));
 fs.writeFileSync(path.join(REPO, "assets/logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+// Its bytes again, under a name no app opens as a picture: a binary file the Files tab shows.
+fs.copyFileSync(path.join(REPO, "assets/logo.png"), path.join(REPO, "assets/logo.bin"));
 git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
@@ -60,7 +62,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 const REPLY = [
   "The port is read in `src/app.ts:250`, and the [readme](README.md) says how to set it.",
   "",
-  `The guide has more: \`${FEATURE}/docs/guide.md#L3\`. The logo is \`assets/logo.png\`.`,
+  `The guide has more: \`${FEATURE}/docs/guide.md#L3\`. The logo is \`assets/logo.png\`, its bytes \`assets/logo.bin\`.`,
   "",
   "Not files: `missing/file.ts`, `npm test`, `true`, and [the site](https://example.com).",
   "",
@@ -184,10 +186,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
 
   // ---- what's linked: files in the worktree (and absolute paths), by `path:line` or a link to them
   const links = reply.locator(".file-link");
-  await until(async () => (await links.count()) === 4);
+  await until(async () => (await links.count()) === 5);
   const linked = await links.allInnerTexts();
   check(
-    JSON.stringify(linked) === JSON.stringify(["app.ts:250", "readme", "guide.md#L3", "logo.png"]),
+    JSON.stringify(linked) === JSON.stringify(["app.ts:250", "readme", "guide.md#L3", "logo.png", "logo.bin"]),
     "files a reply mentions are links, by their names (the user's call, Dec 23: \"jst say the filename\"): a path with its line, a link to one, an absolute path",
     linked,
   );
@@ -264,8 +266,18 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await target.waitFor({ timeout: 5000 });
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files"]) && JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]', "opening a file again uses its tab", { side: await sideTabs(), files: await fileTabs() });
   check(await until(inView, 3000), "and goes back to its line");
+  // A picture opens in the app the system opens it with (here, a stand-in noting it), never a tab saying "Binary file" (the
+  // user's call, Dec 31: "with images you have to be able to ... click"); a binary file that isn't one, in a tab saying so.
+  const openedSoFar = opened().length;
   await links.nth(3).click();
-  await until(async () => (await fileTabs()).includes("logo.png *"));
+  await until(() => opened().length > openedSoFar, 5000);
+  check(
+    opened().length === openedSoFar + 1 && opened().at(-1).endsWith("assets/logo.png") && !(await fileTabs()).some((tab) => tab.startsWith("logo.png")),
+    "a picture a reply links opens in the app the system opens it with, no tab beside the chat",
+    { opened: opened(), tabs: await fileTabs() },
+  );
+  await links.nth(4).click();
+  await until(async () => (await fileTabs()).includes("logo.bin *"));
   check((await page.locator(".file-editor-pane .empty-state p").innerText()) === "Binary file", "a binary file says so");
   // The tab follows the file as it changes. (The pointer off the link it clicked first, its tooltip shut: over the line above
   // it, as a link's tooltip is, it can cover another link there.)

@@ -266,6 +266,8 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   await page.keyboard.press("Enter");
   check(await isConnected("Cursor", "Cursor plan"), "Enter typed in it: signed in, Cursor's connected", await connected());
   const trusts = async () => ({ on: (await trust.getAttribute("data-state")) === "checked", saved: await page.evaluate(() => window.api.getProjectTrust()) });
+  // On Toggles' page (each section a page of its own), then back to Providers'.
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await trust.waitFor();
   const atFirst = await trusts();
   await trust.click();
@@ -274,6 +276,7 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   await trust.click();
   const back = await until(async () => { const now = await trusts(); return now.on && now.saved && now; }, 5000);
   check(untold === 0 && atFirst.on && atFirst.saved && !!off && !!back, "Trust projects in Cursor: in Toggles once Cursor's connected, on; clicked, off and saved so; clicked again, on", { untold, atFirst, off, back });
+  await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
 
   // ---- signed in already: removed, then Sign in connects it at once, nothing opened
   const pages = opened().length;
@@ -313,6 +316,10 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   check(lost.model === "claude-code/opus" && lost.off === "signed-out" && lost.models.length > 0 && !lost.models.includes(false), "signed out elsewhere: it stays, disabled, its model still the one picked, though others are connected", lost);
   const lostRow = page.locator('.provider-row[data-provider="claude-code"]');
   await lostRow.locator(".provider-off", { hasText: "Signed out" }).waitFor();
+  // In place (Andrew's call, Dec 24: "just gets disabled instead of disappearing"), never faded: its words say it's signed out
+  // (Mathew's call, Dec 31: "in place never disabled").
+  const lostLook = await lostRow.evaluate((row) => [".provider-icon", ".setting-name", ".provider-how"].map((q) => row.querySelector(q)).filter(Boolean).map((el) => getComputedStyle(el).opacity));
+  check(lostLook.length >= 2 && lostLook.every((o) => o === "1"), "signed out, its row's logo, name and account at full strength, never faded", lostLook);
   await shot("claude-signed-out");
   fs.rmSync(path.join(STATE, "claude-approved"), { force: true });
   await lostRow.getByRole("button", { name: "Sign in" }).click();

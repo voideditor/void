@@ -21,6 +21,8 @@ import { DropZone, NAMES, SideDrag, SideTabs, useDragging, type Kind } from "./S
 import { chooseRunning, chooseSide, choosePullRequest, firstOf, closeFile, isKept, openFile, openRunning, openSide, pickPrPart, showFile, showSource, type KeptTab, type Panes, type Place, type SideTab } from "./sideTabs";
 import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
+import { ariaKeys, SIDE_KEYS } from "./sideKeys";
+import { Keys } from "./ui/Keys";
 
 /**
  * Each kind of tab's name and icon (SideTabBar's), its name in usage data, and what it reads before it's drawn (the
@@ -168,13 +170,18 @@ function SideBrowser({ id, chat, onBehind, find }: { id: string; chat: string | 
   return <BrowserView id={id} chat={chat} onBehind={onBehind} visible={!dragging} find={find} />;
 }
 
-/** A choice of the New tab's (`behind`: with ⌘ or ⇧ held, its tab made behind this one, which stays: sideTabs.ts addBehind): a large list item, its icon and name, then its `count`; what it shows read as the pointer (or the focus) comes to it. */
-function Choice({ icon: Icon, label, count, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; read?: () => void; onChoose: (behind: boolean) => void }) {
+/**
+ * A choice of the New tab's (`behind`: with ⌘ or ⇧ held, its tab made behind this one, which stays: sideTabs.ts addBehind): a large
+ * list item, its icon and name, then its `count`, and at its right its key (sideKeys.ts), as a menu's entry has its own; what it
+ * shows read as the pointer (or the focus) comes to it.
+ */
+function Choice({ icon: Icon, label, count, keys, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; keys: string | null; read?: () => void; onChoose: (behind: boolean) => void }) {
   return (
-    <button type="button" className="list-item large side-new-option" onPointerEnter={read} onFocus={read} onClick={(e) => onChoose(isBehind(e))}>
+    <button type="button" className="list-item large side-new-option" aria-keyshortcuts={keys ? ariaKeys(keys) : undefined} onPointerEnter={read} onFocus={read} onClick={(e) => onChoose(isBehind(e))}>
       <Icon size={16} />
       <span className="label">{label}</span>
       {count}
+      {keys && <Keys keys={keys} className="side-new-key" hidden />}
     </button>
   );
 }
@@ -206,7 +213,7 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
     // long for a slow read (a big diff), which then comes in after.
     void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
-  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} count={counts[kind]} read={() => void read(kind)?.catch(() => {})} onChoose={(behind) => choose(kind, behind)} />;
+  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} count={counts[kind]} keys={SIDE_KEYS[kind]} read={() => void read(kind)?.catch(() => {})} onChoose={(behind) => choose(kind, behind)} />;
   const can = (kind: Kind) => cwd !== null || coming || kind === "browser" || kind === "pr";
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
   const running = (behind: boolean) => {
@@ -231,8 +238,8 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
     <div className="side-new">
       {(canChat || coming || chat !== null) && (
         <div className="side-new-group">
-          {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
-          {chat !== null && <Choice icon={Layers} label="Background" onChoose={running} />}
+          {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" keys={SIDE_KEYS.chat} onChoose={newChat} />}
+          {chat !== null && <Choice icon={Layers} label="Background" keys={SIDE_KEYS.running} onChoose={running} />}
         </div>
       )}
       {groups.map((group) => (

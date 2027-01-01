@@ -128,7 +128,7 @@ async function limits(app, page, db, data) {
   };
   const answered = async (count) => {
     await page.locator(".thread .reply:visible").nth(count - 1).waitFor();
-    await page.locator('.thread-composer [aria-label="Send"]:disabled').waitFor();
+    await page.locator('.thread-composer [aria-label="Send"]:not([data-ready])').waitFor();
     await until("the local reply to finish", () => page.evaluate(async () => (await window.api.getState()).replying.length === 0));
   };
   const rounds = async (n) => {
@@ -317,7 +317,8 @@ async function reopenBilling(app, page) {
   assert.equal(handled, true);
   await reopened.locator(".loading").waitFor({ timeout: 10_000 });
   await app.evaluate(() => globalThis.finishLoading());
-  await reopened.locator(".page.settings .team-settings .setting-plan[data-linked]").waitFor({ timeout: 15_000 });
+  // Settings › Team's page, its plan in sight (come back to from billing on the web: the plan says what came of it, no ring).
+  await reopened.locator('.page.settings [data-section="share"][data-state="active"] .team-settings .setting-plan').first().waitFor({ timeout: 15_000 });
   assert.equal(app.windows().length, 1);
   console.log("ok   a macOS billing link reopens the last closed window on Settings › Team without activate");
 }
@@ -337,7 +338,7 @@ async function inviteSettings(app, page) {
   await invite.getByRole("button", { name: "Done" }).click();
   assert.equal(await openLink(app, "void-desktop://billing?team=other"), false);
   assert.equal(await openLink(app, "void-desktop://billing"), true);
-  await page.locator(".page.settings .team-settings .setting-plan[data-linked]").waitFor();
+  await page.locator('.page.settings [data-section="share"][data-state="active"] .team-settings .setting-plan').first().waitFor();
   assert.equal(await page.evaluate(async () => (await window.api.getState()).cloud.currentTeam), SIDE);
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Team$/ }).click();
   console.log("ok   only the exact billing link opens Settings › Team and leaves the selected team alone");
@@ -492,7 +493,8 @@ async function billingSettings(app, page, { db, billing }) {
   await capture(page, "ask-owner");
   assert.equal(await button(dialog, "Upgrade to Team").count(), 0);
   await button(dialog, "View team").click();
-  await rows(guest.id).locator(".share-owner[data-linked]").getByText("Lee Park").waitFor();
+  // Its team's card in sight, from its name, its Owner among its members (no ring: docs/design.md, Lit).
+  await rows(guest.id).locator(".share-owner").getByText("Lee Park").waitFor();
   await capture(page, "view-team-owner");
   console.log("ok   a member can find the owner and cannot open billing");
 }

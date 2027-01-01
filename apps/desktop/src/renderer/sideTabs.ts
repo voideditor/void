@@ -131,12 +131,11 @@ export function openPrLink(panes: Panes, link: string): Panes {
   return inHalf(opened, tab.key, (half) => ({ ...half, side: half.side.map((t) => (t.key === tab.key && t.kind === "pr" ? { ...t, part: "conversation", reveal: { comment: at } } : t)) }));
 }
 
-/** A new tab at the end of a half, shown (its + clicked). */
-export const openNew = (panes: Panes, at: Place): Panes =>
-  inHalf(panes, at, (half) => {
-    const tab = tabOf("new");
-    return { side: [...half.side, tab], shown: tab.key };
-  });
+/** A new tab, its key its own: for what's made in one as it's added (a side chat or a browser tab, by its keys: sideKeys.ts). */
+export const newTab = (): SideTab => tabOf("new");
+
+/** A new tab (`tab`, else another) at the end of a half, shown (its + clicked, or ⌥⌘T). */
+export const openNew = (panes: Panes, at: Place, tab = newTab()): Panes => inHalf(panes, at, (half) => ({ side: [...half.side, tab], shown: tab.key }));
 
 /** Changes the Files tab (added at the end if there's none), and shows it. */
 function withFiles(panes: Panes, change: (tab: FilesTab) => FilesTab): Panes {
@@ -164,6 +163,9 @@ export const openFile = (panes: Panes, path: string, line: number | null, edit =
   });
 
 export const showSource = (panes: Panes, path: string, on: boolean): Panes => withFiles(panes, (tab) => ({ ...withSource(tab, path, on), line: null }));
+
+/** The Files tab, as it was, shown (added at the end if there's none): its key's (⇧⌘E). */
+export const openFiles = (panes: Panes): Panes => withFiles(panes, (tab) => tab);
 
 export const showFile = (panes: Panes, path: string): Panes => withFiles(panes, (tab) => ({ ...tab, active: path, line: null }));
 

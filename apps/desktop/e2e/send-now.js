@@ -272,7 +272,16 @@ async function kind(name) {
     await send("Then this", LATER);
     await until(async () => (await queued()) === (waits ? 2 : 1));
     await sendAll.click();
-    check((await until(() => slowPage.gone, 6000)) && (await says("Answered: Already sent, Then this")), at("one sent before, not yet taken in, isn't lost as another's sent now: both are answered"), await log.innerText());
+    const cut = await until(() => slowPage.gone, 6000);
+    // Where the one sent with Enter still waits in its own queue (an agent with no way in as it goes), the later queue's Send sends
+    // that queue alone (Mathew's call, Dec 31): the other goes as it would have, at the turn's end, answered all the same, with it
+    // or after it.
+    const answeredBoth = () => until(async () => {
+      const said = (await log.innerText()).split("\n").flatMap((line) => (line.startsWith("Answered: ") ? line.slice("Answered: ".length).split(", ") : []));
+      return said.includes("Already sent") && said.includes("Then this");
+    }, 20000);
+    const answered = waits ? await answeredBoth() : await says("Answered: Already sent, Then this");
+    check(cut && answered, at("one sent before, not yet taken in, isn't lost as another's sent now: both are answered"), await log.innerText());
     await idle();
 
     // ---- Stop, with one sent that's waiting for that: as Send now

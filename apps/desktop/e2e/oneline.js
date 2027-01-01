@@ -193,12 +193,12 @@ fs.writeFileSync(
   check(folder.oneLine && folder.cut && folder.ellipsis, "a long folder name is one line, cut with an ellipsis", folder);
   const folderPath = await line(active.locator(".folder-path"));
   check(folderPath.oneLine && folderPath.cut && folderPath.ellipsis, "the full path has its own line, cut with an ellipsis", folderPath);
-  const variable = await line(active.locator('[data-setting="Environment variables"] .setting-list-name'));
+  const variable = await line(active.locator('[data-setting="Environment"] .setting-list-name'));
   check(variable.oneLine && variable.cut && variable.ellipsis, "a long environment variable's name is one line, cut with an ellipsis", variable);
-  // Who each is for, an icon just after its name (a section's title, Environment variables', with no row name of its own), the
+  // Who each is for, an icon just after its name (a section's title, Environment's, with no row name of its own), the
   // same gap on every one (the user's call, Dec 20: "HAVE CONSISTENCY").
   // Every setting's row (not Delete project, at the end: something done, no one it's for).
-  const labels = await active.locator('.settings-section:not([data-section="delete"]) :is(.setting:has(.setting-name), .setting[data-setting="Environment variables"])').evaluateAll((rows) => rows.map((row) => {
+  const labels = await active.locator('.settings-section:not([data-section="delete"]) :is(.setting:has(.setting-name), .setting[data-setting="Environment"])').evaluateAll((rows) => rows.map((row) => {
     const el = row.querySelector(".setting-name") ?? row.closest(".settings-section").querySelector("h2");
     const icon = el.querySelector('.setting-scope[role="img"]');
     const words = document.createRange();
@@ -208,7 +208,7 @@ fs.writeFileSync(
       gap: icon ? Math.round(icon.getBoundingClientRect().left - words.getBoundingClientRect().right) : null,
     };
   }));
-  check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Environment variables"), "the row labels and Environment variables heading fit", labels);
+  check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Environment"), "the row labels and Environment heading fit", labels);
   // A project on no team's list keeps its memories on this computer (main/sharing.ts).
   check(labels.every((l) => l.scope === "Only you"), "An unshared project's name, folder, environment variables and memories are all local", labels);
   check(labels.every((l) => l.gap !== null && l.gap === labels[0].gap) && labels[0].gap > 0 && labels[0].gap <= 8, "Long paths and variable names keep each scope icon just after its name, the same gap on each", labels);
@@ -221,7 +221,7 @@ fs.writeFileSync(
   // Asked first, as Delete is (the user's call, Dec 24).
   await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
-  check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible");
+  check((await active.locator('[data-setting="Environment"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

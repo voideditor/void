@@ -18,7 +18,7 @@ async function preview(t) {
   });
   const input = page.locator(".new-chat [role=textbox]");
   await input.fill("Check the preview");
-  await page.locator('.new-chat button[aria-label="Send"]:enabled').waitFor();
+  await page.locator('.new-chat button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await page.getByText("Ready", { exact: true }).waitFor();
   await page.click('button[aria-label="Side panel"]');

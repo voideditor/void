@@ -38,7 +38,7 @@
   margin-left: auto;
 }
 
-/* A list with no label of its own (Environment variables): the list, then its scope at the right, by its first row. */
+/* A list with no label of its own (Environment's): the list, then its scope at the right, by its first row. */
 .list-setting:not(:has(> .setting-label)) {
   flex-direction: row;
   align-items: flex-start;
@@ -155,7 +155,7 @@
  * button, a button a button, a value plain --muted words; a list (members, keys, skills, what's closed or archived) rows of
  * its own under its label, as the board's are. Nothing boxed and no lines between rows (Dec 19), sections apart.
  */
-.settings-section + .settings-section {
+.project-settings .settings-section + .settings-section {
   margin-top: 40px;
 }
 
@@ -208,7 +208,7 @@
   vertical-align: -2px;
 }
 
-/* After a section's title (Environment variables'), 6 after its words as after a row's name. */
+/* After a section's title (Environment's), 6 after its words as after a row's name. */
 .settings-heading > .setting-scope {
   margin-left: -2px;
 }
@@ -272,16 +272,23 @@
 }
 
 /* A folder's path under its name: one line, as far as what's at the row's right, cut short with an ellipsis there (never
-   under its buttons). */
-.setting-about:has(> .folder-path) {
+   under its buttons). Its words selectable, the text cursor over them, as text that can be selected on any page. */
+.setting-about:has(> .folder-path-line) {
   max-width: none;
 }
 
-.setting-about > .folder-path {
+.folder-path-line {
+  display: block;
+  min-width: 0;
+}
+
+.folder-path-line > .folder-path {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: text;
+  user-select: text;
 }
 
 /* A field as its value: a name typed in where it is (no Edit), an invite link to copy; 24 tall, as wide as what's in it. */
@@ -471,11 +478,7 @@
   left: 0;
 }
 
-/* Lost (signed out, say): faded, as what can't be used is; why, and its buttons, as dark as ever. */
-.provider-row[data-off] :is(.provider-icon, .setting-name, .provider-how) {
-  opacity: 0.4;
-}
-
+/* Lost (signed out, say): in place, never faded, its words saying why (docs/design.md, Providers). */
 .provider-off {
   color: var(--danger);
 }
@@ -576,17 +579,18 @@
   font-size: var(--text-sm);
 }
 
-/* Add a member, a row of its own under the members, at their left. */
-/* A team's last row, 40 tall as every row is: Add a member at its left, Delete team or Leave team at its right. */
+/* A team's last row, 40 tall as every row is: Add a member the whole of it (below), Delete team or Leave team at its right. */
 .share-add {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: flex-end;
+  min-height: 40px;
   padding-block: 8px;
 }
 
 .share-add > .share-end {
-  margin-left: auto;
+  position: relative;
 }
 
 /* Settings › Team's New team: a button under the teams, a little apart, at their left (its form in its place). */
@@ -619,28 +623,44 @@
   flex: none;
 }
 
-/* New skill: a row of its own under them, 40 tall as every row is, its button in its middle. */
-.skill-actions {
-  padding-block: 8px;
-}
-
 /* The first of a group of sections in Settings' nav (SettingsModal's `apart`): a little room over it. */
 .settings-nav-item[data-apart] {
   margin-top: 12px;
 }
 
+/*
+ * The 2 between the nav's rows, seen but never dead (the user's call, Dec 31: "there shouldn't be an empty gap where you can't
+ * click between these ... if they're super close together, it should either be hovering over one or the other"): each row's
+ * hit area reaches halfway across it, as tabs' do (its own background where it was), so the pointer's on one or the next. The
+ * room round a group, and under Back, stays the room that sets them apart.
+ */
+.settings-nav-item {
+  position: relative;
+}
+
+.settings-nav-item::after {
+  content: "";
+  position: absolute;
+  inset: -1px 0;
+}
+
+.settings-nav-item[data-apart]::after {
+  top: 0;
+}
+
+.settings-nav-item[data-end]::after {
+  bottom: 0;
+}
+
+/* What's typed in or copied from in Settings, outlined --accent while it has the focus, as every field is: what opens one
+   focused (New team's name, Add a member's invite link) shows where it went. */
+.settings-page :is(.setting input, .copy-field > .input, .share-new-form .input):focus {
+  border-color: var(--accent);
+}
+
 /* Plugins in Settings: each group's name over its card, its rows the card's (below), its buttons at their right. */
 .settings-page .plugin-end {
   margin-right: 0;
-}
-
-/*
- * Plugins searched: About, all there is under it, can be scrolled to the page's top as any section can (24 down, the page's
- * own 32 under it). So the page is never too short for where it's scrolled, and the field typed in stays put as the list gets
- * short; and About chosen leaves the list's end out of view, where it'd load page after page of what's found.
- */
-.settings-page:has(.plugins-page[data-searching]) > .settings-section:last-child {
-  min-height: calc(100vh - 24px - 32px);
 }
 
 /*
@@ -699,7 +719,7 @@
   padding-inline: 0;
 }
 
-/* A list's rows reach the card's sides too, out past its row's words (but where its scope's at its right: Environment variables'). */
+/* A list's rows reach the card's sides too, out past its row's words (but where its scope's at its right: Environment's). */
 .settings-page .setting-list {
   margin-inline: calc(-1 * var(--card-in));
 }
@@ -778,11 +798,6 @@
   padding-block: 12px;
 }
 
-.settings-card > .connect-buttons {
-  margin-top: 0;
-  padding-block: 8px;
-}
-
 /* Internal prompts and skills: each a row of its card, 40 tall. */
 .settings-card :is(.internal-prompt-head, .skill-head) {
   min-height: 40px;
@@ -799,7 +814,7 @@
   font-size: var(--text-sm);
 }
 
-.settings-page :is(.button:not(.primary), .setting .pill, .copy-field > .input, .setting input) {
+.settings-page :is(.button:not(.primary), .setting .pill, .copy-field > .input, .setting input, .share-new-form .input) {
   border-color: var(--control-line);
   background-color: var(--bg);
 }
@@ -808,7 +823,7 @@
   background: linear-gradient(var(--hover), var(--hover)), var(--bg);
 }
 
-.settings-page :is(.button, .pill, .icon-button, .switch, .list-item, .project-settings-link, .plugin-open, .internal-prompt-trigger, .skill-trigger, .link, select) {
+.settings-page :is(.button, .pill, .icon-button, .switch, .list-item, .project-settings-link, .add-row, .plugin-open, .internal-prompt-trigger, .skill-trigger, .link, select) {
   cursor: pointer;
 }
 
@@ -861,19 +876,64 @@
 }
 
 /*
- * Add a member, Add a provider, New skill, New team: under their lists, at their left, not a box as what's at a row's right is
- * (the user's rule, Dec 20: "add a XYZ which goes under a list of things, but this should look different from RHS"): its +
- * on the rows' words' edge (out past its padding and its border, 9), then its words; pointed at, a background behind them.
+ * Add a member, Add a provider, New skill: under their lists, at their left, not a box as what's at a row's right is (the
+ * user's rule, Dec 20: "add a XYZ which goes under a list of things, but this should look different from RHS"), each its
+ * card's whole row (the user's call, Dec 31: "the bg hover effect should be on the whole row ... i hover over this row and
+ * just nothing happens"): its + where the rows' words start, then its words; pointed at anywhere, the whole row darkened to
+ * the card's sides (its hairline under that, as a pointed row's is), and a click anywhere on it adds.
  */
-.settings-page .button.add-row {
+.settings-page .add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding-inline: var(--card-in);
+  color: var(--text);
+  text-align: left;
+}
+
+.settings-page .add-row > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.settings-page .add-row:hover {
+  background: var(--hover);
+}
+
+/* A team's last row: Add a member the whole of it, under Delete team or Leave team, a button of its own at its right: pointed
+   at, that button's lit alone, not the row. */
+.share-add > .add-row {
+  position: absolute;
+  inset: 0;
+}
+
+/* New team, under the teams' cards, not in one: a button of its own, an Add's + and words, its + on the cards' edge (out past
+   its padding and its border, 9); pointed at, a background behind them. */
+.settings-page .button.add-button {
   gap: 6px;
   margin-left: -9px;
   border-color: transparent;
   background: none;
 }
 
-.settings-page .button.add-row > svg {
+.settings-page .button.add-button > svg {
   color: var(--muted);
+}
+
+/*
+ * A list's search in Settings (a provider's, the plugins'): a field as Settings' others are, on the page's color, outlined as
+ * they are (never --input's warmer shade: the user's call, Dec 31, "the color on the search bar looks like brown"), its outline
+ * --accent while it's typed in, which says where the keys go as a link to it opens it focused.
+ */
+.settings-page .command-input {
+  border-color: var(--control-line);
+  background-color: var(--bg);
+}
+
+.settings-page .command-input:focus {
+  border-color: var(--accent);
 }
 
 /* What's edited at other times (a team's name, by its owners), where it's edited, rightmost: its words, in --muted. */

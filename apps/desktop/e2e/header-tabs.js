@@ -294,6 +294,41 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     { ...overflow, topBefore, topAfter, thumbShown, thumbLook, faded },
   );
 
+  // Scrolled to their start or their end, the + in sight at their bar's end, outside what scrolls (core controls stay put: the
+  // column beside the chat, opened, had pushed it past the chat's column's edge, Dec 31), as far from what ends their bar (the
+  // chat's column's edge, the column beside it open; its toggle, shut) as the first tab is from its left (Mathew's call, Dec 31:
+  // "this rightmost plus button ... has too much space to its right, more than the left most tab has to its left"), and all of it
+  // its own: none of it the split line's room to grab.
+  const ends = () =>
+    list.evaluate((el) => {
+      const bar = document.querySelector(".main-header").getBoundingClientRect();
+      const toggle = document.querySelector(".main-header .panel-toggles");
+      const at = (left) => {
+        el.scrollLeft = left;
+        const plus = document.querySelector(".main-header .main-tab-add").getBoundingClientRect();
+        const own = [0.5, 1.5].every((d) => document.elementFromPoint(plus.right - d, plus.top + plus.height / 2)?.closest(".main-tab-add"));
+        return { after: (toggle ? toggle.getBoundingClientRect().left : bar.right) - plus.right, own, scrolled: el.scrollLeft };
+      };
+      const [start, end] = [at(0), at(el.scrollWidth)];
+      el.scrollLeft = 0;
+      return { before: el.querySelector(".main-tab-item").getBoundingClientRect().left - bar.left, start, end, to: toggle ? "toggle" : "edge" };
+    });
+  // Each agent's tab has the column beside it as its own was left (the newest, shut): measured as it is, then the other way, then
+  // put back. The toggle is in the chat's bar only while the column's shut.
+  const toggled = async (shut) => {
+    await page.click('button[aria-label="Side panel"]');
+    return until(async () => (await page.locator(".main-header .panel-toggles").count()) === (shut ? 1 : 0));
+  };
+  const asLeft = await ends();
+  const flipped = (await toggled(asLeft.to === "edge")) && (await ends());
+  await toggled(asLeft.to === "toggle");
+  const sides = Object.fromEntries([asLeft, flipped].filter(Boolean).map((e) => [e.to === "edge" ? "open" : "shut", e]));
+  check(
+    !!sides.open && !!sides.shut && [sides.open, sides.shut].every((e) => e.before === 2 && e.end.scrolled > 0 && [e.start, e.end].every((p) => Math.abs(p.after - e.before) <= 0.5 && p.own)),
+    "their + in sight at their bar's end, scrolled to their start or their end: as far from what ends their bar as the first tab is from its left, 2: the chat's column's edge, the column beside it open, all of the + its own there; its toggle, shut",
+    sides,
+  );
+
   // A tab cut off at the bar's right, clicked: its list scrolls it whole into sight (its × too), a generous 64 before it and
   // 32 after (or the list's end), only the list scrolling.
   // The first tab past the list's right edge, scrolled so 40 of it shows there (cut off, whatever the tabs' widths).

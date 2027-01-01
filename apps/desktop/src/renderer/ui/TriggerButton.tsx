@@ -1,22 +1,23 @@
 import clsx from "clsx";
-import type { ComponentProps } from "react";
-import { TriggerIcon } from "../stateIcons";
+import type { ComponentProps, ReactNode } from "react";
 
 /**
- * What sets a session or a PR bot off, wherever it's named: one icon after its name, no tooltip (Andrew's call, Dec 29: "remove the Triggers
- * tooltips"), when or on what (`words`) said to a screen reader; clicked, to change it.
+ * What runs a session or a PR bot by itself, wherever it's named: its icon after its name (a session's schedule's repeat, a PR bot's pull
+ * request: Mathew's call, Dec 31, "no wifi-looking icon anywhere"), no tooltip (Andrew's calls, Dec 27: "remove the Triggers and history
+ * tooltips"; Dec 29: "remove the Triggers tooltips"; Mathew's choice, Dec 31, over his ask that day for one): what it is (`label`) and
+ * when or on what (`words`) said to a screen reader; clicked, to change it.
  */
-export function TriggerButton({ words, className, ...props }: { words: string } & ComponentProps<"button">) {
+export function TriggerButton({ label, words, icon, className, ...props }: { label: string; words: string; icon: ReactNode } & ComponentProps<"button">) {
   return (
-    <button type="button" aria-label="Triggers" aria-description={words} {...props} className={clsx("row-button trigger-mark", className)}>
-      <TriggerIcon size={12} />
+    <button type="button" aria-label={label} aria-description={words} {...props} className={clsx("row-button trigger-mark", className)}>
+      {icon}
     </button>
   );
 }
 
 /** One that isn't yours to change: its icon, no button. */
-export const TriggerSign = ({ words }: { words: string }) => (
-  <span role="img" aria-label="Triggers" aria-description={words} className="trigger-mark trigger-sign">
-    <TriggerIcon size={12} />
+export const TriggerSign = ({ label, words, icon }: { label: string; words: string; icon: ReactNode }) => (
+  <span role="img" aria-label={label} aria-description={words} className="trigger-mark trigger-sign">
+    {icon}
   </span>
 );

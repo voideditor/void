@@ -38,6 +38,9 @@ const stayOpen = (event: Event) => event.preventDefault();
 /** With more models than this, they're searched for, not just listed. */
 const LISTED = 10;
 
+/** How far Effort's levels float off the model menu's edge: as far as its providers' card does at its other side (`.model-menu-rail`). */
+const LEVELS_GAP = 4;
+
 /** Effort's levels' menu, as wide as `.effort-menu` is. */
 const LEVELS_WIDTH = 112;
 
@@ -94,6 +97,25 @@ function useMenuFocus(open: boolean, many: boolean) {
   return menu;
 }
 
+/**
+ * Its providers' + (Add provider): the menu shut, Settings opened on Providers (`onOpenSettings`), the focus left for its search
+ * there, not given back to the pill behind it as the menu shuts.
+ */
+function useAddProvider(close: () => void, onOpenSettings: () => void) {
+  const leaving = useRef(false);
+  return {
+    onAdd: () => {
+      leaving.current = true;
+      close();
+      onOpenSettings();
+    },
+    onCloseAutoFocus: (event: Event) => {
+      if (leaving.current) event.preventDefault();
+      leaving.current = false;
+    },
+  };
+}
+
 /** What the pill says: its model, with its effort and a bolt while Fast's on; an unplugged plug before one whose provider's lost. */
 function PillWords({ model, tuned }: { model: ModelOption; tuned: ReturnType<typeof tuningOf> }) {
   return (
@@ -130,6 +152,7 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPick
   const bounds = usePopupBounds();
   const many = (settings?.models.length ?? 0) > LISTED;
   const menu = useMenuFocus(open, many);
+  const adding = useAddProvider(() => setOpen(false), onOpenSettings);
   if (!settings) return null;
   // A model whose provider was removed: the same on another of its accounts, else the default, as its replies go; one whose
   // provider's lost stays, disabled.
@@ -174,17 +197,9 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPick
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content ref={menu} className="menu model-menu" data-limits={usage.length || undefined} align="end" sideOffset={6} {...bounds}>
+        <DropdownMenu.Content ref={menu} className="menu model-menu" data-limits={usage.length || undefined} align="end" sideOffset={6} {...bounds} onCloseAutoFocus={adding.onCloseAutoFocus}>
           {/* Always, with one provider too: its + (Add provider) is there whatever's connected. */}
-          <ProviderRail
-            groups={groups}
-            filter={on}
-            onFilter={filterBy}
-            onAdd={() => {
-              setOpen(false);
-              onOpenSettings();
-            }}
-          />
+          <ProviderRail groups={groups} filter={on} onFilter={filterBy} onAdd={adding.onAdd} />
           <div className="model-menu-main">
             <div className="model-menu-models">
               {many ? <SearchedModels groups={shown} picked={model.id} onPick={pick} /> : <ListedModels groups={shown} picked={model.id} onPick={pick} />}
@@ -297,25 +312,34 @@ function useEffortTravel(sub: ReturnType<typeof useInstantSub>) {
 }
 
 /**
- * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that (opening upward, its last
- * level with Effort), the one picked by its background (no check, as every menu); disabled where it has none. With none
- * picked and no default known (an agent's own), it says Default, and none's picked.
+ * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that, the one picked by its
+ * background (no check, as every menu); disabled where it has none. With none picked and no default known (an agent's own),
+ * it says Default, and none's picked.
  */
 function EffortMenu({ model, effort, disabled, onPick }: { model: ModelOption; effort: Effort | undefined; disabled: boolean; onPick: (effort: Effort) => void }) {
   const bounds = usePopupBounds();
   const row = useRef<HTMLDivElement>(null);
-  const [sideOffset, setSideOffset] = useState(2);
+  const [place, setPlace] = useState({ side: MENU_INSET + LEVELS_GAP, align: -MENU_INSET });
   const pick = (next: string) => {
     const level = model.efforts.find((e) => e === next);
     if (level) onPick(level);
   };
-  // At the menu's right where there's room; else at its left, outside it (Effort's row starts after Fast's, the row they share).
+  // Beside the menu, LEVELS_GAP off its edge, its first level level with Effort, as a submenu's first entry is with its own;
+  // where that would run past the window's foot, up a whole level at a time till it fits, so a level is always level with
+  // Effort (the last, at most). At its right where there's room; else at its left (Radix turns it), past its providers' card
+  // where that reaches down beside them.
   const onOpenChange = (open: boolean) => {
     const at = row.current?.getBoundingClientRect();
-    const menu = row.current?.closest(".menu")?.getBoundingClientRect();
+    const menu = row.current?.closest(".model-menu");
     if (!open || !at || !menu) return;
-    const end = bounds.collisionBoundary?.getBoundingClientRect().right ?? document.documentElement.clientWidth;
-    setSideOffset(at.right + 2 + LEVELS_WIDTH + bounds.collisionPadding <= end ? 2 : 2 + at.left - menu.left - MENU_INSET);
+    const room = bounds.collisionBoundary?.getBoundingClientRect() ?? { right: document.documentElement.clientWidth, bottom: document.documentElement.clientHeight };
+    const over = at.top + model.efforts.length * LEVEL_ROW + MENU_INSET - (room.bottom - bounds.collisionPadding);
+    const align = -MENU_INSET - Math.min(Math.max(0, Math.ceil(over / LEVEL_ROW)), model.efforts.length - 1) * LEVEL_ROW;
+    const side = MENU_INSET + LEVELS_GAP;
+    const rail = menu.querySelector(".model-menu-rail")?.getBoundingClientRect();
+    const top = at.top + align;
+    const besideRail = !!rail && at.right + side + LEVELS_WIDTH + bounds.collisionPadding > room.right && rail.bottom > top && rail.top < top + 2 * MENU_INSET + model.efforts.length * LEVEL_ROW;
+    setPlace({ side: besideRail ? side + menu.getBoundingClientRect().left - rail.left : side, align });
   };
   // Open the moment it's pointed at (Radix waits 100ms).
   const sub = useInstantSub(null, onOpenChange);
@@ -335,15 +359,17 @@ function EffortMenu({ model, effort, disabled, onPick }: { model: ModelOption; e
         <ChevronRight size={12} className="menu-sub-chevron" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
+        {/* Its near side bridges the gap to Effort (`.effort-menu::before`), so the way there never leaves both. Left back
+            onto Effort, it stays open; anywhere else, it shuts. */}
         <DropdownMenu.SubContent
           ref={sub.content}
           className="menu effort-menu"
-          sideOffset={sideOffset}
-          alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)}
+          sideOffset={place.side}
+          alignOffset={place.align}
           {...bounds}
           onPointerEnter={travel.cancel}
           onPointerLeave={(event) => {
-            if (event.pointerType === "mouse") sub.onOpenChange(false);
+            if (event.pointerType === "mouse" && !(event.relatedTarget instanceof Node && row.current?.contains(event.relatedTarget))) sub.onOpenChange(false);
           }}
         >
           <DropdownMenu.RadioGroup value={effort ?? ""} onValueChange={pick}>

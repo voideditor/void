@@ -1,4 +1,4 @@
-/** A project whose settings open at their end, Delete project lit (its menu's Delete project…): its id, till they've opened. */
+/** A project whose settings open at their end, what Delete project asks open over them (its menu's Delete project…): its id, till they've opened. */
 let deleteLit: string | null = null;
 export const lightDeleteOf = (projectId: string) => void (deleteLit = projectId);
 export function takeDeleteLight(projectId: string): boolean {
@@ -19,11 +19,14 @@ export function light(el: HTMLElement): null {
   const out = () => {
     el.removeAttribute("data-linked");
     el.removeEventListener("animationend", ended);
+    el.removeEventListener("animationcancel", ended);
     if (putOut === out) putOut = null;
   };
-  // Its flash's end (a card's row's or a tab's, inside it: linked-in).
+  // Its flash's end (a card's row's or a tab's, inside it: linked-in); or its flash cut short, its page put out of sight (another
+  // Settings page shown), which would light it again, stale, once it's shown again.
   const ended = (e: AnimationEvent) => e.target === el && (e.animationName === "linked" || e.animationName === "linked-in") && out();
   el.addEventListener("animationend", ended);
+  el.addEventListener("animationcancel", ended);
   putOut = out;
   return null;
 }

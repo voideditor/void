@@ -23,6 +23,7 @@ import { pageBox } from "./backKeys";
 import { lightSide, revealRow } from "./moved";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
+import { browserInto, sideCommands, tabMade } from "./sideKeys";
 import { addBehind, chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openNew, openPrLink, openSide, showKey, tabsOf, withPanes, type Half, type Panes, type Place, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
@@ -38,9 +39,6 @@ declare global {
 }
 
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
-
-/** A browser tab just made, known from its first frame: empty, which it says (BrowserView), or on its way to `url`, which it never does. */
-const tabMade = (id: string, url = "") => queryClient.setQueryData<BrowserState>(["browser", id], { url, title: "", loading: url !== "", waiting: url !== "", canGoBack: false, canGoForward: false });
 
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
@@ -165,15 +163,16 @@ function projectActions(s: Shell) {
     newReview: (projectId: string) => s.setNewReviewFor(projectId),
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
+    // A project's menus' Project settings: Settings › Team, its row lit, which opens its settings (the user's call, Dec 31).
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
     openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
-    // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
-    // list's search).
+    // Add provider (the model menu's +, the input box's): Settings › Providers, their list to add one from open, its search
+    // focused.
     openApiKeys: () => s.settingsAt({ to: "add-provider" }),
     ...inviteActions(s),
     openChatRequests: () => void openChatRequest(s).catch(report),
     reviewRequest: (id: string) => void openChatRequest(s, id).catch(report),
-    /** Invite people…'s New team: Settings › Team, its New team lit. */
+    /** Invite people…'s New team: Settings › Team, its New team's field open, focused. */
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
     openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
@@ -208,8 +207,8 @@ function taskActions(s: Shell) {
     deleteSession: (id: string, asked = false) => removeOnce(id, () => deleteSession(s, id, asked)),
     /** A tab's ×, any session's (sessionActions.ts). */
     closeTab: (id: string) => removeOnce(id, () => closeTab(s, id)),
-    /** A chat opened; `alongside`, what else opening it changes, then too; `bar`, as a tab of the chat over it (openThread). */
-    openChat: (threadId: string, alongside?: () => void, bar?: string) => {
+    /** A chat opened; `alongside`, what else opening it changes, then too. */
+    openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
       // A chat closed reopens as it's opened; one whose worktree's archived (its session's, archived with it) opens only to
@@ -218,7 +217,7 @@ function taskActions(s: Shell) {
       s.openThread(threadId, () => {
         if (chat.archivedAt && !away) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
         alongside?.();
-      }, bar);
+      });
     },
     remove: (id: string) => removeOnce(id, () => removeChat(s, id)),
   };
@@ -328,6 +327,8 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     "find-previous": (inBrowser) => findCommand("find-previous", inBrowser),
     // ⌘K: the chats' search, or shut again.
     "search-chats": () => s.setSearching((open) => !open),
+    // The column's own: ⌥⌘T, ⌘; and each kind's.
+    ...sideCommands(s),
     // The column beside the chat's tab in front, when the user's there.
     "close-pane": (inBrowser) => {
       const front = tabToClose(s, inBrowser);
@@ -392,15 +393,7 @@ export const renameReview = (id: string, name: string) =>
 /** What's picked in a New tab beside the chat, or in an empty browser tab there. */
 function newTabActions(s: Shell) {
   return {
-    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
-    openBrowser: (key: string, behind = false) => {
-      const owner = s.sideKey;
-      void api.browserOpen(s.shownKey).then((id) => {
-        tabMade(id);
-        s.updatePanes((p) => chooseBrowser(p, key, id, behind), owner);
-        if (behind) lightSide(`browser:${id}`);
-      }, report);
-    },
+    openBrowser: (key: string, behind = false) => browserInto(s, key, behind),
     /** What's picked in the tab `key` with ⌘ or ⇧ held, in a tab behind (addBehind), lit, made now or there already, so the click shows where it went. */
     behind: (key: string, tab: SideTab, column?: string) => {
       s.updatePanes(s.byUser((p) => addBehind(p, key, tab), column), column);

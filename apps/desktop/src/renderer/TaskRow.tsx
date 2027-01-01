@@ -1,14 +1,16 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { GitBranch, LoaderCircle } from "lucide-react";
+import { GitCommitHorizontal, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import { GROUPS_ON, STATUS_FIRST, type Label } from "../shared/labels";
 import type { AppState, Project, PullRequestSummary, RemoteTask, ThreadInfo, WorktreeStatus } from "../shared/types";
+import { api } from "./api";
 import { readAhead } from "./chatMessages";
 import { toggleSession, type RowPlace } from "./foldedSessions";
 import { NameInput } from "./NameInput";
 import { RowGroup, type Relabel } from "./GroupMenu";
+import { compact } from "./LineCounts";
 import { PullRequestIcon } from "./PullRequestIcon";
 import { RowOwner, RowPerson } from "./RowPeople";
 import { prsQuery, readPr, useReadMenu } from "./queries";
@@ -20,13 +22,17 @@ import { TriggerMark } from "./Triggers";
 import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { ExpandButton } from "./ui/ExpandButton";
+import { report } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 
-/** A pull request a task made (its branch's, its earlier branches'), as its row lists it. */
-export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state" | "isDraft">;
+/** A pull request a task made (its branch's, its earlier branches'), as its row lists it: its lines too, where GitHub's said them. */
+export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state" | "isDraft" | "additions" | "deletions">;
 
-/** What was done with a task's work, as its row's history lists it: a push, or a pull request (opened, or merged or closed since). */
-export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
+/**
+ * What was done with a task's work, as its row's history lists it: a push (to which branch), or a pull request (opened, or merged
+ * or closed since).
+ */
+export type RowEvent = { kind: "push"; at: number; branch: string } | { kind: "pr"; at: number; pr: RowPr };
 
 /** When a pull request was last moved on: merged, closed, else opened. */
 const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | "closedAt">) => pr.mergedAt || (pr.state === "CLOSED" ? pr.closedAt : 0) || pr.createdAt;
@@ -80,7 +86,7 @@ export function RowFold({ row, open, place }: Pick<Nested, "row"> & { open: bool
  * closed, otherwise when it was opened.
  */
 export function historyOf(status: WorktreeStatus | undefined): RowEvent[] {
-  const pushes = (status?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at }));
+  const pushes = (status?.pushes ?? []).map(({ at, branch }): RowEvent => ({ kind: "push", at, branch }));
   const prs = (status?.prs ?? []).map((pr): RowEvent => ({ kind: "pr", at: prAt(pr), pr }));
   // Pushes have second precision. Prefer the PR when both timestamps are identical.
   return [...prs, ...pushes].sort((a, b) => b.at - a.at);
@@ -239,10 +245,11 @@ export function RowTime({ at }: { at: number }) {
 }
 
 /**
- * A push's icon, the branch picker's (the user's call, Dec 24), in --muted, as its button's or its menu line's words are; or
- * a pull request's, in its state's color.
+ * A push's icon, a commit's, a dot on its line (the user's call, Dec 31: "dont make push an up icon make it a commit -0- icon u
+ * know what i mean"; an arrow up out of its line before that, and Andrew's branch icon, the branch picker's, from Dec 24), in
+ * --muted, as its button's or its menu line's words are; or a pull request's, in its state's color.
  */
-const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <GitBranch size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
+const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <GitCommitHorizontal size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
 
 /** A history's events, pushes one after another as one: the newest of them, and how many. */
 function runsOf(history: RowEvent[]): { event: RowEvent; pushes: number }[] {
@@ -258,24 +265,47 @@ function runsOf(history: RowEvent[]): { event: RowEvent; pushes: number }[] {
 const pushesWord = (n: number) => (n === 1 ? "1 push" : `${n} pushes`);
 
 /**
+ * Where a branch's pushes are on GitHub (`repo`, github.com/owner/name): its activity, each push there with what it sent, kept once
+ * the branch is gone (merged and deleted), as its commits' page isn't.
+ */
+const pushesOn = (repo: string, branch: string) => `https://${repo}/activity?ref=${encodeURIComponent(branch)}`;
+
+/** A pull request's lines, at its line's right: those it has, one alone where the other's none, as a turn's files say theirs. */
+function PrLines({ pr: { additions = 0, deletions = 0 } }: { pr: RowPr }) {
+  if (additions + deletions === 0) return null;
+  return (
+    <span className="line-counts" role="img" aria-label={`Changes: ${additions} lines added, ${deletions} removed`}>
+      {additions > 0 && <span className="added">+{compact.format(additions)}</span>}
+      {deletions > 0 && <span className="removed">−{compact.format(deletions)}</span>}
+    </span>
+  );
+}
+
+/**
  * Show the newest event's icon on the history button and, for pushes, how many right after it, both the button (Andrew's call,
  * Dec 28: "just put the number 18 to the immediate right"); a pull request's icon alone, as a number by it reads as its own. The menu
- * lists the same events in order, pushes one after another as one line ("3 pushes", the newest's age): a pull request opens the PR; a push is only said, nothing to pick (the
- * user's call, Dec 22: Changes shows what isn't committed, a branch or a commit, never what one push sent).
+ * lists the same events in order: a pull request as its tab names it, its title cut short, its number after it, faint, and its lines
+ * at its right (the user's call, Dec 31: "see how the pull request is displayed here ... the title and then the number more dimly"),
+ * opening it; pushes one after another as one line ("3 pushes", the newest's age), opening its branch's on GitHub, the project's
+ * repository there (`repo`; none, only said).
  */
-export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) => void }) {
+export function RowHistory({ row, repo, onOpen }: { row: Row; repo: string | null; onOpen: (url: string) => void }) {
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
   const runs = runsOf(history);
   const [newest] = runs;
   if (!newest) return null;
   const entries = runs.map(({ event, pushes }, index): MenuEntry => {
-    if (event.kind === "push") return { id: `push ${event.at} ${index}`, note: pushesWord(pushes), icon: <EventIcon event={event} />, detail: since(event.at) };
+    if (event.kind === "push") {
+      const said = { id: `push ${event.at} ${index}`, icon: <EventIcon event={event} />, detail: since(event.at) };
+      if (!repo || !event.branch) return { ...said, note: pushesWord(pushes) };
+      return { ...said, label: pushesWord(pushes), run: () => void api.openExternal(pushesOn(repo, event.branch)).catch(report) };
+    }
     const { url, number, title } = event.pr;
     const show = () => onOpen(url);
     const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);
     const icon = loading === url ? <LoaderCircle size={14} className="spin" aria-label="Loading" /> : <EventIcon event={event} />;
-    return { id: url, label: `#${number} ${title}`, icon, detail: since(event.at), ...pick };
+    return { id: url, label: title, tag: `#${number}`, icon, detail: <PrLines pr={event.pr} />, ...pick };
   });
   const button = (
     <button type="button" className="row-button row-pr" aria-label="See history" aria-description={newest.event.kind === "push" ? pushesWord(newest.pushes) : undefined}>

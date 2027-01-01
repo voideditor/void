@@ -134,6 +134,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const shownChat = () => page.locator(".page-title .bar-title").innerText({ timeout: 2000 }).catch(() => null);
   // The task's tab shown: its chat's (Main agent), or its agent's (Agent 1), which has no row of its own.
   const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place", { timeout: 2000 }).catch(() => null);
+  // Its words: the chat it shows's title.
+  const shownLabel = () => page.locator(".main-header .main-tab-item.selected .main-tab .label").innerText({ timeout: 2000 }).catch(() => null);
   /** A task, from the Kanban: its row there, clicked, shows its chat (Main agent). */
   const showChat = async (title) => {
     await showKanban();
@@ -247,11 +249,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // ---- the agent's tab (its branch's chat) opens its chat, with its reply; the page stays the task's
   await openAgent();
   await page.locator(".reply:visible", { hasText: "Write the page" }).first().waitFor({ timeout: 8000 });
-  // The sidebar's mark stays on its bar's own chat's row (the user's call, Dec 24: "when I click a children tab the sidebar
-  // tab active should not change").
+  // The tab picked and the row marked in the sidebar are one chat's (the user's call, Dec 31: "whatever tab you're selecting is
+  // the same as whatever agent row you're selecting in the left sidebar"; the bar's own chat's row from Dec 24).
   check(
-    (await shownChat()) === "Plan the work" && JSON.stringify(await marked()) === JSON.stringify(["Plan the work"]),
-    "the agent's tab opens its chat, on its branch; the page stays the task's, and in the sidebar the task's row stays the one picked out",
+    (await shownChat()) === "Plan the work" && JSON.stringify(await marked()) === JSON.stringify(["Add the page"]),
+    "the agent's tab opens its chat, on its branch; the page stays the task's, and in the sidebar the agent's row is the one picked out, as its tab is",
     { page: await shownChat(), marked: await marked() },
   );
   check(
@@ -277,12 +279,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const side = await until(() => savedThreads().find((t) => t.messages[0]?.text === "A side question"));
   check(side?.worktreePath === BRANCH, "and saved there", side?.worktreePath);
   await until(async () => saved(side).messages.length === 2 && !(await replying(side.id)), 20000);
-  // Another chat on the agent's branch: the task's, opened as it's made on its own bar (the user's call, Dec 24: "the selected
-  // thing should mean that it's viewing that selected agent as first tab"), under the task in its crumbs, its row under the
-  // task's on the Kanban, as its agents' are; closed, so the task messages its branch's own chat.
-  const over = () => page.locator(".page-title .crumb").allTextContents();
-  const sideShown = await until(async () => (await shownChat()) === "A side question" && (await shownTab()) === "Main agent" && (await over()).includes("Plan the work"), 5000);
-  check(sideShown, "another chat on the agent's branch is the task's: opened on its own bar, its tab first, under the task in its crumbs", { page: await shownChat(), tab: await shownTab(), crumbs: await over() });
+  // Another chat on the agent's branch: the task's, opened as it's made on its tab on the task's bar (the user's call, Dec 31: "it
+  // should show everything down from root agent in tabs"), the task's title over it, its row under the task's on the Kanban, as
+  // its agents' are; closed, so the task messages its branch's own chat.
+  const sideShown = await until(async () => (await shownChat()) === "Plan the work" && (await shownLabel()) === "A side question" && (await shownTab()) !== "Main agent", 5000);
+  check(sideShown, "another chat on the agent's branch is the task's: opened on its tab on the task's bar, the task's title over it", { page: await shownChat(), tab: await shownTab(), label: await shownLabel() });
   await showKanban();
   check(!(await kanbanTitles()).includes("A side question") && (await taskRow("A side question").count()) === 1 && (await taskRow("Plan the work").count()) === 1, "and on the Kanban it's under the task's row, not a task of its own", await kanbanTitles());
   await page.evaluate((id) => window.api.archiveThread(id, true), side.id);
@@ -328,12 +329,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check((await chatLink.count()) === 1, "only the desktop link opens a chat, even when the original editor's link has the same id");
   const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-sparkles") !== null, away: el.firstElementChild?.matches("svg.lucide-arrow-up-right") ?? false, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
   await chatLink.click();
-  // Opened as anywhere but its bar's tabs, on its own bar, its tab first.
-  const opened = await until(async () => (await shownTab()) === "Main agent" && (await shownChat()) === "Add the page", 5000);
+  // Opened on its tab on its session's bar, the session's title over it.
+  const opened = await until(async () => (await shownLabel()) === "Add the page" && (await shownTab()) !== "Main agent" && (await shownChat()) === "Plan the work", 5000);
   check(
     linked.text === "Add the page" && !linked.icon && linked.away && linked.link && linked.web && opened === true,
-    "a reply's link to the branch's chat shows as a link by its words, Add the page, no icon but the arrow every link to a chat starts with (a web link beside it as ever); clicked, it opens that chat, on its own bar",
-    { linked, shown: await shownTab(), page: await shownChat() },
+    "a reply's link to the branch's chat shows as a link by its words, Add the page, no icon but the arrow every link to a chat starts with (a web link beside it as ever); clicked, it opens that chat, on its tab on its session's bar",
+    { linked, shown: await shownTab(), label: await shownLabel(), page: await shownChat() },
   );
   await showChat("Plan the work");
 
@@ -546,10 +547,10 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const P = { id: (await page.evaluate((under) => window.api.createAgent(under), O.id)).threadId };
   await page.evaluate(([id, title, text]) => window.api.renameThread(id, title).then(() => window.api.sendSteer(id, text, [], {})), [P.id, proposed.title, proposed.prompt]);
   check(saved(P).parentId === O.id && !saved(P).owed && layout().branches[saved(P).worktreePath] === OTHER, "a tab of the user's, under this one, on a branch of its own", { parent: saved(P).parentId, owed: saved(P).owed });
-  // One under its own: its trigger added, then taken off, neither asked.
+  // One under its own: its schedule added, then taken off, neither asked.
   message = await ask(O, tool("add_trigger", { session: proposed.title, schedule: { every: "hour" } }));
   const hourly = saved(P).triggers?.[0];
-  check(outputOf(message, "add_trigger")?.added === hourly?.id && hourly.schedule.every === "hour" && (await lines()).some((line) => line.startsWith(`Added a trigger to “${proposed.title}”: every hour`)), "add_trigger on a session under it: added, not asked, its line saying where and when", { hourly, lines: (await lines()).slice(-2) });
+  check(outputOf(message, "add_trigger")?.added === hourly?.id && hourly.schedule.every === "hour" && (await lines()).some((line) => line.startsWith(`Added a schedule to “${proposed.title}”: every hour`)), "add_trigger on a session under it: added, not asked, its line saying where and when", { hourly, lines: (await lines()).slice(-2) });
   message = await ask(O, tool("remove_trigger", { session: proposed.title, id: hourly?.id ?? "" }));
   check(!!outputOf(message, "remove_trigger")?.removed && !saved(P).triggers, "remove_trigger on it: gone, not asked", outputOf(message, "remove_trigger"));
   // Its reply, the user's to read, over while the session's own tab is shown: its tab's dot blue, new to you, and its row's
@@ -591,7 +592,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(saved(L).parentId === M.id && !saved(L).role, "made in a worktree a session works in: an agent under that session's own chat, as it's made", { parentId: saved(L).parentId, role: saved(L).role });
 
   // ---- move_session: never this session itself; asked (Move), the other's own chat a tab here, the one under it still
-  // under it (on its own bar), its row gone from the board, each still working where it did
+  // under it, its row gone from the board, each still working where it did
   message = await ask(O, tool("move_session", { session: O.id, reason: "Same work." }));
   check(/That's this chat/.test(message.parts?.find((p) => p.type === "tool-move_session")?.errorText ?? ""), "move_session with its own session: refused, nothing asked");
   // Nor one that can't be moved: it says why at once, no card for the user to press Move on.
@@ -624,30 +625,28 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   );
   check((await lines()).includes("Moved “Fix the login page” under “Other work”"), "its call's line says it moved it, and where", await lines());
   const places = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
-  await until(async () => (await places()).includes("Agent 2"), 5000);
-  check(JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]), "its own tab here, after those there: the agents directly under this one's own chat, never theirs", await places());
-  // Its row in the sidebar clicked: its own bar (an agent's under it: it leads one), its tab first, the one under it after (the
-  // user's call, Dec 24: "tabs should show direct children results"); its crumbs, this session's › its own. Its tab picked on
-  // this session's bar, that bar kept, as every tab picked keeps its bar (the user's call, Dec 24: "it should just switch to
-  // that tab without changing the main selected thing").
+  await until(async () => (await places()).includes("Agent 3"), 5000);
+  check(JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3"]), "its own tab here, after those there, the one under it after it: every agent of this session's, at any depth (the user's call, Dec 31)", await places());
+  // One bar for all of a session's chats, whichever shows (the user's call, Dec 31: "it should show everything down from root
+  // agent in tabs"), its title over all of them; the tab picked and the row marked in the sidebar one chat's ("whatever tab you're
+  // selecting is the same as whatever agent row you're selecting in the left sidebar"): a row clicked picks its tab, a tab picked
+  // marks its row.
   const crumbs = () => page.locator(".page-title").evaluate((bar) => [...bar.querySelectorAll(".crumb, .bar-title")].map((c) => c.textContent));
-  // The sidebar marks the bar's own chat's row, whichever of its tabs is picked (the user's call, Dec 24: "when I click a
-  // children tab the sidebar tab active should not change").
   const markedRows = () => page.locator(".project-tasks .row.selected").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const family = JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3"]);
+  const onBar = async (tab, row) => JSON.stringify(await places()) === family && (await shownTab()) === tab && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work"]) && JSON.stringify(await markedRows()) === JSON.stringify([row]);
   await subRow("Fix the login page").locator(".row-main > .label").click();
-  const ownPage = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", "Fix the login page"]) && JSON.stringify(await markedRows()) === JSON.stringify(["Fix the login page"]), 5000);
-  check(ownPage, "its row clicked: its own bar, its tab, then the one under it; its crumbs the session's › its own; its row marked", { places: await places(), crumbs: await crumbs(), marked: await markedRows() });
-  // One with none under it, its row clicked: its own bar too, its tab alone (the user's call, Dec 24: "the selected thing
-  // should mean that it's viewing that selected agent as first tab and other direct children agents as other tabs").
+  const ownPage = await until(() => onBar("Agent 2", "Fix the login page"), 5000);
+  check(ownPage, "its row clicked: the session's bar, as it was, its tab picked; the session's title over it; its row marked", { places: await places(), shown: await shownTab(), crumbs: await crumbs(), marked: await markedRows() });
   await subRow(proposed.title).locator(".row-main > .label").click();
-  const alone = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent"]) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", proposed.title]) && JSON.stringify(await markedRows()) === JSON.stringify([proposed.title]), 5000);
-  check(alone, "one with no agents under it, its row clicked: its own bar, its tab alone; its crumbs the session's › its own; its row marked", { places: await places(), crumbs: await crumbs(), marked: await markedRows() });
-  await page.locator(".page-title .crumb", { hasText: "Other work" }).click();
+  const alone = await until(() => onBar("Agent 1", proposed.title), 5000);
+  check(alone, "another's row clicked: the same bar, its tab picked; its row marked", { places: await places(), shown: await shownTab(), crumbs: await crumbs(), marked: await markedRows() });
+  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent", 5000);
   await page.locator(`.main-header .main-tab-item[data-place="Agent 2"] .main-tab`).click();
   await page.locator(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`).waitFor();
-  const kept = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]) && (await shownTab()) === "Agent 2" && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work"]) && JSON.stringify(await markedRows()) === JSON.stringify(["Other work"]), 5000);
-  check(kept, "its tab picked on the session's bar: shown there, the bar as it was, the session's row still the one marked", { places: await places(), shown: await shownTab(), crumbs: await crumbs(), marked: await markedRows() });
+  const kept = await until(() => onBar("Agent 2", "Fix the login page"), 5000);
+  check(kept, "its tab picked on the session's bar: shown there, the bar as it was, its row the one marked", { places: await places(), shown: await shownTab(), crumbs: await crumbs(), marked: await markedRows() });
   // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, under the session's too.
   await page.fill(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`, '/tool@3000 list_agents {}');
   await page.press(`.thread[data-chat="${M.id}"] .thread-composer [role=textbox]`, "Enter");
@@ -711,10 +710,13 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     "its row dragged onto the session's: its rows lit as one, asked first; under it again, its folder as it was, its child still under it; each told",
     { litOn, asked, role: saved(P).role, parent: saved(P).parentId, child: saved(K).parentId },
   );
-  // Shown where it went: its own page (it leads its child), its tab first, its child's after; on the session's, after the others.
-  const tabsAgain = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1"]) && (await shownTab()) === "Main agent" && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work", proposed.title]), 5000);
-  check(tabsAgain && (await sideRow(proposed.title).count()) === 0, "shown, on its own page, its child after it, under the session in the crumbs; its row as a session's gone", { places: await places(), crumbs: await crumbs() });
-  litOn = await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Main agent"]`), projectRow);
+  // Shown where it went: on the session's bar (one for all of its chats: the user's call, Dec 31), after the others there, its
+  // child's after it, its own picked; the session's title over it.
+  const labels = () => page.locator(".main-header .main-tab-item .main-tab .label").allInnerTexts();
+  const ownTab = page.locator(".main-header .main-tab-item", { has: page.locator(`.main-tab .label:text-is("${proposed.title}")`) });
+  const tabsAgain = await until(async () => JSON.stringify((await labels()).slice(-2)) === JSON.stringify([proposed.title, "Time the login test"]) && (await ownTab.evaluate((t) => t.classList.contains("selected")).catch(() => false)) && JSON.stringify(await crumbs()) === JSON.stringify(["demo", "Other work"]), 5000);
+  check(tabsAgain && (await sideRow(proposed.title).count()) === 0, "shown, on the session's bar after the others, its child after it, its own tab picked, the session's title over it; its row as a session's gone", { labels: await labels(), crumbs: await crumbs() });
+  litOn = await dragTo(page, ownTab, projectRow);
   asked = await answer();
   const withChild = await until(() => !saved(P).parentId && saved(K).parentId === P.id, 5000);
   check(

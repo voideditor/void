@@ -136,6 +136,8 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
+// Ask picked, so its reads asking for no approval says something: a new install starts with Full access.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: false }));
 // The user's own task here, on the same thing as Sam's: shared with the team, so it's in the cloud too, and never listed.
 const at = Date.now() - 600_000;
 fs.writeFileSync(

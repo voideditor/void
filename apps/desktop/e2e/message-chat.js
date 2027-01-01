@@ -52,7 +52,7 @@ async function turn(page, lines) {
   const box = thread(page, source).locator(".thread-composer [role=textbox]");
   const text = lines.join("\n");
   await box.fill(text);
-  await thread(page, source).locator('.thread-composer button[aria-label="Send"]:enabled').waitFor();
+  await thread(page, source).locator('.thread-composer button[aria-label="Send"][data-ready]').waitFor();
   await box.press("Enter");
   const settled = async (partial) => {
     const end = Date.now() + 60_000;
@@ -134,7 +134,7 @@ async function answered(page) {
   const script = [send(third, "Pull the latest changes too."), send(source, again)].join("\n");
   const box = thread(page, source).locator(".thread-composer [role=textbox]");
   await box.fill(send(target, script));
-  await thread(page, source).locator('.thread-composer button[aria-label="Send"]:enabled').waitFor();
+  await thread(page, source).locator('.thread-composer button[aria-label="Send"][data-ready]').waitFor();
   await box.press("Enter");
   const last = (log) => log.findLast((m) => m.role === "user");
   const tried = (log, text) => log.slice(log.findIndex((m) => m.text === text)).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-message_chat");

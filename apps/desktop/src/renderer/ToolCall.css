@@ -41,11 +41,19 @@ button:is(.tool-call-head, .tool-group-head),
 /*
  * Pointed at, a line a click does something on is a step less dim, all of it that's gray, its words, icons and caret, with nothing behind it: a
  * line of the reply, not a button, in an opened run as outside it (Andrew's call, Dec 31: "i made it get brighter and not have bg appear"; his,
- * Dec 27, "Ran commands and its icon should all get slightly less dimm when hovered"; a fill from Dec 28). One with nothing to open stays as it is.
+ * Dec 27, "Ran commands and its icon should all get slightly less dimm when hovered"; a fill from Dec 28). What takes the click goes 6 past its words and 1 over
+ * and under (::after; a message's, its toggle's), no more, and lights it too. One with nothing to open stays as it is.
  */
 button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
 .chat-message-head:has(.chat-message-toggle):hover {
   color: color-mix(in srgb, var(--muted), var(--text) 35%);
+}
+
+button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::after {
+  content: "";
+  position: absolute;
+  inset: -1px -6px;
+  z-index: -1;
 }
 
 /*
@@ -197,7 +205,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
  * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): in it, whatever draws one (a call's line, an
  * earlier plan's, a report's, a message's), each as it is in a reply, as far from the next, but with nothing behind it pointed at (Andrew's
  * call, Dec 29: "the sub tool items should not get a bg when hovered. they should basically appear ... the same way they appear
- * ooutside it"; rows filled across from Dec 23).
+ * ooutside it"; rows filled across from Dec 23), and so no room round it a click: its words and caret alone.
  */
 .tool-group-body {
   display: flex;
@@ -213,6 +221,10 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
 
 .tool-group-body > * {
   flex: none;
+}
+
+.tool-group-body button:is(.tool-call-head, .tool-group-head)::after {
+  content: none;
 }
 
 /* With nothing behind it here, it goes no further than its words, which a narrow chat's group would scroll across to. */

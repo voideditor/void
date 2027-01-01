@@ -105,7 +105,10 @@ export type PrReviewRow = {
   pr_title: string;
   pr_url: string;
   head_sha: string;
-  status: Review["state"];
+  /** A warning's is a pass, with `warned` (so older apps, and the site's comment, have a pass): see supabase/migrations' pr_bot_warned. */
+  status: Exclude<Review["state"], "warned">;
+  /** It passed with a warning (the user's call, Dec 31); none on a database from before warnings. */
+  warned?: boolean;
   summary: string | null;
   comment: string | null;
   comment_id: number | null;

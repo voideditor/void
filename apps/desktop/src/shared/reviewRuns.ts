@@ -1,5 +1,23 @@
-/** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale, or by you (its Stop). */
-export type Review = { state: "running" | "none" } | { state: "canceled"; by?: "you" } | { state: "passed"; summary: string; critique?: string } | { state: "failed"; summary: string; critique?: string };
+/**
+ * A PR reviewer's verdict (Thread.review, ReviewRun.review): passed, warned (it passes, but something deserves a person's look before it's
+ * merged: the user's call, Dec 31), or failed; canceled too, once a newer commit made it stale, or by you (its Stop).
+ */
+export type Review =
+  | { state: "running" | "none" }
+  | { state: "canceled"; by?: "you" }
+  | { state: "passed"; summary: string; critique?: string }
+  | { state: "warned"; summary: string; critique?: string }
+  | { state: "failed"; summary: string; critique?: string };
+
+/** A verdict it gave, with what it found: passed, warned or failed. */
+export type Verdict = Extract<Review, { summary: string }>;
+export const gaveVerdict = (review: Review): review is Verdict => review.state === "passed" || review.state === "warned" || review.state === "failed";
+
+/**
+ * What a warning's words start with on GitHub, its check's title (by Void's GitHub App, neutral) or its status's (from the user's account,
+ * a success: statuses have no neutral), so it reads as one either way, and what reads checks back (checks.ts) knows it from a pass.
+ */
+export const WARNING = "Warning: ";
 
 /** The pull request a review's of. */
 export interface ReviewedPr { number: number; title: string; url: string }
@@ -26,7 +44,7 @@ export interface ReviewRun {
   from?: string;
   /** What it was asked to check: its reviewer's instructions as they were when it began (none kept by a run from before runs kept them). */
   instructions?: string;
-  /** Its verdict and feedback: reviewing, passed or failed (what it found), none given, or canceled (a newer commit came). */
+  /** Its verdict and feedback: reviewing, passed, warned or failed (what it found), none given, or canceled (a newer commit came). */
   review: Review;
   /** Only as the app's shown it: one a person stopped, still ending (main/reviewRuns.ts shown), its chat not all saved yet. */
   ending?: true;

@@ -132,9 +132,12 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   return command ? words(command[1](call), command[0]) : null;
 }
 
-/** A PR bot's verdict on what it read: it fails work that says "do not ship". */
-const verdictOn = (read: string) =>
-  read.includes("do not ship") ? { verdict: "fail", summary: "It says do not ship", comment: "Take out what says do not ship." } : { verdict: "pass", summary: "It does what the instructions ask" };
+/** A PR bot's verdict on what it read: it fails work that says "do not ship", and warns of work that says "worth a look". */
+function verdictOn(read: string) {
+  if (read.includes("do not ship")) return { verdict: "fail", summary: "It says do not ship", comment: "Take out what says do not ship." };
+  if (read.includes("worth a look")) return { verdict: "warn", summary: "It works, but no test covers it", comment: "Add a test before it's merged." };
+  return { verdict: "pass", summary: "It does what the instructions ask" };
+}
 
 /** The turn's next "/tool" call; or, a PR review's (prReviewAnswer). */
 function toolAnswer(asked: string, turn: Prompt, tools: string[]): Answer | null {

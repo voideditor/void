@@ -268,7 +268,7 @@ async function fakeCloud(seed, options = {}) {
     messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [], is_app: false, sender_id: null, inbox_id: null, via_chat: false }),
     devices: (who) => ({ id: randomUUID(), user_id: who }),
     pr_bots: () => ({ id: randomUUID(), created_at: now(), enabled: true, trigger: null, model: null, effort: null, fast: null }),
-    pr_bot_reviews: (who) => ({ id: randomUUID(), reviewer: who, status: "running", summary: null, comment: null, comment_id: null, comment_url: null, created_at: now(), finished_at: null }),
+    pr_bot_reviews: (who) => ({ id: randomUUID(), reviewer: who, status: "running", warned: false, summary: null, comment: null, comment_id: null, comment_url: null, created_at: now(), finished_at: null }),
     pr_bot_learnings: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now() }),
   };
 
@@ -683,7 +683,7 @@ async function fakeCloud(seed, options = {}) {
     const row = db.pr_bot_reviews.find((r) => r.id === review && r.reviewer === who);
     if (!row) return { status: 404, json: { error: "No such review.", code: "not_found" } };
     if (!options.gitHubApp) return { status: 409, json: { error: "Void’s GitHub App isn’t installed on this repository.", code: "not_installed" } };
-    checked.push({ review, sha: row.head_sha, status: row.status, link: row.comment_url });
+    checked.push({ review, sha: row.head_sha, status: row.status, warned: row.warned === true, link: row.comment_url });
     return { status: 200, json: { id: 1 + checked.findIndex((c) => c.review === review) } };
   }
 

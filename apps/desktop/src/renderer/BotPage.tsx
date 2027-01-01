@@ -262,9 +262,9 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
   );
 }
 
-const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", failed: "Failed", canceled: "Canceled", none: "No verdict" };
+const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", warned: "Warning", failed: "Failed", canceled: "Canceled", none: "No verdict" };
 
-/** What a review found, on its row after its verdict's word, where it gave one; a pass's nothing (the user's call, Dec 18: "just say Passed"). */
+/** What a review found, on its row after its verdict's word, where it gave one (a warning's, what deserves a look); a pass's nothing (the user's call, Dec 18: "just say Passed"). */
 const findingOf = (review: Review) => (review.state !== "passed" && "summary" in review && review.summary ? { verdict: review.state, text: review.summary } : null);
 
 /** What a row says after how it came out: what it found; or that it couldn't comment, as nobody on the pull request saw any of it then. */

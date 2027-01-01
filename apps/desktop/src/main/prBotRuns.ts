@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { newSettings } from "../shared/chatSettings";
 import type { RepoReviewer, Review, ReviewRun, Thread, Worktree } from "../shared/types";
+import { gaveVerdict } from "../shared/reviewRuns";
 import { aiSettings, interrupt, reply } from "./ai";
 import { learningHandlers } from "./botLearnings";
 import { countReviews, type Reviewed } from "./checks";
@@ -256,7 +257,7 @@ async function settle(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
   const others = (await reviewRuns.list()).filter((r) => r.reviewerId === run.reviewerId && r.id !== run.id && r.pr?.url === run.pr?.url);
   // One of a newer commit has said what it found already (Interrupt PR bots off): an older one's comment never goes over it.
   const passed = others.some((r) => r.at > run.at && r.comment && "id" in r.comment);
-  if ((review.state === "passed" || review.state === "failed") && !passed) {
+  if (gaveVerdict(review) && !passed) {
     const said = await comment(done, claimed, others);
     if (said) await reviewRuns.change(run.id, (r) => ({ ...r, comment: said }));
     emit("state:changed");

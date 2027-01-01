@@ -324,8 +324,10 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     "toggle-side": s.toggleSide,
     "new-task": () => s.newTask(),
-    // Wherever the focus is, the column beside the chat's too: its own new tab is ⌥⌘T (docs/design.md, A task).
-    "new-agent": s.addAgent,
+    // Wherever the focus is, the column beside the chat's too: its own new tab is ⌥⌘T (docs/design.md, A task). Not under a dialog.
+    "new-agent": () => {
+      if (!covered()) s.addAgent();
+    },
     // Where the user is: the main area, or the column beside it (docs/design.md, Find).
     find: (inBrowser) => findCommand("find", inBrowser),
     "find-next": (inBrowser) => findCommand("find-next", inBrowser),

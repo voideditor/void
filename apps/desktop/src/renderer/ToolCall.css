@@ -50,6 +50,7 @@ button:is(.tool-call-head, .tool-group-head),
  * it was broken and u need to be precise click not whole row"). One with nothing to open stays as it is.
  */
 button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
+.tool-group-body button.tool-call-button:hover::before,
 .chat-message-head:has(.chat-message-toggle):hover::before {
   content: "";
   position: absolute;
@@ -60,7 +61,8 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):h
   pointer-events: none;
 }
 
-button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::after {
+button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::after,
+.tool-group-body button.tool-call-button::after {
   content: "";
   position: absolute;
   inset: -1px -6px;
@@ -243,6 +245,18 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
   flex: none;
 }
 
+
+/* In a run, a Background tab's line where its other lines' words are, no room of its own round them: its box and its click, 6 past
+   its words, are the ::before and ::after every line there has. */
+.tool-group-body .tool-call-button {
+  max-width: 100%;
+  margin: 0;
+  padding: 1px 0;
+}
+
+.tool-group-body .tool-call-button:hover {
+  background: none;
+}
 
 /* Keep the exit note with its output and scroll the whole result together. */
 .tool-call-body,

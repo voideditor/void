@@ -325,6 +325,8 @@ const threads = () =>
   await projectPage.locator(".page-nav > .page-back").click();
   await projectPage.waitFor({ state: "detached" });
   // Its row lit there, where the user came back to (docs/design.md, Lit: "when you click back, you can show the indicator on it").
+  // Lit a moment after the page goes, once it gives the focus back.
+  await active.locator(".team-project-row[data-linked]").waitFor({ timeout: 2000 }).catch(() => {});
   const cameBack = await active.locator(".team-project-row[data-linked]").evaluateAll((rows) => rows.map((r) => r.querySelector("[data-project-id]")?.getAttribute("aria-label")));
   check((await settings.isVisible()) && (await activeSection()) === "Team" && same(cameBack, ["Open No project settings"]), "Back returns to the project links under Team, No project's row lit", cameBack);
   await closeSettings();

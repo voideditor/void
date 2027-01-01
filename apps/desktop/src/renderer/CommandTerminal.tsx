@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { themeFromPage, TERMINAL_FONT } from "./TerminalView";
+import { selectsAll } from "./textMenu";
 
 interface Shown {
   term: Terminal;
@@ -38,6 +39,7 @@ export function CommandTerminal({ command, output }: { command: string; output: 
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);
+    selectsAll(term);
     const made: Shown = { term, fit, written: "" };
     shown.current = made;
     size(made);

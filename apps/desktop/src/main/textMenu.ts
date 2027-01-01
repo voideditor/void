@@ -71,8 +71,8 @@ export function editMenu(): MenuItemConstructorOptions {
 function editing(page: WebContents, { isEditable, editFlags, selectionText }: ContextMenuParams, undoing: Said["undoing"], inApp: boolean): MenuItemConstructorOptions[][] {
   const selectAll = () => {
     page.selectAll();
-    // A terminal picks its own text out, by its shortcut; off a Mac it has none (^A is its shell's).
-    if (inApp && mac) for (const type of ["keyDown", "keyUp"] as const) page.sendInputEvent({ type, keyCode: "A", modifiers: ["meta"] });
+    // A terminal picks its own text out.
+    if (inApp) emit("text:select-all");
   };
   // The app's own fields all hold plain text, though Chromium takes an input box's editor for one that can be styled.
   const styled = !inApp && editFlags.canEditRichly;

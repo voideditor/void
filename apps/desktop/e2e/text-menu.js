@@ -1,7 +1,8 @@
 // Text's right-click menu (docs/design.md, Text's menu): the system's, in the app's fields, on its words, in a
 // terminal and on a browser tab's page; what has a menu of the app's keeps it, but for a field or words selected there; and
-// where there's no text, none. A right-click selects nothing. The menu isn't opened hidden (it would hold the app): what it's made of is read, and its
-// entries clicked, here. Copy, Cut and Paste are only counted: nothing goes on the real clipboard, nor comes from it.
+// where there's no text, none. A right-click selects nothing. The menu isn't opened hidden (it would hold the app): what it's
+// made of is read, and its entries clicked, here. Copy, Cut and Paste are only counted: nothing goes on the real clipboard,
+// nor comes from it. Run on Windows and Linux too (e2e.yml).
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/text-menu.js
 const { typedIn } = require("./lib/box");
@@ -176,6 +177,16 @@ async function run(app, page) {
   await page.mouse.click(bar.x + bar.width - 60, bar.y + bar.height / 2, { button: "right" });
   await sleep(300);
   check(await page.evaluate(() => !document.activeElement?.closest(".composer")), "a bar's empty room right-clicked: the box left, as by any press there", await page.evaluate(() => document.activeElement?.className));
+
+  // ---- a terminal: nothing to undo (what's typed is its shell's), its Select All all its text, not its hidden field's
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "toggle-terminal", false));
+  await page.locator(".terminal-view .xterm").waitFor();
+  await page.waitForFunction(() => document.querySelector(".terminal-view .xterm-rows")?.textContent.trim(), null, { timeout: 30000 });
+  const inTerminal = await menusOf(right(page.locator(".terminal-view .xterm-screen"), { position: { x: 30, y: 8 } }));
+  check(same(inTerminal.text, FIELD) && !(await enabled()).includes("Undo"), "a terminal: a field's entries, Undo off", { inTerminal, enabled: await enabled() });
+  await choose("Select All");
+  const lit = await page.waitForFunction(() => document.querySelectorAll(".terminal-view .xterm-selection div").length > 0, null, { timeout: 3000 }).then(() => true, () => false);
+  check(lit, "its Select All: all its text");
 }
 
 void (async () => {

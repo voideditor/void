@@ -255,7 +255,8 @@ async function launch(world, { width = 1280, height = 800, registryUrl = null, e
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai", ...(retina ? [RETINA] : [])],
     env: Object.fromEntries(
-      Object.entries({ ...world.env, PATH: `${world.BIN}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: world.MODELS, VOID_PLUGIN_HOME: world.HOME, ...(registryUrl && { VOID_MCP_REGISTRY: registryUrl, VOID_CURATED_PLUGINS: curated(world, registryUrl) }), ...extra }).filter(
+      // (Windows' own is Path: one of them alone, or which it takes is anyone's guess.)
+      Object.entries({ ...Object.fromEntries(Object.entries(world.env).filter(([key]) => !/^path$/i.test(key))), PATH: `${world.BIN}${path.delimiter}${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: world.MODELS, VOID_PLUGIN_HOME: world.HOME, ...(registryUrl && { VOID_MCP_REGISTRY: registryUrl, VOID_CURATED_PLUGINS: curated(world, registryUrl) }), ...extra }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),
       ),
     ),

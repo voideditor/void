@@ -248,7 +248,6 @@ async function needWaiting(s: Host, inboxId: string, chat: string): Promise<stri
   return text;
 }
 
-const UNCONFIRMED = "Void’s servers didn’t answer, so this may or may not have replaced the waiting message. Check the waiting one with check_message: if it’s revoked, this one took its place.";
 const NO_ROOM = "This team has used its free messages, so the waiting message wasn’t replaced. It’s still waiting.";
 
 /** At its limit, a free team couldn't send the one that replaces another, which is left waiting. */
@@ -277,8 +276,16 @@ async function approveReplacing(s: Host, recipient: { id: string; title: string;
   }
 }
 
-/** No answer came from the server, asked twice: what it was asked may be done. */
+/** No answer came from the server, asked twice: what it was asked may be done. Its words are for the agent that sent it. */
 class Unanswered extends Error {}
+const SENT_MAYBE = "Void’s servers didn’t answer, so this may or may not have gone. Say so to the user, and don’t send it again unless they ask, as it could arrive twice.";
+const REPLACED_MAYBE = "Void’s servers didn’t answer, so this may or may not have replaced the waiting message. Check the waiting one with check_message: if it’s revoked, this one took its place.";
+
+/** What the server says to `ask`; with no answer, asked once more. It's the same request (its request_id), so what it asks is never done twice. */
+async function answerTo<T>(ask: () => PromiseLike<PostgrestSingleResponse<T>>): Promise<PostgrestSingleResponse<T>> {
+  const response = await ask();
+  return response.error && !response.error.code ? ask() : response;
+}
 
 type Replacement = { inboxId: string; chat: string; teamId: string; bearer: string; signal: AbortSignal };
 
@@ -288,9 +295,7 @@ type Replacement = { inboxId: string; chat: string; teamId: string; bearer: stri
  * fails), the old one's left as it was. Null: a database from before that.
  */
 async function replaceWaiting(s: Host, swap: () => PromiseLike<PostgrestSingleResponse<string>>, { inboxId, chat }: Replacement): Promise<string | null> {
-  let response = await swap();
-  // No answer came: it may have gone. It's the same request asked again, so it never goes twice.
-  if (response.error && !response.error.code) response = await swap();
+  const response = await answerTo(swap);
   const { error } = response;
   if (!error) {
     emit("cloud:receipt-changed", s.me.id, inboxId);
@@ -299,7 +304,7 @@ async function replaceWaiting(s: Host, swap: () => PromiseLike<PostgrestSingleRe
   if (error.code === "PGRST202") return null;
   if (error.code === "PT402") throw new Error(NO_ROOM);
   if (error.code === "22023") await needWaiting(s, inboxId, chat);
-  if (!error.code) throw new Unanswered(error.message);
+  if (!error.code) throw new Unanswered(REPLACED_MAYBE);
   // Denied (42501), it may be that the old one's chat is gone.
   throw new Error(`The waiting message wasn’t replaced.${error.code === "42501" ? "" : " It’s still waiting."} ${error.message}`);
 }
@@ -311,6 +316,7 @@ async function revokeThenSend(s: Host, sent: () => Promise<string>, { inboxId, c
   signal.throwIfAborted();
   await revokeWaiting(s, inboxId, chat, bearer);
   return sent().catch((err: unknown) => {
+    if (err instanceof Unanswered) throw err;
     throw new Error(`The earlier message was revoked, but this one wasn’t sent. To try again, send it as a new message. ${messageOf(err)}`);
   });
 }
@@ -350,10 +356,10 @@ export async function sendRemoteChat(
 
   // Neither sent nor not, to the user either: its row says Delivery unconfirmed (renderer/ChatMessage.tsx statusOf).
   const sent = await sendApproved(s, recipient, body, sending).catch((err: unknown) => {
-    if (err instanceof Unanswered) return null;
+    if (err instanceof Unanswered) return err;
     throw err;
   });
-  if (sent === null) return { id: chat, title, by, status: "unconfirmed", note: UNCONFIRMED };
+  if (sent instanceof Unanswered) return { id: chat, title, ...(!own && { by }), status: "unconfirmed", note: sent.message };
   return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId: sent };
 }
 
@@ -368,12 +374,13 @@ async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<Return
   const bearer = `Bearer ${session.access_token}`;
   const send = (from: typeof origin) => s.client.rpc("send_chat_message", { ...args, ...from }).setHeader("Authorization", bearer);
   const sent = async () => {
-    let response = await send(origin);
+    let response = await answerTo(() => send(origin));
     // Only a missing overload is safe to retry on an older server. Keep the same request and pinned route.
     if (origin && response.error?.code === "PGRST202" && s === host) {
       signal.throwIfAborted();
-      response = await send(null);
+      response = await answerTo(() => send(null));
     }
+    if (response.error && !response.error.code) throw new Unanswered(SENT_MAYBE);
     if (response.error?.code === "PGRST202") throw new Error("This server doesn’t support sending messages from another chat yet.");
     return ok(response);
   };

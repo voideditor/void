@@ -1408,7 +1408,8 @@ report.
 - Keep the status visible even when folded. While the teammate decides, keep the full headline
   “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
   “Declined” or “Revoked” without changing the fold or the chat link.
-  Show “Delivery unconfirmed” when the request can’t be verified, or the server never said whether it replaced another.
+  Show “Delivery unconfirmed” when the request can’t be verified, or the server never said whether it went (asked twice, as the
+  same request, so it’s never sent twice).
   The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words
   in the old one: one step on the server (`supabase/migrations`’ `edited_chat_requests`), so whatever refuses it, a free team’s limit

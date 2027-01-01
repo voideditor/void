@@ -686,7 +686,20 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await item.getByRole("button", { name: "Decline", exact: true }).click();
   await item.waitFor({ state: "hidden" });
 
-  // Its answer lost on the way back, it's asked again as the same request, and is the same one. Edited before one sent after it, it
+  // An ordinary one's answer lost on the way back: asked again as the same request, it's one message, and nobody's told it failed.
+  const asks = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
+  const [askedBefore, sentBefore] = [asks(), db.chat_inbox.length];
+  cloud.refusing["after rpc/send_chat_message"] = "Lost response";
+  const maybe = await call("Check the change.");
+  delete cloud.refusing["after rpc/send_chat_message"];
+  assert.equal(maybe.output.status, "unconfirmed");
+  assert.match(maybe.output.note, /may or may not have gone.*don’t send it again/);
+  assert.deepEqual([asks() - askedBefore, db.chat_inbox.length - sentBefore], [2, 1], "asked twice, sent once");
+  await item.locator(".chat-message-body", { hasText: "Check the change." }).waitFor();
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+
+  // A replacement's answer lost on the way back, it's asked again as the same request, and is the same one. Edited before one sent after it, it
   // keeps its place; when, as it was told.
   const [early, after] = [(await call("Check the deposits.")).output.inboxId, (await call("Check the payouts.")).output.inboxId];
   const held = db.chat_inbox.length;
@@ -804,7 +817,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   assert.equal((await call("Ask again.", "Reject")).output.status, "declined");
-  assert.equal(db.chat_inbox.length, before + 18);
+  assert.equal(db.chat_inbox.length, before + 19);
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 

@@ -40,6 +40,15 @@ const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) 
   // A pull request trigger a session could have from Dec 26 to 31, beside its schedule.
   const watched = read(`threads/${watcher.id}`);
   watched.triggers = [{ id: "p", kind: "pull_request", rule: { types: ["opened", "synchronize"], branches: ["main"] }, since: Date.now() - DAY, text: "Take a look." }, { id: "w", kind: "schedule", schedule: daily, nextAt: Date.now() + DAY }];
+  // Its agent's calls of then, about pull requests: one added, one removed, one another session's, skipped. A call alone in its run has its own line.
+  const then = (id, tool, input, output) => ({ type: `tool-${tool}`, toolCallId: id, state: "output-available", input, output });
+  watched.messages.push({ id: randomUUID(), role: "assistant", text: "", createdAt: Date.now(), finished: true, parts: [
+    then("old-add", "add_trigger", { pull_requests: { branches: ["main"] }, message: "Take a look." }, { added: "p", session: "Watcher", this: true, trigger: watched.triggers[0] }),
+    { type: "text", text: "Added." },
+    then("old-remove", "remove_trigger", { id: "q" }, { removed: "q", session: "Watcher", this: true, trigger: { id: "q", kind: "pull_request", rule: { types: ["opened"], branches: [] }, since: Date.now() - DAY } }),
+    { type: "text", text: "Removed." },
+    then("old-skip", "add_trigger", { session: "Feature", pull_requests: {}, reason: "You asked." }, { session: "Feature", skipped: true }),
+  ] });
   save(`threads/${watcher.id}`, watched);
   // A PR bot saved before PR rules, by the branch it was run before merging into: its rule lists no events.
   save("repo-reviewers", [{ id: REVIEWER, projectId: "shop", name: "Old reviewer", instructions: "Check it reads well.", runs: { kind: "local" }, mergeInto: "main" }]);
@@ -187,6 +196,19 @@ const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) 
   const markLook = { tips: await page.locator(".tooltip").count(), name: await mark.getAttribute("aria-label"), words: await mark.getAttribute("aria-description") };
   check(same(markLook, { tips: 0, name: "Schedule", words: "Every day at 9:00 AM" }), "its mark pointed at: no tooltip; what it is and when it runs said to a screen reader", markLook);
   await page.mouse.move(0, 0);
+  // Its agent's calls from when a session could run on pull requests say so, by their own input (UI review, Jan 1): words alone, nothing
+  // run or kept again.
+  await row("Watcher").click();
+  await page.locator(`.thread[data-chat="${watcher.id}"] .tool-call-title`).first().waitFor();
+  const thenLines = await page.locator(`.thread[data-chat="${watcher.id}"] .tool-call-title`).allInnerTexts();
+  await page.locator(".page-title .crumb").click();
+  await row("Compacted").waitFor();
+  check(
+    same(thenLines, ["Added a pull request trigger: PRs into main", "Removed a pull request trigger: All PRs", "Skipped adding a pull request trigger to “Feature”: All PRs"]) &&
+      told(watcher.id).length === 0 && same((await infoOf(watcher.id)).triggers?.map((t) => t.id), ["w"]),
+    "a call of then about pull requests says so: a pull request trigger, added, removed or skipped, and which pull requests; none run or kept again",
+    { thenLines, triggers: (await infoOf(watcher.id)).triggers },
+  );
   // Its row's menu: Schedule, no submenu (Mathew's call, Dec 31: "no nested hierarchy in menu, it should just say Schedule instead of
   // Triggers"); chosen, its schedule's fields alone in the menu's place, How often at Never with none.
   await row("Compacted").click({ button: "right" });

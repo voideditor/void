@@ -2275,7 +2275,7 @@ were two thirds of what a chat started with, and few chats used one).
 What an agent would do outside its own session and those under it, or to a PR bot (`ProposalStep`; Agents), is laid out as a plugin's:
 its icon (16, `--muted`: `SessionIcon`, a move's too (Andrew's call, Dec 31; `Merge` till then), the repeat (`ScheduleIcon`) for a schedule, `Archive`, or the robot) and question, by name
 (“Start new session “CI watch”?”, or under another, “Start new session “CI watch” under “Fix totals”?”; “Move “Fix login” under “Plan the work”?”, “Make “Fix
-login” its own session?”; “Add a schedule to “Fix totals”?”, “Remove a schedule from “Fix totals”?” (an old pull request one, a trigger's); “Archive “Fix totals”?”; “Add the
+login” its own session?”; “Add a schedule to “Fix totals”?”, “Remove a schedule from “Fix totals”?”; “Archive “Fix totals”?”; “Add the
 PR bot “Docs”?”, “Change the PR bot “Code quality”?”), then what the question doesn't say, if anything (`--text-sm`, `--muted`: a
 new session's schedule by its repeat (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
 archived, and that it can be restored; when a schedule runs; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your
@@ -2286,7 +2286,9 @@ first message theirs, and its reply starts. Sending a message skips one waiting,
 
 The call's line says how it went, asked or not (`proposalLines.ts`): “Started “CI watch””, “Moved “Fix login” under “Plan the work””,
 “Added a schedule: every day at 9:00 AM” (“to “Fix totals”” where it isn't its own), “Archived “Fix totals””, “Changed the PR bot “Code
-quality””; under way, “Starting …”; skipped, “Skipped “CI watch””, “Skipped moving “Fix login””.
+quality””; under way, “Starting …”; skipped, “Skipped “CI watch””, “Skipped moving “Fix login””. One from Dec 26 to 31, when a session
+could run on pull requests, says so by its own input or what it gave back, “Added a pull request trigger: PRs into main” (UI review,
+Jan 1: “Added a schedule” for it till then): its words alone, as nothing's run or kept of it.
 
 A question an earlier version's reply ended on (`waitingAsk`) is one to answer as any is, its answer sent as a message; till Dec 28 its
 box had only the question, nothing to answer in (the user: "this image attached looks absolutely horrible").

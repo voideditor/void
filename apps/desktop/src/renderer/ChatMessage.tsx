@@ -1,17 +1,19 @@
 import type { UIMessage } from "ai";
 import clsx from "clsx";
-import { use, useId, useState } from "react";
+import { use, useContext, useEffect, useId, useState } from "react";
 import { senderLabel } from "../shared/messages";
+import { saidNo } from "../shared/saidNo";
 import type { Message, MessagePermission } from "../shared/types";
 import { AskFoot, AskHead } from "./AskPager";
-import { ChatButton, CopyButton, useAway } from "./Markdown";
+import { api } from "./api";
+import { ChatButton, ChatOf, CopyButton, useAway } from "./Markdown";
 import { useMessageReceipt } from "./messageReceipts";
 import { MessageSender, useMessageFold } from "./MessageText";
 import { useAppState } from "./queries";
 import { MenuOn } from "./RightClickMenu";
 import { useSharedChat } from "./sharedChatLink";
 import { Tip } from "./Tip";
-import { CallState, failedCall, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
+import { CallState, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
 import { Caret } from "./ui/Caret";
 
 type Source = NonNullable<Message["viaChat"]>;
@@ -76,7 +78,17 @@ const LABEL = {
   confirm: sendHeadline, replace: "Replace the waiting message to", requested: `Requested · ${sendHeadline}`,
   sending: "Sending a message to", waiting: "Waiting for you", sent: "Sent a message to", queued: "Queued a message for",
   declined: "Declined ·", revoked: "Revoked ·", failed: "Couldn’t send a message to", unknown: "Delivery unconfirmed ·",
+  unsent: "Not sent ·", stopped: "Stopped ·",
 };
+
+const ENDED = ["sent", "queued", "requested", "declined"] as const;
+
+/** Declined only where someone said no. Stopped, with nothing on whether it left: an earlier version's, or one a quit cut off. */
+function endedBy(error: string): "failed" | "stopped" | "declined" {
+  const no = saidNo(error);
+  if (no === null) return "failed";
+  return no === "Stopped" ? "stopped" : "declined";
+}
 
 /** A completed tool call need not mean a sent message. Only the actual result can say that. */
 function statusOf(part: Part, status: unknown, waiting: boolean): keyof typeof LABEL {
@@ -84,9 +96,8 @@ function statusOf(part: Part, status: unknown, waiting: boolean): keyof typeof L
   if (running(part) || (part.state === "output-available" && part.preliminary)) return "sending";
   if (part.state === "approval-responded") return part.approval.approved ? "sending" : "declined";
   if (part.state === "output-denied") return "declined";
-  if (part.state === "output-error") return failedCall(part) ? "failed" : "declined";
-  if (status === "sent" || status === "queued" || status === "requested" || status === "declined") return status;
-  return "unknown";
+  if (part.state === "output-error") return endedBy(part.errorText);
+  return ENDED.find((known) => known === status) ?? (status === "not-sent" ? "unsent" : "unknown");
 }
 
 /** Whose chat it's to: as its result says, else as it was asked (`id`, an earlier version's message_chat), once that's all written. */
@@ -116,6 +127,11 @@ export function OutgoingMessage({ part }: { part: Part }) {
 
 function RequestedMessage({ inboxId, chatId, unsure, ...props }: ChatMessageProps & { inboxId: string; chatId: string; unsure: boolean }) {
   const status = useMessageReceipt(inboxId, chatId, unsure);
+  const chat = useContext(ChatOf);
+  const callId = props.call?.toolCallId;
+  useEffect(() => {
+    if (unsure && chat && callId) void api.followSent(chat, callId).catch(() => {});
+  }, [unsure, chat, callId]);
   // One to a chat of the user's own, on another computer, isn't asked of anyone: it waits for that computer.
   return <ChatMessage {...props} status={status === "requested" && !props.sender ? "queued" : status} />;
 }
@@ -151,6 +167,9 @@ function SharedRoute(props: RouteProps & { sharedId: string }) {
   return <RouteLabel {...props} {...shared} />;
 }
 
+/** Those a chat whose name isn't known here goes without. */
+const UNNAMED = new Set(["sending", "failed", "unsent", "stopped"]);
+
 /**
  * What a header says happened, and the chat's name. On its way, or not sent, one whose name isn't known here goes without, never
  * "another chat": it could be one of its own session's (SentMessage).
@@ -158,7 +177,7 @@ function SharedRoute(props: RouteProps & { sharedId: string }) {
 function wording({ status, sender, title }: RouteProps): { said: string; name: string } {
   const said = status ? LABEL[status] : "Received a message from";
   if (sender || title) return { said, name: title };
-  return status === "sending" || status === "failed" ? { said: said.replace(/ to$/, ""), name: "" } : { said, name: "another chat" };
+  return status && UNNAMED.has(status) ? { said: said.replace(/ (?:to|·)$/, ""), name: "" } : { said, name: "another chat" };
 }
 
 /** The name opens the chat (`away`: where it is, whole, if it's in another task). The rest of the header, through the caret, toggles the message. */

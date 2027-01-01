@@ -1411,6 +1411,9 @@ report.
   Show “Delivery unconfirmed” when the request can’t be verified, or the server never said whether it went (asked twice, as the
   same request, so it’s never sent twice; not a second time once it’s stopped). It’s looked for by its request’s own ID, every 30 s for
   ten minutes, and says what became of it once it’s found. One that never reached the server isn’t in doubt: it failed.
+  Stop never says what became of one: pressed before it leaves, it’s “Not sent”; once it’s left, its row is unconfirmed till that’s
+  known, then says so (Requested, Sent, or “Not sent” if it never arrived), and the chat keeps it as that, for its agent too. “Declined”
+  is only ever someone’s no. An earlier version’s, stopped with nothing on whether it left: “Stopped”.
   The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words
   in the old one: one step on the server (`supabase/migrations`’ `edited_chat_requests`), so whatever refuses it, a free team’s limit

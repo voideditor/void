@@ -636,6 +636,15 @@ test("API and CLI models get plain chat prompts and tool schemas", async () => {
   const message = { kind: "message", chatId: elsewhere, title: "Review totals", by: "Sam Rivera", text: "Hi" };
   assert.equal(requestLabel(message), "Send a message to Sam Rivera’s agent");
   assert.equal(requestLabel({ ...message, replaces: "Hello" }), "Replace the waiting message to Sam Rivera’s agent");
+  // A coding agent whose turn was stopped as its message went: its next is told what became of it.
+  const { agentPrompt } = require("../dist/main/cli-agents/prompts");
+  const stoppedAt = (output) => agentPrompt({ messages: [
+    { id: "1", role: "user", text: "Tell Sam", createdAt: 1 },
+    { id: "2", role: "assistant", text: "", createdAt: 2, parts: [{ type: "tool-send_message", toolCallId: "c", state: "output-available", input: { to: elsewhere, message: "Hi" }, output }] },
+    { id: "3", role: "user", text: "Go on", createdAt: 3 },
+  ] }, true);
+  assert.match(stoppedAt({ id: elsewhere, status: "requested", inboxId: "the-id" }), /\[send_message: requested, inboxId the-id\]/);
+  assert.match(stoppedAt({ id: elsewhere, status: "not-sent", note: "The user stopped this. It wasn’t sent." }), /\[send_message: not-sent\] The user stopped this\. It wasn’t sent\./);
   // A PR bot's review: what a pull request says can have it do nothing but read, learn and give its verdict.
   assert.deepEqual(Object.keys(createTools({ ...ctx, review }, {})).filter((name) => name !== "read_skill").sort(), ["delete_learning", "finish_review", "glob", "grep", "pr_diff", "read_file", "save_learning"]);
   for (const [name, field] of Object.entries({

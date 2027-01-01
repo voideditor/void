@@ -1,0 +1,43 @@
+import type { PostgrestSingleResponse } from "@supabase/supabase-js";
+import { setTimeout as delay } from "node:timers/promises";
+
+/** What's heard of a message sent to a chat on another computer (chatInbox.ts), its answer lost or its turn stopped too. */
+
+/** No answer came from the server: what it was asked may be done. */
+export class Unanswered extends Error {}
+/** It never reached the server. */
+export class NeverLeft extends Error {}
+
+const FIND_OUT = "Before you send it again, find out with check_message and this inboxId, as it could arrive twice.";
+export const UNCONFIRMED = `Void’s servers didn’t answer, so this may or may not have gone. ${FIND_OUT}`;
+
+/** How a call to send a message ends: what its chat keeps, and its agent reads. */
+export type SendEnd = { id: string; title: string; by?: string; status: string; inboxId?: string; note?: string };
+/** As its turn's stopped (`stopped`, by whom, in words): one that hadn't left isn't sent; one that had can have gone, whatever's stopped. */
+export const stoppedBefore = (to: Pick<SendEnd, "id" | "title" | "by">) => (stopped: string): SendEnd => ({ ...to, status: "not-sent", note: `${stopped} It wasn’t sent.` });
+export const stoppedAfter = (to: Pick<SendEnd, "id" | "title" | "by">, request: string) => (stopped: string): SendEnd =>
+  ({ ...to, status: "unconfirmed", inboxId: request, note: `${stopped} It had already left, so it may have gone. ${FIND_OUT}` });
+
+/** How a request fails that never reached the server: its address not found, or nothing there to connect to. */
+const NEVER_LEFT = /\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ENETDOWN|EHOSTDOWN|UND_ERR_CONNECT_TIMEOUT|connect ETIMEDOUT)\b/;
+/** The server said something: what was asked, or its own error, which has a code (a gateway's has none). */
+const answered = ({ error }: { error: { code: string } | null }) => error === null || !!error.code;
+/** Before it's asked again: a connection that dropped can be back. */
+const AGAIN_MS = 1000;
+
+/**
+ * What the server says to `ask`; with no answer, asked once more, but if it's been stopped meanwhile (`signal`). It's the same
+ * request (its request_id), so what it asks is never done twice. One that never left says so: it isn't in doubt.
+ */
+export async function answerTo<T>(ask: () => PromiseLike<PostgrestSingleResponse<T>>, signal: AbortSignal): Promise<PostgrestSingleResponse<T>> {
+  const first = await ask();
+  if (answered(first)) return first;
+  const tries = [first];
+  if (await delay(AGAIN_MS, true, { signal }).catch(() => false)) {
+    const again = await ask();
+    if (answered(again)) return again;
+    tries.push(again);
+  }
+  if (tries.every(({ error }) => NEVER_LEFT.test(error?.details ?? ""))) throw new NeverLeft("Void couldn’t reach its servers, so this wasn’t sent. It’s safe to send again.");
+  throw new Unanswered();
+}

@@ -8,9 +8,11 @@ import { cloudState } from "../cloud";
 import { availableWorktree, projectRepo } from "../cloudSync";
 import { serialized } from "../layout";
 import { currentSender } from "../origin";
-import { going } from "../replies";
+import { going, stoppedWords } from "../replies";
 import { acceptIncoming } from "../steering";
 import { answerRequest } from "../requests";
+import { stoppedBefore, type SendEnd } from "../sendAnswer";
+import { follow, settle, type SentBy } from "../sentFate";
 import type { Store } from "../store";
 import { listedIn } from "../teamProjects";
 import { rootOf } from "./agents";
@@ -83,12 +85,15 @@ async function routeTo(ctx: ToolContext, store: Store, target: Thread) {
 
 /** In the queue every chat's saved in, in order with archive, deletion and reply settlement: the route checked again and
  * the message saved in its chat; or null, unsent, if the user must allow it by now and hasn't. */
-function deliver(ctx: ToolContext, store: Store, target: Thread, { text, allowed }: { text: string; allowed: boolean }) {
+function deliver(ctx: ToolContext, store: Store, target: Thread, { text, allowed, toolCallId }: { text: string; allowed: boolean; toolCallId: string }) {
   return serialized(async () => {
     const { chat, source, sender, answer, held } = await routeTo(ctx, store, target);
     if (held && !allowed) return null;
+    // Stopped by now, it isn't sent; from here on, it is, whatever's stopped.
+    ctx.signal.throwIfAborted();
     const viaChat = { id: source.id, title: source.title, ...(answer && { answer: true as const }) };
     const result = acceptIncoming(chat, { id: randomUUID(), text, viaChat, ...(sender && { sender }) }, going(target.id));
+    endsAs(ctx, toolCallId, () => ({ id: chat.id, title: chat.title, status: result === "queued" || result === "saved" ? "queued" : "sent" }));
     await store.saveThread(chat);
     return { title: chat.title, result };
   });
@@ -99,6 +104,7 @@ function deliver(ctx: ToolContext, store: Store, target: Thread, { text, allowed
  * id that failed a check. */
 async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, toolCallId }: { text: string; toolCallId: string }) {
   const { id, title } = target;
+  endsAs(ctx, toolCallId, stoppedBefore({ id, title }));
   // What checkProject asks of git, before the queue, where they'd all wait if it's stuck: the repository's known from then
   // on (repoOf).
   const project = target.teamId ? (await store.projects()).find((p) => p.id === target.projectId) : undefined;
@@ -110,7 +116,7 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, 
       if (!(await allow({ id, title }))) return { id, title, status: "declined" as const };
       allowed = true;
     }
-    const sent = await deliver(ctx, store, target, { text, allowed });
+    const sent = await deliver(ctx, store, target, { text, allowed, toolCallId });
     if (sent) return { id, title: sent.title, status: incomingSaved(id, sent.result) };
   }
 }
@@ -129,7 +135,23 @@ export async function sendToChat(ctx: ToolContext, store: Store, { id, message, 
   // Whether it must ask, read again once its recipient's found, just before it's asked or sent (as sendHere's is just
   // before it's saved): a message from another chat may have come in meanwhile.
   const held = async () => (await senderFor(ctx, store)).held;
-  return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, held, replaces, putAway: () => answerRequest(toolCallId, false) });
+  // The turn's as it's sent: a CLI's has another once it's cut (cli-agents/reply.ts appTools).
+  const { signal } = ctx;
+  const sent = sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal, held, replaces, putAway: () => answerRequest(toolCallId, false), ends: (end) => endsAs(ctx, toolCallId, end) });
+  void foundOut({ threadId: ctx.threadId, toolCallId }, sent, signal).catch((err: unknown) => console.error("Couldn’t find out what became of a message:", err));
+  return sent;
+}
+
+/** How a call that sends a message ends if its turn's stopped now (ToolContext.ends): Stop never says what became of one that left. */
+const endsAs = (ctx: ToolContext, toolCallId: string, end: (stopped: string) => SendEnd) => void ctx.ends?.set(toolCallId, () => end(stoppedWords(ctx.threadId)));
+
+/** One still in doubt in its chat, its turn stopped as it was on its way or its answer lost, is there as what it came to, once that's known. */
+async function foundOut(by: SentBy, sending: Promise<SendEnd>, signal: AbortSignal): Promise<void> {
+  const sent = await sending.catch((err: unknown) => (err instanceof Error ? err : new Error(String(err))));
+  if (!(sent instanceof Error) && sent.status === "unconfirmed") return follow(by, sent);
+  if (!signal.aborted) return;
+  if (sent instanceof Error) return settle(by, { status: "not-sent", note: `It wasn’t sent.${sent.name === "AbortError" ? "" : ` ${sent.message}`}` });
+  if (sent.status === "queued" || sent.status === "requested") return settle(by, { status: sent.status, inboxId: sent.inboxId });
 }
 
 export function checkMessageTool() {

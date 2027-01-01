@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { inlineImage } from "../../shared/attachmentTypes";
+import { fieldsOf } from "../../shared/messages";
 import type { Message, ProjectSkill, Thread } from "../../shared/types";
 import { modelParts } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
@@ -50,7 +51,11 @@ function planSteps(input: unknown): string {
  */
 function replyWords(part: ReplyPart, plan?: ReplyPart): string[] {
   if (part.type === "text") return [part.text];
-  return "toolCallId" in part ? [`[${part.type.replace(/^tool-/, "")}]${part === plan && "input" in part ? planSteps(part.input) : ""}`] : [];
+  if (!("toolCallId" in part)) return [];
+  // What became of a message: one whose turn was stopped as it went, its agent was never told.
+  const { status, inboxId, note } = part.type === "tool-send_message" ? fieldsOf(part.output) : {};
+  if (typeof status === "string") return [`[send_message: ${status}${typeof inboxId === "string" ? `, inboxId ${inboxId}` : ""}]${typeof note === "string" ? ` ${note}` : ""}`];
+  return [`[${part.type.replace(/^tool-/, "")}]${part === plan && "input" in part ? planSteps(part.input) : ""}`];
 }
 
 /** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. Whose it is, if it isn't the user's, in it (modelParts). */

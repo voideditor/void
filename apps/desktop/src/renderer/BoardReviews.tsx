@@ -54,6 +54,14 @@ function NewReview({ places }: { places: ReviewPlace[] }) {
   );
 }
 
+/**
+ * Which pull requests a PR bot reviews, its mark right after its name (TriggerButton: no tooltip, its words said to a screen reader), on
+ * its board row and its sidebar row alike: clicked, which pull requests (PrRuleMenu).
+ */
+export const BotPrMark = ({ bot }: { bot: RepoReviewer }) => (
+  <PrRuleMenu align="start" rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton label={PR_RULE} words={ruleText(bot.rule)} icon={<GitPullRequest size={12} />} />} />
+);
+
 /** A PR bot's menu, its ⋯'s and right-click's, on its board row and its sidebar row alike: Rename, then Delete…. */
 export const botMenu = (rename: () => void, remove: () => void): MenuEntry[] => [
   { label: "Rename", key: "r", run: rename },
@@ -118,7 +126,7 @@ function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { b
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
-        <PrRuleMenu align="start" rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton label={PR_RULE} words={ruleText(bot.rule)} icon={<GitPullRequest size={12} />} />} />
+        <BotPrMark bot={bot} />
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="task-time" />

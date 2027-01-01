@@ -606,8 +606,8 @@ const savedThreads = () => savedChats(DATA);
 
   // ---- a project's PR bots, over its sessions (the user's call, Dec 31: "all pr bots listed above al sessions for now"), for "the
   // page we current have for each bot": all of them, in its board's order, each a session's row in size, its robot before its
-  // name as New's + is; clicked, its page, on Instructions, its row the selected one while that shows; its ⋯ its board row's menu;
-  // folded with its sessions. The window told, as nothing in it made them.
+  // name as New's + is, its pull requests' mark after it; clicked, its page, on Instructions, its row the selected one while that
+  // shows; its ⋯ its board row's menu; folded with its sessions. The window told, as nothing in it made them.
   const stateChanged = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const botIds = [];
   for (const name of ["Code quality", "Docs"]) botIds.push((await page.evaluate((bot) => window.api.addRepoReviewer(bot), { projectId: "p-blog", name, instructions: `Check the ${name.toLowerCase()}.` })).id);
@@ -642,6 +642,34 @@ const savedThreads = () => savedChats(DATA);
     "a project's PR bots over its sessions, in its board's order, each a session's row in size, its robot (--muted) and its name where New's + and name are",
     blogList,
   );
+  // What triggers each, right after its name, as on its board row (the user's call, Jan 1: "the repeats/pr indicator thing isn't
+  // showing for some reason in left sidebar, make it"): a bot's pull requests', a session's schedule's; clicked, what the board's opens.
+  const daily = { every: "day", interval: 1, minute: 0, hour: 9, days: [1], date: 1 };
+  await page.evaluate(([chat, all]) => window.api.setTriggers(chat, all), [ids["Blog chat"], [{ id: "blog-daily", kind: "schedule", schedule: daily }]]);
+  await stateChanged();
+  const blogChat = page.locator('.project-tasks .row[data-title="Blog chat"]');
+  await blogChat.locator(":scope > .trigger-mark").waitFor({ timeout: 5000 });
+  const marks = await page.evaluate(() => {
+    const group = [...document.querySelectorAll(".tree .group")].find((g) => g.querySelector(":scope > .row .label")?.textContent === "blog");
+    return [...group.querySelectorAll(".project-tasks .row")].map((r) => {
+      const mark = r.querySelector(":scope > .trigger-mark");
+      const words = document.createRange();
+      words.selectNodeContents(r.querySelector(".row-main > .label"));
+      return mark && { of: r.dataset.bot ?? r.dataset.title, button: mark.tagName === "BUTTON", label: mark.getAttribute("aria-label"), said: !!mark.getAttribute("aria-description"), after: Math.round(mark.getBoundingClientRect().left - words.getBoundingClientRect().right) };
+    });
+  });
+  check(
+    same(marks.map((m) => m && `${m.of}: ${m.label}`), ["Code quality: Which pull requests", "Docs: Which pull requests", "Blog chat: Schedule"]) && marks.every((m) => m.button && m.said && m.after === 5),
+    "in the sidebar, what triggers each, right after its name, as on its board row: a bot's pull requests' mark, a session's schedule's, each a button saying what it is",
+    marks,
+  );
+  await blogChat.locator(":scope > .trigger-mark").click();
+  const scheduleOpened = await page.locator(".menu", { hasText: "How often" }).waitFor({ timeout: 3000 }).then(() => true, () => false);
+  await page.keyboard.press("Escape");
+  await blogBot("Docs").locator(":scope > .trigger-mark").click();
+  const rulesOpened = await page.locator(".menu", { hasText: "Run when" }).waitFor({ timeout: 3000 }).then(() => true, () => false);
+  await page.keyboard.press("Escape");
+  check(scheduleOpened && rulesOpened, "a session's mark clicked: its schedule's fields; a bot's: which pull requests it reviews", { scheduleOpened, rulesOpened });
   await blogBot("Code quality").hover();
   await blogBot("Code quality").getByRole("button", { name: "More" }).click();
   const botEntries = await menuEntries();
@@ -657,6 +685,7 @@ const savedThreads = () => savedChats(DATA);
   await blogBot("Code quality").waitFor();
   check(same(botFolded, { bots: 0, selected: ["blog"] }) && same(await selected(), ["Code quality"]), "its project folded, its bots go with its sessions, the project's row the selected one; opened again, the bot's", { botFolded, then: await selected() });
   for (const id of botIds) await page.evaluate((bot) => window.api.deleteRepoReviewer(bot), id);
+  await page.evaluate((chat) => window.api.setTriggers(chat, []), ids["Blog chat"]);
   await stateChanged();
   await blogBot("Docs").waitFor({ state: "detached", timeout: 5000 });
 

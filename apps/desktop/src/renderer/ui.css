@@ -883,11 +883,13 @@
   flex: none;
 }
 
-/* Its triggers' button, 20 square, its background 5 from its name, and the arrow's 5 after that (styles.css .row-expand) (the user's call, Dec 29: "everything needs consistent margin"). */
-.task-title > .trigger-mark {
+/* Its triggers' button, 20 square, its background 5 from its name, and the arrow's 5 after that (styles.css .row-expand) (the user's call, Dec 29: "everything needs consistent margin");
+   in the sidebar as on the board (the user's call, Jan 1: "the repeats/pr indicator thing isn't showing for some reason in left sidebar, make it"). */
+.task-title > .trigger-mark,
+.project-tasks .row > .trigger-mark {
   width: 20px;
   height: 20px;
-  margin-left: calc(5px - var(--fold-gap));
+  margin-left: calc(5px - var(--fold-gap, 0px));
 }
 
 /*

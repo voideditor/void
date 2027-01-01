@@ -2372,15 +2372,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session's (32 tall, its background 30, where a session's title starts), its robot (Bot icon: 14, `--muted`) in the room a row
   keeps for an icon, then its name, as New's + and its name are. Clicked, its page (A PR bot), as its board row opens it, on
   Instructions; picked out while that's shown (its project folded, the project instead). Pointed at, its ⋯ at its end with its
-  board row's menu, as right-clicked: Rename (R; in place, as a double-click does) and Delete… (D). No rows for its reviews at
-  work, no mark for what triggers it (a session's row has none), and it doesn't drag. They fold with the sessions, under their
+  board row's menu, as right-clicked: Rename (R; in place, as a double-click does) and Delete… (D). Right after its name, which
+  pull requests it reviews, its mark as on its board row (Triggers). No rows for its reviews at work, and it doesn't drag. They
+  fold with the sessions, under their
   project's arrow; a project with none looks as it did. They're in the app's state with its sessions, there from the first frame
   with them: nothing moves as they come. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
   things"). Its group's tag or status symbol (Group tag) sits to the left of the title, a button (with none, the blank tag
   while it's pointed at), its menu the group picker, lined up with its left edge (the user's call, Dec 26: "tag goes to left of
   title in projectboard/sidebar").
   With groups off, no space for it: a title starts where its project's name does (Task row). A clipped title stays faded on hover, without a tooltip.
-  Right after the title, the board’s line counts (Line counts), whole; right-align the See history button. Omit either when
+  Right after a session's title, as on its board row, its schedule's mark (Triggers; a PR bot's, which pull requests it
+  reviews), then its arrow, a long title cut short before them (the user's call, Jan 1: "the repeats/pr indicator thing isn't
+  showing for some reason in left sidebar, make it").
+  At its right, the board’s line counts (Line counts), whole; right-align the See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
   user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
   its dot (`RowState`) or opening spinner is where it goes (the user's calls, Dec 23: the dot "at the row's rightmost side";
@@ -2835,7 +2839,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   buttons' icons are (`--faint` till Dec 31), in a button (Hover buttons): on its board row one 20 square,
   5 after its name, the arrow's background 5 after it (the user's call, Dec 29: "everything needs consistent margin"), as a PR bot's is after its own (Andrew's call, Dec 29: "put it between the text and the
   dropdown icon on sessions that have both"; as from Dec 27, before its name for a day on Dec 28), and at its title bar's right one of 24, before who made it (the chat the page is, an
-  agent's its own). Not in the sidebar. No tooltip, nor on a PR bot's (Andrew's calls, Dec 27: "remove the Triggers and history tooltips";
+  agent's its own); in the sidebar, the board row's, right after the name (the user's call, Jan 1: "the repeats/pr indicator thing
+  isn't showing for some reason in left sidebar, make it"; not there till then), a PR bot's too. No tooltip, nor on a PR bot's (Andrew's calls, Dec 27: "remove the Triggers and history tooltips";
   Dec 29: "remove the Triggers tooltips"; back in force by Mathew's choice of Dec 31, over his ask that morning, "I have no idea what it
   means. There's no tooltip", and a tooltip Schedule for part of that day): what it is ("Schedule") and when it runs ("Every hour on the
   hour") are said to screen readers. A teammate's has the icon, no button; yours, clicked, its schedule's fields.

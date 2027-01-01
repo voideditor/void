@@ -583,10 +583,11 @@ const mutedNow = (page) => page.evaluate(() => {
   await app.close();
 
   // ---- Usage data: each once, in order (Side project's joined as the app first saw it, Design's as it was approved), and
-  // nothing of the teams'. Opened again, the teams it's in aren't joined again.
+  // nothing of the teams'; the link copied twice, as it was (by Copy, then at the field's very corner). Opened again, the teams
+  // it's in aren't joined again.
   const teamEvents = () => posthog.events.map((e) => e.event).filter((name) => /team|invite/.test(name));
   const sent = teamEvents();
-  check(same(sent, ["team_joined", "invite_link_copied", "team_created", "team_joined", "team_sharing_on"]), "usage data: teams joined, a link copied, a team made and shared with, once each", sent);
+  check(same(sent, ["team_joined", "invite_link_copied", "invite_link_copied", "team_created", "team_joined", "team_sharing_on"]), "usage data: teams joined, a link copied (twice, as it was), a team made and shared with, once each", sent);
   const reads = () => cloud.requests.filter((r) => r === "POST rpc/my_orgs").length;
   const readBefore = reads();
   const again = await launch();

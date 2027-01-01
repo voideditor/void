@@ -180,11 +180,11 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "the chat attached as a Markdown file, named after it", await chips());
   const from = await page.locator(".composer .file-card-from").allTextContents();
   check(JSON.stringify(from) === JSON.stringify(["Claude Code chat"]), "its card says where it came from: Claude Code chat", from);
-  const quiet = () => send.evaluate((el) => el.classList.contains("quiet"));
-  check((await send.getAttribute("data-ready")) === "true" && !(await quiet()), "it can go with no text: the file is the message, Send solid");
+  const sendQuiet = () => send.evaluate((el) => el.classList.contains("quiet"));
+  check((await send.getAttribute("data-ready")) === "true" && !(await sendQuiet()), "it can go with no text: the file is the message, Send solid");
   await shot("continue-composer");
   await page.locator('.composer .file-card button[aria-label="Remove"]').click();
-  check((await page.locator(".composer .file-card").count()) === 0 && ((await send.getAttribute("data-ready")) === null) && (await quiet()), "× takes the file off; with no text, there's nothing to send: Send quiet");
+  check((await page.locator(".composer .file-card").count()) === 0 && ((await send.getAttribute("data-ready")) === null) && (await sendQuiet()), "× takes the file off; with no text, there's nothing to send: Send quiet");
   await page.locator(".new-chat-agent", { hasText: "Refactor the API" }).click();
   await page.locator(".composer .file-card").waitFor();
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "picked again, it's attached again", await chips());

@@ -1594,11 +1594,11 @@ says so (Error popup, "Couldn’t open the preview").
 
 A web link opens in a browser tab beside the chat shown, one to a pull request in a PR tab there; ⌘-clicked (Ctrl, off a Mac), in the
 system's browser. So does any where a tab wouldn't show it (`openUrl`): on a page with no chat, so no column (a PR bot's, a shared
-task's), and in a pull request, one to that pull request or a part of it (its title, View on GitHub, a review), which opens it on GitHub; a comment on it
-stays in its tab.
+task's), and in a pull request, one to that pull request or a part of it (its title, View on GitHub, a review), which opens it on GitHub; a comment in its
+conversation stays in its tab.
 
-A link to a comment on a pull request (a PR bot's) opens it on its Conversation, read again, the comment scrolled to and ringed; one to a
-line's comment, on its Files changed (`openPrLink`).
+A link to a comment on a pull request (a PR bot's) opens it on its Conversation, read again, the comment scrolled to and ringed
+(`openPrLink`); one to a line's comment opens on GitHub, which goes to it: its Files changed draws lines only as they come near the view.
 
 A site, a pull request or a preview open beside the chat already isn't opened again: its tab comes to the front (scrolled to
 in its bar, the column shown if it was hidden) and is lit, as any tab gone back to is (Lit), so a click shows

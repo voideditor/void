@@ -220,7 +220,6 @@ const TOOLS: [string, Describe][] = [
   ["update_memory", () => step(BookOpen, "Update", "a project memory")],
   ["delete_memory", () => step(BookOpen, "Delete", "a project memory")],
   ["read_skill", (i) => step(BookOpen, "Read", clip(`the ${str(i.name)} skill`, 60), `the project's ${str(i.name)} skill`)],
-  ["check_message", () => step(MessagesSquare, "Check", "on a message")],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search", clip(`${whose(i)}chats`, 60), `for "${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
@@ -255,9 +254,13 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
 /** How a call's words are asked for (describeCall). */
 type View = "short" | "whole" | "waiting" | "doing";
 
+/** What check_message found, on its line. */
+const MESSAGE_IS: Partial<Record<string, string>> = { requested: "still waiting", sent: "sent", declined: "declined", revoked: "revoked" };
+
 function otherCall(name: string, part: Part, view: View): Step {
   const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result, { waiting: view === "waiting", failed: part.state === "output-error" }));
+  if (name === "check_message") return step(MessagesSquare, "Check", ["on a message", MESSAGE_IS[str(result.status)]].filter(Boolean).join(": "));
   const requested = str(inputOf(part).name);
   if (name === "connect_plugin" || name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
   const plugin = pluginCall(name, part.title);

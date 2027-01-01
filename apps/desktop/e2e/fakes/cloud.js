@@ -208,6 +208,8 @@ async function fakeCloud(seed, options = {}) {
   const refused = [];
   /** Fail writes by table name or a particular read by "GET table.columns". */
   const refusing = {};
+  /** What an RPC ("rpc/name") answers instead of working it out. */
+  const answering = {};
   /** Tables, RPC overloads or triggers ("move_chat") a migration hasn't added yet. */
   const missing = new Set();
 
@@ -701,6 +703,7 @@ async function fakeCloud(seed, options = {}) {
     if (kind) {
       if (!RPC[name]) throw Object.assign(new Error(`Could not find the function public.${name}`), { code: "PGRST202", status: 404 });
       if (refusing[`rpc/${name}`]) throw Object.assign(new Error(refusing[`rpc/${name}`]), { code: "P0001", status: 400 });
+      if (Object.hasOwn(answering, `rpc/${name}`)) return { status: 200, json: answering[`rpc/${name}`] };
       return { status: 200, json: RPC[name](who, body ?? {}) ?? null };
     }
     if (!TABLES.includes(name) || missing.has(name)) throw Object.assign(new Error(`Could not find the table 'public.${name}'`), { code: "PGRST205", status: 404 });
@@ -806,7 +809,7 @@ async function fakeCloud(seed, options = {}) {
     realtime?.close();
     server.close();
   }
-  return { url, db, requests, refused, refusing, missing, posted, checked, signIn, billing, realtime, close };
+  return { url, db, requests, refused, refusing, answering, missing, posted, checked, signIn, billing, realtime, close };
 }
 
 module.exports = { fakeCloud };

@@ -20,13 +20,13 @@ import { incomingSaved } from "./incoming";
 const inputSchema = z.strictObject({
   id: z.guid().describe("The chat's id, from list_chats or search_chats."),
   message: z.string().trim().min(1).max(16_000).describe("The message, exactly as it should be sent, in plain text."),
-  replaces: z.guid().optional().describe("To change a message that's still waiting for a teammate to accept it, its inboxId. It's withdrawn and this one is sent instead, so give the whole new text."),
+  replaces: z.guid().optional().describe("To change a message that's still waiting for a teammate to accept it, its inboxId. It's revoked and this one is sent instead, so give the whole new text."),
 });
 
 /** The app supplies the destination. Full access and typed replies cannot approve a message. */
-function confirm(ctx: ToolContext, toolCallId: string, text: string) {
+function confirm(ctx: ToolContext, toolCallId: string, text: string, replaces = false) {
   return async ({ id, by, title }: { id: string; by?: string; title: string }) => {
-    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, ...(by && { by }), title, text });
+    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, ...(by && { by }), title, text, ...(replaces && { replaces }) });
     return answer === true && !ctx.signal.aborted;
   };
 }
@@ -137,7 +137,7 @@ export function messageChatTool(ctx: ToolContext, store: Store) {
       // Whether it must ask, read again once its recipient's found, just before it's asked or sent (as sendHere's is just
       // before it's saved): a message from another chat may have come in meanwhile.
       const held = async () => (await senderFor(ctx, store)).held;
-      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, held, replaces });
+      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message, !!replaces), { source, signal: ctx.signal, held, replaces });
     },
   });
 }
@@ -145,7 +145,7 @@ export function messageChatTool(ctx: ToolContext, store: Store) {
 export function checkMessageTool() {
   return tool({
     description:
-      "See what happened to a message you sent to a teammate's chat with message_chat. You get back its status: requested (still waiting for them to accept it), sent (they accepted it, or their settings let it through), declined, or withdrawn (taken back, for example because you replaced it). Sent only means it was delivered, so to see what their agent did with it, use read_chat.",
+      "See what happened to a message you sent to a teammate's chat with message_chat. You get back its status: requested (still waiting for them to accept it), sent (they accepted it, or their settings let it through), declined, or revoked (taken back, for example because you replaced it). Sent only means it was delivered, so to see what their agent did with it, use read_chat.",
     inputSchema: z.strictObject({ inboxId: z.guid().describe("The inboxId that message_chat gave you.") }),
     execute: ({ inboxId }) => checkSent(inboxId.toLowerCase()),
   });

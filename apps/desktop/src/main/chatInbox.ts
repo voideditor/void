@@ -215,7 +215,7 @@ async function receiptOf(s: Host, inboxId: string) {
   const row = ok(await s.client.from("chat_inbox").select("id, chat_id, status, text")
     .eq("id", inboxId).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
   if (s !== host) throw new Error("Your account changed.");
-  if (!row) throw new Error("Void couldn't find that message. Its chat may not be shared any more.");
+  if (!row) throw new Error("Void couldn’t find that message. Its chat may not be shared any more.");
   return { id: row.chat_id, status: RECEIPT[row.status], text: row.text };
 }
 
@@ -230,8 +230,8 @@ export async function checkSent(inboxId: string) {
 }
 
 const SETTLED = {
-  sent: "That message was already sent, so it can't be changed. Send another one if it needs correcting.",
-  declined: "That message was declined, so it can't be changed.",
+  sent: "That message was already sent, so it can’t be changed. Send another one if it needs correcting.",
+  declined: "That message was declined, so it can’t be changed.",
   revoked: "That message was already revoked. Send this one as a new message.",
 };
 
@@ -246,19 +246,23 @@ async function needWaiting(s: Host, inboxId: string, chat: string): Promise<stri
 /** At its limit, a free team couldn't send the one that replaces another, which is left waiting. */
 async function needRoom(s: Host, teamId: string): Promise<void> {
   const seats = ok(await s.client.rpc("team_sync_limit", { org: teamId }));
-  if (seats > 0) throw new Error("This team has used its free messages, so the waiting message wasn't replaced. It's still waiting.");
+  if (seats > 0) throw new Error("This team has used its free messages, so the waiting message wasn’t replaced. It’s still waiting.");
 }
 
 type Approve = (recipient: { id: string; title: string; by: string; replaces?: string }) => Promise<boolean>;
 
-/** Whether the user allows one in place of `inboxId`, its words on the card, which goes as that one's answered: then why, never a Reject. */
+/** Whether the user allows one in place of `inboxId`, its words on the card, which goes as that one's answered: then why, never a Reject. Theirs is heard at once. */
 async function approveReplacing(s: Host, recipient: { id: string; title: string; by: string }, { inboxId, putAway, approve }: { inboxId: string; putAway: (() => void) | undefined; approve: Approve }): Promise<boolean> {
-  if (putAway) replacing.set(inboxId, putAway);
+  const old = { answered: false };
+  replacing.set(inboxId, () => {
+    old.answered = true;
+    putAway?.();
+  });
   try {
     // Read as it's listened for, so an answer just before isn't missed.
     const replaces = await needWaiting(s, inboxId, recipient.id);
     if (await approve({ ...recipient, replaces })) return true;
-    await needWaiting(s, inboxId, recipient.id);
+    if (old.answered) await needWaiting(s, inboxId, recipient.id);
     return false;
   } finally {
     replacing.delete(inboxId);
@@ -332,7 +336,7 @@ async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<Return
   signal.throwIfAborted();
   await revokeWaiting(s, replaces, chat, bearer);
   return sent().catch((err: unknown) => {
-    throw new Error(`The earlier message was revoked, but this one wasn't sent. To try again, send it as a new message. ${messageOf(err)}`);
+    throw new Error(`The earlier message was revoked, but this one wasn’t sent. To try again, send it as a new message. ${messageOf(err)}`);
   });
 }
 

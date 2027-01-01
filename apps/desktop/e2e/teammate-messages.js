@@ -401,7 +401,18 @@ async function caller(cloud, page, who) {
     if (answer === "Reject") assert.equal(attempts(), sent, "reject never calls the RPC");
     return call;
   };
-  return Object.assign(call, { check });
+  // Two in a turn, the second a while after the first: the line meanwhile says what it's doing, never what it found.
+  const checkTwice = async (one, other) => {
+    const text = [`/tool check_message ${JSON.stringify({ inboxId: one })}`, `/tool@2500 check_message ${JSON.stringify({ inboxId: other })}`].join("\n");
+    const before = await length();
+    await box.fill(text);
+    await thread.locator(send + "[data-ready]").waitFor();
+    await box.press("Enter");
+    await thread.getByText("Checking on a message", { exact: true }).waitFor();
+    await settled("check_message", text, before, true);
+    await thread.locator(".messages:visible .tool-group-title", { hasText: /^Checked on messages$/ }).waitFor();
+  };
+  return Object.assign(call, { check, checkTwice });
 }
 
 const preferences = (page) => page.evaluate(() => Promise.all([
@@ -619,15 +630,25 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await refused(/used its free messages.*still waiting/, "pending");
   delete cloud.answering["rpc/team_sync_limit"];
   cloud.refusing["rpc/send_chat_message"] = "Test connection failure";
-  await refused(/earlier message was revoked, but this one wasn't sent.*Test connection failure/, "revoked");
+  await refused(/earlier message was revoked, but this one wasn’t sent.*Test connection failure/, "revoked");
   delete cloud.refusing["rpc/send_chat_message"];
 
   // Replaced on Ask, its card says which; accepted as another card waits, that card goes, and it's the one that stays.
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   const raced = (await call("Check the invoice dates.", "Approve")).output.inboxId;
+  const waitingNow = db.chat_inbox.at(-1);
   const before2 = db.chat_inbox.length;
+  // Rejected, it's heard at once, with nothing asked of the server; the team's limit reached as its card's up, nothing's revoked.
+  const reading = "GET chat_inbox.id,chat_id,status,text";
+  const no = await call("Check the invoice years.", "Reject", () => { cloud.refusing[reading] = "Test connection failure"; }, raced);
+  delete cloud.refusing[reading];
+  assert.equal(no.output.status, "declined");
+  const full = await call("Check the invoice years.", "Approve", () => { cloud.answering["rpc/team_sync_limit"] = 3; }, raced);
+  delete cloud.answering["rpc/team_sync_limit"];
+  assert.match(full.errorText, /used its free messages/);
+  assert.deepEqual([waitingNow.status, db.chat_inbox.length], ["pending", before2]);
   const lost = await call("Check the invoice numbers.", "Gone", async (_link, ask) => {
-    assert.equal(await ask.locator(".asks-about").textContent(), "Replaces “Check the invoice dates.”");
+    assert.equal(await ask.locator(".asks-about").textContent(), "Waiting now: “Check the invoice dates.”");
     await item.locator(".chat-message-body", { hasText: "invoice dates" }).waitFor();
     await accept.click();
     await delivered(db.chat_inbox.at(-1), agent);
@@ -635,6 +656,16 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.equal(lost.state, "output-error");
   assert.match(lost.errorText, /already sent/);
   assert.equal(db.chat_inbox.length, before2);
+  // Approved, it goes, and the one it's in place of is revoked.
+  const old = (await call("Check the invoice fees.", "Approve")).output.inboxId;
+  const swapped = await call("Check the invoice taxes.", "Approve", undefined, old);
+  assert.equal(swapped.output.status, "requested");
+  assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status]), [[old, "revoked"], [swapped.output.inboxId, "pending"]]);
+  await item.locator(".chat-message-body", { hasText: "invoice taxes" }).waitFor();
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+  await until(() => db.chat_inbox.at(-1).status === "declined", "the replacement declined");
+  await call.checkTwice(old, swapped.output.inboxId);
   await viewer.evaluate(() => window.api.setTeammateMessages("immediate", "outgoing"));
   console.log("ok   a replacement that can't go leaves one message, or says neither did, and its card says it replaces one");
 
@@ -671,7 +702,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   assert.equal((await call("Ask again.", "Reject")).output.status, "declined");
-  assert.equal(db.chat_inbox.length, before + 10);
+  assert.equal(db.chat_inbox.length, before + 12);
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 

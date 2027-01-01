@@ -747,6 +747,7 @@ async function fakeCloud(seed, options = {}) {
 
   const server = http.createServer((req, res) => {
     let raw = "";
+    req.setEncoding("utf8");
     req.on("data", (d) => (raw += d));
     req.on("end", async () => {
       const url = new URL(req.url, "http://127.0.0.1");

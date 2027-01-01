@@ -68,6 +68,7 @@ function reply(res, body, text, tokens) {
 }
 const server = http.createServer((req, res) => {
   let raw = "";
+  req.setEncoding("utf8");
   req.on("data", (chunk) => (raw += chunk));
   req.on("end", () => {
     const { pathname } = new URL(req.url, "http://stand-in");

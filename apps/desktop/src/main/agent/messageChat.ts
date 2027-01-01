@@ -67,11 +67,14 @@ async function routeTo(ctx: ToolContext, store: Store, target: Thread) {
   const { id } = target;
   const [chat, layout] = await Promise.all([store.need(id), store.layout()]);
   if (chat.id !== id || chat.conversationId !== target.conversationId || chat.projectId !== target.projectId) throw new Error("This chat changed. Check the destination again.");
-  if (chat.role === "background") throw new Error("That’s a background agent of another session. Only agents in that session can message it.");
   const family = await rootOf(store, chat);
+  if (chat.role === "background") {
+    const own = family.id === (await rootOf(store, await store.need(ctx.threadId))).id;
+    throw new Error(own ? `${chat.title} is closed, so it can’t be messaged.` : "That’s a background agent of another session. Only agents in that session can message it.");
+  }
   await checkProject(store, chat);
   const from = await senderFor(ctx, store, chat);
-  if (family.id === from.root.id) throw new Error("This chat isn’t available, or has just joined your session. Check list_agents.");
+  if (family.id === from.root.id) throw new Error(chat.archivedAt ? `${chat.title} is archived, so it can’t be messaged.` : "This chat has just joined your session. Check list_agents.");
   checkHere(chat, from.sender);
   checkHere(family, from.sender);
   if (!availableWorktree(chat, layout)) throw new Error("This chat’s worktree is archived or missing.");

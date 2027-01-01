@@ -116,7 +116,7 @@ const moved = (ended: string) => ended === MOVED.joined || ended === MOVED.left;
 function delivery(part: Part | undefined, ended: string): { busy: boolean; failed: boolean; action: string; end?: string | undefined; whoFirst?: boolean } {
   if (!part && moved(ended)) return { busy: false, failed: false, action: ended, whoFirst: true };
   if (!part) return { busy: false, failed: false, action: ended === SAYS ? "Received a message from" : "Received the result from", end: ENDS[ended] };
-  if (running(part)) return { busy: true, failed: false, action: "Messaging" };
+  if (running(part)) return { busy: true, failed: false, action: "Sending a message to" };
   const failed = part.state !== "output-available";
   return { busy: false, failed, action: failed ? "Couldn’t message" : "Messaged" };
 }
@@ -159,7 +159,7 @@ export function SentToAgent({ part, parent, background = false }: { part: Part; 
   const chat = useContext(ChatOf);
   const input = inputOf(part);
   const out = fieldsOf(part.output);
-  const target = parent ? state?.threads.find((t) => t.id === chat)?.parentId : input.to ?? input.agent ?? input.branch;
+  const target = parent ? state?.threads.find((t) => t.id === chat)?.parentId : input.agent ?? input.to ?? input.branch;
   const key = out.id ?? target;
   const id = typeof key === "string" ? key : "";
   const fallback = agentLabel(id) === "agent" ? "" : id;

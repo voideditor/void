@@ -130,7 +130,7 @@ async function rejected(page) {
   // By its name, a chat outside its session is never found: an ID alone reaches one.
   const [named] = await turn(page, [tool("send_message", { to: target.title, message: body })]);
   assert.equal(named.state, "output-error");
-  assert.match(named.errorText, /no one with that name in your session/);
+  assert.match(named.errorText, /There’s no one with that name in your session/);
   const [replacing] = await turn(page, [tool("send_message", { to: target.id, message: body, replaces: randomUUID() })]);
   assert.equal(replacing.state, "output-error");
   assert.match(replacing.errorText, /Only a message waiting for a teammate to accept it can be replaced/);

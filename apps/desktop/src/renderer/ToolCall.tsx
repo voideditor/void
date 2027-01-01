@@ -241,7 +241,7 @@ const TOOLS: [string, Describe][] = [
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
   ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
-  ["send_message message_agent message_branch", on(MessagesSquare, "Message", (i) => agentLabel(pick(i, "to agent branch")), clip)],
+  ["send_message message_agent message_branch", on(MessagesSquare, "Message", (i) => agentLabel(pick(i, "agent to branch")), clip)],
   ["interrupt_agent stop_agent", on(X, "Stop", (i) => agentLabel(str(i.agent)), clip)],
   ["kill_agent", on(X, "Close", (i) => agentLabel(str(i.agent)), clip)],
   // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.

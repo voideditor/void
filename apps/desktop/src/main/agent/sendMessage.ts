@@ -35,14 +35,14 @@ async function within(ctx: ToolContext, store: Store, to: string) {
 
 async function send(ctx: ToolContext, store: Store, { to, message, replaces }: Sent, toolCallId: string) {
   const { me, target } = await within(ctx, store, to);
-  if (target === me) throw new Error("That's you. Choose someone else from list_agents or list_chats.");
+  if (target === me) throw new Error("That’s you. Choose someone else from list_agents or list_chats.");
   if (target) {
     if (replaces) throw new Error("Only a message waiting for a teammate to accept it can be replaced. Messages in your session are delivered straight away.");
     const status = await deliver(target.chat.id, message, { fromAgent: address(me.chat, me.tab), parentId: target.parentId });
     return { sent: true, ...address(target.chat, target.tab), status, ...(status === "saved" && { note: "Saved without restarting the stopped chat." }) };
   }
-  if (ctx.background?.readOnly) throw new Error("There's no one with that name or id in your session, and you can't message anyone outside it. Check list_agents.");
-  if (!z.guid().safeParse(to).success) throw new Error("There's no one with that name in your session. Check list_agents, or for a chat outside your session, give its id from list_chats.");
+  if (ctx.background?.readOnly) throw new Error("There’s no one with that name or id in your session, and you can’t message anyone outside it. Check list_agents.");
+  if (!z.guid().safeParse(to).success) throw new Error("There’s no one with that name in your session. Check list_agents, or for a chat outside your session, give its id from list_chats.");
   return sendToChat(ctx, store, { id: to, message, replaces }, toolCallId);
 }
 

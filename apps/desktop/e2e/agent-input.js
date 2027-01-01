@@ -622,8 +622,20 @@ test("API and CLI models get plain chat prompts and tool schemas", async () => {
   const me = { id: "reader", title: "Reader", projectId: "p", messages: [] };
   const inside = createTools({ ...ctx, threadId: me.id, background: { readOnly: true } }, { need: async () => me, threads: async () => [me] });
   for (const to of ["3f0d6c1e-8a4b-4c52-9d3e-5b7a1c2d4e6f", "Another session"]) {
-    await assert.rejects(inside.send_message.execute({ to, message: "Hi" }, { toolCallId: "call" }), /can't message anyone outside it/);
+    await assert.rejects(inside.send_message.execute({ to, message: "Hi" }, { toolCallId: "call" }), /can’t message anyone outside it/);
   }
+  // What's refused before anything's sent: one in place of a message to its own session, and one too long for a chat outside it,
+  // though an agent of its own session can be sent as much as it takes.
+  const helper = { id: "0b7c9a52-6d1e-4f38-8a90-2c4e6f8a1b3d", title: "Helper", projectId: "p", role: "background", parentId: me.id, messages: [] };
+  const writer = createTools({ ...ctx, threadId: me.id }, { need: async () => me, threads: async () => [me, helper] }).send_message;
+  const elsewhere = "3f0d6c1e-8a4b-4c52-9d3e-5b7a1c2d4e6f";
+  await assert.rejects(writer.execute({ to: "Helper", message: "Hi", replaces: elsewhere }, { toolCallId: "call" }), /in your session are delivered straight away/);
+  await assert.rejects(writer.execute({ to: elsewhere, message: "a".repeat(16_001) }, { toolCallId: "call" }), /up to 16,000 characters/);
+  assert.equal(writer.inputSchema.safeParse({ to: "Helper", message: "a".repeat(40_000) }).success, true);
+  const { requestLabel } = require("../dist/main/requests");
+  const message = { kind: "message", chatId: elsewhere, title: "Review totals", by: "Sam Rivera", text: "Hi" };
+  assert.equal(requestLabel(message), "Send a message to Sam Rivera’s agent");
+  assert.equal(requestLabel({ ...message, replaces: "Hello" }), "Replace the waiting message to Sam Rivera’s agent");
   // A PR bot's review: what a pull request says can have it do nothing but read, learn and give its verdict.
   assert.deepEqual(Object.keys(createTools({ ...ctx, review }, {})).filter((name) => name !== "read_skill").sort(), ["delete_learning", "finish_review", "glob", "grep", "pr_diff", "read_file", "save_learning"]);
   for (const [name, field] of Object.entries({

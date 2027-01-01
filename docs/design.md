@@ -1847,7 +1847,9 @@ A shortcut, where a menu's item or a tooltip shows one: its keys in a row, cente
 ↩, ← and → drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `ChevronUp`, `CornerDownLeft`, `ArrowLeft`, `ArrowRight`, 12), as a
 font's glyphs for them sit off the line's middle (↩, ⌃ and the arrows high, ⌘ low) and aren't every font's; ` (Terminal's ⌃`)
 drawn too, our own (`Grave`, 12: a stroke down to the right, high where the character sits, as long as ⌃'s arm and as heavy),
-as a font's is a speck at that size (Dec 31: "barely legible"); any other key as typed. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
+as a font's is a speck at that size (Dec 31: "barely legible"); any other key as typed. A shortcut is always on one line, never
+squeezed: what's beside it is cut short or wraps first (Andrew's call, Jan 1: "keyboard shortcuts can NEVER wrap"). That's
+`.keys`' own, so every shortcut is a `Keys`, never a `<kbd>` (lint refuses one) or words of a screen's own. A drawn key's character is still its words, unseen (a screen reader's, the page's text). An input box's
 placeholder, over it where its words would be (`.composer-hint`, `--faint`, one line, cut short), has its keys drawn the
 same way.
 
@@ -3107,7 +3109,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   No board beside a chat (the user's call, Dec 16: a board is its own page; the sidebar lists a project's tasks). Every tab of a task's (Main
   agent, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of
   it its own: shown or hidden; its tabs and the one in front; its files open, its terminal and browser tabs; its width
-  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 220 at the least; drawn that share
+  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 260 at the least; drawn that share
   rounded to a whole pixel, so it and the chat start on whole pixels: Aligned to the pixel); and its folder,
   that tab's worktree (an agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one,
   whichever tab shows it).
@@ -3209,7 +3211,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first, in its middle as a new tab has its choices: each a large list item, `AppWindow` 16, its own title (never the link's
   words, which are a sentence's: "view it in both themes"); one another chat made, that chat's name › its title, as its
   link says it ("Checkout flow › Checkout prototype"; the user's call, Dec 24), both in the row's color, the chat's name cut
-  short first; at its right, how long ago the last message to link it was (`.list-time`, "5m ago", 52 wide at least; Andrew's call, Dec 31); ⌘ or ⇧ held, one picked opens in a tab behind, as the New tab's choices do; all as wide as the longest needs, 240 to 480. They're there from the tab's first frame, and never in one
+  short first; at its right, how long ago the last message to link it was (`.list-time`, "5m ago", 52 wide at least; Andrew's call, Dec 31); ⌘ or ⇧ held, one picked opens in a tab behind, as the New tab's choices do; all as wide as the longest needs, 280 to 480. They're there from the tab's first frame, and never in one
   opened for a page. One that wouldn't open (its file, or its server's worktree, gone) isn't offered. One picked opens in
   that tab, even if it's open in another; if it can't, why (Error popup), and the list again. With none, "No page open"
   (Empty).
@@ -3261,7 +3263,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   own font: a branch is a name, never mono, Mathew's call, Dec 31: "the branches shouldn't be in mono font"), and its lines
   (a side with none left out: Line counts). Its Changes tab can open on one commit (a turn's, a
   file under its reply picked: A turn's edits): that commit's changes, picked in its bar as "This turn".
-- **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
+- **The New tab**: its choices as large list items, 280 wide (less in a narrower column, 260 at least, which still has room for each one's name, counts
+  and key, none cut short; Andrew's call, Jan 1), 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
   (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's

@@ -256,6 +256,8 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(ages.length === offered.length && ages.every((age) => /^(just now|\d+m ago)$/.test(age)), "each says how long ago it was last linked, at its right", ages);
   check(JSON.stringify(offered) === JSON.stringify(["Demo app", "Pricing cards", "Outside notes", "Work page", "Peek"]), "an empty browser tab offers the previews its chat's replies linked: each once, the last linked first, none this computer doesn't have", offered);
   check(counted === String(offered.length), "the new tab said how many after Browser", counted);
+  const listWide = await page.locator(".linked-previews").evaluate((el) => ({ list: el.getBoundingClientRect().width, room: el.parentElement.clientWidth }));
+  check(listWide.list >= 280 && listWide.list <= 480, "the list is 280 wide at least, 480 at most", listWide);
   const tabCount = await page.locator(".side .side-tab").count();
   await page.locator(".linked-previews .list-item", { hasText: "Pricing cards" }).click();
   await until(async () => (await shownAddress()).includes(`/${cards}/`), "the preview picked", 8000);

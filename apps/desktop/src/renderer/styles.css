@@ -373,8 +373,10 @@ svg {
   font-weight: var(--weight-heavy);
 }
 
-/* A row's keys (New task's ⌘N): shown on hover, at its right. */
+/* A row's keys (New's ⌘N): shown on hover, at its right, on its name's line (lifted as that is). */
 .row-keys {
+  position: relative;
+  top: -1px;
   flex: none;
   margin-right: 10px;
   color: var(--faint);

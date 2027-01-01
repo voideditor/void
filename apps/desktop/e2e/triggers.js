@@ -1,7 +1,7 @@
 // Triggers (docs/design.md, Triggers; main/triggers.ts, main/oldBots.ts): what sends a session messages by itself, a session's own or an
 // agent's. A schedule due says its own words, or that it's time (the first message again, once the chat's been compacted); one due as the chat's
-// at work waits, once. Only PR bots run on pull requests (Mathew's call, Dec 31): a session's pull request trigger of before is gone as its chat's read
-// (Jan 1); an old PR bot's rule, its events never listed, is on for all four, reopened too. Set in the row menu's Schedule (its Triggers beside it saying what's coming), by the mark after a session's name, in the box a session's made in,
+// at work waits, once. Only PR bots run on pull requests (Mathew's call, Dec 31): a session takes no pull request trigger, and one of before is gone as its
+// chat's read (Jan 1); an old PR bot's rule, its events never listed, is on for all four, reopened too. Set in the row menu's Schedule (its Triggers beside it saying what's coming), by the mark after a session's name, in the box a session's made in,
 // or added by its agent, another session's only as the user says so; taken off by either. Archived, a session's don't run; an agent
 // can archive its own. The bots and repeating sessions of earlier versions are sessions with them.
 // Usage: node e2e/triggers.js
@@ -119,7 +119,10 @@ const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) 
   const quiet = told(helper.id).length;
   check((await infoOf(helper.id)).triggers.length === 1 && told(helper.id).length === quiet, "archived, it keeps them, not run");
 
-  // ---- pull requests: only PR bots run on them (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions")
+  // ---- pull requests: only PR bots run on them (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"):
+  // one asked for all the same (an earlier version's, a script's) refused, said so, nothing saved
+  const refused = await page.evaluate(([chat, all]) => window.api.setTriggers(chat, all).then(() => "saved", (e) => String(e?.message ?? e)), [feature.id, [{ id: "p", kind: "pull_request", rule: { types: ["opened"], branches: ["main"] } }]]);
+  check(/only PR bots run on pull requests/.test(refused) && !(await infoOf(feature.id)).triggers, "a session takes no pull request trigger: refused, saying why, none saved", refused);
   await set(feature.id, [{ id: "s", kind: "schedule", schedule: daily }]);
   await looked();
   const first = push(feature.tree, "a.md", "x\n");

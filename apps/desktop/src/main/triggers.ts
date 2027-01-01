@@ -37,6 +37,9 @@ export function keptTrigger(id: string, asked: NewTrigger, was: Trigger | undefi
 /** A chat's triggers, all of them, as they now are. */
 export async function setTriggers(threadId: string, asked: (NewTrigger & { id: string })[]): Promise<void> {
   if (asked.length > MOST) throw new Error(`A session can have ${MOST} triggers.`);
+  // What's asked over IPC is as it comes (an earlier version's pull request trigger, a script's): a schedule, or refused, saying why.
+  const schedules = asked.every((a: { schedule?: unknown }) => typeof a.schedule === "object" && a.schedule !== null);
+  if (!schedules) throw new Error("A session's triggers are schedules: only PR bots run on pull requests.");
   const now = Date.now();
   await store.update(threadId, (t) => {
     if (!takesTriggers(t)) throw new Error("Only a session can have triggers.");

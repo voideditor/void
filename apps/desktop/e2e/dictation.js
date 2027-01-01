@@ -181,6 +181,34 @@ async function check(app) {
         return color === getComputedStyle(el).getPropertyValue("--muted").trim() ? el.toDataURL() : null;
       });
       assert.ok(still, "the opening meter is in the mic's gray");
+      // Four bars (five crowded a 24: the user's call, Jan 1), each 2 wide and 4 from the next, in the button's middle, solid
+      // across whole pixels through their middles; the still wave half their height (4, 6, 6, 4), about the button's middle,
+      // their ends on whole device pixels (Dictation.tsx, onPixels). Their ends are round, so only where a bar starts and stops
+      // is read there.
+      const bars = await meter.evaluate((el) => {
+        const { width, height } = el;
+        const ratio = width / el.clientWidth;
+        const from = Math.round((el.clientWidth - 14) / 2);
+        const data = el.getContext("2d").getImageData(0, 0, width, height).data;
+        const alpha = (x, y) => data[(y * width + x) * 4 + 3];
+        const mid = height / 2;
+        const runs = [];
+        for (let x = 0; x < width; x++) {
+          const a = Math.min(alpha(x, mid - 1), alpha(x, mid));
+          if (a === 0) continue;
+          const last = runs.at(-1);
+          if (last?.end === x) Object.assign(last, { end: x + 1, solid: last.solid && a === 255 });
+          else runs.push({ start: x, end: x + 1, solid: a === 255 });
+        }
+        return runs.map(({ start, end, solid }) => {
+          const x = Math.floor((start + end) / 2);
+          let [top, bottom] = [mid - 1, mid];
+          while (top > 0 && alpha(x, top - 1) > 0) top--;
+          while (bottom < height - 1 && alpha(x, bottom + 1) > 0) bottom++;
+          return { at: start / ratio - from, wide: (end - start) / ratio, solid, tall: (bottom + 1 - top) / ratio, middle: top + bottom + 1 === height };
+        });
+      });
+      assert.deepEqual(bars, [0, 4, 8, 12].map((at, i) => ({ at, wide: 2, solid: true, tall: [4, 6, 6, 4][i], middle: true })), JSON.stringify(bars));
       assert.equal(await stop.locator(".spin").count(), 0);
       await settle(page);
       assert.equal(await meter.evaluate((el) => el.toDataURL()), still, "no movement before listening");

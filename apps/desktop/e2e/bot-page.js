@@ -453,6 +453,24 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await branches.press("Backspace");
   const allNone = await allOf();
   const bare = await shape();
+  // What it offers (+ main), in the field: no outline of its own, which read as a doubled edge in the field's (UI Review, Jan 1),
+  // and no fill, --selected pointed at as a button in a row is.
+  const offer = rule.locator(".chip.suggested");
+  await offer.waitFor({ timeout: 3000 });
+  const offerLook = () => offer.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.background = "var(--selected)";
+    el.parentElement.append(probe);
+    const selected = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const style = getComputedStyle(el);
+    return { outline: style.borderTopStyle !== "none" && style.borderTopWidth !== "0px", fill: style.backgroundColor, selected };
+  });
+  const offerStill = await offerLook();
+  await offer.hover();
+  const offerPointed = await offerLook();
+  await page.mouse.move(0, 0);
+  check(!offerStill.outline && offerStill.fill === "rgba(0, 0, 0, 0)" && !offerPointed.outline && offerPointed.fill === offerPointed.selected, "what the field offers (+ main): no outline of its own, no fill, --selected pointed at", { offerStill, offerPointed });
   await branches.press("a");
   const typing = await shape();
   await branches.fill("all");

@@ -534,6 +534,12 @@ function launch() {
   await page.getByRole("menu").waitFor();
   // Each item's words, not its keys (⌘U, drawn beside them).
   const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
+  // Over the box, 2 clear of its top, as when the + was a 28 (12 over its 24 circle, 2 lower: AttachMenu).
+  const menuOver = await page.evaluate(() => {
+    const [menu, box] = [document.querySelector('[role="menu"]'), document.querySelector(".thread .composer-box")].map((el) => el.getBoundingClientRect());
+    return Math.round((box.top - menu.bottom) * 10) / 10;
+  });
+  check(near(menuOver, 2, 0.5), "chat: the +'s menu 2 over its box", menuOver);
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
   check(same(offered.map((t) => t.trim()), [...(process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "Schedule", "Triggers"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), its schedule, or its triggers (what's coming)", offered);

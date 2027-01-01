@@ -504,6 +504,15 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   check((await whyFailed(page, "The mock")) === "The mock request failed.", "failed request: the chat's Interrupted, and says why", await whyFailed(page));
   await page.locator(resumeButton).waitFor({ timeout: 5000 });
   check((await popups(page)).length === 0 && (await page.locator(".project-tasks .interrupted-icon").count()) === 1, "failed request: Resume offered, the ⚠ on its row too, no popup", await popups(page));
+  // Resume in Send's place: its 24 circle, its triangle 12 (14 till the circle was, Jan 1) in the middle of it, at 1x too.
+  const resumeLook = await page.locator(resumeButton).evaluate((button) => {
+    const [b, icon] = [button.getBoundingClientRect(), button.querySelector("svg").getBoundingClientRect()];
+    const tenth = (n) => Math.round(n * 10) / 10;
+    return { button: [tenth(b.width), tenth(b.height)], icon: [tenth(icon.width), tenth(icon.height)], off: [tenth(icon.left + icon.width / 2 - (b.left + b.width / 2)), tenth(icon.top + icon.height / 2 - (b.top + b.height / 2))] };
+  });
+  const resumeWell = resumeLook.button.join() === "24,24" && resumeLook.icon.join() === "12,12" && resumeLook.off.every((d) => Math.abs(d) <= 0.5);
+  check(resumeWell, "Resume: a 24 circle, its triangle 12, in its middle");
+  if (!resumeWell) console.log(`       got: ${JSON.stringify(resumeLook)}`);
   check(threads()[0].failed?.why === "The mock request failed." && !threads()[0].failed.offline, "failed request: why kept with the chat", threads()[0].failed);
   await shot(app, "5-error.png");
   // A long one, with a long word in it (an unreachable API's host): wrapped inside the chat's column, all of it there, its ⚠ on

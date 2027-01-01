@@ -1266,6 +1266,7 @@ kind of call, most telling first, joined with commas, the first capitalized:
 - web searches (`Search`, “Searched the web twice”)
 - files read (`FileText`, “Read 3 files”)
 - searches (`Search`, “Searched 3 times”)
+- messages checked on (`MessagesSquare`, “Checked on messages”; one, its own line)
 - the chats tools (`MessagesSquare`, “Looked through chats”)
 - anything else (“used 2 other tools”; on its own, “Used 2 tools”)
 
@@ -1386,7 +1387,7 @@ on the dimmed backdrop returns to the chat.
 
 ### Messages between sessions — `.chat-message`
 
-An agent’s `message_chat` gets its own full-width row from the first part of the call. It ends the run of calls
+An agent’s message to a chat outside its session (`send_message`) gets its own full-width row from the first part of the call. It ends the run of calls
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
@@ -1408,9 +1409,10 @@ report.
   “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
   “Declined” or “Revoked” without changing the fold or the chat link.
   Show “Delivery unconfirmed” when the request can’t be verified.
-  The agent can read the same status (`check_message`), and change a message no one has answered yet (`message_chat`’s
+  The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words
-  in the old one. On Ask, its card says so: “Replace the waiting message to”. A free team at its limit keeps the old one waiting.
+  in the old one. On Ask, its card says so: “Replace the waiting message to”,
+  with the old words over the new, on one line (whole on hover), and goes as the old one’s answered. A free team at its limit keeps the old one waiting.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
   or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
@@ -2701,7 +2703,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab's end), kept with or without a state (the user's call, Dec 24: "tab dot/x button should be same size, so we have
   placeholder for status dot/xbutton"), so no tab changes width as a reply begins and ends, and its words are never under its ×;
   there at once as it changes (State icon). A turn an agent owed the agent that asked it
-  (one start_session made under it, or a message_agent began) is that agent's to read, its report going to it, so it's never new to you
+  (one start_session made under it, or a send_message began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
   then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too, but with you in the column beside the chat, where it's a New tab there, in the half you're in: Andrew's
@@ -2749,8 +2751,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   working: that's what a project's AGENTS.md and its memories are for. `start_session`'s says it
   starts a persistent session the user can see. A chat with a tab of its own is a session there, never a task.
   `list_agents` gives everyone the whole task with names, relationships,
-  status, results, links, previews and branches. `message_agent` reaches anyone else there by name (Main, the session's own
+  status, results, links, previews and branches. `send_message` reaches anyone else there by name (Main, the session's own
   chat; any other by its title, as its tab has it, if it's unique) or id, never by its tab's place, which the user reorders.
+  Any other chat, the user's or a teammate's, it reaches by id alone, never by name (Messages between sessions). One tool, as Void
+  knows which rules each goes by (the user's call, Jan 1, of message_agent and message_chat: "it doesnt seem they should be dfferent").
   One delivery rule in every direction: steer a running agent, otherwise start a turn, but never undo
   the user's Stop. A direct message is not user authorization. `interrupt_agent` (stop the
   current turn; a message can resume it) reaches any agent or background agent under a chat, at any depth.
@@ -2843,8 +2847,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   joined it; any other has it in its chat, for its next turn. In the chat that moved, a line of its own ("This chat joined “Plan the
   work”", "…left “Plan the work”", opening to those it's beside and how to reach them, by name), and in each agent under it
   ("This chat went with “Fix totals” under “Plan the work”"); in the chats it left and joined, an agent's line ("Fix the
-  login page joined", "… left": its name opens its chat, the rest what it is now and how to reach it, message_agent, or
-  message_chat once it's apart). Two switched are each told so ("This chat switched places with “Fix totals”"), the others
+  login page joined", "… left": its name opens its chat, the rest what it is now and how to reach it, by name, or
+  by its id once it's apart). Two switched are each told so ("This chat switched places with “Fix totals”"), the others
   under them ("This chat went under “Write the tests”"), and the one they report to; and, of work the first had given agents
   that report to the second now, whose it is. Its answers still go to whoever asks it.
   One at a turn as it comes under another has that turn's result go to that one as it ends (the user's call, Dec 25, of

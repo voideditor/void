@@ -54,11 +54,12 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
   // A teammate's chat by its shared id and its owner; one of the user's own by its id, linked as a sent message's is.
   const destination = by ? { sharedId: chatId, sender: by } : { id: chatId };
   return (
-    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={by ? `Send message to ${by}’s agent ${title}` : `Send message to ${title}`}>
+    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={`${replaces === undefined ? "Send" : "Replace"} message to ${by ? `${by}’s agent ` : ""}${title}`}>
       <AskHead what="Needs your permission" />
       <div className="asks-box">
         <div className="asks-body">
-          <ChatMessage {...destination} title={title} text={text} status={replaces ? "replace" : "confirm"} defaultOpen hideCopy />
+          {replaces !== undefined && <Tip cut label={<bdi>{replaces.slice(0, 600)}</bdi>}><p className="asks-about">Waiting now: “{replaces}”</p></Tip>}
+          <ChatMessage {...destination} title={title} text={text} status={replaces === undefined ? "confirm" : "replace"} defaultOpen hideCopy />
         </div>
         <AskFoot>
           <button type="button" className="button" onClick={() => answer(false)}>Reject</button>
@@ -87,14 +88,20 @@ function statusOf(part: Part, status: unknown, waiting: boolean): keyof typeof L
   return "unknown";
 }
 
+/** Whose chat it's to: as its result says, else as it was asked (`id`, an earlier version's message_chat), once that's all written. */
+function recipient(part: Part, input: Record<string, unknown>, output: Record<string, unknown>): string {
+  if (part.state === "input-streaming") return "";
+  const target = output.id ?? input.to ?? input.id;
+  return typeof target === "string" ? target : "";
+}
+
 export function OutgoingMessage({ part }: { part: Part }) {
   const input = inputOf(part);
   const output = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   const request = running(part) && use(PendingRequests).find((r) => r.id === part.toolCallId);
   if (request && request.kind === "message") return null;
   const status = statusOf(part, output.status, !!request);
-  const target = output.id ?? input.id;
-  const id = typeof target === "string" ? target : "";
+  const id = recipient(part, input, output);
   const title = typeof output.title === "string" ? output.title : "";
   const by = typeof output.by === "string" ? output.by : "";
   const destination = by ? { title, sharedId: id, sender: by } : { title, id };
@@ -141,15 +148,25 @@ function SharedRoute(props: RouteProps & { sharedId: string }) {
   return <RouteLabel {...props} {...shared} />;
 }
 
+/**
+ * What a header says happened, and the chat's name. On its way, or not sent, one whose name isn't known here goes without, never
+ * "another chat": it could be one of its own session's (SentMessage).
+ */
+function wording({ status, sender, title }: RouteProps): { said: string; name: string } {
+  const said = status ? LABEL[status] : "Received a message from";
+  if (sender || title) return { said, name: title };
+  return status === "sending" || status === "failed" ? { said: said.replace(/ to$/, ""), name: "" } : { said, name: "another chat" };
+}
+
 /** The name opens the chat (`away`: where it is, whole, if it's in another task). The rest of the header, through the caret, toggles the message. */
 function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"]["detail"]; away?: readonly string[] | null | undefined }) {
-  const { sender, title, chat, away, status, text, open, toggle } = props;
-  const name = sender ? title : title || "another chat";
+  const { sender, chat, away, status, text, open, toggle } = props;
+  const { said, name } = wording(props);
   const labelId = useId();
   const link = status !== "waiting" && chat;
   const label = (
     <>
-      {status ? LABEL[status] : "Received a message from"}
+      {said}
       {sender && <> <bdi>{sender}</bdi>’s agent</>}
       {status !== "waiting" && !link && name && <> <bdi>{name}</bdi></>}
     </>

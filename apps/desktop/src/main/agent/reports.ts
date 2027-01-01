@@ -16,7 +16,7 @@ import type { CommandRan } from "../terminal";
  * user, "[agent report] Add the page finished", then what it did, which starts the chat's turn (several at once, one turn for
  * them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the
  * chat's been shown what it says since (check_background); that reply stopped, it waits for the chat's next turn. Nothing
- * undoes a user Stop but the user. Messages from agents (message_agent) go in
+ * undoes a user Stop but the user. Messages from agents (send_message) go in
  * as soon as the chat's agent accepts input (deliver), and so does what the app tells it of a move (note), which starts no turn.
  * Commands run from a reply's ▶ report back to that chat (terminalRan).
  */

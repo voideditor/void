@@ -304,13 +304,13 @@ const saved = (id) => threads().find((t) => t.id === id);
   await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Main agent's chat", 10000);
   const revealed = { tab: await shownTab(), address: await shownAddress() };
   check(revealed.tab === "Main agent" && revealed.address.includes(`/${/preview\/([0-9a-f-]{36})/.exec(listed?.previews?.[0]?.link ?? "")?.[1]}/`), "clicked, it opens in the Main agent's own column, in front, the user staying where they are (no switching to the agent)", revealed);
-  await ask(tool("message_agent", { agent: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }));
+  await ask(tool("send_message", { to: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }));
   const asked = await until(() => page.evaluate((chat) => window.api.getState().then((s) => s.requests.find((q) => q.threadId === chat)?.id ?? null), branchChat?.id), "the branch's agent to ask to run its server");
   await page.evaluate((id) => window.api.answerRequest(id, true), asked);
   await reported(++reports);
   const slowLink = (await call("list_agents", {})).out?.agents?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
   await ask(`The slow one: ${slowLink}`);
-  await ask(tool("message_agent", { agent: listed?.branch, message: "/system" }));
+  await ask(tool("send_message", { to: listed?.branch, message: "/system" }));
   // Its report quotes its system prompt, which the mock would quote back word by word for minutes: in, its reply to it going
   // (not just asked of the page: a stop then is no stop), then stopped.
   await until(() => reportsIn() > reports, "its report on its system prompt");

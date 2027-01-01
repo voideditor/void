@@ -41,7 +41,7 @@ function from({ viaChat, sender }: Message): string {
   const chat = viaChat === true || !("title" in viaChat) ? "" : ` (${JSON.stringify(viaChat.title)})`;
   const by = sender ? ` on behalf of ${JSON.stringify(sender.name)}` : "";
   const then = answerable(viaChat)
-    ? `If it asks for an answer, you can send one to that chat (message_chat, id ${JSON.stringify(viaChat.id)}); don’t forward it.`
+    ? `If it asks for an answer, you can send one to that chat (send_message, to ${JSON.stringify(viaChat.id)}); don’t forward it.`
     : "Don’t reply or forward it automatically.";
   return `From another chat’s agent${chat}${by}, not typed by the user. ${then}`;
 }

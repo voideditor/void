@@ -41,7 +41,7 @@ function proposed(request: Proposal): string {
 export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | Proposal | { kind: "env"; name: string }): string {
   if (request.kind === "approval") return ALLOW[request.tool] ?? "Allow a tool";
   if (request.kind === "env") return `Enter ${request.name}`;
-  if (request.kind === "message") return request.by ? `Send a message to ${request.by}’s agent` : `Send a message to ${request.title}`;
+  if (request.kind === "message") return `${request.replaces === undefined ? "Send a message" : "Replace the waiting message"} to ${request.by ? `${request.by}’s agent` : request.title}`;
   if (request.kind === "plugin") return `Connect ${request.server.title}?`;
   if (request.kind === "questions") return request.questions.length === 1 ? (request.questions[0]?.question ?? "Answer a question") : "Answer questions";
   return proposed(request);

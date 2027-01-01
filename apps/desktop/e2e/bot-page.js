@@ -1363,13 +1363,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- a review that passed with a warning (the user's call, Dec 31), its bot's newest: on its Runs, its magnifier with a "!" in
-  // --warning right before the word Warning, then what it warns of, nothing at the row's end
+  // --warning right before the word Warning, then what it warns of, nothing at the row's end. Docs', its first: Tests is deleted
+  // by now (above).
   const runsFile = path.join(DATA, "review-runs.json");
-  const withWarning = run("run-warned", "b-tests", "Tests", TOTALS, PRS.totals, { sha: SHA.totals, subject: "Round totals to cents" }, { state: "warned", summary: "No test covers half-cent totals", critique: "Add one before it's merged." }, 40);
+  const withWarning = run("run-warned", "b-docs", "Docs", TOTALS, PRS.totals, { sha: SHA.totals, subject: "Round totals to cents" }, { state: "warned", summary: "No test covers half-cent totals", critique: "Add one before it's merged." }, 40);
   fs.writeFileSync(runsFile, JSON.stringify([...JSON.parse(fs.readFileSync(runsFile, "utf8")), { ...withWarning, chat: "bbbbbbbb-0000-4000-8000-000000000004" }]));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   await openBoard();
-  await openBot("Tests");
+  await openBot("Docs");
   await tab("Runs").click();
   const warnedRow = page.locator('.bot-page .running-row[data-running="run:run-warned"]');
   await warnedRow.waitFor({ timeout: 5000 });

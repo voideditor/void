@@ -79,12 +79,12 @@ const LABEL = {
   confirm: sendHeadline, replace: "Replace the waiting message to", requested: `Requested · ${sendHeadline}`,
   sending: "Sending a message to", waiting: "Waiting for you", sent: "Sent a message to", queued: "Queued a message for",
   declined: "Declined ·", revoked: "Revoked ·", failed: "Couldn’t send a message to", unknown: "Delivery unconfirmed ·",
-  unsent: "Not sent ·", stopped: "Stopped ·",
+  unsent: "Not sent ·", stopped: "Stopped sending a message to",
 };
 
 const ENDED = ["sent", "queued", "requested", "declined"] as const;
 
-/** Declined only where someone said no. Stopped, with nothing on whether it left: an earlier version's, or one a quit cut off. */
+/** Declined only where someone said no. Stopped, with nothing on whether it left: till its chat's saved as it was, an earlier version's, or one a quit cut off. */
 function endedBy(error: string): "failed" | "stopped" | "declined" {
   const no = saidNo(error);
   if (no === null) return "failed";

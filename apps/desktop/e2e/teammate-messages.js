@@ -763,12 +763,14 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     const [tries, sentSoFar] = [asks(), db.chat_inbox.length];
     const stopping = call(text, undefined, undefined, undefined, { stopped: true });
     await until(() => network("look"), "the first try hangs");
+    hide(); // Not looked for till it's read as Stop left it.
     const chat = await viewer.locator(".thread[data-chat]:visible").getAttribute("data-chat");
     // As a Stop past the first 5 s is: before, a message alone goes back in the box.
     await viewer.evaluate((id) => window.api.stopReply(id), chat);
     await stopping;
     const kept = async () => (await viewer.evaluate((id) => window.api.readChat(id), chat)).messages.at(-1).parts?.find((p) => p.type === "tool-send_message");
     const atStop = await kept();
+    unhide();
     if (drops) await network("drop");
     await sleep(1500);
     await network("back");

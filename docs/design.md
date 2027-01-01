@@ -725,7 +725,7 @@ Command approvals appear in the conversation (Asks). Submit review is in the PR 
 A stopped reply can take a while to end (a coding agent ends its own turn), which the user never waits on: from the frame
 Stop's pressed the chat shows as the stop leaves it, never a spinner (the user's call, Dec 23: "when I stop there's a loading
 symbol fuck that stops and their subsequent behavior should appear to happen instantly"). Its activity line's gone, its
-calls going show Stopped (but a message on its way, which Stop says nothing of: Messages between sessions), the board and sidebar show it idle, and the empty input box offers Resume. A message sent
+calls going show Stopped, the board and sidebar show it idle, and the empty input box offers Resume. A message sent
 meanwhile goes at once, shown sent, the next turn: answered once the agent's ended (`main/threads.ts` queued). Stop with
 the user's messages queued stops the reply before they're sent, so none goes into it, one whose agent takes messages in as it
 goes too: all of them shown sent at once, its line Thinking into the next turn, which answers them. A reset (Stop on a turn's one message, or Reset) and its Undo reset show at once too, the
@@ -1409,11 +1409,12 @@ report.
   “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
   “Declined” or “Revoked” without changing the fold or the chat link.
   Show “Delivery unconfirmed” when the request can’t be verified, or the server never said whether it went (asked twice, as the
-  same request, so it’s never sent twice; not a second time once it’s stopped). It’s looked for by its request’s own ID, every 30 s for
-  ten minutes, and says what became of it once it’s found. One that never reached the server isn’t in doubt: it failed.
+  same request, so it’s never sent twice; not a second time once it’s stopped). It’s looked for by its request’s own ID, soon at first, then every
+  30 s, for ten minutes, and says what became of it once it’s found. One that never reached the server isn’t in doubt: it failed.
   Stop never says what became of one: pressed before it leaves, it’s “Not sent”; once it’s left, its row is unconfirmed till that’s
   known, then says so (Requested, Sent, or “Not sent” if it never arrived), and the chat keeps it as that, for its agent too. “Declined”
-  is only ever someone’s no. An earlier version’s, stopped with nothing on whether it left: “Stopped”.
+  is only ever someone’s no. Till its chat’s saved as Stop left it, and for an
+  earlier version’s, with nothing kept on whether it left: “Stopped sending a message to”.
   The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words
   in the old one: one step on the server (`supabase/migrations`’ `edited_chat_requests`), so whatever refuses it, a free team’s limit
@@ -3609,7 +3610,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   empty, its words in the box, from the frame it's pressed, though the chat's still being made. With the user's messages
   queued, Stop sends them now; otherwise Stop stops. However early it's pressed (its agent still starting), Stop is never a
   failure: never Interrupted (`endedByStop`). A stopped chat, no reply going, shows no call going, its saved copy
-  on its way or not (but a message on its way, till that copy's there). Every change the page makes is drawn in the frame it's made: the state's observers are told at once
+  on its way or not. Every change the page makes is drawn in the frame it's made: the state's observers are told at once
   (react-query's scheduler a microtask, not a timer's tick).
 - **Editing a message** (a chat's before Dec 23; `UserBubble`, `main/edits.ts`): a message the user
   typed, including an answer, has a pencil under it (`Pencil` 14, a small icon button, `.message-edit`). Agents' reports, commands' output and files sent

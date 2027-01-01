@@ -106,7 +106,7 @@ function deliver(ctx: ToolContext, store: Store, target: Thread, { text, allowed
 /** Check the route, and ask the user if they must allow it outside the queue (it would wait on them too), then deliver it;
  * if a message from another chat came in before the queue got to it, ask then. Never fall back to the cloud for a local
  * id that failed a check. */
-async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, toolCallId, ends }: Call & { text: string }) {
+async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, toolCallId, ends }: Omit<Call, "ending"> & { text: string }) {
   const { id, title } = target;
   ends(stoppedBefore({ id, title }));
   // What checkProject asks of git, before the queue, where they'd all wait if it's stuck: the repository's known from then
@@ -133,16 +133,16 @@ export async function sendToChat(ctx: ToolContext, store: Store, words: { id: st
     endsAs(ctx, toolCallId, end);
   };
   ends(now);
-  return toChat(ctx, store, words, { toolCallId, ends }).catch((err: unknown) => {
+  return toChat(ctx, store, words, { toolCallId, ends, ending: () => now("") }).catch((err: unknown) => {
     if (err instanceof WroteInstead) return now("The user wrote to you instead of answering.");
     throw err;
   });
 }
 
 /** One call to send a message: its ID, and what says how it ends if its turn's stopped now. */
-type Call = { toolCallId: string; ends: (end: (stopped: string) => SendEnd) => void };
+type Call = { toolCallId: string; ends: (end: (stopped: string) => SendEnd) => void; ending: () => SendEnd };
 
-async function toChat(ctx: ToolContext, store: Store, { id, message, replaces }: { id: string; message: string; replaces?: string | undefined }, { toolCallId, ends }: Call): Promise<SendEnd> {
+async function toChat(ctx: ToolContext, store: Store, { id, message, replaces }: { id: string; message: string; replaces?: string | undefined }, { toolCallId, ends, ending }: Call): Promise<SendEnd> {
   const key = id.toLowerCase();
   if (key === ctx.threadId) throw new Error("Choose a different chat, not this one.");
   if (message.length > 16_000) throw new Error("A message outside your session can be up to 16,000 characters.");
@@ -157,7 +157,7 @@ async function toChat(ctx: ToolContext, store: Store, { id, message, replaces }:
   const held = async () => (await senderFor(ctx, store)).held;
   const { signal } = ctx;
   const sent = sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal, held, replaces, putAway: () => answerRequest(toolCallId, false), ends });
-  void foundOut({ threadId: ctx.threadId, toolCallId }, sent, signal).catch((err: unknown) => console.error("Couldn’t find out what became of a message:", err));
+  void foundOut({ threadId: ctx.threadId, toolCallId }, sent, { signal, ending }).catch((err: unknown) => console.error("Couldn’t find out what became of a message:", err));
   return sent;
 }
 
@@ -165,12 +165,14 @@ async function toChat(ctx: ToolContext, store: Store, { id, message, replaces }:
 export const endsAs = (ctx: ToolContext, toolCallId: string, end: (stopped: string) => SendEnd) => void ctx.ends?.set(toolCallId, () => end(stoppedWords(ctx.threadId)));
 
 /** One still in doubt in its chat, its turn stopped as it was on its way or its answer lost, is there as what it came to, once that's known. */
-async function foundOut(by: SentBy, sending: Promise<SendEnd>, signal: AbortSignal): Promise<void> {
+async function foundOut(by: SentBy, sending: Promise<SendEnd>, { signal, ending }: { signal: AbortSignal; ending: () => SendEnd }): Promise<void> {
   const sent = await sending.catch((err: unknown) => (err instanceof Error ? err : new Error(String(err))));
   if (!(sent instanceof Error) && sent.status === "unconfirmed") return follow(by, sent);
   if (!signal.aborted) return;
   if (sent instanceof Error) return settle(by, { status: "not-sent", note: `It wasn’t sent.${sent.name === "AbortError" ? "" : ` ${sent.message}`}` });
-  if (sent.status === "queued" || sent.status === "requested") return settle(by, { status: sent.status, inboxId: sent.inboxId });
+  // To the user's own chat on another computer, it comes back with no ID: found by its request's, so its row goes on to Sent.
+  if (sent.status === "queued") return follow(by, ending());
+  if (sent.status === "requested") return settle(by, { status: sent.status, inboxId: sent.inboxId });
 }
 
 export function checkMessageTool() {

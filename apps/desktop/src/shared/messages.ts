@@ -104,13 +104,13 @@ export function withAnswers(messages: UIMessage[], given: ReadonlyMap<string, Fi
  * A reply as it's saved once it's stopped (main/replies.ts endedAsStopped, compacting.ts savedPart), shown so from the frame
  * the user's message stops it, however long its agent takes to: each call it had going ended Stopped, and a call whose input
  * was still coming, or a compaction being written, gone. A text question waiting on its card is left as it is, out of sight:
- * stopped, an agent's ends skipped (nothing to show), not Stopped. Nor does Stop say what became of a message on its way: its
- * call goes on till it's saved (main/sendAnswer.ts), but `cut` off by a quit, which saves none.
+ * stopped, an agent's ends skipped (nothing to show), not Stopped. A message on its way ends so too till it's saved, which says
+ * what became of it (main/sendAnswer.ts).
  */
-export function withStopped(reply: UIMessage, cut = false): UIMessage {
+export function withStopped(reply: UIMessage): UIMessage {
   const parts = reply.parts.flatMap((part): UIMessage["parts"] => {
     if (part.type === "data-compaction") return compactionShown(part.data) === "compacting" ? [] : [part];
-    if (!isTool(part) || chatAsk(part) || (!cut && part.state === "input-available" && toolName(part) === "send_message")) return [part];
+    if (!isTool(part) || chatAsk(part)) return [part];
     if (part.state === "input-streaming") return [];
     return part.state === "input-available" ? [{ ...part, state: "output-error", errorText: SAID_NO.stopped }] : [part];
   });

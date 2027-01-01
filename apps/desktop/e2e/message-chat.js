@@ -203,11 +203,32 @@ async function stoppedBefore(page) {
   console.log("ok   stopped before it's allowed, a message isn't sent, and says so");
 }
 
+// Written to as its card's up, which puts the card away: not sent, and nobody declined it.
+async function wroteInstead(page) {
+  const box = (chat) => thread(page, chat).locator(".thread-composer [role=textbox]");
+  const enter = async (chat, text) => {
+    await box(chat).fill(text);
+    await thread(page, chat).locator(".thread-composer button[data-ready]").waitFor();
+    await box(chat).press("Enter");
+  };
+  await page.locator(`.project-tasks .row[data-title="${source.title}"]`).click();
+  await enter(source, send(target, send(third, "Tidy them by Friday.")));
+  await page.waitForFunction(async (id) => (await window.api.getState()).requests.some((r) => r.chatId === id), third.id);
+  await page.locator(`.project-tasks .row[data-title="${target.title}"]`).click();
+  await enter(target, "Leave the notes as they are (quiet)");
+  await page.waitForFunction(async () => { const s = await window.api.getState(); return !s.replying.length && !s.requests.length; });
+  const { messages } = await page.evaluate((id) => window.api.readChat(id), target.id);
+  const call = messages.flatMap((m) => m.parts ?? []).findLast((p) => p.type === "tool-send_message");
+  assert.deepEqual(call.output, { ...third, status: "not-sent", note: "The user wrote to you instead of answering. It wasn’t sent." });
+  assert.equal(saved(third).messages.length, 2, "nothing reaches it");
+  console.log("ok   written to instead of answered, a message to allow isn't sent, and wasn't declined");
+}
+
 async function earlierCalls(page) {
   await page.locator(`.project-tasks .row[data-title="${third.title}"]`).click();
   const log = thread(page, third).locator(".messages:visible");
   await log.locator('.chat-message.outgoing[data-status="sent"]').waitFor();
-  assert.deepEqual(await log.locator(".chat-message-route").allTextContents(), [`Sent a message to ${target.title}`, "Messaged Proofreader", `Stopped · ${target.title}`]);
+  assert.deepEqual(await log.locator(".chat-message-route").allTextContents(), [`Sent a message to ${target.title}`, "Messaged Proofreader", `Stopped sending a message to ${target.title}`]);
   console.log("ok   messages sent by an earlier version's tools still show");
 }
 
@@ -333,6 +354,7 @@ async function exercise(takeShots) {
       await rejected(page);
       await answered(page);
       await stoppedBefore(page);
+      await wroteInstead(page);
       await earlierCalls(page);
     }
     assert.deepEqual(errors, []);

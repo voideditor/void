@@ -110,6 +110,7 @@ None of these call a real model or use anyone's account.
 | `codex-turn`, `claude-turn`, `cursor-turn` | How each one's events become a reply |
 | `agent-sign-in` | Signing in from Settings, and the trust switch |
 | `steering`, `steering-delivery` | The two queues |
+| `message-chat`, `teammate-messages`, `agent-input` | What became of a message whose turn was stopped as it was sent, and what its agent is told |
 
 The first two run in GitHub Actions like every e2e check: `gh workflow run e2e.yml --ref <branch> -f checks="acp-turn send-now"`. On Windows, each pull request runs `agent-programs`, `codex-real`, `claude-code-steering` and `send-now`.
 

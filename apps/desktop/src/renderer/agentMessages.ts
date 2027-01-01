@@ -16,7 +16,8 @@ function address(part: Part, helpers: Map<string, string>): Part {
   const input = fieldsOf(part.input);
   const target = output.id ?? input.agent ?? input.to;
   const known = typeof target === "string" ? helpers.get(target) : undefined;
-  if (!(output.background ?? known)) return part;
+  // Stopped before it went, it has the row any message not sent has.
+  if (!(output.background ?? known) || output.status === "not-sent") return part;
   const agent = name === "message_parent" ? "parent agent" : output.name ?? known ?? target;
   return { ...part, type: "dynamic-tool", toolName: "message_background_agent", input: { ...input, agent } };
 }

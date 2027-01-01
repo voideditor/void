@@ -291,11 +291,10 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   }, [thread.messages, thread.steers, messages, steering]);
   // Stopping, or stopped with no reply going (its saved copy, its calls ended Stopped, on its way): no call shown going.
   const stopped = stopping || (!!thread.stopped && !going);
-  const cut = thread.stopped?.by === "quit";
   const live = useMemo(() => {
     const last = messages.at(-1);
-    return (interrupting || stopped) && last?.role === "assistant" ? [...messages.slice(0, -1), withStopped(last, cut)] : messages;
-  }, [messages, interrupting, stopped, cut]);
+    return (interrupting || stopped) && last?.role === "assistant" ? [...messages.slice(0, -1), withStopped(last)] : messages;
+  }, [messages, interrupting, stopped]);
   const shown = useMemo(() => withAnswers(withSent(live, thread.messages, going), given), [live, thread.messages, going, given]);
   // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
   // Keep the original words and attribution on screen throughout.

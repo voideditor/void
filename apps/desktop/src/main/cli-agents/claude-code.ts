@@ -444,8 +444,7 @@ async function asked<T>(found: Found, env: Record<string, string>, ask: (session
   }
   const by = await signInBy(found);
   // Opted in to fast mode, it says whether this sign-in can have it.
-  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: noFolder(), env: sdkEnv(env, found, by), settingSources: [], persistSession: false, settings: { ...by?.settings, fastMode: true } };
-  const session = query({ prompt: idle(), options });
+  const session = query({ prompt: idle(), options: { pathToClaudeCodeExecutable: found.path, cwd: noFolder(), env: sdkEnv(env, found, by), settingSources: [], persistSession: false, settings: { ...by?.settings, fastMode: true } } });
   try {
     return await within(ask(session), ASK_MS);
   } finally {

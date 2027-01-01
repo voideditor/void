@@ -39,7 +39,7 @@ export function AgentThreadView({ thread, onRun, onOpenFile, onContinue }: Agent
   // Not the agent's summaries of earlier records: they're for going on with the chat.
   const messages = useMemo(() => (data?.messages ?? []).filter((m) => !m.summary).map(toUIMessage), [data]);
   const scroll = useChatScroll(data !== undefined);
-  const plan = useMemo(() => latestPlan(messages), [messages]);
+  const plan = useMemo(() => latestPlan(messages, true), [messages]);
   const continues = thread.agent === "claude";
   return (
     <div className="thread" data-title={thread.title}>

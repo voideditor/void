@@ -206,6 +206,24 @@ const mutedNow = (page) => page.evaluate(() => {
   check(onClick.start === onClick.end && onClick.length > 0 && said === "Copied", "its invite link, clicked: copied (Copy says so), nothing picked out", { ...onClick, said });
   const copiedColor = { check: await dialog.locator(".copy-field .icon-button").evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
   check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green)", copiedColor);
+  // The hand over all of it, edge to edge, Copy too, and a click anywhere on it copies (Mathew's call, Jan 1: "this whole
+  // field should get cursor pointer").
+  const notHand = await dialog.locator(".copy-field").evaluate((field) => {
+    const box = field.getBoundingClientRect();
+    const off = [];
+    for (let y = Math.ceil(box.top) + 0.5; y < box.bottom; y += 2) {
+      for (let x = Math.ceil(box.left) + 0.5; x < box.right; x += 2) {
+        const el = document.elementFromPoint(x, y);
+        if (!el || !field.contains(el) || getComputedStyle(el).cursor !== "pointer") off.push([Math.round(x - box.left), Math.round(y - box.top), el?.className]);
+      }
+    }
+    return off.slice(0, 5);
+  });
+  check(notHand.length === 0, "the hand all over its invite link's field, its edges and Copy too", notHand);
+  await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") !== "Copied", null, { timeout: 5000 }).catch(() => {});
+  await dialog.locator(".copy-field").click({ position: { x: 1, y: 1 } });
+  const cornerCopies = await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") === "Copied", null, { timeout: 3000 }).then(() => true, () => false);
+  check(cornerCopies, "clicked at its very corner, it copies too");
 
   const checkAccessPrompt = async (row, action, title, description) => {
     await settingsAction(page, row, action);

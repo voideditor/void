@@ -322,7 +322,9 @@ besides.
 A value to copy (a team's invite link), as shadcn's input group with a copy button has it: a read-only Field, cut short at
 its end, Copy inside it at its right (a small icon button, 14, "Copy" its tooltip), as far in from its end as from its top
 and bottom (2), what's shown stopping short of it; over the field, the hand, never the text cursor, as nothing in it can be
-selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't select it"). A click on the field or on Copy copies it, nothing picked out (no highlight), Copy a check
+selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't select it"), all of it, edge to edge,
+its words, its room and Copy alike, wherever it is (Settings, Invite people: Mathew's call, Jan 1, "this whole field should
+get cursor pointer"; a button's own arrow over Copy outside Settings till then). A click anywhere on it copies it, nothing picked out (no highlight), Copy a check
 then "Copied" (`--text-sm`, 4 apart, 6 in) in `--muted`, its icon's color, for 1.5s, over the field's end. No Copy button besides.
 
 ### Invite people — `InviteDialog`

@@ -431,8 +431,7 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     userInChat();
     s.setView({ kind: "thread", threadId });
   };
-  const showBoard = (target: Target, show: (view: View) => void = s.setView, tab?: ProjectTab) =>
-    s.boxPlaces.has(draftKey(target)) ? show(boxAt(target, tab)) : startNew(target, show, tab);
+  const showBoard = (target: Target, show: (view: View) => void = s.setView, tab?: ProjectTab) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target, tab)) : startNew(target, show, tab));
   /**
    * A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17):
    * a project's page on its New session tab, where that box is in its middle.

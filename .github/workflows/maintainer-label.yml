@@ -1,11 +1,11 @@
 name: maintainer-label
 
 # Labels a pull request "maintainer" if its author is an admin of this repository. (Not by author_association: it calls a
-# member whose membership is private a contributor.) It's pull_request_target so it can also label one from a fork, or one
-# that conflicts with its base. That runs main's copy of this file with a token that can write, so never check out or run
-# the pull request's code here.
+# member whose membership is private a contributor.) On pull_request, not pull_request_target, which GitHub wouldn't start
+# here (every run of it ended in startup_failure). One from a fork gets a token that can only read, so it's skipped: a
+# maintainer's are from this repository's own branches.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
 
 permissions:
@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
       - run: |

@@ -575,7 +575,9 @@ const server = http.createServer((req, res) => {
     const top = await planTop();
     await page.evaluate(() => document.querySelector(".messages:not([hidden]) .chat-plan").before(Object.assign(document.createElement("div"), { id: "grown", style: "flex: none; height: 200px" })));
     await frames(4);
-    check((await planTop()) === top, "the plan stays under the pointer as what's over it grows", { top, now: await planTop() });
+    // Within a pixel: the chat rests at its end or a pixel short of it (chatScroll.ts). Not following, it'd be 200 down.
+    const now = await planTop();
+    check(Math.abs(now - top) <= 1, "the plan stays under the pointer as what's over it grows", { top, now });
     await page.evaluate(() => document.getElementById("grown").remove());
     await frames(4);
     await page.mouse.up();

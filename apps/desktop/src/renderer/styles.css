@@ -1666,7 +1666,7 @@ svg.interrupted-icon {
 /*
  * Its + (AddFiles), the grid's first column: on one line, before the words; stacked, at the bottom left, as Send is at the
  * bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
- * bars ... also projectboard"). 6 before what follows it, the grid having no gaps: its +'s room to the words the same as to
+ * bars ... also projectboard"). 7 before what follows it, the grid having no gaps: its +'s room to the words about as to
  * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left").
  */
 .composer-box > .composer-add {
@@ -1813,6 +1813,7 @@ svg.interrupted-icon {
   height: var(--control-round);
   margin: 0 0 3px -7px;
   border-radius: 50%;
+  cursor: pointer;
 }
 
 /* Thread */
@@ -2014,18 +2015,14 @@ svg.interrupted-icon {
 
 /*
  * Its hit area the whole line, behind the words, so the arrow and caret open it too; and the fill's room round it (ToolCall.css),
- * all it lights and no more (the user's call, Dec 31: "just fix the hitbox since it was broken"). In a run's box, with no fill,
- * the line alone. Its words but the toggle and the chat's name let a click through to it.
+ * all it lights and no more (the user's call, Dec 31: "just fix the hitbox since it was broken"), in a run's box too. Its words
+ * but the toggle and the chat's name let a click through to it.
  */
 .chat-message-toggle::after {
   position: absolute;
   z-index: -1;
   inset: -1px -6px;
   content: "";
-}
-
-.tool-group-body .chat-message-toggle::after {
-  inset: 0;
 }
 
 .chat-message-head:has(.chat-message-toggle) > :is(.chat-message-route, .tool-call-end) {

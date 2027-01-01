@@ -50,7 +50,6 @@ button:is(.tool-call-head, .tool-group-head),
  * it was broken and u need to be precise click not whole row"). One with nothing to open stays as it is.
  */
 button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
-.tool-group-body button.tool-call-button:hover::before,
 .chat-message-head:has(.chat-message-toggle):hover::before {
   content: "";
   position: absolute;
@@ -221,11 +220,12 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
 /*
  * An opened run of calls in a box, never along a rule (the user's calls, Dec 22: "for dropdown subitems never use quote lines |;
  * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): in it, whatever draws one (a call's line, an
- * earlier plan's, a report's, a message's), each as it is in a reply, as far from the next, but with nothing behind it pointed at (Andrew's
- * call, Dec 29: "the sub tool items should not get a bg when hovered. they should basically appear ... the same way they appear
- * ooutside it"; rows filled across from Dec 23), and so no room round it a click: its words and caret alone.
+ * earlier plan's, a report's, a message's), each as it is in a reply, as far from the next, and as it is outside it pointed at: its
+ * box behind it, what takes its click 6 past its words and no more (the user's call, Jan 1: "uniform bg way to indicate
+ * interactivity on hover"; nothing behind it from Dec 29, Andrew's: "the sub tool items should not get a bg when hovered"; rows
+ * filled across from Dec 23). Its right padding 6 clear of the scrollbar's room, as its left is 12, so a long line's box, 6 past
+ * its words, fits as it does outside; nothing in it scrolls sideways (what's opened wraps).
  */
-/* Nothing in it scrolls sideways (what's opened wraps): a long line's box, 6 past its words, stops at its edge. */
 .tool-group-body {
   display: flex;
   flex-direction: column;
@@ -234,7 +234,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
   overflow-x: hidden;
   overflow-y: auto;
   margin: 4px 0 2px;
-  padding: 8px calc(12px - var(--scrollbar-size)) 8px 12px;
+  padding: 8px calc(16px - var(--scrollbar-size)) 8px 12px;
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);
 }
@@ -243,23 +243,6 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
   flex: none;
 }
 
-/* In an opened run, a line that opens has its box behind it pointed at, as outside it (the user's call, Jan 1: "uniform bg way to
-   indicate interactivity on hover"; none for a day, Andrew's of Dec 29, with its words brighter), but no more takes its click
-   than its words: the run scrolls, and a reach past its edge would scroll it sideways. */
-.tool-group-body button:is(.tool-call-head, .tool-group-head)::after {
-  content: none;
-}
-
-/* With nothing behind it here, it goes no further than its words, which a narrow chat's group would scroll across to. */
-.tool-group-body .tool-call-button {
-  max-width: 100%;
-  margin: 0;
-  padding: 1px 0;
-}
-
-.tool-group-body .tool-call-button:hover {
-  background: none;
-}
 
 /* Keep the exit note with its output and scroll the whole result together. */
 .tool-call-body,

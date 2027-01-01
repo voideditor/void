@@ -1,6 +1,6 @@
 // The column beside a chat, full screen (docs/design.md, The side column), its chat put away (its widths, and the chat as it was
 // left, frame by frame: kept-tabs.js). What's typed goes to the terminal or the side chat in front, in, out and come back to,
-// never to the button, a row or the chat's box, nor to a terminal an agent opens; split, it's the half the user's in; ⌘T, ⌘W, ⌘F and ⌥D act in it. Its chat shows when it's asked for: its row clicked, a
+// never to the button, a row or the chat's box, nor to a terminal an agent opens; split, it's the half the user's in; ⌥⌘T, ⌘W, ⌘F and ⌥D act in it. Its chat shows when it's asked for: its row clicked, a
 // link to it, a message ⌘K found (a teammate's request: teammate-messages.js); its worktree's lines stay current meanwhile.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world. Usage: node e2e/full-screen.js
 const fs = require("node:fs");

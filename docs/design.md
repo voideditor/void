@@ -1289,10 +1289,11 @@ Dec 22: "> often has way too much space to its left"), always the line's last ("
 rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
 `--radius-lg`, 8 over and under and 12 at its sides: "for dropdown subitems never use quote lines |"), each line in it as it is outside, as tall, as far
-from the next (8) and what it opens to under it, but nothing behind one pointed at, nor any room round it a click (Andrew's call, Dec 29:
-"the sub tool items should not get a bg when hovered. they should basically appear in the tool group expansion the same way they
-appear ooutside it"; kept by the user's call of Dec 31 over that day's "every row should have the bg if one row has bg hover"; rows
-filled across from Dec 22); what a call, a report or a message opens to
+from the next (8) and what it opens to under it, and as it is pointed at: its box behind it, what takes its click 6 past its words
+and no more, its words' color as it was (Mathew's rule, Jan 1: no color change on hover, "uniform bg way to indicate interactivity
+on hover"; nothing behind one, nor any room round it a click, from Andrew's call of Dec 29, "the sub tool items should not get a
+bg when hovered", kept Dec 31 while a line's words brightened pointed at; rows filled across from Dec 22). Its right side 6 clear
+of the scrollbar's room, as its left, so a long line's box fits; nothing in it scrolls sideways. What a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
@@ -3894,7 +3895,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
   Changed by the agent that sent it as it waits, a request stays where it is, never gone for a frame, its words changed, and beside
   “Chat request”, when: “Edited 6m ago” (`--faint`, kept as it is now: the user’s call, Jan 1, “can we write “Edited 6m ago” or
-  whatever”). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
+  whatever”), the head's orange dot right after it, at the end of its words (Asks). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
   it was folded (ten lines of them, then See more, as any). Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
   never one to the new, and one that comes as they’re edited says so: “The request was edited. Read the new words, then answer.”, till it’s
   answered again. Its sender’s view of the chat says when too, after “Pending”.

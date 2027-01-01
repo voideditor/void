@@ -1673,13 +1673,14 @@ svg.interrupted-icon {
 /*
  * Its + (AddFiles), the grid's first column: on one line, before the words; opened out or stacked, at the bottom left,
  * before the choices, as Send is at the bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
- * bars ... also projectboard"). 6 before what follows it, the grid having no gaps: its +'s room to the words the same as to
- * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left").
+ * bars ... also projectboard"). 8 before what follows it, the grid having no gaps: its +'s room to the words the same as to
+ * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left"); a circle as the mic's
+ * and Send's are, the words where a 28's 6 had them.
  */
 .composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
-  margin-right: 6px;
+  margin-right: 8px;
 }
 
 .composer-box.opened > .composer-add,
@@ -1842,12 +1843,17 @@ svg.interrupted-icon {
 }
 
 /*
- * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
- * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (its 28, 2 up from the
- * bottom; Send's circle's middle level with its); the words 8 after it. Files picked show above, where dropped ones do.
+ * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, a circle as
+ * big and as far in (24, 10 from the box's edge), its middle as far in from the box's edge (22: 6 into the words' 15) and on
+ * one line's middle as Send's (4 up from the bottom, as Send's circle is); the words 8 after it (the user's call, Jan 1: "need
+ * these buttons to be very perfectly aligned nothing weird, pixel perfect"; a 28 rounded square till then, beside the round mic).
+ * Files picked show above, where dropped ones do.
  */
 .composer-add {
-  margin: 0 0 2px -8px;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin: 0 0 4px -6px;
+  border-radius: 50%;
 }
 
 /* Thread */

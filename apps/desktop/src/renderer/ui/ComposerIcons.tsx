@@ -32,6 +32,19 @@ export function SendIcon({ size = 16, className, ...props }: IconProps) {
 }
 
 /**
+ * The box's +, what it adds: two lines crossing, 8 long, 10 across with their caps, as heavy as the mic and Send beside it (the
+ * user's call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel perfect"; lucide's Plus 16 till then,
+ * its lines 1.2). lucide's stays everywhere else.
+ */
+export function PlusIcon({ size = 16, className, ...props }: IconProps) {
+  return (
+    <svg className={clsx("plus-icon", className)} width={size} height={size} viewBox="0 0 16 16" aria-hidden {...LINES} {...props}>
+      <path d="M8 4v8M4 8h8" />
+    </svg>
+  );
+}
+
+/**
  * Dictation's microphone: its capsule solid (4 by 7, its ends round), as Send's disc is, and as Stop's square and Resume's
  * triangle are, so it's a microphone at a glance; its cradle a half circle about the capsule's lower end's middle, 1 clear of it
  * all the way round, its arms a half up; a stem. 10 across and 12 tall.

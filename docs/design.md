@@ -160,7 +160,7 @@ for a bar's title, a primary or danger button; `--weight-bold`
 | `--tab-bar` | 28 (and its 1px line) | Tabs inside a pane: a pull request's, Changes' history, open files |
 | `--control-lg` | 32 | A dialog's buttons, the New tab's choices, Settings' list items |
 | `--control-md` | 28 | Buttons, fields, pills, icon buttons, list items, menu items |
-| `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list; Send's and the mic's circles, and a chat's ↓ |
+| `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list; an input box's +, mic and Send (circles), and a chat's ↓ |
 | `--control-xs` | 20 | A tag: the Auto modes' tab on the input box |
 
 Icons are lucide's, their lines 1.75 wide (`LucideProvider`, in `main.tsx`): 16 in bars and icon buttons, 14 in rows,
@@ -1701,10 +1701,14 @@ What has a right-click menu of the app's keeps it, but for a field in it (a row'
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add), as
+A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`PlusIcon`, an `.icon-button`, named Add), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
-other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
+other, on one line's middle as Send's; the words 8 after it, its +'s room to them the same as to the box's edge (Dec 20). A
+circle 24 across, as the mic and Send are, its `--hover` a circle, 10 from the box's edge as Send is from the other (the user's
+call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel perfect"; a 28 with a rounded square's hover
+till then, the words 6 after it, where they still are), its + drawn as their marks are (Send and dictation's marks). Its menu
+opens 12 over it, 2 over the box, at its left edge.
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
 Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
@@ -1724,7 +1728,7 @@ user's call, Dec 19: "plus button should be on all chat bars ... not just the ag
 the board's task box, before its words as a chat's, or stacked at its bottom left, as Send is at its bottom right. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
 box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
-### Send and dictation's marks — `SendIcon`, `MicIcon`, `StopIcon`, `ScrollDownIcon`
+### Send and dictation's marks — `SendIcon`, `MicIcon`, `PlusIcon`, `StopIcon`, `ScrollDownIcon`
 
 An input box's two marks are ours, drawn as a pair (`ui/ComposerIcons.tsx`; the user's call, Dec 31: "this icon looks really
 shitty ... custom make those"; lucide's `ArrowUp` 20 and `Mic` 16 till then). Both on a grid of 16, a unit of it a pixel, shown
@@ -1740,6 +1744,8 @@ whole pixels at 1x and at 2x. Never shown at another size: at 14 their lines wou
 - **Dictate** (`MicIcon`): a microphone, its capsule solid (4 by 7, its ends round), as Send's disc, Stop's square and Resume's
   triangle are: a microphone at a glance, where an outlined capsule's inside would be under 2 across. Its cradle a half circle
   about the capsule's lower end's middle, 1 clear of it all the way round, its arms a half up; then a stem. 10 across, 12 tall.
+- **Add** (`PlusIcon`): the box's +, two lines crossing, 8 long, 10 across with their caps (lucide's `Plus` 16 till Jan 1, its
+  lines 1.2: thinner than the mic and Send beside it on the line); lucide's stays everywhere else.
 - **Stop** (`StopIcon`): a square 10 across, its corners soft (2), on whole pixels, in Send's disc while a reply goes (lucide's
   `Square` 12 till then: a 9 half a pixel off them at 1x, blurred; a 6 reads as a dot at 1x).
 - **Back down** (`ScrollDownIcon`: Scrolled up): Send's arrow turned over, nothing else changed, in the round button over an
@@ -1777,9 +1783,9 @@ saved (a Resume's, `/compact`), a `LoaderCircle` (12) turns in it, quiet. Its ar
 mic are ours, drawn as a pair (Send and dictation's marks). Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
 Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), and checked so, at 1x and 2x, in
-a board's box and a chat's: the +'s middle, the mic's, Send's and Just me's on one line, 22 from the box's bottom, the words'
-lowercase letters' middle on it too (within half a pixel: the font's own); every circle, and every mark in it, on whole device
-pixels; each mark centered in its circle by its ink (the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
+a board's box and a chat's: the +, the mic and Send one shape, 24 circles, their middles and Just me's on one line, 22 from the
+box's bottom, the words' lowercase letters' middle on it too (within half a pixel: the font's own); every circle, and every mark
+in it, on whole device pixels; each mark centered in its circle by its ink (the +, the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
 middle and its weight's, as a triangle is; and nothing moving between idle, pointed at, dictating, Stop, Resume and the quiet
 Send.
 

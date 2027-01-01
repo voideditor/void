@@ -604,6 +604,62 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".kanban .new-chat").waitFor({ timeout: 5000 });
   check(same(await selected(), ["blog"]) && (await page.locator(".kanban .board-title").textContent()) === "blog", "New: the shown project's board, its box ready; its row still the selected one", await selected());
 
+  // ---- a project's PR bots, over its sessions (the user's call, Dec 31: "all pr bots listed above al sessions for now"), for "the
+  // page we current have for each bot": all of them, in its board's order, each a session's row in size, its robot before its
+  // name as New's + is; clicked, its page, on Instructions, its row the selected one while that shows; its ⋯ its board row's menu;
+  // folded with its sessions. The window told, as nothing in it made them.
+  const stateChanged = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+  const botIds = [];
+  for (const name of ["Code quality", "Docs"]) botIds.push((await page.evaluate((bot) => window.api.addRepoReviewer(bot), { projectId: "p-blog", name, instructions: `Check the ${name.toLowerCase()}.` })).id);
+  await stateChanged();
+  const blogBot = (name) => page.locator(`.project-tasks .row[data-bot="${name}"]`);
+  await blogBot("Docs").waitFor({ timeout: 5000 });
+  const blogList = await page.evaluate(() => {
+    const group = [...document.querySelectorAll(".tree .group")].find((g) => g.querySelector(":scope > .row .label")?.textContent === "blog");
+    const newRow = [...document.querySelectorAll(".sidebar-top .row")].find((r) => r.querySelector(".label")?.textContent === "New");
+    const x = (el) => Math.round(el.getBoundingClientRect().left);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--muted)";
+    document.body.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    const rows = [...group.querySelectorAll(".project-tasks .row")];
+    const bots = rows.filter((r) => r.dataset.bot);
+    return {
+      rows: rows.map((r) => (r.dataset.bot ? `bot ${r.dataset.bot}` : r.dataset.title)),
+      board: [...document.querySelectorAll(".kanban .bot-row")].map((r) => r.dataset.bot),
+      heights: [...new Set(rows.map((r) => Math.round(r.getBoundingClientRect().height)))],
+      robots: bots.every((r) => r.querySelector(".row-main svg.bot-icon") && getComputedStyle(r.querySelector(".row-main svg.bot-icon")).color === muted),
+      icons: [...new Set(bots.map((r) => x(r.querySelector(".row-main svg"))))],
+      names: [...new Set(bots.map((r) => x(r.querySelector(".row-main > .label"))))],
+      newIcon: x(newRow.querySelector(".row-main svg")),
+      newName: x(newRow.querySelector(".row-main > .label")),
+    };
+  });
+  check(
+    same(blogList.rows, ["bot Code quality", "bot Docs", "Blog chat"]) && same(blogList.board, ["Code quality", "Docs"]) && blogList.heights.length === 1 && blogList.robots &&
+      same(blogList.icons, [blogList.newIcon]) && same(blogList.names, [blogList.newName]),
+    "a project's PR bots over its sessions, in its board's order, each a session's row in size, its robot (--muted) and its name where New's + and name are",
+    blogList,
+  );
+  await blogBot("Code quality").hover();
+  await blogBot("Code quality").getByRole("button", { name: "More" }).click();
+  const botEntries = await menuEntries();
+  await page.keyboard.press("Escape");
+  check(same(botEntries, ["Rename R", "Delete… D"]), "a bot's row's ⋯: its board row's menu, Rename and Delete…", botEntries);
+  await blogBot("Code quality").locator(".row-main").click();
+  await page.locator(".bot-page .page-title .bar-title", { hasText: "Code quality" }).waitFor({ timeout: 5000 });
+  const botShown = { selected: await selected(), tab: await page.locator('.bot-page .main-header .main-tab[data-state="active"]').textContent() };
+  check(same(botShown, { selected: ["Code quality"], tab: "Instructions" }), "a bot's row clicked: its page, on Instructions, its row the selected one, its project's not", botShown);
+  await blogRow.locator(".row-expand").click();
+  const botFolded = { bots: await page.locator(".project-tasks .row[data-bot]").count(), selected: await selected() };
+  await blogRow.locator(".row-expand").click();
+  await blogBot("Code quality").waitFor();
+  check(same(botFolded, { bots: 0, selected: ["blog"] }) && same(await selected(), ["Code quality"]), "its project folded, its bots go with its sessions, the project's row the selected one; opened again, the bot's", { botFolded, then: await selected() });
+  for (const id of botIds) await page.evaluate((bot) => window.api.deleteRepoReviewer(bot), id);
+  await stateChanged();
+  await blogBot("Docs").waitFor({ state: "detached", timeout: 5000 });
+
   // ---- No project's row opens its Kanban, the chats saved in none its tasks (none shared, so each only on
   // this Mac, and its box with no choice of it); a chat's page goes Back to it; with none left, its row stays, as any project's
   await openKanban("No project");

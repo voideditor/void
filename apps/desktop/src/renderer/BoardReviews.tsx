@@ -54,6 +54,13 @@ function NewReview({ places }: { places: ReviewPlace[] }) {
   );
 }
 
+/** A PR bot's menu, its ⋯'s and right-click's, on its board row and its sidebar row alike: Rename, then Delete…. */
+export const botMenu = (rename: () => void, remove: () => void): MenuEntry[] => [
+  { label: "Rename", key: "r", run: rename },
+  "separator",
+  { label: "Delete…", key: "d", danger: true, run: remove },
+];
+
 /**
  * A board's PR bots (docs/design.md, PR bots), each reviewing its project's pull requests as its trigger says. Its heading as a
  * section's, a + at its end that makes one (`places`); each one's row its own robot, in its color, where a session's title starts,
@@ -71,12 +78,7 @@ export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, 
   setRenaming: (key: string | null) => void;
   actions: { openReview: (bot: RepoReviewer) => void; removeReview: (bot: RepoReviewer) => void; renameReview: (id: string, name: string) => void };
 }) {
-  // A PR bot's menu is shared by the ⋯ button and right-click.
-  const menuOf = (bot: RepoReviewer): MenuEntry[] => [
-    { label: "Rename", key: "r", run: () => setRenaming(bot.id) },
-    "separator",
-    { label: "Delete…", key: "d", danger: true, run: () => actions.removeReview(bot) },
-  ];
+  const menuOf = (bot: RepoReviewer) => botMenu(() => setRenaming(bot.id), () => actions.removeReview(bot));
   const renamed = (bot: RepoReviewer) => (name: string | null) => {
     setRenaming(null);
     if (name && name !== bot.name) actions.renameReview(bot.id, name);

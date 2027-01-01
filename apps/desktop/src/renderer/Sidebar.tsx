@@ -23,7 +23,7 @@ import { readSettings } from "./SettingsModal";
 import { projectTarget, SIDEBAR, useDropTarget } from "./sessionDrag";
 import type { ShellActions } from "./shellActions";
 import { RenameRow, Row } from "./SidebarRow";
-import { ProjectTasks, useSessions } from "./SidebarSessions";
+import { botsIn, ProjectTasks, useSessions } from "./SidebarSessions";
 import { syncIconAnimation } from "./stateIcons";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
@@ -43,8 +43,9 @@ function syncSpinners({ target, animationName }: AnimationEvent) {
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too,
- * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions
- * under it (ProjectTasks), the chat shown (`page`, `thread`'s, in the task shown, `current`) marked there, as its tab is. At its very top, by the window's buttons, Back and Forward through the pages viewed (`history`).
+ * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its PR bots and its sessions
+ * under it (ProjectTasks), the chat shown (`page`, `thread`'s, in the task shown, `current`) marked there, as its tab is, or the
+ * bot whose page is shown (`current`). At its very top, by the window's buttons, Back and Forward through the pages viewed (`history`).
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; history: PageHistory; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; page: string | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, history, projects, shown, thread, page, current, pending, pendingShown, naming, actions } = props;
@@ -215,13 +216,14 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
 });
 
 /**
- * A project's row and, while it's opened out, its sessions under it. The task shown (`current`) is marked in
- * that list, at the chat whose tab bar is shown (`page`), the project's row then not; one not listed (archived), the project's row.
+ * A project's row and, while it's opened out, its PR bots and sessions under it. The task shown (`current`) is marked in
+ * that list, at the chat whose tab bar is shown (`page`), the project's row then not; a bot's page, at its bot's row; one not listed
+ * (archived), or its project folded, the project's row.
  */
 function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; page: string | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
   const { board, project, here, thread, page, current, open, renaming, setRenaming, actions } = props;
   const { rows, statuses, seen } = useSessions(board, project, thread, open);
-  const listed = current !== null && rows.some((row) => row.key === current);
+  const listed = current !== null && (rows.some((row) => row.key === current) || (open && botsIn(board, project.id).some((bot) => bot.id === current)));
   return (
     <ProjectRow project={project} selected={here && !listed} renaming={renaming} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(project.id)} actions={actions}>
       {open && seen && <ProjectTasks board={seen} project={project} rows={rows} statuses={statuses} current={current} page={page} actions={actions} />}

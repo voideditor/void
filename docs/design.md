@@ -2362,8 +2362,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   square: "extra hover space ... beyond what the background indicates", "closer to the text"; Dec 17; Dec 28; the icon centered
   in it; its box from where the name's words end, never over them) points down
   while the list is open. The sidebar lists all your sessions, including those on your other computers, in
-  board order: newest written to first (the user's call, Dec 21). Teammates’ sessions and PR bots stay on the board. Archived sessions
-  are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
+  board order: newest written to first (the user's call, Dec 21). Teammates’ sessions stay on the board. Archived sessions
+  are in Settings. Over the sessions, the project's PR bots (the user's calls, Dec 31: "all pr bots listed above al sessions for
+  now", for "the page we current have for each bot"): all of them, the team's too, in its board's order, each a row as a
+  session's (32 tall, its background 30, where a session's title starts), its robot (Bot icon: 14, `--muted`) in the room a row
+  keeps for an icon, then its name, as New's + and its name are. Clicked, its page (A PR bot), as its board row opens it, on
+  Instructions; picked out while that's shown (its project folded, the project instead). Pointed at, its ⋯ at its end with its
+  board row's menu, as right-clicked: Rename (R; in place, as a double-click does) and Delete… (D). No rows for its reviews at
+  work, no mark for what triggers it (a session's row has none), and it doesn't drag. They fold with the sessions, under their
+  project's arrow; a project with none looks as it did. They're in the app's state with its sessions, there from the first frame
+  with them: nothing moves as they come. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
   things"). Its group's tag or status symbol (Group tag) sits to the left of the title, a button (with none, the blank tag
   while it's pointed at), its menu the group picker, lined up with its left edge (the user's call, Dec 26: "tag goes to left of
   title in projectboard/sidebar").
@@ -2394,8 +2402,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   when available. Otherwise show the disabled note “This is someone else's session” (`UsersRound`) for a teammate,
   or View on board for your own session on another device. Clicking a row opens the session. Double-click a local session's
   name to rename it in place and press Enter to save. Show ten at a time, with See more (in `--muted`, where a title
-  starts) for ten more. An open list marks your active session with `--selected` and scrolls to show it. If the list is
-  closed or your session isn't listed (archived), mark the project instead.
+  starts) for ten more. An open list marks your active session with `--selected` and scrolls to show it (a bot's page, its bot's
+  row). If the list is closed or your session isn't listed (archived), mark the project instead.
   Opening or messaging a teammate’s session leaves nothing selected in the sidebar and doesn't expand the project.
   Opening your session from a board or sending a message in it expands its project (`openProjects.ts`). Incoming replies leave
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
@@ -2892,8 +2900,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   run them"). Its prompt names those set up, and says to wait for their checks and read what they found (Its check). A person
   can run one by hand (A PR bot).
 - **A PR bot** (`BotPage`): its page, as a task's is, titled its robot and its name alone (Andrew's call, Dec 29): what its row opens,
-  and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
-  out). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Review PR** (`RunBot`, a small button, its
+  on its board or in the sidebar, and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's
+  place, the sidebar as it was, its row there picked out (its project, folded). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Review PR** (`RunBot`, a small button, its
   words then a `ChevronDown` 12, as a menu's button has it; Mathew's call, Dec 26: "can also manually trigger if really want"; ▶ Run
   till Dec 31, a play button whose effect couldn't be told): a menu of the repository's open pull requests, anyone's, each
   as a pull request's named everywhere (Mathew's call, Dec 31, "basically always"): its title, then its number right after

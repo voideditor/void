@@ -1,7 +1,8 @@
 import { replaceEqualDeep, useQuery } from "@tanstack/react-query";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GROUPS_ON, STATUS_FIRST } from "../shared/labels";
-import { ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
+import { ownsSession, type AppState, type Project, type RepoReviewer, type ThreadInfo } from "../shared/types";
+import { botMenu } from "./BoardReviews";
 import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
@@ -17,6 +18,7 @@ import { dragFrom } from "./sessionDrag";
 import { dragOf, SessionDrop } from "./SessionDrop";
 import { RenameRow, Row } from "./SidebarRow";
 import { agentsOf, holds, reachRow, RowFold, RowState, useTeammatePrs, type Nested, type Row as TaskRowData } from "./TaskRow";
+import { BotIcon, botColor } from "./ui/BotIcon";
 import { holdHover } from "./ui/holdHover";
 
 declare module "react" {
@@ -58,13 +60,14 @@ function useSameRows(rows: TaskRowData[]): TaskRowData[] {
 type Tree = { context: MenuContext; folded: ReadonlySet<string>; marked: string | null; renaming: string | null; setRenaming: (key: string | null) => void };
 
 /**
- * A project's sessions (useSessions), under its row while it's opened out, each with the agents under it, a level in for each
- * level down, at any depth (the user's call, Dec 24: "should allow nesting infinitely deep, not just shallow"), unless they're
- * folded away (its arrow: foldedSessions.ts). PAGE sessions at a time, See more for the next. The chat shown marked (`page`, in
- * the session shown, `current`), as its tab on its session's bar is (the user's call, Dec 31: "whatever tab you're selecting is the
- * same as whatever agent row you're selecting in the left sidebar"; its bar's own chat's from Dec 24): its own row, or, folded away,
- * the nearest one over it that's drawn; one with no row, its session's. In view: the list goes as far as it, and is scrolled to it
- * as it's shown.
+ * A project's PR bots, then its sessions (useSessions), under its row while it's opened out (the user's call, Dec 31: "all pr bots
+ * listed above al sessions for now"): its bots all (the team's too) in its board's order, each opening its page; each session with
+ * the agents under it, a level in for each level down, at any depth (the user's call, Dec 24: "should allow nesting infinitely
+ * deep, not just shallow"), unless they're folded away (its arrow: foldedSessions.ts). PAGE sessions at a time, See more for the
+ * next. The chat shown marked (`page`, in the session shown, `current`), as its tab on its session's bar is (the user's call, Dec
+ * 31: "whatever tab you're selecting is the same as whatever agent row you're selecting in the left sidebar"; its bar's own chat's
+ * from Dec 24): its own row, or, folded away, the nearest one over it that's drawn; one with no row, its session's; a bot's page
+ * (`current`, its bot), its row. In view: the list goes as far as it, and is scrolled to it as it's shown.
  */
 export function ProjectTasks({ board, project, rows, statuses, current, page, actions }: { board: AppState; project: Project; rows: TaskRowData[]; statuses: Statuses; current: string | null; page: string | null; actions: BoardActions }) {
   const [pages, setPages] = useState(1);
@@ -82,11 +85,62 @@ export function ProjectTasks({ board, project, rows, statuses, current, page, ac
     if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
   }, [current, page]);
   const tree = useMemo((): Tree => ({ context, folded, marked, renaming, setRenaming }), [context, folded, marked, renaming]);
+  const bots = botsIn(board, project.id);
   return (
     <div ref={list} className="project-tasks">
+      {bots.map((bot) => <BotItem key={bot.id} bot={bot} color={botColor(bot.id, board.repoReviewers)} selected={bot.id === current} renaming={renaming === bot.id} setRenaming={setRenaming} actions={actions} />)}
       {rows.slice(0, pages * PAGE).map((row) => <RowTree key={row.key} row={row} depth={0} tree={tree} />)}
       {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={(e) => { if (e) holdHover({ ...e, currentTarget: e.currentTarget.closest(".row") }); setPages(pages + 1); }} />}
     </div>
+  );
+}
+
+/** A project's PR bots, as its board lists them: all of them, the team's too, in the order they were made. */
+export const botsIn = (state: AppState, projectId: string) => state.repoReviewers.filter((bot) => bot.projectId === projectId);
+
+/**
+ * A PR bot's row, a session's row in size and place, its robot in the room a row keeps for an icon, then its name, as New's + and
+ * name are; clicked, its page, as its board row opens it (BotPage, on Instructions), marked while that's shown; pointed at, its ⋯
+ * with its board row's menu (botMenu), as right-clicked; renamed in place as a session's is. What triggers it isn't shown, as a
+ * session's isn't; it doesn't drag.
+ */
+function BotItem({ bot, color, selected, renaming, setRenaming, actions }: { bot: RepoReviewer; color: string | undefined; selected: boolean; renaming: boolean; setRenaming: (key: string | null) => void; actions: BoardActions }) {
+  const icon = (
+    <span className="row-mark">
+      <BotIcon color={color} />
+    </span>
+  );
+  if (renaming) {
+    const done = (name: string | null) => {
+      setRenaming(null);
+      if (name && name !== bot.name) actions.renameReview(bot.id, name);
+    };
+    return (
+      <RenameRow data-bot={bot.name}>
+        {icon}
+        <NameInput className="row-input" label="Name" value={bot.name} onDone={done} />
+      </RenameRow>
+    );
+  }
+  const menu = botMenu(() => setRenaming(bot.id), () => actions.removeReview(bot));
+  return (
+    <RightClickMenu entries={menu}>
+      <Row
+        icon={icon}
+        label={bot.name}
+        selected={selected}
+        onClick={() => actions.openReview(bot)}
+        onDoubleClick={() => setRenaming(bot.id)}
+        end={
+          <span className="row-end">
+            <span className="row-buttons">
+              <MoreMenu entries={menu} />
+            </span>
+          </span>
+        }
+        data-bot={bot.name}
+      />
+    </RightClickMenu>
   );
 }
 

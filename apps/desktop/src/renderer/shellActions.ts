@@ -23,8 +23,9 @@ import { pageBox } from "./backKeys";
 import { lightSide, revealRow } from "./moved";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { browserInto, sideCommands, tabMade } from "./sideKeys";
-import { addBehind, chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openNew, openPrLink, openSide, showKey, tabsOf, withPanes, type Half, type Panes, type Place, type SideTab } from "./sideTabs";
+import { previewFailed } from "./previewFailed";
+import { browserInto, halfAt, shownIn, sideCommands, tabMade } from "./sideKeys";
+import { addBehind, chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openNew, openPrLink, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 import { userAt, userInChat } from "./userAt";
@@ -289,11 +290,6 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
  * (a browser tab's page having the focus, the half showing a page); else, or with them elsewhere, the top half's.
  */
 const frontTab = (s: Shell, inBrowser: boolean): SideTab | undefined => shownIn((halfAt(s, inBrowser) === "low" && s.panes.low) || s.panes);
-const shownIn = (half: Half) => half.side.find((t) => t.key === half.shown);
-function halfAt({ panes }: Shell, inBrowser: boolean): Place {
-  const { low } = panes;
-  return low && (inBrowser ? shownIn(low)?.kind === "browser" && shownIn(panes)?.kind !== "browser" : userAt() === "low") ? "low" : "top";
-}
 /** Whether the user's in that column, or a browser tab's page in it. */
 const inColumn = (s: Shell, inBrowser: boolean) => (inBrowser || userAt() !== null) && s.sideShown;
 
@@ -409,8 +405,7 @@ function newTabActions(s: Shell) {
         void api.previewOpen(preview, chat, id).catch((err: unknown) => {
           void api.browserClose(id);
           withoutBrowser(s, id);
-          // Closed by the user as its server started: nothing went wrong (main/browser.ts tabOf).
-          if (!(err instanceof Error && err.message.endsWith("is closed."))) showError("Couldn’t open the preview", err);
+          previewFailed(err);
         });
       }, report);
     },

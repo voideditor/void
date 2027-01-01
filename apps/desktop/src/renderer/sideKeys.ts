@@ -5,7 +5,7 @@ import { queryClient } from "./queries";
 import type { Shell } from "./shell";
 import { newSideChat } from "./SideChats";
 import type { Kind } from "./SideTabBar";
-import { chooseBrowser, newTab, openFiles, openNew, openRunning, openSide } from "./sideTabs";
+import { chooseBrowser, newTab, openFiles, openNew, openRunning, openSide, type Half, type Place } from "./sideTabs";
 import { report } from "./ui/ErrorPopups";
 import { userAt } from "./userAt";
 
@@ -47,37 +47,46 @@ export function browserInto(s: Shell, key: string, behind = false): void {
   }, report);
 }
 
+/** The tab a half of the column has in front. */
+export const shownIn = (half: Half) => half.side.find((t) => t.key === half.shown);
+
+/** The half of the column the user's in (userAt.ts); with the focus in a browser tab's page (`inBrowser`), the one showing a page. */
+export function halfAt({ panes }: Shell, inBrowser: boolean): Place {
+  const { low } = panes;
+  return low && (inBrowser ? shownIn(low)?.kind === "browser" && shownIn(panes)?.kind !== "browser" : userAt() === "low") ? "low" : "top";
+}
+
 /**
  * What each key does, on a chat's page (its column's; nowhere else has one): what picking its choice in a new tab does, each
  * tab of one kind brought to the front (Background, Changes, Files and CI are one to a column), a side chat, a browser tab and
  * a pull request's new ones at the column's end; a new tab, ⌥⌘T, there too, in the half the user's in (userAt.ts). The column
  * shown, they're there, as a tab opened from anywhere puts them (Terminal's ⌃` and ⌘J are toggle-terminal's: shellActions.ts).
  */
-export function sideCommands(s: Shell): Record<SideCommand, () => void> {
+export function sideCommands(s: Shell): Record<SideCommand, (inBrowser: boolean) => void> {
   const page = s.view.kind === "thread" || s.view.kind === "agent";
   // A new tab at the end, its key: what a side chat or a browser tab is made in.
-  const added = () => {
+  const added = (inBrowser: boolean) => {
     const tab = newTab();
-    s.openBeside((p) => openNew(p, userAt() ?? "top", tab));
+    s.openBeside((p) => openNew(p, halfAt(s, inBrowser), tab));
     return tab.key;
   };
-  const when = (can: boolean, pane: Pane, open: () => void) => () => {
+  const when = (can: boolean, pane: Pane, open: (inBrowser: boolean) => void) => (inBrowser: boolean) => {
     if (!page || !can) return;
     void api.trackPane(pane);
-    open();
+    open(inBrowser);
   };
   const folder = s.cwd !== null;
   const thread = s.thread;
   return {
-    "new-side-tab": () => {
-      if (page) added();
+    "new-side-tab": (inBrowser) => {
+      if (page) added(inBrowser);
     },
     // Beside a chat with a worktree, as its New tab offers it (a worktree still being made: its choice there waits for it).
-    "side-chat": when(!!thread && thread.worktreePath !== null && !thread.making, "side_chat", () => newSideChat(s, added())),
+    "side-chat": when(!!thread && thread.worktreePath !== null && !thread.making, "side_chat", (inBrowser) => newSideChat(s, added(inBrowser))),
     "open-background": when(!!thread, "running", () => s.openBeside((p) => openRunning(p, null))),
     "open-changes": when(folder, "changes", () => s.openBeside((p) => openSide(p, "changes"))),
     "open-files": when(folder, "files", () => s.openBeside(openFiles)),
-    "open-browser": when(true, "browser", () => browserInto(s, added())),
+    "open-browser": when(true, "browser", (inBrowser) => browserInto(s, added(inBrowser))),
     "open-pr": when(true, "pull_request", () => s.openBeside((p) => openSide(p, "pr"))),
     "open-ci": when(folder, "ci", () => s.openBeside((p) => openSide(p, "ci"))),
   };

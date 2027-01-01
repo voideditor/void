@@ -1264,7 +1264,7 @@ reply's end while that works, a row of its own over the question while one waits
 question's answered (as its box goes), never a frame or two on. It's
 the turn's (the user's call, Dec 23): the latest a reply wrote since the last message a person sent (the user, or a teammate;
 not the app's words, an agent's report or another chat's), till it's done: every step
-done, it leaves the chat's end, its turn still running, into the reply that wrote it (Andrew's calls, Dec 23: "make it so a 100%
+done or cancelled, it leaves the chat's end, its turn still running, into the reply that wrote it (Andrew's calls, Dec 23: "make it so a 100%
 finished plan doesnt get glued to the bottomo f the chat"; Dec 31: "make finished plan leave"); a
 message sent starts a turn, and a turn whose replies don't touch the plan shows none, the earlier one left behind. Its agent
 still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). Resume after Stop
@@ -2051,7 +2051,7 @@ are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained",
 (first, its left edge the box's: Andrew's call, Dec 31: "the user reads the text here left to right, and its closer to the dots on the left sidebar"),
 8 before what the one shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like
 nromal text for this type of thing"), its start the box's: Needs an answer (a question, a reply in the user's words), Needs your permission
-(a tool to allow, a plugin, a session to start, move or archive, a schedule to add or remove, a PR bot to add or change, a message to send: Andrew's call, Dec 31; Permission, and Message permission, till then), Key needed (a secret) ("needs an answer should not be part
+(a tool to allow, a plugin, a session to start, move or archive, a schedule to add or remove, a PR bot to add or change, a message to send: Andrew's call, Dec 31; Permission, and Message permission, till then), Needs a key (a secret; Key needed till Dec 31) ("needs an answer should not be part
 of that box but floating above it freely"). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
 around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
 it. A question's options (a take-an-action question's too: "typically 1 item per row"), a row each, as wide as the box (4 from

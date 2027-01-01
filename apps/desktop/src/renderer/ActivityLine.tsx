@@ -7,7 +7,7 @@ import { ActivityAtEnd, OpenRuns, useRunOpen } from "./activity";
 import { Caret } from "./ui/Caret";
 import { useShown } from "./kept";
 import { arrived } from "./runWords";
-import { describeCall, groupLine, running, useRows, type GroupItem, type Part } from "./ToolCall";
+import { describeCall, groupLine, isTodo, running, useRows, type GroupItem, type Part } from "./ToolCall";
 import { asideOf, RunBody, ToolLines } from "./ToolImages";
 import { VoidBraille } from "./ui/VoidBraille";
 import { useHeld, WordsIn } from "./ui/WordsIn";
@@ -112,6 +112,8 @@ export function ActivityLine({ id, calls, words, atOnce = false, leaving = false
 export function activityWords(reply: UIMessage | null, run: GroupItem[]): string {
   if (reply?.parts.some((part) => part.type === "data-compaction" && compactionShown(part.data) === "compacting")) return "Compacting";
   const call = callOf(run);
+  // A finished plan's, in its run now: its line says what was done.
+  if (call && isTodo(call)) return "Updating the plan";
   return call ? describeCall(call, "doing")[1] : "Thinking";
 }
 

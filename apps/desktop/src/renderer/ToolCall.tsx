@@ -305,8 +305,8 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
-/** Every step done. */
-export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
+/** Nothing left in it: every step done, or cancelled. */
+export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed" || t.status === "cancelled");
 
 export function showsToolCall(part: Part): boolean {
   // Don't show a partial checklist, even inline: the agent may still fail to write it.

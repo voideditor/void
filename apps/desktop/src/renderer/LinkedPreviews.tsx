@@ -4,11 +4,11 @@ import type { MouseEvent } from "react";
 import { api, platform } from "./api";
 import { isHeld } from "./chatMessages";
 import { useNow } from "./clock";
+import { previewFailed } from "./previewFailed";
 import { ago } from "./time";
 import { Tip } from "./Tip";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
-import { showError } from "./ui/ErrorPopups";
 
 /**
  * The previews a chat's replies link: read as the chat's shown (App.tsx ChatRow), so a new tab beside it says how many, and an
@@ -32,7 +32,7 @@ export function LinkedPreviews({ tab, chat, onBehind }: { tab: string; chat: str
   // Each's age goes on while it's shown.
   useNow();
   if (!data?.length) return <EmptyState>No page open</EmptyState>;
-  const open = (id: string) => void api.previewOpen(id, chat, tab).catch((err: unknown) => showError("Couldn’t open the preview", err));
+  const open = (id: string) => void api.previewOpen(id, chat, tab).catch(previewFailed);
   return (
     <div className="side-new">
       <div className="side-new-group linked-previews" role="group" aria-label="Previews">

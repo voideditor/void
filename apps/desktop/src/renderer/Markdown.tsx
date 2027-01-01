@@ -8,6 +8,7 @@ import { api, platform } from "./api";
 import type * as CodeHighlight from "./codeHighlight";
 import { decoded, FileLink, linkedPath, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
+import { previewFailed } from "./previewFailed";
 import { useAppState } from "./queries";
 import { crumbsOf, taskOf } from "./chatCrumbs";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
@@ -229,7 +230,7 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
   const title = useAppState()?.threads.find((t) => t.id === chat)?.title;
   // Its agent, unless it's the chat it's in (or one this computer doesn't have): by its chat's name.
   const agent = chat === here ? undefined : title;
-  const open = () => void api.previewOpen(id, here).catch((err: unknown) => showError("Couldn’t open the preview", err));
+  const open = () => void api.previewOpen(id, here).catch(previewFailed);
   return (
     <button type="button" className="chat-link link preview-link" onClick={open}>
       {agent !== undefined && (

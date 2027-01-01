@@ -1898,7 +1898,7 @@ minute apart at most), the last read shown meanwhile, so only its numbers change
 ### Notice — `Notice`, `.notice`
 
 When an action replaces a chat input, show it in the input box's place and shape: the box's corners (`--radius-lg`) in a
-`--hairline` outline of `--edge`, the box's own fill (`--input`: a project page's arrival doesn't show through it), no shadow (the
+`--hairline` outline of `--edge`, the box's own fill (`--input`), no shadow (the
 user's call, Dec 31: "this whole thing is floating ... there should be an outline around it, a half pixel outline"). Use the empty composer's space, including its picker row (76px tall), its icon
 (16) 15 in from the left, where the box's + is, and its primary action 12 in from the right. Leave 12px on either side of the
 text: a short, single-line title (500) over a detail in `--muted`. Let the detail wrap and the row grow. If the title wouldn't
@@ -2220,7 +2220,8 @@ more, the box under them saying what to do in it (Andrew's call, Dec 29, a welco
 should we work on?", "the logo ... should be the standard logo", not the one-color line glyph that followed the words). The
 cube is its brand's drawing for small sizes (`brand/void-logo/svg/favicon.svg`, its edges on whole pixels; `assets/logos/void.svg`),
 and on dark its brand's own for dark, the same cube with its outline light (`void-dark.svg`), so its dark top doesn't sink
-into the page (Logo); not where its folder's disconnected, with no box to start one in. Nothing in a list inside a page (Settings' archived sidebar items,
+into the page (Logo). Behind it, and behind every board, the page's own background alone (Andrew's call, Jan 1: "mathew added some
+bg patters. pls remove them for now"; a dotted pattern for a day, `VoidArrival`, from #1159); not where its folder's disconnected, with no box to start one in. Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
 rows (its class, so as tall and as far in), its words where that row's words are (a heading's at its left, 8 in; past a
 plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's
@@ -2228,40 +2229,6 @@ outline, a background, a disabled entry's fading): it's never drawn as one of wh
 the list (its header, its filters) stays. A menu's group with nothing in it (Changes' No pull requests, No changed files)
 the same, in its first entry's place (a menu's `empty` entry, `.menu-item.empty`), never a disabled entry. A setting's (no
 provider, no team) is a setting's row. The jitter sweeps check every one they come to, on each screen and in each menu.
-
-### The arrival — `VoidArrival`, `.void-arrival`
-
-A project's own page arrives (Mathew's call, Dec 31: "when person gets to project ie newsession page it should show the
-animation in the background that shows in the void animations 109th animation"; then, of which pages, "Every project page"):
-behind everything on it, a wipe. Static in the page's ink, on and off in cells 3 square, is crossed by a ragged front from a
-side picked each time, quick at first and slowing; behind the front it's an ordered dither of a soft field, somewhere else
-each time, and in `SETTLE` (1.5 s: his call, Dec 31, "1.5s animation transition not 3"; 3 s till then) that's all there
-is, still (his brief, Dec 31: "a nice professional pattern that starts
-semi-fast and happens in interesting/randomized way every time and then fades to stillness fairly quickly and is subtle but
-fast"). The static ahead of the front is quieter than the pattern it becomes, and fades in over the first fifth (his, Dec 31:
-"the static effects are too strong in fadein"). Each time the page is come to, a new one: another project's, the same one's
-again, one kept and shown again; not as its board changes, or is scrolled, or its window's sized (the same pattern, at the new
-size). All projects' board has none, nor a session's page.
-
-- **One ink.** A lit cell is `--text` at 12% (13% on a light page), over the page's own background, which it leaves alone: no
-  color of its own, and a theme switched recolors the settled pattern where it is, nothing played again.
-- **Under what's on the page.** Behind the title bar, the board and the box, none of which has a fill of its own (`.kanban`
-  a stacking context, the layer under it at -1); a menu, a popover and the input box are filled, so it never shows through
-  them. Under a board's rows it's at 30% down their column, as wide as they are, full only in the margins beside it (a mask,
-  48 of fade each side): a row, its counts and icons, its hover and its picked fill read as they do on the bare page. Under the
-  welcome of a blank board, full.
-- **Nothing waits on it, and nothing else moves.** Its box is in the page's first frame, empty, where it stays; its WebGL
-  context and its shader are made after that frame (the shader compiled aside, where the driver can), and its wipe starts at
-  the first frame it can draw. All its motion is inside its canvas: no CSS animation or transition, on it or for it.
-- **Then nothing.** Once settled it isn't drawn again: no frame loop. With motion reduced, or the window hidden, the settled
-  pattern at once. One context a page, let go with the page.
-- **Out of the way.** Clicks go through it (`pointer-events: none`) and it's hidden from what reads the page aloud
-  (`aria-hidden`).
-
-The canvas is a cell to a pixel (a page 1000 by 860 is 334 by 287 of them), its box rounded up to whole cells and scaled up
-unsmoothed, so a frame is about a hundred thousand pixels of one small shader: on an M5, about 0.2 ms of the GPU and 0.2 ms of
-the main thread a frame while it runs, the page's frames as on time as without it (Mathew, Dec 31: "how fast is animation
-effect on framerate? must have negligible"). `e2e/arrival.js` checks it.
 
 ### Error popup — `ErrorPopups`, `showError`, `useErrorPopup` (`ui/ErrorPopups.tsx`)
 

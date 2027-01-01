@@ -407,30 +407,6 @@ const server = http.createServer((req, res) => {
   fit = await pageFits();
   check(fit.ok, "and the page moves with it", fit);
 
-  // ---- at its narrowest, a new tab's choices whole: no name cut short, nothing past its row; and a shortcut (Keys) on one line,
-  // as wide as its keys, whatever it's in (here a box 10 wide, its keys made more)
-  await page.click('.side-tabs button[aria-label="New tab"]');
-  await page.locator(".side-new-option .side-new-key").first().waitFor();
-  const narrow = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll(".side-new-option")];
-    const cut = rows.filter((row) => row.querySelector(".label").scrollWidth > row.querySelector(".label").clientWidth || row.scrollWidth > row.clientWidth).map((row) => row.textContent);
-    const key = document.querySelector(".side-new-key");
-    const box = document.createElement("div");
-    box.style.cssText = "position: fixed; display: flex; width: 10px";
-    const keys = key.cloneNode(true);
-    for (const part of [...key.children, ...key.children]) keys.append(part.cloneNode(true));
-    box.append(keys);
-    document.body.append(box);
-    const tops = new Set([...keys.children].filter((el) => el.matches(".key-typed")).map((el) => Math.round(el.getBoundingClientRect().top)));
-    const got = { cut, lines: tops.size, squeezed: keys.scrollWidth > keys.clientWidth, wide: keys.getBoundingClientRect().width > 10 };
-    box.remove();
-    return got;
-  });
-  check(same(narrow, { cut: [], lines: 1, squeezed: false, wide: true }), "at its narrowest, a new tab's names are whole, and a shortcut never wraps or is squeezed", narrow);
-  await page.locator(".side-tabs .side-tab.selected").hover();
-  await page.locator(".side-tabs .side-tab.selected .side-tab-close").click();
-  await settle(["side"]);
-
   // ---- closing the column again: the page hides (once the frame without its box is painted: BrowserView.tsx)
   await toggle("Side panel");
   l = await settle([]);

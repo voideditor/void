@@ -3117,7 +3117,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   No board beside a chat (the user's call, Dec 16: a board is its own page; the sidebar lists a project's tasks). Every tab of a task's (Main
   agent, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of
   it its own: shown or hidden; its tabs and the one in front; its files open, its terminal and browser tabs; its width
-  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 220 at the least; drawn that share
+  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 260 at the least; drawn that share
   rounded to a whole pixel, so it and the chat start on whole pixels: Aligned to the pixel); and its folder,
   that tab's worktree (an agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one,
   whichever tab shows it).

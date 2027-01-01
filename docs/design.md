@@ -1689,7 +1689,8 @@ undo or cut; a background command's, only to read, has no Paste. Off a Mac no ke
 shell's; a background command's has no shell, so there they are, Ctrl+A and Ctrl+C doing as they say. Select All (the Edit
 menu's and ⌘A too) picks out its text to the last line with any, not the empty rows under it. Every terminal made calls
 `terminalText` (`textMenu.ts`), which does all this. In a background command's (`CommandTerminal`), what's selected or
-scrolled to stays so as more is printed, however long it is, and no cursor shows.
+scrolled to stays so as more is printed, past the 200,000 characters kept of it too, unless most of those are new since it was
+last read (a burst, or its tab out of sight meanwhile): then it starts over, at its end. No cursor shows.
 
 A right-click selects nothing ("i dont like right click selecting a word in general": his call, Dec 31), as Chromium does on a
 Mac: what was selected stays so, and with nothing selected, words have no menu, and a field's Cut and Copy are off.

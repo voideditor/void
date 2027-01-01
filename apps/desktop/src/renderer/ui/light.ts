@@ -10,6 +10,9 @@ export function takeDeleteLight(projectId: string): boolean {
 /** What's lit, in Settings, a tab beside the chat or a board's box: one thing at a time (a board's rows and its Bots' + ring as it does, by the app: moved.ts). */
 let putOut: (() => void) | null = null;
 
+/** Its flash, by its keyframes' name (ui.css): round it, or inside it. */
+const FLASHES = new Set(["linked", "linked-in"]);
+
 /** Restart the flash on each visit and clear the previous link immediately. */
 export function light(el: HTMLElement): null {
   putOut?.();
@@ -23,8 +26,10 @@ export function light(el: HTMLElement): null {
     if (putOut === out) putOut = null;
   };
   // Its flash's end (a card's row's or a tab's, inside it: linked-in); or its flash cut short, its page put out of sight (another
-  // Settings page shown), which would light it again, stale, once it's shown again.
-  const ended = (e: AnimationEvent) => e.target === el && (e.animationName === "linked" || e.animationName === "linked-in") && out();
+  // Settings page shown), which would light it again, stale, once it's shown again. Not the flash before's, cut short for this one
+  // to start over, which says so only now: this one's going.
+  const going = () => el.getAnimations().some((a) => a instanceof CSSAnimation && FLASHES.has(a.animationName));
+  const ended = (e: AnimationEvent) => e.target === el && FLASHES.has(e.animationName) && !(e.type === "animationcancel" && going()) && out();
   el.addEventListener("animationend", ended);
   el.addEventListener("animationcancel", ended);
   putOut = out;

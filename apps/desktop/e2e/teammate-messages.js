@@ -997,7 +997,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   const reopened = await launch(cloud, "laptop");
   await row(reopened, "Demo").click();
   await reopened.locator('.kanban .task-row[data-title="Coordinate receipts"]').click();
-  await reopened.locator(`.thread[data-chat="${chatOf}"]:visible .chat-message.outgoing[data-status="sent"]`).last().waitFor();
+  await reopened.locator(`.thread[data-chat="${chatOf}"]:visible .chat-message.outgoing >> nth=-1`).and(reopened.locator('[data-status="sent"]')).waitFor();
   await until(async () => (await reopened.evaluate((id) => window.api.readChat(id), chatOf)).messages.at(-1).parts.find((p) => p.type === "tool-send_message").output.inboxId === left.id, "kept by the server's ID");
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }

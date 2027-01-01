@@ -73,7 +73,7 @@ const isAsyncIterable = (value: unknown): value is AsyncIterable<unknown> => typ
  * A chat's tools, and what a call of theirs ends by (`now`): its reply's stop, or what the agent's doing being cut for what the user
  * sends now (`cut`), the calls after it as ever.
  */
-type AppTools = { now: () => { tools: ToolSet; signal: AbortSignal }; cut: () => void };
+type AppTools = { now: () => { tools: ToolSet; signal: AbortSignal }; cut: () => void; ends: () => unknown[] };
 
 function appTools(ctx: ToolContext, store: Store): AppTools {
   const stopped = ctx.signal;
@@ -91,7 +91,10 @@ function appTools(ctx: ToolContext, store: Store): AppTools {
       const { step } = last;
       last = made();
       step.abort();
+      // Each has ended as that said.
+      ctx.ends?.clear();
     },
+    ends: () => [...(ctx.ends?.values() ?? [])].map((end) => end()),
   };
 }
 
@@ -181,7 +184,7 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, asked,
     writing = "";
   };
   const delivery = new Delivery({
-    steers, signal: turn.signal, skills, asked, had: has, endCalls: tools.cut, unfinished: () => writing,
+    steers, signal: turn.signal, skills, asked, had: has, endCalls: tools.cut, ends: tools.ends, unfinished: () => writing,
     accepted: (message) => {
       closeText();
       write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });

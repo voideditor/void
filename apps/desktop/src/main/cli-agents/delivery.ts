@@ -4,7 +4,7 @@ import type { Message, ProjectSkill } from "../../shared/types";
 import { modelParts, type Steered } from "../agent/loop";
 import { oneAtATime } from "../layout";
 import { takingInput } from "../replies";
-import { cutOffAt, promptOf, unreadAt, wordsOf } from "./prompts";
+import { cutOffAt, promptOf, sendingAt, unreadAt, wordsOf } from "./prompts";
 import type { AgentTurn, CutIn, TakeInput } from "./types";
 
 interface Delivering {
@@ -13,6 +13,8 @@ interface Delivering {
   skills: ProjectSkill[] | undefined;
   /** Ends the app's calls under way (reply.ts appTools). */
   endCalls: () => void;
+  /** What the calls under way end with if they're cut now, where that isn't only that they were (ToolContext.ends). */
+  ends?: () => unknown[];
   /** What its turn answers, in words (prompts.ts askedIn), for one that can forget that as it's cut (types.ts `forgets`); null, one that can't. */
   asked: string | null;
   /** What it's said so far in the text it's writing. */
@@ -105,7 +107,7 @@ export class Delivery {
       const unread = [...this.unread];
       // What asks for nothing is in the chat now, for its next turn: nothing's cut for it.
       if (unread.length === 0 && messages.every((message) => message.quiet)) return true;
-      const about = [...cutOffAt(unfinished(), this.asked ?? ""), ...unreadAt(unread.map(([message]) => this.partsOf(message)))];
+      const about = [...cutOffAt(unfinished(), this.asked ?? ""), ...sendingAt(this.reply.ends?.() ?? []), ...unreadAt(unread.map(([message]) => this.partsOf(message)))];
       const all = [...unread.map(([message]) => message), ...messages];
       const asked = all.map(wordsOf);
       const had = () => all.forEach(({ id }) => this.reply.had(id));

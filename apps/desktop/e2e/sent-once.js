@@ -97,6 +97,22 @@ test("two messages at once, and an image, aren't sent again either", async () =>
   assert.deepEqual(prompts(), [[{ type: "image", mimeType: "image/png", data: "AQID" }, { type: "text", text: "See this\n\nAnd this" }], "What is it?"]);
 });
 
+test("sent something now as its message to another chat goes, an agent's told what became of that", async () => {
+  const { Delivery } = require(path.join(MAIN, "cli-agents", "delivery.js"));
+  const steers = { undelivered: false, take: async () => [{ id: "m", role: "user", text: "Now this", createdAt: 1 }] };
+  const quiet = { signal: new AbortController().signal, asked: null, unfinished: () => "", endCalls() {}, accepted() {}, had() {} };
+  const delivery = new Delivery({ ...quiet, steers, ends: () => [{ status: "unconfirmed", inboxId: "the-id", note: "It may have gone." }] });
+  let told;
+  delivery.steerable(null, "immediate", async (prompt, { cut, placed }) => {
+    told = prompt;
+    cut();
+    placed();
+    return true;
+  });
+  await steers.cutIn();
+  assert.equal(told, "<cut-off-as-you-sent>\n[send_message: unconfirmed, inboxId the-id] It may have gone.\n</cut-off-as-you-sent>\n\nNow this");
+});
+
 test("Resume with nothing new asks it to go on, never the message again", async () => {
   const { agent, prompts } = scripted([readThenStopped, readThenStopped]);
   const chat = chatWith(agent);

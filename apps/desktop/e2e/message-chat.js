@@ -191,6 +191,7 @@ async function until(page, so) {
 
 // Stopped as its card's up, in a chat that must ask: nothing's sent, and nobody declined it.
 async function stoppedBefore(page) {
+  await page.locator(`.project-tasks .row[data-title="${source.title}"]`).click();
   const text = send(third, "Tidy them faster.");
   const box = thread(page, source).locator(".thread-composer [role=textbox]");
   await box.fill(send(target, text));

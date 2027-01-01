@@ -45,6 +45,19 @@ function planSteps(input: unknown): string {
   return todos.flatMap((t) => (typeof t === "object" && t !== null && "content" in t && typeof t.content === "string" ? [`\n- ${t.content} (${"status" in t && typeof t.status === "string" ? t.status : "pending"})`] : [])).join("");
 }
 
+/** What became of a message (main/sendAnswer.ts SendEnd), for the agent that sent it: stopped as it went, it was never told. */
+function sentWords(output: unknown): string | null {
+  const { status, inboxId, note } = fieldsOf(output);
+  if (typeof status !== "string") return null;
+  return `[send_message: ${status}${typeof inboxId === "string" ? `, inboxId ${inboxId}` : ""}]${typeof note === "string" ? ` ${note}` : ""}`;
+}
+
+/** Before what's sent now: each message its agent was sending as that cuts it off (`ends`, what each call ends with). */
+export function sendingAt(ends: unknown[]): UIMessage["parts"] {
+  const text = ends.flatMap((end) => sentWords(end) ?? []).join("\n");
+  return text ? [{ type: "text", text: `<cut-off-as-you-sent>\n${text}\n</cut-off-as-you-sent>` }] : [];
+}
+
 /**
  * A part of a reply, as its agent's told of it: its words, or its tool call's name; the chat's latest plan (`plan`) with its
  * steps, so a conversation started afresh still has it (the user's call, Dec 23: "ai in new turn can see prior plan checklist").
@@ -52,9 +65,8 @@ function planSteps(input: unknown): string {
 function replyWords(part: ReplyPart, plan?: ReplyPart): string[] {
   if (part.type === "text") return [part.text];
   if (!("toolCallId" in part)) return [];
-  // What became of a message: one whose turn was stopped as it went, its agent was never told.
-  const { status, inboxId, note } = part.type === "tool-send_message" ? fieldsOf(part.output) : {};
-  if (typeof status === "string") return [`[send_message: ${status}${typeof inboxId === "string" ? `, inboxId ${inboxId}` : ""}]${typeof note === "string" ? ` ${note}` : ""}`];
+  const sent = part.type === "tool-send_message" ? sentWords(part.output) : null;
+  if (sent !== null) return [sent];
   return [`[${part.type.replace(/^tool-/, "")}]${part === plan && "input" in part ? planSteps(part.input) : ""}`];
 }
 

@@ -49,7 +49,8 @@ const OWN = id(100); // the user's own chat here, shared once the app's up
 const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
 const text = (words) => [{ type: "text", text: words }];
 const TASKS = {
-  dark: { id: id(31), org_id: ACME, project_id: P_DEMO, creator_id: SAM, title: "Add dark mode", status: "working", branch: "dark-mode", updated_at: ago(2), created_at: ago(24) },
+  // Its pull request not in gh's list (below): as the team's cloud has it alone, open, with no date of its own.
+  dark: { id: id(31), org_id: ACME, project_id: P_DEMO, creator_id: SAM, title: "Add dark mode", status: "working", branch: "dark-mode", pr_number: 13, pr_url: "https://github.com/acme/demo/pull/13", updated_at: ago(2), created_at: ago(24) },
   login: { id: id(32), org_id: ACME, project_id: P_DEMO, creator_id: ME, device_id: id(90), title: "Login page", status: "ready", updated_at: ago(5), created_at: ago(30) },
   tokens: { id: id(33), org_id: ACME, project_id: P_DEMO, creator_id: PRIYA, title: "Theme tokens", status: "in_pr", pr_number: 12, pr_url: "https://github.com/acme/demo/pull/12", updated_at: ago(26), created_at: ago(50) },
   pricing: { id: id(34), org_id: ACME, project_id: P_SITE, creator_id: SAM, title: "Pricing page", status: "done", updated_at: ago(240), created_at: ago(300) },
@@ -229,6 +230,13 @@ const threads = () =>
   await tokensPr.and(page.locator(".merged")).waitFor({ timeout: 10000 }).catch(() => {});
   const tokensIcon = await tokensPr.getAttribute("class", { timeout: 5000 }).catch(() => null);
   check(/\bmerged\b/.test(tokensIcon ?? ""), "a teammate's pull request shows as GitHub has it: merged, though their task's still In PR", tokensIcon);
+  // One GitHub hasn't listed (Sam's): open, as the team's cloud has it, and no age in its history, its task's last change never one
+  // (the user's call, Jan 1: "pr/merge obviously"), nothing kept for one.
+  await page.locator('.kanban .task-row[data-remote][data-title="Add dark mode"] .row-pr').click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  const unlisted = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((el) => ({ title: el.querySelector(".label")?.textContent, number: el.querySelector(".menu-tag")?.textContent, open: !!el.querySelector(".pr-icon.open"), end: el.querySelector(".menu-value")?.textContent ?? null })));
+  await page.keyboard.press("Escape");
+  check(same(unlisted, [{ title: "Add dark mode", number: "#13", open: true, end: null }]), "a teammate's pull request GitHub hasn't listed: open, as the team's cloud has it, with no age in its history", unlisted);
   const expand = page.locator('.tree .row-expand[aria-description="demo"]');
   const highlighted = page.locator('.sidebar .row.selected .label, .sidebar-head-label[aria-pressed="true"]');
   const login = page.locator('.project-tasks .row[data-title="Login page"]');

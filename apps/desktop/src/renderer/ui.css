@@ -2242,11 +2242,6 @@ svg.group-icon {
   margin-left: 8px;
 }
 
-/* One with no date (a teammate's GitHub hasn't listed): no age, its room kept, so nothing moves once it has one. */
-.menu-when[data-none] {
-  visibility: hidden;
-}
-
 /* Before a submenu's chevron, what's picked in it: right after the entry's words, the chevron right after it (an entry with a
    submenu has no key: Menu), as one ("Effort Medium ›"). */
 .menu-value:has(+ .menu-sub-chevron) {

@@ -998,8 +998,9 @@ user's calls, Jan 1: "for pr like here include time too to right", "pr/merge obv
 cut first: its number, lines and age are whole. It opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done, with no age: the
-team's cloud has none of a pull request's own dates, and their task's last change isn't one ("pr/merge obviously", Jan 1), its room
-kept, so nothing moves once GitHub lists it. The line counts are
+team's cloud has none of a pull request's own dates, and their task's last change isn't one ("pr/merge obviously", Jan 1). Nothing's
+kept for what it lacks: its title and number start its line, where they'll be once GitHub lists it, its lines and age then after
+them. The line counts are
 the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then its history, and
 the Just me mark on private ones (a teammate's Avatar, 20, their name its tooltip, is before its title). Last, when you last wrote to it, at its right end (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its

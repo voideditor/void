@@ -288,20 +288,16 @@ function PrLines({ pr: { additions = 0, deletions = 0 } }: { pr: RowPr }) {
 /**
  * A pull request's line's end in a row's history: its lines as GitHub counts them, then when it was merged (a closed one, when it
  * closed; else when it was opened: its event's `at`, prAt), where a push's line has its time (the user's calls, Jan 1: "for pr
- * like here include time too to right", "pr/merge obviously"; none from Dec 31 till then). With no date (remoteHistory), no age,
- * its room kept, so nothing moves once GitHub lists it.
+ * like here include time too to right", "pr/merge obviously"; none from Dec 31 till then). With no date (remoteHistory), no age;
+ * with no lines either, nothing: its title and number, at its start, are where they'll be once GitHub lists it.
  */
-function PrEnd({ pr, at }: { pr: RowPr; at: number | null }) {
+function prEnd(pr: RowPr, at: number | null): ReactNode {
+  const lines = (pr.additions ?? 0) + (pr.deletions ?? 0) > 0;
+  if (!lines && at === null) return undefined;
   return (
     <>
       <PrLines pr={pr} />
-      {at === null ? (
-        <span className="menu-when" data-none="" aria-hidden>
-          now
-        </span>
-      ) : (
-        <span className="menu-when">{since(at)}</span>
-      )}
+      {at !== null && <span className="menu-when">{since(at)}</span>}
     </>
   );
 }
@@ -330,7 +326,8 @@ export function RowHistory({ row, repo, onOpen }: { row: Row; repo: string | nul
     const show = () => onOpen(url);
     const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);
     const icon = loading === url ? <LoaderCircle size={14} className="spin" aria-label="Loading" /> : <EventIcon event={event} />;
-    return { id: url, label: title, tag: `#${number}`, icon, detail: <PrEnd pr={event.pr} at={event.at} />, ...pick };
+    const end = prEnd(event.pr, event.at);
+    return { id: url, label: title, tag: `#${number}`, icon, ...(end !== undefined && { detail: end }), ...pick };
   });
   const button = (
     <button type="button" className="row-button row-pr" aria-label="See history" aria-description={newest.event.kind === "push" ? pushesWord(newest.pushes) : undefined}>

@@ -671,13 +671,26 @@ const savedThreads = () => savedChats(DATA);
   const rulesOpened = await page.locator(".menu", { hasText: "Run when" }).waitFor({ timeout: 3000 }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   check(scheduleOpened && rulesOpened, "a session's mark clicked: its schedule's fields; a bot's: which pull requests it reviews", { scheduleOpened, rulesOpened });
+  // Its board's PR bots folded first (blog's board is shown): View on board opens them out to go to its row.
+  const botsHeading = page.locator('.kanban .kanban-group[data-group="reviews"] > .kanban-heading');
+  if ((await botsHeading.getAttribute("aria-expanded")) !== "false") await botsHeading.click();
+  const foldedFirst = (await botsHeading.getAttribute("aria-expanded")) === "false" && (await page.locator(".kanban .review-row").count()) === 0;
   await blogBot("Code quality").hover();
   await blogBot("Code quality").getByRole("button", { name: "More" }).click();
   const botEntries = await menuEntries();
   check(same(botEntries, ["View on board V", "Rename R", "Delete… D"]), "a bot's row's ⋯: View on board first, as a session's, then its board row's menu, Rename and Delete…", botEntries);
   await page.keyboard.press("v");
-  const botOnBoard = { board: await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent, null, { timeout: 5000 }).then((h) => h.jsonValue()), lit: await flashOf(page, '.kanban .review-row[data-bot="Code quality"]', 3000).catch(() => null) };
-  check(botOnBoard.board === "blog" && same(botOnBoard.lit, { duration: 3200, on: "::before", ringed: false }), "its View on board: its board, its row there gone to, as a session's is", botOnBoard);
+  const botOnBoard = {
+    foldedFirst,
+    board: await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent, null, { timeout: 5000 }).then((h) => h.jsonValue()),
+    lit: await flashOf(page, '.kanban .review-row[data-bot="Code quality"]', 3000).catch(() => null),
+    opened: (await botsHeading.getAttribute("aria-expanded")) === "true",
+  };
+  check(
+    botOnBoard.foldedFirst && botOnBoard.board === "blog" && botOnBoard.opened && same(botOnBoard.lit, { duration: 3200, on: "::before", ringed: false }),
+    "its View on board, its board's PR bots folded: its board, PR bots opened out, its row there gone to, as a session's is",
+    botOnBoard,
+  );
   // Renamed in place: its field short of the ⋯'s room, as a session's is.
   await blogBot("Docs").locator(".row-main").dblclick();
   const botField = await page.evaluate(() => {

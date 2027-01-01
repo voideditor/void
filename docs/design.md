@@ -2241,8 +2241,9 @@ more, the box under them saying what to do in it (Andrew's call, Dec 29, a welco
 should we work on?", "the logo ... should be the standard logo", not the one-color line glyph that followed the words). The
 cube is its brand's drawing for small sizes (`brand/void-logo/svg/favicon.svg`, its edges on whole pixels; `assets/logos/void.svg`),
 and on dark its brand's own for dark, the same cube with its outline light (`void-dark.svg`), so its dark top doesn't sink
-into the page (Logo). Behind it, and behind every board, the page's own background alone (Andrew's call, Jan 1: "mathew added some
-bg patters. pls remove them for now"; a dotted pattern for a day, `VoidArrival`, from #1159); not where its folder's disconnected, with no box to start one in. Nothing in a list inside a page (Settings' archived sidebar items,
+into the page (Logo); not where its folder's disconnected, with no box to start one in. Behind it, and behind every board, the page's
+own background alone (Andrew's call, Jan 1: "mathew added some bg patters. pls remove them for now"; a dotted pattern for a day,
+`VoidArrival`, from #1159). Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
 rows (its class, so as tall and as far in), its words where that row's words are (a heading's at its left, 8 in; past a
 plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's

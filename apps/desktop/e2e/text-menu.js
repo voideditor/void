@@ -19,6 +19,7 @@ const mac = process.platform === "darwin";
 const FIELD = ["Undo", "Redo", "—", "Cut", "Copy", "Paste", "Select All"];
 const STYLED = FIELD.toSpliced(-1, 0, mac ? "Paste and Match Style" : "Paste as Plain Text");
 const WORDS = ["Copy"];
+const TERMINAL = ["Copy", "Paste", "Select All"];
 
 async function run(app, page) {
   // Each menu made from now on, kept; and what its Copy, Cut and Paste ask for, only counted.
@@ -183,14 +184,102 @@ async function run(app, page) {
   await page.locator(".terminal-view .xterm").waitFor();
   await page.waitForFunction(() => document.querySelector(".terminal-view .xterm-rows")?.textContent.trim(), null, { timeout: 30000 });
   const inTerminal = await menusOf(right(page.locator(".terminal-view .xterm-screen"), { position: { x: 30, y: 8 } }));
-  check(same(inTerminal.text, FIELD) && !(await enabled()).includes("Undo"), "a terminal: a field's entries, Undo off", { inTerminal, enabled: await enabled() });
+  check(same(inTerminal.text, TERMINAL) && !(await enabled()).includes("Copy"), "a terminal: Copy, Paste, Select All, Copy off with nothing selected", { inTerminal, enabled: await enabled() });
   const keys = await app.evaluate(() => globalThis.made.at(-1).items.filter((item) => item.accelerator).length);
-  check(mac ? keys === 6 : keys === 0, "off a Mac, no keys beside them: Ctrl with a letter is the shell's there", keys);
+  check(mac ? keys === 3 : keys === 0, "off a Mac, no keys beside them: Ctrl with a letter is the shell's there", keys);
   await choose("Select All");
   const lit = await page.waitForFunction(() => document.querySelectorAll(".terminal-view .xterm-selection div").length > 0, null, { timeout: 3000 }).then(() => true, () => false);
   check(lit, "its Select All: all its text");
   await menusOf(right(page.locator(".terminal-view .xterm-screen"), { position: { x: 30, y: 8 } }));
-  check((await enabled()).includes("Copy") && !(await enabled()).includes("Cut"), "its text selected: Copy on, never Cut", await enabled());
+  check((await enabled()).includes("Copy"), "its text selected: Copy on", await enabled());
+  await page.evaluate(() => document.activeElement.blur());
+  await page.locator(".terminal-view .xterm-screen").click({ position: { x: 30, y: 8 } });
+  const cleared = await page.waitForFunction(() => document.querySelectorAll(".terminal-view .xterm-selection div").length === 0, null, { timeout: 3000 }).then(() => true, () => false);
+  await app.evaluate(({ BrowserWindow, Menu, webContents }) => {
+    // Hidden, no window has the focus: as one shown does.
+    const [win] = BrowserWindow.getAllWindows();
+    BrowserWindow.getFocusedWindow = () => win;
+    webContents.getFocusedWebContents = () => win.webContents;
+    Menu.getApplicationMenu().getMenuItemById("select-all").click();
+  });
+  const fromEdit = await page.waitForFunction(() => document.querySelectorAll(".terminal-view .xterm-selection div").length > 0, null, { timeout: 3000 }).then(() => true, () => false);
+  check(cleared && fromEdit, "the Edit menu's Select All: all its text too", { cleared, fromEdit });
+  /** What a copy of what's selected in a terminal takes, off the clipboard. */
+  const taken = (xterm) => page.locator(xterm).evaluate((el) => {
+    const data = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+    return data.getData("text/plain");
+  });
+  const whole = await taken(".terminal-view .xterm");
+  check(whole.trim() !== "" && !/\n\s*\n\s*$/.test(whole), "none of the empty rows under it", whole.slice(-200));
+  if (mac) {
+    const ctrl = await menusOf(() => page.locator(".terminal-view .xterm-screen").click({ modifiers: ["Control"], position: { x: 30, y: 8 } }));
+    check(same(ctrl.text, TERMINAL) && (await enabled()).includes("Copy"), "Ctrl+click on a Mac: a right-click, what's selected kept", { ctrl, enabled: await enabled() });
+  }
+
+  // ---- a background command's terminal, only to read: no Paste; off a Mac, Ctrl+C copies (there's no shell for it to stop)
+  await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "echo tested", "run_in_background": true}');
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.api.getState().then((s) => !s.replying.length && Object.values(s.work).flat().some((w) => w.background && w.endedAt !== null)));
+  if (!(await page.locator(".side-body").count())) await page.click('.panel-toggles button[aria-label="Side panel"]');
+  // The terminal's in the side panel too: another tab beside it.
+  if (!(await page.locator(".side-new-option").count())) await page.locator('[data-pane="side"] button[aria-label="New tab"]').first().click();
+  await page.locator(".side-body .side-new-option", { hasText: "Background" }).click();
+  // Ended, it's in Past, folded.
+  await page.locator('.side-body .running-part[data-part="Past"] .kanban-heading').click();
+  await page.locator(".side-body .running-row", { hasText: "echo" }).first().click();
+  const ran = page.locator(".side-body .run-terminal .xterm-screen");
+  await page.waitForFunction(() => document.querySelector(".side-body .run-terminal .xterm-rows")?.textContent.includes("tested"), null, { timeout: 10000 });
+  const readOnly = await menusOf(right(ran, { position: { x: 30, y: 8 } }));
+  check(same(readOnly.text, ["Copy", "Select All"]), "a background command's: Copy and Select All, nothing to paste into", readOnly);
+  check((await app.evaluate(() => globalThis.made.at(-1).items.filter((item) => item.accelerator).length)) === 2, "their keys beside them, off a Mac too: it has no shell");
+  await choose("Select All");
+  const ranLit = await page.waitForFunction(() => document.querySelectorAll(".side-body .run-terminal .xterm-selection div").length > 0, null, { timeout: 3000 }).then(() => true, () => false);
+  await menusOf(right(ran, { position: { x: 30, y: 8 } }));
+  check(ranLit && (await enabled()).includes("Copy"), "its Select All: all its text, and Copy on", { ranLit, enabled: await enabled() });
+  // Kept here, off the clipboard.
+  await page.evaluate(() => document.addEventListener("copy", (e) => {
+    window.copied = e.clipboardData.getData("text/plain");
+    e.clipboardData.setData("text/plain", "");
+  }, { once: true }));
+  await page.keyboard.press("ControlOrMeta+c");
+  const copied = await page.waitForFunction(() => window.copied, null, { timeout: 3000 }).then((got) => got.jsonValue(), () => null);
+  check(!!copied?.includes("tested"), "its words copied by ⌘C (Ctrl+C)", copied);
+  await ran.click({ position: { x: 30, y: 8 } });
+  const unpicked = await taken(".side-body .run-terminal .xterm");
+  await page.keyboard.press("ControlOrMeta+a");
+  const byKey = await taken(".side-body .run-terminal .xterm");
+  check(unpicked === "" && byKey.includes("tested"), "all of it picked out by ⌘A (Ctrl+A)", { unpicked, byKey });
+
+  // ---- one still printing (a Mac's shell): what's selected in it stays so as it gets taller
+  if (mac) {
+    await page.locator(".side-body .sub-bar .crumb").first().click();
+    await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "for i in 1 2 3 4 5 6 7 8; do echo line-$i; sleep 1; done", "run_in_background": true}');
+    await page.keyboard.press("Enter");
+    await page.locator('.side-body .running-part[data-part="Running"] .running-row').first().click();
+    const rows = () => page.locator(".side-body .run-terminal .xterm-rows > div").count();
+    await page.waitForFunction(() => document.querySelector(".side-body .run-terminal .xterm-rows")?.textContent.includes("line-2"), null, { timeout: 15000 });
+    await menusOf(right(ran, { position: { x: 30, y: 8 } }));
+    await choose("Select All");
+    const was = { rows: await rows(), text: await taken(".side-body .run-terminal .xterm") };
+    await page.waitForFunction((n) => document.querySelectorAll(".side-body .run-terminal .xterm-rows > div").length >= n + 2, was.rows, { timeout: 15000 });
+    const now = { rows: await rows(), text: await taken(".side-body .run-terminal .xterm") };
+    check(was.text.includes("line-2") && now.text === was.text, "one still printing: what's selected stays so as more comes", { was, now });
+
+    // ---- one past what's kept of its output (200,000 characters), its start cut each time: its end comes all the same
+    await page.locator(".side-body .sub-bar .crumb").first().click();
+    await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "seq 1 60000; for i in 1 2 3 4 5 6; do echo more-$i; sleep 1; done; echo its-end", "run_in_background": true}');
+    await page.keyboard.press("Enter");
+    await page.locator('.side-body .running-part[data-part="Running"] .running-row', { hasText: "seq" }).click();
+    const shows = (words) => page.waitForFunction((words) => document.querySelector(".side-body .run-terminal .xterm-rows")?.textContent.includes(words), words, { timeout: 20000 }).then(() => true, () => false);
+    await shows("more-2");
+    await menusOf(right(ran, { position: { x: 30, y: 8 } }));
+    await choose("Select All");
+    const long = await taken(".side-body .run-terminal .xterm");
+    const ended = await shows("its-end");
+    const still = await taken(".side-body .run-terminal .xterm");
+    check(ended && long.includes("more-2") && still === long, "a long one, selected as it ends: its end shows, what's selected still so", { ended, long: long.slice(-80), still: still.slice(-80) });
+  }
 }
 
 void (async () => {

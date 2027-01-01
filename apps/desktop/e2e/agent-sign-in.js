@@ -263,6 +263,9 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   check((await waiting("Cursor")) === "Waiting for you to sign in", "Waiting for you to sign in", await waiting("Cursor"));
   check(await page.evaluate(() => !!document.activeElement?.closest(".run-terminal")), "the terminal focused, to type in");
   await shot("cursor-terminal");
+  // Its right-click's Select All (main/textMenu.ts), as it asks the page.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("text:select-all"));
+  check(await until(async () => (await terminal.locator(".xterm-selection div").count()) > 0, 3000), "Select All there: all its text");
   await page.keyboard.press("Enter");
   check(await isConnected("Cursor", "Cursor plan"), "Enter typed in it: signed in, Cursor's connected", await connected());
   const trusts = async () => ({ on: (await trust.getAttribute("data-state")) === "checked", saved: await page.evaluate(() => window.api.getProjectTrust()) });

@@ -2,9 +2,8 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { platform } from "./api";
 import { themeFromPage, TERMINAL_FONT } from "./TerminalView";
-import { selectsAll } from "./textMenu";
+import { terminalText } from "./textMenu";
 
 interface Shown {
   term: Terminal;
@@ -22,7 +21,11 @@ function size({ term, fit }: Shown) {
   if (!cols || !term.element?.offsetParent) return;
   const buffer = term.buffer.active;
   const rows = Math.min(MAX_ROWS, buffer.baseY + buffer.cursorY + 1);
-  if (cols !== term.cols || rows !== term.rows) term.resize(cols, rows);
+  if (cols === term.cols && rows === term.rows) return;
+  const was = cols === term.cols ? term.getSelectionPosition() : undefined;
+  term.resize(cols, rows);
+  // Taller by a line, what's selected stays so: xterm lets go of it.
+  if (was) term.select(was.start.x, was.start.y, (was.end.y - was.start.y) * cols + was.end.x - was.start.x);
 }
 
 /**
@@ -36,13 +39,11 @@ export function CommandTerminal({ command, output }: { command: string; output: 
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, rows: 1, scrollback: 5000, theme: themeFromPage("--bubble"), disableStdin: true, convertEol: true, cursorInactiveStyle: "none", rightClickSelectsWord: false });
+    const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, rows: 1, scrollback: 5000, theme: themeFromPage("--bubble"), disableStdin: true, convertEol: true, cursorInactiveStyle: "none" });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);
-    selectsAll(term);
-    // Off a Mac, Ctrl+C copies what's selected: there's no shell here for it to stop, as xterm would have it do.
-    term.attachCustomKeyEventHandler((e) => platform === "darwin" || !e.ctrlKey || e.shiftKey || e.altKey || e.key.toLowerCase() !== "c");
+    terminalText(term);
     const made: Shown = { term, fit, written: "" };
     shown.current = made;
     size(made);
@@ -58,19 +59,31 @@ export function CommandTerminal({ command, output }: { command: string; output: 
       shown.current = null;
     };
   }, []);
-  // What's new, written after what's there; what's there changed (its start cut, past what's kept), all again.
+  // What's new, written after what's there; what's there changed (its start cut, past what's kept), all again, once nothing in
+  // it is selected. No cursor: nothing's typed there.
   useEffect(() => {
     const s = shown.current;
     if (!s) return;
-    const text = `\x1b[2m$\x1b[0m ${command}\n${output}`;
+    const text = `\x1b[?25l\x1b[2m$\x1b[0m ${command}\n${output}`;
     // Once it's written, as tall as it now needs.
     const sized = () => size(s);
-    if (text.startsWith(s.written)) s.term.write(text.slice(s.written.length), sized);
-    else {
+    if (text.startsWith(s.written)) {
+      s.term.write(text.slice(s.written.length), sized);
+      s.written = text;
+      return;
+    }
+    const again = () => {
       s.term.reset();
       s.term.write(text, sized);
-    }
-    s.written = text;
+      s.written = text;
+    };
+    if (!s.term.hasSelection()) return again();
+    const waiting = s.term.onSelectionChange(() => {
+      if (s.term.hasSelection()) return;
+      waiting.dispose();
+      again();
+    });
+    return () => waiting.dispose();
   }, [command, output]);
   // The box pads it: xterm measures its holder, padding and all.
   return (

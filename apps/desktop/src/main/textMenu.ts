@@ -36,6 +36,8 @@ interface Said {
   undoing: { undo: boolean; redo: boolean } | null;
   /** The app's terminal: nothing in it to undo or cut, and off a Mac, Ctrl with a letter is its shell's (^C stops what's running). */
   terminal: boolean;
+  /** A terminal only to read (a background command's): nothing to paste into, and no shell for its keys. */
+  readOnly: boolean;
 }
 
 /** Undo or Redo in a page: in the app's, its field's own (renderer/textUndo.ts), which Chromium's knows nothing of. */
@@ -77,15 +79,14 @@ export function editMenu(): MenuItemConstructorOptions {
 }
 
 /** A field's, a terminal's, or selected words' Copy; `inApp`, in the app's page. */
-function editing(page: WebContents, { isEditable, editFlags, selectionText }: ContextMenuParams, { undoing, terminal }: Omit<Said, "any">, inApp: boolean): MenuItemConstructorOptions[][] {
-  const keys = (accelerator: string) => (terminal && !mac ? {} : { accelerator });
+function editing(page: WebContents, { isEditable, editFlags, selectionText }: ContextMenuParams, { undoing, terminal, readOnly }: Omit<Said, "any">, inApp: boolean): MenuItemConstructorOptions[][] {
+  const keys = (accelerator: string) => (terminal && !readOnly && !mac ? {} : { accelerator });
   // The app's own fields all hold plain text, though Chromium takes an input box's editor for one that can be styled.
   const styled = !inApp && editFlags.canEditRichly;
   const copy: MenuItemConstructorOptions = { label: "Copy", ...keys("CmdOrCtrl+C"), enabled: editFlags.canCopy, click: () => page.copy() };
   const paste: MenuItemConstructorOptions = { label: "Paste", ...keys("CmdOrCtrl+V"), enabled: editFlags.canPaste, click: () => page.paste() };
   const all: MenuItemConstructorOptions = { label: "Select All", ...keys("CmdOrCtrl+A"), enabled: inApp || editFlags.canSelectAll, click: () => selectAll(page) };
-  // A background command's is only to read.
-  if (terminal) return [isEditable ? [copy, paste, all] : [copy, all]];
+  if (terminal) return [readOnly ? [copy, all] : [copy, paste, all]];
   if (!isEditable) return [selectionText.trim() ? [copy] : []];
   return [
     [
@@ -114,12 +115,12 @@ export function textMenu(page: WebContents, inApp: boolean): void {
     session.registerPreloadScript({ type: "frame", filePath: path.join(__dirname, "..", "preload", "rightClick.js") });
   }
   let said: Said | null = null;
-  page.ipc.on("right-click", (_event, any: unknown, ...[own, undo, redo, terminal]: unknown[]) => {
-    said = { any: any === true, undoing: inApp && own === true ? { undo: undo === true, redo: redo === true } : null, terminal: inApp && terminal === true };
+  page.ipc.on("right-click", (_event, any: unknown, ...[own, undo, redo, terminal, readOnly]: unknown[]) => {
+    said = { any: any === true, undoing: inApp && own === true ? { undo: undo === true, redo: redo === true } : null, terminal: inApp && terminal === true, readOnly: inApp && readOnly === true };
   });
   page.on("context-menu", (_event, told) => {
     const params = said?.any === false ? { ...told, selectionText: "", editFlags: { ...told.editFlags, canCut: false, canCopy: false } } : told;
-    const on = { undoing: said?.undoing ?? null, terminal: said?.terminal ?? false };
+    const on = { undoing: said?.undoing ?? null, terminal: said?.terminal ?? false, readOnly: said?.readOnly ?? false };
     said = null;
     const groups = [spelling(page, params), link(params), ...editing(page, params, on, inApp)].filter((group) => group.length > 0);
     if (groups.length === 0) return;

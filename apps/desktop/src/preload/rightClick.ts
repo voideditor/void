@@ -43,13 +43,13 @@ ipcRenderer.on("right-click:word", () => {
   ipcRenderer.send("right-click:selected");
 });
 
-/** What the app's page says of its field: its undo, and if it's a terminal (renderer/textUndo.ts); a browser tab's page says nothing. */
-const says = (what: "own" | "undo" | "redo" | "terminal") => !document.dispatchEvent(new Event(`void:${what}`, { cancelable: true }));
+/** What the app's page says of its field: its undo, and if it's a terminal, and one only to read (renderer/textUndo.ts); a browser tab's page says nothing. */
+const says = (what: "own" | "undo" | "redo" | "terminal" | "readonly") => !document.dispatchEvent(new Event(`void:${what}`, { cancelable: true }));
 
 // After what's right-clicked has had it: a terminal puts what's selected in it in its field then.
 window.addEventListener("contextmenu", (e) => {
   const { any, again } = selected();
-  ipcRenderer.send("right-click", any, says("own"), says("undo"), says("redo"), says("terminal"));
+  ipcRenderer.send("right-click", any, says("own"), says("undo"), says("redo"), says("terminal"), says("readonly"));
   let done = false;
   const once = () => {
     if (done) return;

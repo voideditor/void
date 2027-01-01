@@ -3636,8 +3636,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Dec 23: "the lists of files shouldn't have the file path desc next to the file names"), nor that it's new or deleted (Dec 22). Lines added and removed are a column each down
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
-- **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
-  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Schedule and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
+- **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`PlusIcon` 16, its lines 2, `--muted`, on an
+  icon button 24 across, a circle as the mic and Send are: Add files) opens Add file or folder (`Paperclip` 14, ⌘U), and
+  Schedule and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.
   A folder picked or dropped has a `Folder` 16 icon and carries only its path. Its contents stay on disk.

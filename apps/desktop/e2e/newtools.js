@@ -530,7 +530,7 @@ const server = http.createServer((req, res) => {
       steps,
     );
     const pending = await currentPlan.locator(".todo-step.pending").evaluate((el) => ({ ring: !!el.querySelector(":scope > svg.lucide-circle"), select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
-    check(pending.ring && pending.select === "none" && pending.cursor === "default", "a step not started is a solid ring; steps are the app's, not text to select", pending);
+    check(pending.ring && pending.select === "text" && pending.cursor === "auto", "a step not started is a solid ring; steps are text to select", pending);
     const position = () => currentPlan.evaluate((box) => {
       const scroll = box.closest(".messages");
       const composer = scroll.closest(".thread").querySelector(".thread-composer");
@@ -556,6 +556,24 @@ const server = http.createServer((req, res) => {
       scroll.scrollTop = scroll.scrollHeight;
     });
     await shot("todo");
+    // A drag across its steps picks out their words, a line each, none of Plan's (Mathew's call, Dec 25: "make it so things in the
+    // plan checklist thing are hilightable"): from the first's first letter to the last's last, once the chat's still.
+    const across = await steady(() => currentPlan.locator(".todo-step > span").evaluateAll((words) => {
+      const boxOf = (el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect();
+      };
+      const [first, last] = [boxOf(words[0]), boxOf(words.at(-1))];
+      return { from: [first.left + 1, first.top + first.height / 2], to: [last.right - 1, last.top + last.height / 2] };
+    }));
+    await page.mouse.move(...across.from);
+    await page.mouse.down();
+    await page.mouse.move(...across.to, { steps: 8 });
+    await page.mouse.up();
+    const picked = await page.evaluate(() => getSelection().toString().split("\n").map((words) => words.trim()).filter(Boolean));
+    await page.evaluate(() => getSelection().removeAllRanges());
+    check(JSON.stringify(picked) === JSON.stringify(["Read the docs", "Add the widget", "Run the tests"]), "a drag across the plan's steps selects their words", picked);
   }, async () => {
     // While its reply works, its current step a ring with a gap in it, turning, it alone (the user's call, Dec 31: "a solid line
     // with a hole in it spinning like we had before"): In progress.

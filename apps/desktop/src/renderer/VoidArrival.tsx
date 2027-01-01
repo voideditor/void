@@ -3,13 +3,13 @@ import { useShown } from "./kept";
 
 // The arrival behind a project's page (docs/design.md, The arrival): static in the page's own ink that a ragged front
 // crosses, from a side picked each time, leaving an ordered dither of a soft field behind it; still within SETTLE seconds,
-// and not drawn again after. One canvas a cell to a pixel, scaled up unsmoothed (its CSS), so a frame is a few thousand
-// pixels; only its ink is the theme's (its `color`, --text), over the page's own background, which it leaves alone.
+// and not drawn again after. One canvas a cell to a pixel, scaled up unsmoothed (its CSS), so a frame is about a hundred
+// thousand pixels; only its ink is the theme's (its `color`, --text), over the page's own background, which it leaves alone.
 
 /** A cell's side, in CSS pixels (the canvas's CSS rounds its box up to whole cells: styles.css). */
 const CELL = 3;
-/** How long the wipe takes, in seconds. */
-const SETTLE = 3;
+/** How long the wipe takes, in seconds (Mathew, Dec 31: "1.5s animation transition not 3"; 3 till then). */
+const SETTLE = 1.5;
 /** A lit cell's ink, as a share of --text; on a light page a little more, where the same share reads fainter. */
 const INK = 0.12;
 const INK_LIGHT = 0.13;

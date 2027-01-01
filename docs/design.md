@@ -2219,7 +2219,8 @@ A project's own page arrives (Mathew's call, Dec 31: "when person gets to projec
 animation in the background that shows in the void animations 109th animation"; then, of which pages, "Every project page"):
 behind everything on it, a wipe. Static in the page's ink, on and off in cells 3 square, is crossed by a ragged front from a
 side picked each time, quick at first and slowing; behind the front it's an ordered dither of a soft field, somewhere else
-each time, and in `SETTLE` (3 s) that's all there is, still (his brief, Dec 31: "a nice professional pattern that starts
+each time, and in `SETTLE` (1.5 s: his call, Dec 31, "1.5s animation transition not 3"; 3 s till then) that's all there
+is, still (his brief, Dec 31: "a nice professional pattern that starts
 semi-fast and happens in interesting/randomized way every time and then fades to stillness fairly quickly and is subtle but
 fast"). The static ahead of the front is quieter than the pattern it becomes, and fades in over the first fifth (his, Dec 31:
 "the static effects are too strong in fadein"). Each time the page is come to, a new one: another project's, the same one's
@@ -2242,7 +2243,9 @@ size). All projects' board has none, nor a session's page.
   (`aria-hidden`).
 
 The canvas is a cell to a pixel (a page 1000 by 860 is 334 by 287 of them), its box rounded up to whole cells and scaled up
-unsmoothed, so a frame is a few thousand pixels of one small shader. `e2e/arrival.js` checks it.
+unsmoothed, so a frame is about a hundred thousand pixels of one small shader: on an M5, about 0.2 ms of the GPU and 0.2 ms of
+the main thread a frame while it runs, the page's frames as on time as without it (Mathew, Dec 31: "how fast is animation
+effect on framerate? must have negligible"). `e2e/arrival.js` checks it.
 
 ### Error popup — `ErrorPopups`, `showError`, `useErrorPopup` (`ui/ErrorPopups.tsx`)
 

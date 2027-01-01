@@ -212,7 +212,10 @@ function clickedDisclosure(event: MouseEvent) {
   return !!event.target.closest("[aria-expanded]:not([aria-haspopup])");
 }
 
-/** A mouse button is down over a selection the chat moving would change (as the library sees it). */
+/**
+ * A mouse button is down over a selection the chat moving would change (as the library sees it). Not one in the plan's steps: at
+ * the chat's end, under what the reply's writing, they stay where they are by its following that end.
+ */
 let mouseDown = false;
 document.addEventListener("mousedown", () => (mouseDown = true));
 document.addEventListener("mouseup", () => (mouseDown = false));
@@ -220,5 +223,6 @@ document.addEventListener("click", () => (mouseDown = false));
 function selecting(scroll: HTMLElement): boolean {
   const selection = mouseDown ? getSelection() : null;
   const within = selection?.rangeCount ? selection.getRangeAt(0).commonAncestorContainer : null;
-  return !!within && (within.contains(scroll) || scroll.contains(within));
+  if (!within || (within instanceof Element ? within : within.parentElement)?.closest(".chat-plan")) return false;
+  return within.contains(scroll) || scroll.contains(within);
 }

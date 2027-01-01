@@ -1243,10 +1243,12 @@ at, its words, icons and caret together (`--muted` 35% of the way to `--text`), 
 call, Dec 31: "i made it get brighter and not have bg appear"; his, Dec 27; a fill, as every row that folds elsewhere has, from Dec 28); what lights it is what takes a click, 6 past its words and 1 over and under, no more (the user's call, Dec 31: "just fix the hitbox since it
 was broken and u need to be precise click not whole row"); one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
 (Running), go to the Background tab, so they're buttons (`.tool-call-button`): `--hover` behind them too, but in an opened run, `--radius-sm`, 6 past their words and 1 over and under,
-their words staying in line with the others' (his call, Dec 27: "show bg color in the bg when hovered like a button"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+their words staying in line with the others' (his call, Dec 27: "show bg color in the bg when hovered like a button"). A tool's line and its counts are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
-line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
+line to copy its input and output. Results, errors, request text and a plan's steps can be selected and copied: the current
+plan's and an earlier one's, their words, not their icons (Mathew's call, Dec 25: "make it so things in the plan checklist
+thing are hilightable"; the app's, as a tool's line is, from Dec 22 till then). A drag to select text never
 opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, earlier checklist, report or compaction summary scrolls past 240px or 35% of the window height.
@@ -1288,7 +1290,8 @@ from Dec 22), so the two say different things (the user's call, Dec 31, over tha
 has meaning — but add tooltips too"). Each step's icon, and only it, has a tooltip (Tooltip) saying what it is in a word or two
 (the user's call, Dec 31: "the plan states (check blank, spinning, circlewithdot etc all need a 1-2 word tooltip)"): Done, To do,
 Cancelled, In progress (the turning ring, and the dot in a reply's line), Waiting (the dot while the plan waits on the user); the
-arrow over it, as over the rest of the row. A plan replaced, or its turn over, is back in
+arrow over it, the text cursor over the step's words, which are text. While a drag picks them out, the chat still follows its end as the
+reply writes, so the steps stay under the pointer. A plan replaced, or its turn over, is back in
 its reply, folded, without closing an open tool group, in the frame the box goes.
 
 A group containing a pending request shows “Waiting for you” even when another tool in the group is running. Individual tools

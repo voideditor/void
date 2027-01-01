@@ -10,23 +10,17 @@ import { serialized } from "../layout";
 import { currentSender } from "../origin";
 import { going } from "../replies";
 import { acceptIncoming } from "../steering";
+import { answerRequest } from "../requests";
 import type { Store } from "../store";
 import { listedIn } from "../teamProjects";
 import { rootOf } from "./agents";
 import { tool, type ToolContext } from "./context";
 import { incomingSaved } from "./incoming";
 
-/** A one-way message between ordinary chats. No parent, report, permission change or automatic answer. */
-const inputSchema = z.strictObject({
-  id: z.guid().describe("The chat's id, from list_chats or search_chats."),
-  message: z.string().trim().min(1).max(16_000).describe("The message, exactly as it should be sent, in plain text."),
-  replaces: z.guid().optional().describe("To change a message that's still waiting for a teammate to accept it, its inboxId. It's revoked and this one is sent instead, so give the whole new text."),
-});
-
 /** The app supplies the destination. Full access and typed replies cannot approve a message. */
-function confirm(ctx: ToolContext, toolCallId: string, text: string, replaces = false) {
-  return async ({ id, by, title }: { id: string; by?: string; title: string }) => {
-    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, ...(by && { by }), title, text, ...(replaces && { replaces }) });
+function confirm(ctx: ToolContext, toolCallId: string, text: string) {
+  return async ({ id, by, title, replaces }: { id: string; by?: string; title: string; replaces?: string }) => {
+    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, ...(by && { by }), title, text, ...(replaces !== undefined && { replaces }) });
     return answer === true && !ctx.signal.aborted;
   };
 }
@@ -73,11 +67,14 @@ async function routeTo(ctx: ToolContext, store: Store, target: Thread) {
   const { id } = target;
   const [chat, layout] = await Promise.all([store.need(id), store.layout()]);
   if (chat.id !== id || chat.conversationId !== target.conversationId || chat.projectId !== target.projectId) throw new Error("This chat changed. Check the destination again.");
-  if (chat.role === "background") throw new Error("Background agents receive messages within their task with message_agent.");
   const family = await rootOf(store, chat);
+  if (chat.role === "background") {
+    const own = family.id === (await rootOf(store, await store.need(ctx.threadId))).id;
+    throw new Error(own ? `${chat.title} is closed, so it can’t be messaged.` : "That’s a background agent of another session. Only agents in that session can message it.");
+  }
   await checkProject(store, chat);
   const from = await senderFor(ctx, store, chat);
-  if (family.id === from.root.id) throw new Error("Use message_agent within your task.");
+  if (family.id === from.root.id) throw new Error(chat.archivedAt ? `${chat.title} is archived, so it can’t be messaged.` : "This chat has just joined your session. Check list_agents.");
   checkHere(chat, from.sender);
   checkHere(family, from.sender);
   if (!availableWorktree(chat, layout)) throw new Error("This chat’s worktree is archived or missing.");
@@ -118,35 +115,28 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, 
   }
 }
 
-export function messageChatTool(ctx: ToolContext, store: Store) {
-  return tool({
-    description:
-      'Send a message to a chat outside your session, for example to hand something over or to let it know about a change. Unless the user tells you who to message, stick to the main chats of their own sessions in this project (list_chats with who: "me", kind: ["task"] and this project). For anyone in your own session, use message_agent.\n\n' +
-      "If that chat is busy, it reads your message as it works, without being interrupted. Messages to the user's own chats go straight through, with one exception: if the last message you got came from another chat, only your answer to that chat does, and anything you send elsewhere waits for the user to allow it. For a teammate's chat, Void follows the user's setting, so it may ask them first. The result tells you whether it was sent, queued, requested (a teammate has to accept it) or declined. That only means it was delivered, not that anyone has read it or acted on it. You won't get a report when it's done, so if you want to check, use read_chat later.\n\n" +
-      "A requested message also comes back with an inboxId. Until the teammate accepts it, you can change it by sending the new text with replaces set to that id. To see whether they've accepted it, use check_message.",
-    inputSchema,
-    execute: async ({ id, message, replaces }, { toolCallId }) => {
-      const key = id.toLowerCase();
-      if (key === ctx.threadId) throw new Error("Choose a different chat, not this one.");
-      ctx.signal.throwIfAborted();
-      const target = await store.thread(key);
-      if (target && target.id !== key) throw new Error("Invalid chat id.");
-      if (target && replaces) throw new Error("Only a message waiting for a teammate to accept it can be replaced. This chat is on this computer, so its messages are delivered straight away.");
-      if (target) return sendHere(ctx, store, target, { text: message, toolCallId });
-      const { source } = await senderFor(ctx, store);
-      // Whether it must ask, read again once its recipient's found, just before it's asked or sent (as sendHere's is just
-      // before it's saved): a message from another chat may have come in meanwhile.
-      const held = async () => (await senderFor(ctx, store)).held;
-      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message, !!replaces), { source, signal: ctx.signal, held, replaces });
-    },
-  });
+/** A one-way message between ordinary chats, by send_message (sendMessage.ts). No parent, report, permission change or automatic answer. */
+export async function sendToChat(ctx: ToolContext, store: Store, { id, message, replaces }: { id: string; message: string; replaces?: string | undefined }, toolCallId: string) {
+  const key = id.toLowerCase();
+  if (key === ctx.threadId) throw new Error("Choose a different chat, not this one.");
+  if (message.length > 16_000) throw new Error("A message outside your session can be up to 16,000 characters.");
+  ctx.signal.throwIfAborted();
+  const target = await store.thread(key);
+  if (target && target.id !== key) throw new Error("Invalid chat id.");
+  if (target && replaces) throw new Error("Only a message waiting for a teammate to accept it can be replaced. This chat is on this computer, so its messages are delivered straight away.");
+  if (target) return sendHere(ctx, store, target, { text: message, toolCallId });
+  const { source } = await senderFor(ctx, store);
+  // Whether it must ask, read again once its recipient's found, just before it's asked or sent (as sendHere's is just
+  // before it's saved): a message from another chat may have come in meanwhile.
+  const held = async () => (await senderFor(ctx, store)).held;
+  return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, held, replaces, putAway: () => answerRequest(toolCallId, false) });
 }
 
 export function checkMessageTool() {
   return tool({
     description:
-      "See what happened to a message you sent to a teammate's chat with message_chat. You get back its status: requested (still waiting for them to accept it), sent (they accepted it, or their settings let it through), declined, or revoked (taken back, for example because you replaced it). Sent only means it was delivered, so to see what their agent did with it, use read_chat.",
-    inputSchema: z.strictObject({ inboxId: z.guid().describe("The inboxId that message_chat gave you.") }),
+      "See what happened to a message you sent to a teammate's chat with send_message. You get back its status: requested (still waiting for them to accept it), sent (they accepted it, or their settings let it through), declined, or revoked (taken back, for example because you replaced it). Sent only means it was delivered, so to see what their agent did with it, use read_chat.",
+    inputSchema: z.strictObject({ inboxId: z.guid().describe("The inboxId that send_message gave you, for a message that came back unconfirmed too.") }),
     execute: ({ inboxId }) => checkSent(inboxId.toLowerCase()),
   });
 }

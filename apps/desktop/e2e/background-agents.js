@@ -2,9 +2,9 @@
 // chat of its own its parent started (start_background_agent), never among the state's chats, a card in its parent's
 // Background tab whose page is its chat. Its turn's end reports to its parent, "[agent report] Background agent … finished",
 // with one final answer. Two started at once report together, one turn for both. One waited for (wait) reports
-// as that call's result, nothing after. message_agent asks one more (its conversation goes on), and reaches a busy one at its
+// as that call's result, nothing after. send_message asks one more (its conversation goes on), and reaches a busy one at its
 // next tool call; interrupt_agent stops its turn, no report; your Stop on its card leaves its parent a line, which wakes nothing;
-// archive_agent archives it, off its card, into Settings' Archived sidebar items (not one closed with its parent); message_agent also
+// archive_agent archives it, off its card, into Settings' Archived sidebar items (not one closed with its parent); send_message also
 // reaches its parent; list_agents lists its whole family. One that failed says so. A task's agent with one at work isn't
 // done: its report comes once that one's has.
 // Usage: node e2e/background-agents.js
@@ -135,11 +135,11 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(r.out?.report?.startsWith("[agent report] Background agent Waited one finished") && r.out.report.includes("> Say hi") && r.out.id === child("Waited one")?.id, "waited for: its report is the call's result", r);
   check(reports().length === count && (await cards(M))["Waited one"]?.background === false, "no report after it, and no card of its own on the list", { reports: reports().length - count });
 
-  // ---- message_agent to one that's done: its conversation goes on (the mock's "/messages" says what it was sent); its report after
+  // ---- send_message to one that's done: its conversation goes on (the mock's "/messages" says what it was sent); its report after
   count = reports().length;
-  await send([tool("list_agents", {}), tool("message_agent", { agent: "Quick one", message: "/messages" })].join("\n"));
+  await send([tool("list_agents", {}), tool("send_message", { to: "Quick one", message: "/messages" })].join("\n"));
   await reported(count + 1, "the quick one's report again");
-  const outgoing = saved(M).messages.find((m) => m.parts?.some((p) => p.type === "tool-message_agent"));
+  const outgoing = saved(M).messages.find((m) => m.parts?.some((p) => p.type === "tool-send_message"));
   const mail = chat.locator(`.reply[data-message="${outgoing.id}"] .tool-group`).first();
   await mail.locator(".tool-group-head").click();
   const line = mail.locator(".agent-message", { hasText: "Messaged Quick one" });
@@ -150,11 +150,11 @@ const firstLine = (m) => m.text.split("\n")[0];
   const fromMain = `user: [Agent message from "Main"; id="${M}"]`;
   check(again.startsWith("[agent report] Background agent Quick one finished") && again.includes(`${fromMain} You are background agent`) && again.includes(`${fromMain} /messages`), "a message to one that's done: it goes on with its conversation, then reports", again);
 
-  // ---- message_agent to a busy one: it takes it in at its next tool call, in that turn
+  // ---- send_message to a busy one: it takes it in at its next tool call, in that turn
   count = reports().length;
   await send(background("Stepper", `${tool("bash", { command: "sleep 2" })}\n${tool("bash", { command: "echo stepped" })}`));
   await until(async () => (await replying(child("Stepper")?.id)) && !(await replying(M)), "the stepper at work, the task's turn over");
-  await send(tool("message_agent", { agent: "Stepper", message: "Change of plan" }));
+  await send(tool("send_message", { to: "Stepper", message: "Change of plan" }));
   await reported(count + 1, "the stepper's report");
   const stepper = saved(child("Stepper").id).messages;
   check(same(kinds(stepper), ["message", "reply", "message", "reply"]) && stepper[2].text.endsWith("Change of plan") && stepper[3].text.includes("> Change of plan"), "a message to a busy one: taken in at its next tool call, the same turn going on from it", stepper.map((m) => `${m.role}:${m.text.slice(0, 40)}`));
@@ -188,12 +188,12 @@ const firstLine = (m) => m.text.split("\n")[0];
 
   // ---- Direct messages go to Main independently of the one final result, even with wait and read_only.
   count = reports().length;
-  const question = tool("message_agent", { agent: "Main", message: "Which color should I use?" });
+  const question = tool("send_message", { to: "Main", message: "Which color should I use?" });
   await send(background("Talker", question));
   await reported(count + 1, "the final result after the direct message");
   const from = (title) => saved(M).messages.filter((m) => m.fromAgent?.id === child(title)?.id);
   check(from("Talker").length === 1 && from("Talker")[0].text === "Which color should I use?" && !saved(M).parentId, "a direct message, attributed to its sender, not a report", from("Talker"));
-  await send(tool("message_agent", { agent: "Talker", message: "Use blue." }));
+  await send(tool("send_message", { to: "Talker", message: "Use blue." }));
   await reported(count + 2, "one result after the answer");
   const done = reports().at(-1);
   check(done.text.startsWith("[agent report] Background agent Talker finished") && done.text.includes("Use blue.") && !/Its recap:|Which color/.test(done.text), "the resumed agent sends only its final answer", done.text);
@@ -207,7 +207,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   const longOne = r.out?.agents?.find((a) => a.agent === "Long one");
   check(names.includes("Quick one") && names.includes("Talker") && !names.includes("Doomed") && longOne?.kind === "background agent" && longOne.state === "stopped" && longOne.stoppedBy === "parent", "list_agents: the task's background agents (not one killed), each how it stands", r.out?.agents?.map((a) => [a.agent, a.state]));
   count = reports().length;
-  await send(tool("message_agent", { agent: "Quick one", message: tool("list_agents", {}) }));
+  await send(tool("send_message", { to: "Quick one", message: tool("list_agents", {}) }));
   await reported(count + 1, "the family listed");
   const family = saved(child("Quick one").id).messages.flatMap((m) => m.parts ?? []).findLast((p) => p.type === "tool-list_agents")?.output?.agents ?? [];
   const related = Object.fromEntries(family.map((a) => [a.agent, a.relation]));

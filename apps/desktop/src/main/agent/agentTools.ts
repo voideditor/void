@@ -22,14 +22,12 @@ import { keptTrigger } from "../triggers";
 import { childrenOf, describe, familyOf, findUnder, killTree, namedAgent, stoppedBy, stoppedEarly, waitFor } from "./agents";
 import { tool, type ToolContext } from "./context";
 import { declined, REASON, sessionFor } from "./reach";
-import { deliver } from "./reports";
 
 /**
  * What each tool says of itself, to the AI, is written as you'd explain it to a person (the user's call, Dec 23: "can you
  * write like you would to me instead of writing weird formal curt copy"): what it does, when to use it (and what to use
  * instead), and what comes back, in whole sentences. A chat with its own tab is a session, never a task.
  */
-const ANYONE = z.string().trim().min(1).describe('Who to send it to: "Main", an agent\'s name (the title on its tab or card), or its id from list_agents. Use the id if two of them share a name.');
 const YOURS = z.string().trim().min(1).describe("The agent's name (the title on its tab or card), or its id from list_agents. Use the id if two of them share a name.");
 export const FORK = z.boolean().optional().describe("Set this to give it a copy of this whole conversation before your prompt, so it knows everything you know. Without it, your prompt is all it has to go on.");
 
@@ -51,7 +49,7 @@ function forkMessages(messages: Message[]): Message[] {
   });
 }
 
-function address(chat: ThreadHead, tab?: string) {
+export function address(chat: ThreadHead, tab?: string) {
   return { id: chat.id, name: tab ?? chat.title, ...(chat.role === "background" && { background: true as const }) };
 }
 
@@ -177,7 +175,7 @@ export function parentTools(ctx: ToolContext, store: Store) {
   return {
     interrupt_agent: tool({
       description:
-        "Stop what one of the agents under you is doing right now, without closing it. Use this when it's gone off track, or when you don't need what it's working on any more. It keeps its chat and everything it's done, and you can get it going again with message_agent. Any background agents and commands it started keep running. You won't get an answer for the work you stopped. This works on sessions and background agents under you, at any depth.",
+        "Stop what one of the agents under you is doing right now, without closing it. Use this when it's gone off track, or when you don't need what it's working on any more. It keeps its chat and everything it's done, and you can get it going again with send_message. Any background agents and commands it started keep running. You won't get an answer for the work you stopped. This works on sessions and background agents under you, at any depth.",
       inputSchema: z.object({ agent: YOURS }),
       execute: async ({ agent }) => {
         const child = await findUnder(store, await store.need(ctx.threadId), agent);
@@ -243,19 +241,6 @@ export function familyTools(ctx: ToolContext, store: Store) {
         const you = namedAgent(family, ctx.threadId);
         const agents = await Promise.all(family.filter((m) => m !== you).map((m) => describe(store, m.chat, m)));
         return { you: you.tab ?? you.chat.title, agents };
-      },
-    }),
-    message_agent: tool({
-      description:
-        "Send a message to someone you're working with: Main, one of the sessions under it, or a background agent. If they're working, they read it as they go. If they've finished, it gets them working again. The exception is an agent the user stopped: your message is saved in its chat, but it won't start again until the user wants it to. When it's done, its answer goes to whoever started it, which might not be you. You don't need this tool to hand in your own work, because your final answer is delivered for you.",
-      inputSchema: z.object({ agent: ANYONE, message: z.string().trim().min(1).describe("What you want to tell them. They can see it's from you.") }),
-      execute: async ({ agent, message }) => {
-        const family = await familyOf(store, await store.need(ctx.threadId));
-        const me = namedAgent(family, ctx.threadId);
-        const target = namedAgent(family, agent);
-        if (target === me) throw new Error("Choose another agent from list_agents.");
-        const status = await deliver(target.chat.id, message, { fromAgent: address(me.chat, me.tab), parentId: target.parentId });
-        return { sent: true, ...address(target.chat, target.tab), status, ...(status === "saved" && { note: "Saved without restarting the stopped chat." }) };
       },
     }),
   };

@@ -27,7 +27,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
     move_session: tool({
       description:
         "Move a session under another one, with any sessions under it still under it. Without under, it goes under this session, which is what you want when both are about the same thing. The user is asked first, on a card, unless both are you or under you.\n\n" +
-        "Only the grouping changes: each session keeps its chat and carries on working exactly where it was. Once it's under this one, message it by name with message_agent. If it's in the middle of a turn, that turn's result goes to the session it's under when it ends. Both have to be the user's own sessions on this computer, in the same project. To find one, use list_chats.",
+        "Only the grouping changes: each session keeps its chat and carries on working exactly where it was. Once it's under this one, message it by name with send_message. If it's in the middle of a turn, that turn's result goes to the session it's under when it ends. Both have to be the user's own sessions on this computer, in the same project. To find one, use list_chats.",
       inputSchema: z.strictObject({
         session: z.string().trim().min(1).describe("The session to move: its id from list_agents, list_chats or search_chats, or the name of one under you."),
         under: z.string().trim().min(1).optional().describe('Where to: a session\'s id, or the name of one under you. Leave it out for under this session, or give "none" to make it a session of its own.'),
@@ -50,7 +50,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         const sessions = [moved.chat, ...moved.children].map((t) => ({ id: t.id, title: t.title }));
         const here = into?.chat.id === ctx.threadId;
         const turn = moved.going ? ` It's in the middle of a turn: its result ${here ? "comes to you" : "goes to that session"} when that ends.` : "";
-        return { moved: true, ...said, sessions, note: `Moved, each working where it did.${here ? " Reach them with message_agent by name." : ""}${turn}` };
+        return { moved: true, ...said, sessions, note: `Moved, each working where it did.${here ? " Reach them with send_message by name." : ""}${turn}` };
       },
     }),
   };

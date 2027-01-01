@@ -112,6 +112,7 @@ fs.writeFileSync(AWS_CREDENTIALS, "[ci]\naws_access_key_id = AKIAEXAMPLE\naws_se
 // ---- Ollama, faked: one model that calls tools, one that only embeds
 const ollama = http.createServer((req, res) => {
   let body = "";
+  req.setEncoding("utf8");
   req.on("data", (c) => (body += c));
   req.on("end", () => {
     res.setHeader("content-type", "application/json");

@@ -1,10 +1,12 @@
-import { REALTIME_SUBSCRIBE_STATES, type RealtimeChannel } from "@supabase/supabase-js";
+import { REALTIME_SUBSCRIBE_STATES, type PostgrestSingleResponse, type RealtimeChannel } from "@supabase/supabase-js";
 import { app } from "electron";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { placeOf } from "../shared/teams";
 import type { TeammateRequest, ThreadHead } from "../shared/types";
 import { currentAccount, ok, profileMessages, teammateMessages } from "./account";
 import { messageOf } from "./cli-agents/types";
-import { agentSource, type InboxRow } from "./cloudRows";
+import { agentSource, editOf, type InboxRow } from "./cloudRows";
 import { afterProjectCutoff, availableWorktree, hostedHere, sharedTasks, why, type Session } from "./cloudSync";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { store } from "./data";
@@ -32,8 +34,9 @@ function show(items: Pending[]): void {
   waiting = items;
   if (JSON.stringify(items) === JSON.stringify(before)) return;
   emit("state:changed");
-  const fresh = items.find((p) => !before.some(({ row }) => row.id === p.row.id))?.request;
-  if (fresh) notifyWaiting(appWindow(), { requestId: fresh.id }, fresh.chatTitle,
+  // One edited as it waits here isn't a new one.
+  const fresh = items.find((p) => !before.some(({ request }) => placeOf(request) === placeOf(p.request)))?.request;
+  if (fresh) notifyWaiting(appWindow(), { requestId: placeOf(fresh) }, fresh.chatTitle,
     fresh.viaChat ? `${fresh.senderName} sent a message via another chat` : `${fresh.senderName} sent a chat request`);
 }
 
@@ -49,7 +52,10 @@ export function followInbox(session: Session | null): void {
   channel = s.client.channel(`chat-inbox:${device}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "chat_inbox", filter: `device_id=eq.${device}` }, refreshInbox)
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_inbox", filter: `sender_id=eq.${s.me.id}` }, ({ new: row }) => {
-      if (host === s && row.via_chat && typeof row.id === "string") emit("cloud:receipt-changed", s.me.id, row.id);
+      if (host === s && row.status !== "pending" && typeof row.id === "string") replacing.get(row.id)?.();
+      if (host !== s || !row.via_chat) return;
+      // By its request too: one whose answer was lost is known by that alone.
+      for (const id of [row.id, row.request_id]) if (typeof id === "string") emit("cloud:receipt-changed", s.me.id, id);
     })
     .subscribe((status) => {
       if (status !== REALTIME_SUBSCRIBE_STATES.SUBSCRIBED || host !== s) return;
@@ -98,10 +104,13 @@ function target(tasks: Awaited<ReturnType<typeof sharedTasks>>, row: InboxRow, s
   return chat && { chat, valid };
 }
 
+/** A request answered too late: answered already, revoked, or edited. */
+class NotPending extends Error {}
+
 async function respond(s: Host, row: InboxRow, decision: Decision): Promise<void> {
   if (s !== host) throw new Error("Your account changed.");
   const response = await s.client.rpc("respond_chat_message", { request_id: row.id, device: s.device, decision });
-  if (response.error?.code === "22023") throw new Error("This message is no longer pending.");
+  if (response.error?.code === "22023") throw new NotPending("This message is no longer pending.");
   ok(response);
 }
 
@@ -152,7 +161,7 @@ async function readInbox(s: Host): Promise<void> {
     if (!senderName || host !== s) continue;
     const request: TeammateRequest = {
       id: row.id, chatId: chat.id, chatTitle: chat.title, teamId: row.org_id, senderName, text: row.text,
-      ...agentSource(row),
+      ...agentSource(row), ...editOf(row),
     };
     const item = { row, request };
     if (await needsReview(s, item)) next.push(item);
@@ -200,50 +209,155 @@ async function sharedSource(s: Host, teamId: string, source: ThreadHead) {
 
 /**
  * `held`: whether the user must allow it whatever their setting (a chat that can't message unasked: agent/messageChat.ts
- * senderFor), read just before it's asked or sent. `replaces`: the message still waiting that this one goes instead of.
+ * senderFor), read just before it's asked or sent. `replaces`: the message still waiting that this one goes instead of;
+ * `putAway`, its card taken down, as that one's answered meanwhile.
  */
-type Sending = { source: ThreadHead; signal: AbortSignal; held?: () => Promise<boolean>; replaces?: string | undefined };
+type Sending = { source: ThreadHead; signal: AbortSignal; held?: () => Promise<boolean>; replaces?: string | undefined; putAway?: () => void };
+
+/** The cards up to replace a message, by its ID: what takes each down once its recipient answers it. */
+const replacing = new Map<string, () => void>();
+
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 const RECEIPT = { pending: "requested", accepted: "sent", delivered: "sent", declined: "declined", revoked: "revoked" } as const;
 
+/** A message sent, by its ID, or by its request's, all that's known of one whose answer was lost (Unanswered). */
+const sentAs = (inboxId: string) => `id.eq.${inboxId},request_id.eq.${inboxId}`;
+
 async function receiptOf(s: Host, inboxId: string) {
-  const row = ok(await s.client.from("chat_inbox").select("id, chat_id, status")
-    .eq("id", inboxId).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
+  const row = ok(await s.client.from("chat_inbox").select("id, chat_id, status, text")
+    .or(sentAs(inboxId)).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
   if (s !== host) throw new Error("Your account changed.");
-  if (!row) throw new Error("Void couldn't find that message. Its chat may not be shared any more.");
-  return { id: row.chat_id, status: RECEIPT[row.status] };
+  if (!row) throw new Error("Void couldn’t find that message. If it came back unconfirmed, it was never sent, so you can send it again, and if it was to replace a message, that one wasn’t replaced. Otherwise, its chat may not be shared any more.");
+  return { inboxId: row.id, id: row.chat_id, status: RECEIPT[row.status], text: row.text };
+}
+
+/** The version of the message `inboxId` that's there now: itself, or, replaced since, the one in its place, however many edits on. */
+async function latestOf(s: Host, inboxId: string): Promise<string> {
+  const { inboxId: own, status } = await receiptOf(s, inboxId);
+  if (status !== "revoked") return own;
+  const sent = () => s.client.from("chat_inbox").select("id, original_id").eq("sender_id", s.me.id);
+  const old = await sent().eq("id", own).maybeSingle();
+  // A database from before edits, which has no such column, knows of none: each is the message it is.
+  if (old.error?.code === "42703") return own;
+  const now = ok(await sent().eq("original_id", ok(old)?.original_id ?? own).neq("status", "revoked").limit(1).maybeSingle());
+  return now?.id ?? own;
 }
 
 /** What became of a message an agent of this account's sent a teammate's chat (agent/messageChat.ts). */
 export async function checkSent(inboxId: string) {
   if (!host) throw new Error("Connect to your team to check a message to a teammate's chat.");
   const s = host;
-  const receipt = await receiptOf(s, inboxId);
+  const { id, status } = await receiptOf(s, inboxId);
   // Its row in the chat never says less than its agent was just told.
   emit("cloud:receipt-changed", s.me.id, inboxId);
-  return receipt;
+  return { id, status };
 }
 
 const SETTLED = {
-  sent: "That message was already sent, so it can't be changed. Send another one if it needs correcting.",
-  declined: "That message was declined, so it can't be changed.",
+  sent: "That message was already sent, so it can’t be changed. Send another one if it needs correcting.",
+  declined: "That message was declined, so it can’t be changed.",
   revoked: "That message was already revoked. Send this one as a new message.",
 };
 
-async function needWaiting(s: Host, inboxId: string, chat: string): Promise<void> {
-  const { id, status } = await receiptOf(s, inboxId);
+/** The message `inboxId` still waiting in `chat`, by its words; else why it can't be replaced. */
+async function needWaiting(s: Host, inboxId: string, chat: string): Promise<string> {
+  const { id, status, text } = await receiptOf(s, inboxId);
   if (id !== chat) throw new Error("The message to replace was sent to a different chat.");
   if (status !== "requested") throw new Error(SETTLED[status]);
+  return text;
 }
 
+const NO_ROOM = "This team has used its free messages, so the waiting message wasn’t replaced. It’s still waiting.";
+
+/** At its limit, a free team couldn't send the one that replaces another, which is left waiting. */
+async function needRoom(s: Host, teamId: string): Promise<void> {
+  const seats = ok(await s.client.rpc("team_sync_limit", { org: teamId }));
+  if (seats > 0) throw new Error(NO_ROOM);
+}
+
+type Approve = (recipient: { id: string; title: string; by: string; replaces?: string }) => Promise<boolean>;
+
+/** Whether the user allows one in place of `inboxId`, its words on the card, which goes as that one's answered: then why, never a Reject. Theirs is heard at once. */
+async function approveReplacing(s: Host, recipient: { id: string; title: string; by: string }, { inboxId, putAway, approve }: { inboxId: string; putAway: (() => void) | undefined; approve: Approve }): Promise<boolean> {
+  const old = { answered: false };
+  replacing.set(inboxId, () => {
+    old.answered = true;
+    putAway?.();
+  });
+  try {
+    // Read as it's listened for, so an answer just before isn't missed.
+    const replaces = await needWaiting(s, inboxId, recipient.id);
+    if (await approve({ ...recipient, replaces })) return true;
+    if (old.answered) await needWaiting(s, inboxId, recipient.id);
+    return false;
+  } finally {
+    replacing.delete(inboxId);
+  }
+}
+
+/** No answer came from the server, asked twice: what it was asked may be done. */
+class Unanswered extends Error {}
+/** It never reached the server, either time. */
+class NeverLeft extends Error {}
+const UNCONFIRMED = "Void’s servers didn’t answer, so this may or may not have gone. Before you send it again, find out with check_message and this inboxId, as it could arrive twice.";
+/** How a request fails that never reached the server: its address not found, or nothing there to connect to. */
+const NEVER_LEFT = /\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ENETDOWN|EHOSTDOWN|UND_ERR_CONNECT_TIMEOUT|connect ETIMEDOUT)\b/;
+/** The server said something: what was asked, or its own error, which has a code (a gateway's has none). */
+const answered = ({ error }: { error: { code: string } | null }) => error === null || !!error.code;
+/** Before it's asked again: a connection that dropped can be back. */
+const AGAIN_MS = 1000;
+
 /**
- * The message `inboxId` revoked, for the one that goes instead: a new request, never new words in the old one, which its
- * recipient could be accepting. It goes first, so they never have both. The server refuses if they've answered it by now.
+ * What the server says to `ask`; with no answer, asked once more, but if it's been stopped meanwhile (`signal`). It's the same
+ * request (its request_id), so what it asks is never done twice. One that never left either time says so: it isn't in doubt.
  */
-async function revokeWaiting(s: Host, inboxId: string, { id: chat, teamId }: { id: string; teamId: string }, bearer: string): Promise<void> {
-  // At its limit, a free team couldn't send the other one: the old one's left waiting.
-  const seats = ok(await s.client.rpc("team_sync_limit", { org: teamId }).setHeader("Authorization", bearer));
-  if (seats > 0) throw new Error("This team has used its free messages, so the waiting message wasn't replaced. It's still waiting.");
+async function answerTo<T>(ask: () => PromiseLike<PostgrestSingleResponse<T>>, signal: AbortSignal): Promise<PostgrestSingleResponse<T>> {
+  const first = await ask();
+  if (answered(first)) return first;
+  await delay(AGAIN_MS, undefined, { signal });
+  const again = await ask();
+  if (answered(again)) return again;
+  if ([first, again].every(({ error }) => NEVER_LEFT.test(error?.details ?? ""))) throw new NeverLeft("Void couldn’t reach its servers, so this wasn’t sent. It’s safe to send again.");
+  throw new Unanswered();
+}
+
+type Replacement = { inboxId: string; chat: string; teamId: string; bearer: string; signal: AbortSignal };
+
+/**
+ * The message `inboxId` replaced in one step (`swap`: supabase/migrations' edited_chat_requests), by a new request, never new
+ * words in the old one, which its recipient could be accepting. Refused (answered by now, no free messages left, a send that
+ * fails), the old one's left as it was. Null: a database from before that.
+ */
+async function replaceWaiting(s: Host, swap: () => PromiseLike<PostgrestSingleResponse<string>>, { inboxId, chat, signal }: Replacement): Promise<string | null> {
+  const response = await answerTo(swap, signal).catch((err: unknown) => {
+    throw err instanceof NeverLeft ? new Error("Void couldn’t reach its servers, so the waiting message wasn’t replaced. It’s still waiting.") : err;
+  });
+  const { error } = response;
+  if (!error) {
+    emit("cloud:receipt-changed", s.me.id, inboxId);
+    return response.data;
+  }
+  if (error.code === "PGRST202") return null;
+  if (error.code === "PT402") throw new Error(NO_ROOM);
+  if (error.code === "22023") await needWaiting(s, inboxId, chat);
+  // Denied (42501), it may be that the old one's chat is gone.
+  throw new Error(`The waiting message wasn’t replaced.${error.code === "42501" ? "" : " It’s still waiting."} ${error.message}`);
+}
+
+/** As replaceWaiting, in two steps: revoked, then `sent`. The old one goes first, so they never have both; the server refuses if they've answered it. */
+async function revokeThenSend(s: Host, sent: () => Promise<string>, { inboxId, chat, teamId, bearer, signal }: Replacement): Promise<string> {
+  // Asked again: the team's last free message could have gone as the card was up. Stopped by now, nothing's revoked.
+  await needRoom(s, teamId);
+  signal.throwIfAborted();
+  await revokeWaiting(s, inboxId, chat, bearer);
+  return sent().catch((err: unknown) => {
+    if (err instanceof Unanswered) throw err;
+    throw new Error(`The earlier message was revoked, but this one wasn’t sent. To try again, send it as a new message. ${messageOf(err)}`);
+  });
+}
+
+async function revokeWaiting(s: Host, inboxId: string, chat: string, bearer: string): Promise<void> {
   const revoked = await s.client.rpc("revoke_chat_message", { request_id: inboxId }).setHeader("Authorization", bearer);
   if (revoked.error?.code === "22023") await needWaiting(s, inboxId, chat);
   ok(revoked);
@@ -252,9 +366,9 @@ async function revokeWaiting(s: Host, inboxId: string, { id: chat, teamId }: { i
 
 /** The recipient’s inbox applies the same rules to a teammate and their AI. */
 export async function sendRemoteChat(
-  id: string, message: string, approve: (recipient: { id: string; title: string; by: string }) => Promise<boolean>,
+  id: string, message: string, approve: Approve,
   sending: Sending,
-): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined"; by?: string; inboxId?: string }> {
+): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined" | "unconfirmed"; by?: string; inboxId?: string; note?: string }> {
   const { signal } = sending;
   signal.throwIfAborted();
   const s = host;
@@ -262,44 +376,57 @@ export async function sendRemoteChat(
   const body = messageBody(message);
   const recipient = await teamRecipient(s, id);
   const { id: chat, title, by, route } = recipient;
-  if (sending.replaces) await needWaiting(s, sending.replaces, chat);
+  const { putAway } = sending;
+  // An agent can name an earlier version: the one it knows, or the one it was told of when a later one's answer was lost.
+  const inboxId = sending.replaces && (await latestOf(s, sending.replaces));
+  if (inboxId) {
+    await needWaiting(s, inboxId, chat);
+    await needRoom(s, recipient.teamId);
+  }
   // Read the sender’s current choice for each teammate send. If it isn't available, ask.
   const own = route.expected_owner === s.me.id;
   const permission = own ? "immediate" : await profileMessages(s.client, s.me.id, "outgoing_agent_messages").catch(() => "ask");
   const ask = permission !== "immediate" || (await sending.held?.()) === true;
   signal.throwIfAborted();
   if (s !== host) throw new Error("Your account changed.");
-  if (ask && !(await approve({ id: chat, title, by }))) return { id: chat, title, by, status: "declined" };
+  const asked = () => (inboxId ? approveReplacing(s, { id: chat, title, by }, { inboxId, putAway, approve }) : approve({ id: chat, title, by }));
+  if (ask && !(await asked())) return { id: chat, title, by, status: "declined" };
 
-  const inboxId = await sendApproved(s, recipient, body, sending);
-  return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId };
+  // Neither sent nor not, to the user either: its row says Delivery unconfirmed (renderer/ChatMessage.tsx statusOf).
+  // Its request's own ID finds it once the server can be asked (receiptOf), as the one the server gives it does.
+  const request = randomUUID();
+  const sent = await sendApproved(s, recipient, { body, request_id: request }, { ...sending, replaces: inboxId }).catch((err: unknown) => {
+    if (err instanceof Unanswered) return null;
+    throw err;
+  });
+  if (sent === null) return { id: chat, title, ...(!own && { by }), status: "unconfirmed", inboxId: request, note: UNCONFIRMED };
+  return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId: sent };
 }
 
-async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, body: string, { source, signal, replaces }: Sending) {
+async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, words: { body: string; request_id: string }, { source, signal, replaces }: Sending) {
   const origin = await sharedSource(s, teamId, source);
   // Supabase's client is shared between sign-ins. Pin the checked session to this request so even a
   // sign-in racing the client's asynchronous fetch cannot send the approved text under another account.
   const { session } = (await s.client.auth.getSession()).data;
   signal.throwIfAborted();
   if (s !== host || session?.user.id !== s.me.id) throw new Error("Your account changed.");
-  const args = { chat, body, request_id: randomUUID(), ...route };
+  const args = { chat, ...words, ...route };
   const bearer = `Bearer ${session.access_token}`;
   const send = (from: typeof origin) => s.client.rpc("send_chat_message", { ...args, ...from }).setHeader("Authorization", bearer);
   const sent = async () => {
-    let response = await send(origin);
+    let response = await answerTo(() => send(origin), signal);
     // Only a missing overload is safe to retry on an older server. Keep the same request and pinned route.
     if (origin && response.error?.code === "PGRST202" && s === host) {
       signal.throwIfAborted();
-      response = await send(null);
+      response = await answerTo(() => send(null), signal);
     }
     if (response.error?.code === "PGRST202") throw new Error("This server doesn’t support sending messages from another chat yet.");
     return ok(response);
   };
   if (!replaces) return sent();
-  await revokeWaiting(s, replaces, { id: chat, teamId }, bearer);
-  return sent().catch((err: unknown) => {
-    throw new Error(`The earlier message was revoked, but this one wasn't sent. To try again, send it as a new message. ${messageOf(err)}`);
-  });
+  const old = { inboxId: replaces, chat, teamId, bearer, signal };
+  const swap = () => s.client.rpc("replace_chat_message", { ...args, ...origin, replaced: replaces }).setHeader("Authorization", bearer);
+  return (await replaceWaiting(s, swap, old)) ?? revokeThenSend(s, sent, old);
 }
 
 export function registerInbox(need: () => Session) {
@@ -314,9 +441,9 @@ export function registerInbox(need: () => Session) {
     // A sender can have chats on several teams. Read only their own receipts, never a teammate's shared declines.
     messageReceipts: async (userId, ids) => {
       const s = host;
-      if (!s || userId !== s.me.id || !ids.length || ids.length > 100) return [];
-      const rows = ok(await s.client.from("chat_inbox").select("id, chat_id, status")
-        .eq("sender_id", userId).eq("via_chat", true).in("id", ids));
+      if (!s || userId !== s.me.id || !ids.length || ids.length > 100 || !ids.every((id) => UUID.test(id))) return [];
+      const rows = ok(await s.client.from("chat_inbox").select("id, request_id, chat_id, status")
+        .eq("sender_id", userId).eq("via_chat", true).or(`id.in.(${ids.join()}),request_id.in.(${ids.join()})`));
       return s === host ? rows : [];
     },
     getTeammateMessages: (direction) => teammateMessages(direction),
@@ -333,14 +460,21 @@ export function registerInbox(need: () => Session) {
     revokeTeammateMessage: async (id) => {
       ok(await need().client.rpc("revoke_chat_message", { request_id: id }));
     },
-    respondTeammateMessage: (id, accept) => inOrder(async () => {
+    respondTeammateMessage: (id, accept, place) => inOrder(async () => {
       const s = host;
       const item = waiting.find(({ row }) => row.id === id);
-      if (!s || !item) throw new Error("This request is no longer available.");
       try {
+        if (!s || !item) throw new NotPending("This request is no longer available.");
         if (accept) await deliver(s, item, "accept");
         else await respond(s, item.row, "decline");
         if (s === host) show(waiting.filter((p) => p !== item));
+      } catch (err) {
+        // Gone, it may have been edited: what's waiting in its place now, read first. Failed any other way, it's back at once.
+        if (s && err instanceof NotPending) {
+          await readInbox(s).catch(() => {});
+          if (waiting.some((p) => p.row.id !== id && placeOf(p.request) === place)) throw new Error("The request was edited. Read the new words, then answer.", { cause: err });
+        }
+        throw err;
       } finally {
         refreshInbox();
       }

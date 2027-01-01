@@ -78,10 +78,10 @@ export type TeammateMessages = "ask" | "immediate";
 
 /**
  * The destination and literal text verified by Void for a single outgoing send: to a teammate's chat (`by`, its owner), or
- * one of the user's own on this device that a chat can't message unasked (main/agent/messageChat.ts senderFor). `replaces`: it
- * goes instead of one still waiting there, which is revoked.
+ * one of the user's own on this device that a chat can't message unasked (main/agent/messageChat.ts senderFor). `replaces`: the
+ * words of the one still waiting there that it goes instead of, which is revoked.
  */
-export type MessagePermission = { kind: "message"; chatId: string; title: string; by?: string; text: string; replaces?: boolean };
+export type MessagePermission = { kind: "message"; chatId: string; title: string; by?: string; text: string; replaces?: string };
 
 /** Older or private sources are anonymous. A shared ID needs a fresh access check before showing its title. */
 export type TeammateSource = true | { sharedId: string };
@@ -95,18 +95,25 @@ export interface TeammateRequest {
   senderName: string;
   text: string;
   viaChat?: TeammateSource;
+  /** Changed as it waited: when, and the request it was at first, whose place it has (placeOf). */
+  edited?: { at: number; original: string };
 }
+
+/** One request through its edits, each a request of its own: the one it was at first. */
+export const placeOf = (request: Pick<TeammateRequest | OutgoingMessage, "id" | "edited">): string => request.edited?.original ?? request.id;
 
 export type OutgoingMessage = {
   id: string;
   text: string;
   senderName?: string;
   viaChat?: TeammateSource;
+  /** As TeammateRequest's. */
+  edited?: { at: number; original: string };
   status: "pending" | "accepted" | "declined" | "delivered";
 };
 
-/** The sender's copy of a decision, keyed by the inbox row returned by send_chat_message. */
-export type MessageReceipt = { id: string; chat_id: string; status: OutgoingMessage["status"] | "revoked" };
+/** The sender's copy of a decision, by the inbox row send_chat_message returned, or, its answer lost, by the request's own ID. */
+export type MessageReceipt = { id: string; request_id: string; chat_id: string; status: OutgoingMessage["status"] | "revoked" };
 
 /** A task shared with the team picked by someone else (or by this account on another computer). */
 export interface RemoteTask {

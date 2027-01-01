@@ -35,6 +35,7 @@ const KINDS: Kind[] = [
   { is: (s) => s.icon === FileDiff && verbIs(s, "Read"), icon: FileDiff, many: () => "read the changes" },
   { is: (s) => s.icon === FileText && verbIs(s, "Read"), icon: FileText, files: true, many: (n) => `read ${n} files` },
   { is: (s) => s.icon === Search && verbIs(s, "Search for", "Look for", "List"), icon: Search, many: (n) => `searched ${times(n)}` },
+  { is: (s) => s.name === "check_message", icon: MessagesSquare, many: () => "checked on messages", say: ([one, more]) => (one && !more ? one.words : "checked on messages") },
   { is: (s) => s.icon === MessagesSquare, icon: MessagesSquare, many: () => "looked through chats" },
   OTHER,
   PLAN,

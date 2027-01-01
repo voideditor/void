@@ -53,7 +53,7 @@ mock("browser", {
 });
 const { browserTools } = require("../dist/main/agent/browser");
 const { historyTools } = require("../dist/main/agent/history");
-const { messageChatTool } = require("../dist/main/agent/messageChat");
+const { sendToChat } = require("../dist/main/agent/messageChat");
 const { webTools } = require("../dist/main/agent/web");
 const { newestOf } = require("../dist/main/branches");
 const { checkpoint } = require("../dist/main/checkpoints");
@@ -209,7 +209,7 @@ test("the board, with git stuck in one project", QUICK, async (t) => {
     repoOf(repo, true), // asked again, as if it was stuck from the start
     projectHandlers.archiveWorktree("gone", `${repo}-1`, true),
     projectHandlers.setProjectFolder("gone", null),
-    messageChatTool({ threadId: "from", signal }, store).execute({ id: "to", message: "Hello" }, call),
+    sendToChat({ threadId: "from", signal }, store, { id: "to", message: "Hello" }, call.toolCallId),
   ];
   const save = promises.setImmediate().then(() => serialized(async () => "saved"));
   assert.equal(await Promise.race([save, ...acts.map((act) => act.catch(() => "late"))]), "saved");

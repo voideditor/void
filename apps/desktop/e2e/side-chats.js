@@ -110,6 +110,7 @@ function installRecorder() {
       rec.on = true;
       requestAnimationFrame(tick);
     },
+    count: () => rec.frames.length,
     stop() {
       rec.on = false;
       return rec.frames.map((f) => JSON.parse(f));
@@ -162,6 +163,8 @@ function installRecorder() {
   const switched = async (label, act) => {
     await page.evaluate(() => window.recorder.start());
     await sleep(120);
+    // The frame before it, recorded: a busy Mac can draw none in that time, and the first is then the one after (flicker.js).
+    await page.waitForFunction(() => window.recorder.count() > 0);
     await act();
     await until(async () => (await shownTab()) === label);
     await sleep(300);

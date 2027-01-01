@@ -142,6 +142,8 @@ async function standInModel() {
       return void pages.push(page);
     }
     let raw = "";
+    // A chunk can end partway through a character («, », ’): read as text, it's kept whole.
+    req.setEncoding("utf8");
     req.on("data", (chunk) => (raw += chunk));
     req.on("end", () => {
       const api = req.method === "POST" && APIS.find((a) => a.path === pathname);

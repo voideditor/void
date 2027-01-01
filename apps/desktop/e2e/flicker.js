@@ -385,6 +385,8 @@ function installRecorder() {
     if (Array.isArray(done)) [done, arg, options] = done;
     await page.evaluate(() => window.flicker.start());
     await sleep(120);
+    // The frame before it, recorded: a busy Mac can draw none in that time (161 ms, once), and the first is then the one after.
+    await page.waitForFunction(() => window.flicker.last() !== null);
     await act();
     const bars = [await sleep(60).then(scrollbar)];
     await page.waitForFunction(done, arg, { timeout: 15000, ...options }).catch(async (err) => {

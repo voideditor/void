@@ -214,6 +214,14 @@
   margin: 0;
 }
 
+/* Why there's none: an error, as a chat's Interrupted line has one (.interrupted-why), whole and wrapped, scrolled past 8 lines. */
+.review-verdict-said.why {
+  max-height: calc(8 * var(--leading-md));
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /*
  * A bot's page (docs/design.md, A PR bot), in the board's place as a task's is: its title bar, its tab bar, then its tab, in a
  * column as a chat's: what it checks, a Document (ui.css), to read and change in place; or its runs.

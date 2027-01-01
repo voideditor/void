@@ -1266,6 +1266,7 @@ kind of call, most telling first, joined with commas, the first capitalized:
 - web searches (`Search`, “Searched the web twice”)
 - files read (`FileText`, “Read 3 files”)
 - searches (`Search`, “Searched 3 times”)
+- messages checked on (`MessagesSquare`, “Checked on messages”; one, its own line)
 - the chats tools (`MessagesSquare`, “Looked through chats”)
 - anything else (“used 2 other tools”; on its own, “Used 2 tools”)
 
@@ -1386,7 +1387,7 @@ on the dimmed backdrop returns to the chat.
 
 ### Messages between sessions — `.chat-message`
 
-An agent’s `message_chat` gets its own full-width row from the first part of the call. It ends the run of calls
+An agent’s message to a chat outside its session (`send_message`) gets its own full-width row from the first part of the call. It ends the run of calls
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
@@ -1407,10 +1408,15 @@ report.
 - Keep the status visible even when folded. While the teammate decides, keep the full headline
   “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
   “Declined” or “Revoked” without changing the fold or the chat link.
-  Show “Delivery unconfirmed” when the request can’t be verified.
-  The agent can read the same status (`check_message`), and change a message no one has answered yet (`message_chat`’s
+  Show “Delivery unconfirmed” when the request can’t be verified, or the server never said whether it went (asked twice, as the
+  same request, so it’s never sent twice; not a second time once it’s stopped). It’s looked for by its request’s own ID, every 30 s for
+  ten minutes, and says what became of it once it’s found. One that never reached the server isn’t in doubt: it failed.
+  The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words
-  in the old one. On Ask, its card says so: “Replace the waiting message to”. A free team at its limit keeps the old one waiting.
+  in the old one: one step on the server (`supabase/migrations`’ `edited_chat_requests`), so whatever refuses it, a free team’s limit
+  or a send that fails, leaves the old one waiting; a database from before that revokes, then sends. On Ask, its card says so: “Replace the
+  waiting message to”, with the old words over the new, on one line (whole on hover), over what scrolls, so they’re in sight however
+  long the new ones are, and goes as the old one’s answered. What its recipient sees: Chat requests.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
   or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
@@ -1582,6 +1588,11 @@ icon and the chevron too), "Agent 1 › Settings page"; in that agent's chat its
 at once in the column of the chat the link's in, where the user stays (no switching to the agent), its tab in front, which loads
 its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer doesn't have
 says so (Error popup, "Couldn’t open the preview").
+
+A web link opens in a browser tab beside the chat shown, one to a pull request in a PR tab there; ⌘-clicked (Ctrl, off a Mac), in the
+system's browser. So does any where a tab wouldn't show it (`openUrl`): on a page with no chat, so no column (a PR bot's, a shared
+task's), and in a pull request, one to that pull request or a part of it (its title, View on GitHub, a review), which opens it on GitHub; a comment on it
+stays in its tab.
 
 A link to a comment on a pull request (a PR bot's) opens it on its Conversation, read again, the comment scrolled to and ringed; one to a
 line's comment, on its Files changed (`openPrLink`).
@@ -2333,7 +2344,10 @@ the list (its header, its filters) stays. A menu's group with nothing in it (Cha
 the same, in its first entry's place (a menu's `empty` entry, `.menu-item.empty`), never a disabled entry. A setting's (no
 provider, no team) is a setting's row. The jitter sweeps check every one they come to, on each screen and in each menu.
 
-### Error popup — `ErrorPopups`, `showError`, `useErrorPopup` (`ui/ErrorPopups.tsx`)
+### Error popup — `ErrorPopups`, `showError`, `showErrorTill`, `useErrorPopup` (`ui/ErrorPopups.tsx`)
+
+One stays till it’s closed (`showError`), till what failed is over (`showErrorTill`, which gives back what closes it), or while an
+error stands (`useErrorPopup`).
 
 Errors appear 8 below the two bars and 16 from the window's right edge, above dialogs too. With a browser page beside
 the chat, they sit 16 to the left of that page so the error and the live page both stay clickable.
@@ -2701,7 +2715,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab's end), kept with or without a state (the user's call, Dec 24: "tab dot/x button should be same size, so we have
   placeholder for status dot/xbutton"), so no tab changes width as a reply begins and ends, and its words are never under its ×;
   there at once as it changes (State icon). A turn an agent owed the agent that asked it
-  (one start_session made under it, or a message_agent began) is that agent's to read, its report going to it, so it's never new to you
+  (one start_session made under it, or a send_message began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
   then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too, but with you in the column beside the chat, where it's a New tab there, in the half you're in: Andrew's
@@ -2749,8 +2763,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   working: that's what a project's AGENTS.md and its memories are for. `start_session`'s says it
   starts a persistent session the user can see. A chat with a tab of its own is a session there, never a task.
   `list_agents` gives everyone the whole task with names, relationships,
-  status, results, links, previews and branches. `message_agent` reaches anyone else there by name (Main, the session's own
+  status, results, links, previews and branches. `send_message` reaches anyone else there by name (Main, the session's own
   chat; any other by its title, as its tab has it, if it's unique) or id, never by its tab's place, which the user reorders.
+  Any other chat, the user's or a teammate's, it reaches by id alone, never by name (Messages between sessions). One tool, as Void
+  knows which rules each goes by (the user's call, Jan 1, of message_agent and message_chat: "it doesnt seem they should be dfferent").
   One delivery rule in every direction: steer a running agent, otherwise start a turn, but never undo
   the user's Stop. A direct message is not user authorization. `interrupt_agent` (stop the
   current turn; a message can resume it) reaches any agent or background agent under a chat, at any depth.
@@ -2843,8 +2859,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   joined it; any other has it in its chat, for its next turn. In the chat that moved, a line of its own ("This chat joined “Plan the
   work”", "…left “Plan the work”", opening to those it's beside and how to reach them, by name), and in each agent under it
   ("This chat went with “Fix totals” under “Plan the work”"); in the chats it left and joined, an agent's line ("Fix the
-  login page joined", "… left": its name opens its chat, the rest what it is now and how to reach it, message_agent, or
-  message_chat once it's apart). Two switched are each told so ("This chat switched places with “Fix totals”"), the others
+  login page joined", "… left": its name opens its chat, the rest what it is now and how to reach it, by name, or
+  by its id once it's apart). Two switched are each told so ("This chat switched places with “Fix totals”"), the others
   under them ("This chat went under “Write the tests”"), and the one they report to; and, of work the first had given agents
   that report to the second now, whose it is. Its answers still go to whoever asks it.
   One at a turn as it comes under another has that turn's result go to that one as it ends (the user's call, Dec 25, of
@@ -2937,7 +2953,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   repository, or the bot's this computer's own), your GitHub account does. Nobody's mentioned by one (each @ is broken). One
   that couldn't be posted says why on its run's row.
   **Its check** (`main/prCheck.ts`; Andrew's call, Dec 30: "they should be checks") is on the commit, by the bot's name, among CI's:
-  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict (which is no pass), it says so. One begun is ended, tried again till GitHub has it, offline or after a quit; where it can't be (a teammate deleted the bot), no agent here waits on it.
+  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict (which is no pass), it says so, never why: an error can say what's private, so that's on this computer alone (its run's row and page, and what agents here are told). One begun is ended, tried again till GitHub has it, offline or after a quit; where it can't be (a teammate deleted the bot), no agent here waits on it.
   Void's GitHub App makes it; where that can't, it's a commit status from your account, which GitHub lists the same. It blocks no merge,
   unless the repository requires it. An agent's watch_checks waits for it as for CI, from when it's asked for here, so before GitHub has it,
   and its report says what each found. Agents are told to read that before they merge or say it's ready, to fix what's really wrong,
@@ -3064,8 +3080,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   literally represents what the verdict is"; at the row's right end from Dec 24 till then, still there in the Background tab, where
   it's the row's only status); then what it found; and at its right which commit and when. The verdict's word, in the text's own
   color, always whole (Passed, Failed, Reviewing, Canceled, No verdict; each row "says
-  Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"), or
-  that it couldn't comment, and why,
+  Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"), why it gave no verdict where it failed
+  ("Your API key has expired…"; Andrew's call, Jan 1; cut short, whole in its tooltip, and in its run's page's Verdict), or that it couldn't comment, and why,
   as any detail (`--muted`), cut short first where the row runs out of room; and at its right which commit, its short id alone, its
   tooltip "Commit" (Dec 31: "whatever this hash is i have no idea ... there should probably be a tooltip for it"; no subject: "leave
   out the commit description"; one a teammate's computer ran, their name, a dot, then the short id: "Ana Lopez · 81c8301", their
@@ -3849,6 +3865,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, its count at the
   right, centered where the rows' ⋯ are, room after it as it's pointed at: the user's call, Dec 22, "the number looks like a
   bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
+  Changed by the agent that sent it as it waits, a request stays where it is, never gone for a frame, its words changed, and beside
+  “Chat request”, when: “Edited 6m ago” (`--faint`, kept as it is now: the user’s call, Jan 1, “can we write “Edited 6m ago” or
+  whatever”). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
+  it was folded (ten lines of them, then See more, as any). Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
+  never one to the new, and one that comes as they’re edited says so: “The request was edited. Read the new words, then answer.”, till it’s
+  answered again. Its sender’s view of the chat says when too, after “Pending”.
   Accept starts a turn or steers the running agent. Decline leaves the text and initials visible to the team
   with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
   of the agent’s history. Leaving the chat keeps the request pending. Choosing Allow for **Teammates can message my AI** skips review for new messages.

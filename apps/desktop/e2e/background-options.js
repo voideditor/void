@@ -109,7 +109,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   check(shown.includes(REPO) && !shown.some(background), "never among the project's worktrees in the sidebar", shown);
 
   // ---- a message to it goes on in its worktree, as it left it (it lives as long as its chat)
-  r = await ask(`${tool("message_agent", { agent: "Add a file", message: tool("bash", { command: "basename $(pwd) && git log -1 --format=%s" }) })}`, "message_agent");
+  r = await ask(`${tool("send_message", { to: "Add a file", message: tool("bash", { command: "basename $(pwd) && git log -1 --format=%s" }) })}`, "send_message");
   const going = await until(() => saved(M).messages.findLast((m) => m.text.startsWith("[agent report] Background agent Add a file finished")), "its report again", 30000);
   check(going.text.includes(path.basename(made)) && going.text.includes("Add bg") && listed().includes(made), "a message to it goes on in its worktree, which stays as long as its chat", going.text.slice(0, 600));
 

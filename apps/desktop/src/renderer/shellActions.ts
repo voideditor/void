@@ -41,6 +41,11 @@ declare global {
 
 const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 
+/** The pull request a link's to, whatever part of it (its files, a review): null for any other page. */
+const pullRequestOf = (url = "") => PR_URL.exec(url)?.[0].toLowerCase() ?? null;
+/** A link to a comment on a pull request, which its tab goes to (sideTabs.ts openPrLink). */
+const PR_COMMENT = /\/pull\/\d+#(issuecomment|discussion)/;
+
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
 
@@ -237,8 +242,15 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       const key = s.sideKey;
       openWhenRead(queryClient, file, () => s.openBeside((p) => openFile(p, file, line), key), s.cwd);
     },
-    /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
-    openUrl: (url: string) => {
+    /**
+     * A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. In the
+     * system's browser where neither would show it: with no chat shown, so no column (a bot's page, a shared task's), or a link
+     * (`from`, what was clicked) in a pull request to that pull request, here already, or a part of it but a comment.
+     */
+    openUrl: (url: string, from?: Element) => {
+      const pr = pullRequestOf(url);
+      const here = pr !== null && pr === pullRequestOf(from?.closest<HTMLElement>("[data-pull-request]")?.dataset.pullRequest);
+      if ((here && !PR_COMMENT.test(url)) || s.shownKey === null) return void api.openExternal(url).catch(report);
       if (PR_URL.test(url)) return s.openBeside((p) => openPrLink(p, url));
       const owner = s.sideKey;
       const link = `${owner}\n${address(url)}`;
@@ -470,13 +482,14 @@ export function useShellActions(s: Shell) {
       on("settings:billing", () => actions.openBilling()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
       listen("keydown", typeIntoChat, true),
-      // A web link clicked anywhere opens beside the chat; ⌘-clicked (Ctrl, off a Mac), in the system's browser.
+      // A web link clicked anywhere opens beside the chat (openUrl); ⌘-clicked (Ctrl, off a Mac), in the system's browser.
       listen("click", (event) => {
-        const href = event.target instanceof Element ? event.target.closest("a[href]")?.getAttribute("href") : null;
-        if (!href || !/^https?:\/\//i.test(href) || event.defaultPrevented || event.button !== 0) return;
+        const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        const href = link?.getAttribute("href");
+        if (!link || !href || !/^https?:\/\//i.test(href) || event.defaultPrevented || event.button !== 0) return;
         event.preventDefault();
         if (platform === "darwin" ? event.metaKey : event.ctrlKey) void api.openExternal(href).catch(report);
-        else actions.openUrl(href);
+        else actions.openUrl(href, link);
       }),
       listen("void:open-link", ({ detail }) => (detail.outside ? void api.openExternal(detail.url).catch(report) : actions.openUrl(detail.url))),
       listen("void:open-chat", ({ detail }) => typeof detail === "string" ? actions.openChat(detail, () => actions.leaveFull(detail)) : actions.openRemote(detail.taskId, detail.chatId)),

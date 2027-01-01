@@ -175,19 +175,26 @@ async function check(page) {
   // click not whole row"): it goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
   // one 5 before its words shuts it. Where the line is, each time: opened, its run grows the chat, which keeps to its end, so the
   // line moves up (out of sight under the bar, in this short chat).
-  // Once it's been still three frames in a row: the chat follows its end a frame or two after the click that grew it.
-  const edge = () => toggle.evaluate(async (el) => {
-    let at = "";
-    for (let still = 0, end = Date.now() + 3000; still < 3 && Date.now() < end; ) {
-      el.scrollIntoView({ block: "center" });
+  // The chat follows its end in the frames after the click that grew it, so it's let settle first: brought into view before
+  // that, the line would be taken back under the bar.
+  const still = () => toggle.evaluate(async (el) => {
+    let at = NaN;
+    for (let same = 0, end = Date.now() + 3000; same < 5 && Date.now() < end; ) {
       await new Promise((r) => requestAnimationFrame(r));
-      const r = el.getBoundingClientRect();
-      const now = JSON.stringify({ left: r.left, right: r.right, y: r.top + r.height / 2 });
-      still = now === at ? still + 1 : 0;
-      at = now;
+      const { top } = el.getBoundingClientRect();
+      same = top === at ? same + 1 : 0;
+      at = top;
     }
-    return JSON.parse(at);
   });
+  const edge = async () => {
+    await still();
+    await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await still();
+    return toggle.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, y: r.top + r.height / 2 };
+    });
+  };
   let at = await edge();
   await page.mouse.click(at.right + 8, at.y);
   assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click past it does nothing");

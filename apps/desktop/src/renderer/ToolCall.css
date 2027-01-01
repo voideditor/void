@@ -20,9 +20,11 @@
   text-align: left;
 }
 
+/* A layer of its own: a message's toggle has its hit area behind the line's words and caret (styles.css .chat-message-toggle::after). */
 button:is(.tool-call-head, .tool-group-head),
 .chat-message-head:has(.chat-message-toggle) {
   position: relative;
+  isolation: isolate;
 }
 
 /*

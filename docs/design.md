@@ -2739,8 +2739,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (one start_session made under it, or a send_message began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
-  then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too, but with you in the column beside the chat, where it's a New tab there, in the half you're in: Andrew's
-  call, Dec 31; ⌥⌘T is one from anywhere): a new agent, a plain chat under the bar's own
+  then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too, wherever the focus is, the column beside the chat's
+  too, its own new tab ⌥⌘T: Mathew's call, Dec 31, in place of Andrew's that day, a New tab there: "no make it so cmd+t does
+  agent cmd+option+t make new riht tab get it"): a new agent, a plain chat under the bar's own
   chat (`Thread.parentId`), on a branch of its own, as start_session makes one (a worktree of where that chat works, as it is
   then, its uncommitted changes too, a copy, cloned by the copy-on-write tool, marked as made off it, `Worktree.from`, what
   its work's compared with: no two tabs share a worktree; tabs made one at a time); in a repository with no commit yet, or a
@@ -3128,7 +3129,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
   (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same; its tooltip "New tab ⌥⌘T", and ⌥⌘T a new tab at the end of the half the user's in,
-  wherever the focus is: the user's call, Dec 31, ⌘T in the column having made the chat's), and at its right the button that shows or hides it (Side panel,
+  wherever the focus is, ⌘T there still a new agent: the user's calls, Dec 31, A task), and at its right the button that shows or hides it (Side panel,
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
   A browser tab's address, under it, ends where it does (the user's call, Dec 24: "too much padding right of search bar").
@@ -3168,7 +3169,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   where it was, and where it'd go among a bar's tabs, only empty room (no faint copy). One half's last tab dragged to the
   other, the column's one again, as it is when a half's last tab is closed. While a tab's dragged, a browser tab's page hides
   (it'd take the pointer from the drag).
-  ⌘W, ⌘\, ⌘T and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
+  ⌘W, ⌘\ and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
   column, from anywhere (its button, ⌥⌘B, ⌘J; a link, a file or a preview in the chat), puts them in its half, as if they'd
   clicked it there (the user's call, Dec 23: "if the user goes to Changes tab in right sidebar it doesnt select it"). A menu or
   a dialog doesn't move them, nor does what an agent opens. Hiding the column, or going to a chat, puts them in the chat. In the

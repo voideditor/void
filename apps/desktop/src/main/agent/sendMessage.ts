@@ -3,7 +3,8 @@ import type { Store } from "../store";
 import { familyOf, namedAgent } from "./agents";
 import { address } from "./agentTools";
 import { tool, type ToolContext } from "./context";
-import { checkMessageTool, sendToChat } from "./messageChat";
+import { stoppedBefore } from "../sendAnswer";
+import { checkMessageTool, endsAs, sendToChat } from "./messageChat";
 import { deliver } from "./reports";
 
 /**
@@ -33,16 +34,23 @@ async function within(ctx: ToolContext, store: Store, to: string) {
   return { me, target: known ? namedAgent(family, id) : null };
 }
 
-async function send(ctx: ToolContext, store: Store, { to, message, replaces }: Sent, toolCallId: string) {
+async function send(of: ToolContext, store: Store, { to, message, replaces }: Sent, toolCallId: string) {
+  // As the call starts: a coding agent's context has another turn's signal once this one's cut (cli-agents/reply.ts appTools).
+  const ctx = { ...of };
+  const named = !z.guid().safeParse(to).success;
+  endsAs(ctx, toolCallId, stoppedBefore({ id: to, title: named ? to : "" }));
   const { me, target } = await within(ctx, store, to);
   if (target === me) throw new Error("That’s you. Choose someone else from list_agents or list_chats.");
   if (target) {
     if (replaces) throw new Error("Only a message waiting for a teammate to accept it can be replaced. Messages in your session are delivered straight away.");
+    ctx.signal.throwIfAborted();
+    // From here on it goes, whatever's stopped.
+    ctx.ends?.set(toolCallId, () => ({ sent: true, ...address(target.chat, target.tab), status: "queued" }));
     const status = await deliver(target.chat.id, message, { fromAgent: address(me.chat, me.tab), parentId: target.parentId });
     return { sent: true, ...address(target.chat, target.tab), status, ...(status === "saved" && { note: "Saved without restarting the stopped chat." }) };
   }
   if (ctx.background?.readOnly) throw new Error("There’s no one with that name or id in your session, and you can’t message anyone outside it. Check list_agents.");
-  if (!z.guid().safeParse(to).success) throw new Error("There’s no one with that name in your session. Check list_agents, or for a chat outside your session, give its id from list_chats.");
+  if (named) throw new Error("There’s no one with that name in your session. Check list_agents, or for a chat outside your session, give its id from list_chats.");
   return sendToChat(ctx, store, { id: to, message, replaces }, toolCallId);
 }
 

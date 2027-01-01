@@ -701,8 +701,11 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   const [askedBefore, sentBefore] = [asks(), db.chat_inbox.length];
   cloud.refusing["after rpc/send_chat_message"] = "Lost response";
   // Nor can it be looked for yet: unconfirmed, till it can.
-  const looking = "GET chat_inbox.id,request_id,chat_id,status";
-  cloud.refusing[looking] = "Test connection failure";
+  // By its row in the chat, and by what keeps what became of it there (main/sentFate.ts).
+  const looks = ["GET chat_inbox.id,request_id,chat_id,status", "GET chat_inbox.id,owner_id"];
+  const hide = () => looks.forEach((read) => { cloud.refusing[read] = "Test connection failure"; });
+  const unhide = () => looks.forEach((read) => { delete cloud.refusing[read]; });
+  hide();
   const maybe = await call("Check the change.");
   delete cloud.refusing["after rpc/send_chat_message"];
   const unsureRow = outgoingRows.last();
@@ -710,7 +713,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.match(maybe.output.note, /may or may not have gone.*check_message/);
   assert.equal(maybe.output.inboxId, db.chat_inbox.at(-1).request_id, "known by its request's own ID");
   assert.match(await unsureRow.locator(".chat-message-route").textContent(), /^Delivery unconfirmed · Sam Rivera’s agent/);
-  delete cloud.refusing[looking];
+  unhide();
   assert.deepEqual(await call.check(maybe.output.inboxId), { id: agent, status: "requested" });
   await until(async () => await unsureRow.getAttribute("data-status") === "requested", "found, it says it's waiting");
   assert.deepEqual([asks() - askedBefore, db.chat_inbox.length - sentBefore], [2, 1], "asked twice, sent once");
@@ -815,10 +818,10 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   const [early, after] = [(await call("Check the deposits.")).output.inboxId, (await call("Check the payouts.")).output.inboxId];
   const held = db.chat_inbox.length;
   cloud.refusing["after rpc/replace_chat_message"] = "Lost response";
-  cloud.refusing[looking] = "Test connection failure";
+  hide();
   const unsure = await call("Check the deposits in May.", undefined, undefined, early);
   delete cloud.refusing["after rpc/replace_chat_message"];
-  delete cloud.refusing[looking];
+  unhide();
   assert.equal(unsure.output.status, "unconfirmed");
   assert.equal(db.chat_inbox.length, held + 1, "asked twice, replaced once");
   let inMay = db.chat_inbox.at(-1);
@@ -965,19 +968,34 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
 
   // To one's own chat on another computer, nobody's asked: found, it's queued for that one, then sent.
   cloud.refusing["after rpc/send_chat_message"] = "Lost response";
-  cloud.refusing[looking] = "Test connection failure";
+  hide();
   const mine = await own("Check the float at close.");
   delete cloud.refusing["after rpc/send_chat_message"];
   assert.equal(mine.output.status, "unconfirmed");
   const mineRow = db.chat_inbox.at(-1);
   await delivered(mineRow, agent, owner);
   mineRow.status = "pending"; // As it is till that computer's on.
-  delete cloud.refusing[looking];
+  unhide();
   assert.deepEqual(await own.check(mine.output.inboxId), { id: agent, status: "requested" });
   const ownRow = laptop.locator(".thread[data-chat]:visible .messages:visible .chat-message.outgoing").last();
   await until(async () => await ownRow.getAttribute("data-status") === "queued", "queued for one's own computer");
   cloud.realtime.writing(() => { mineRow.status = "delivered"; });
   await until(async () => await ownRow.getAttribute("data-status") === "sent", "then sent");
+  // Left in doubt as the app quits, it's found out once its row's shown again.
+  cloud.refusing["after rpc/send_chat_message"] = "Lost response";
+  hide();
+  assert.equal((await own("Check the float tomorrow.")).output.status, "unconfirmed");
+  delete cloud.refusing["after rpc/send_chat_message"];
+  const left = db.chat_inbox.at(-1);
+  const chatOf = await laptop.locator(".thread[data-chat]:visible").getAttribute("data-chat");
+  await delivered(left, agent, owner);
+  await apps.get("laptop").close();
+  unhide();
+  const reopened = await launch(cloud, "laptop");
+  await row(reopened, "Demo").click();
+  await reopened.locator('.kanban .task-row[data-title="Coordinate receipts"]').click();
+  await reopened.locator(`.thread[data-chat="${chatOf}"]:visible .chat-message.outgoing[data-status="sent"]`).last().waitFor();
+  await until(async () => (await reopened.evaluate((id) => window.api.readChat(id), chatOf)).messages.at(-1).parts.find((p) => p.type === "tool-send_message").output.inboxId === left.id, "kept by the server's ID");
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 

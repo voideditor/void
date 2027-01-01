@@ -6,7 +6,7 @@ import { arrivedAs } from "./chatInbox";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { replies } from "./replies";
-import type { SendEnd } from "./sendAnswer";
+import { SECOND, SURE, type SendEnd } from "./sendAnswer";
 
 /**
  * What became of a message its chat has as unconfirmed (its answer lost, or its turn stopped as it was on its way), found out
@@ -19,12 +19,8 @@ export type SentBy = { threadId: string; toolCallId: string };
 type Fate = { status: "requested" | "queued"; inboxId?: string | undefined } | { status: "not-sent"; note: string };
 type Part = UIMessage["parts"][number];
 
-/** The checks' (--mock-ai): a tenth as long. */
-const SECOND = process.argv.includes("--mock-ai") ? 100 : 1000;
 /** When it's looked for, each so long after the one before: soon at first, then every 30 s, ten minutes in all. */
 const LOOKS = [1, 2, 4, 8, 15, ...Array<number>(19).fill(30)];
-/** How long after it was sent one that isn't there never was: the server can still be at it before. */
-const SURE = 10;
 
 const unconfirmed = (part: Part, toolCallId: string): part is Part & { output: unknown } =>
   "toolCallId" in part && part.toolCallId === toolCallId && part.state === "output-available" && fieldsOf(part.output).status === "unconfirmed";

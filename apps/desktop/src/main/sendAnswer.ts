@@ -18,6 +18,25 @@ export const stoppedBefore = (to: Pick<SendEnd, "id" | "title" | "by">) => (stop
 export const stoppedAfter = (to: Pick<SendEnd, "id" | "title" | "by">, request: string) => (stopped: string): SendEnd =>
   ({ ...to, status: "unconfirmed", inboxId: request, note: `${stopped} It had already left, so it may have gone. ${FIND_OUT}` });
 
+/** The checks' (--mock-ai): a tenth as long. */
+export const SECOND = process.argv.includes("--mock-ai") ? 100 : 1000;
+/** How long after a request ended, in seconds, one the server hasn't got never arrived: it can still be at it before. */
+export const SURE = 10;
+/** Until when each request, by its own ID, can still be on its way: as long as it's asked, and a while after. */
+const until = new Map<string, number>();
+export const onItsWay = (request: string) => Date.now() < (until.get(request) ?? 0);
+
+/** `send`, a request's, on its way till it's over. */
+export async function sending<T>(request: string, send: () => Promise<T>): Promise<T> {
+  until.set(request, Infinity);
+  try {
+    return await send();
+  } finally {
+    until.set(request, Date.now() + SURE * SECOND);
+    setTimeout(() => until.delete(request), SURE * SECOND).unref();
+  }
+}
+
 /** How a request fails that never reached the server: its address not found, or nothing there to connect to. */
 const NEVER_LEFT = /\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ENETDOWN|EHOSTDOWN|UND_ERR_CONNECT_TIMEOUT|connect ETIMEDOUT)\b/;
 /** The server said something: what was asked, or its own error, which has a code (a gateway's has none). */

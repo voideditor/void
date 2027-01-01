@@ -636,6 +636,17 @@ test("API and CLI models get plain chat prompts and tool schemas", async () => {
   const message = { kind: "message", chatId: elsewhere, title: "Review totals", by: "Sam Rivera", text: "Hi" };
   assert.equal(requestLabel(message), "Send a message to Sam Rivera’s agent");
   assert.equal(requestLabel({ ...message, replaces: "Hello" }), "Replace the waiting message to Sam Rivera’s agent");
+  // On Stop the page leaves a message on its way as it is, till its chat's saved copy says what it is; not one a quit cut off.
+  const { withStopped } = require("../dist/shared/messages");
+  const onItsWay = { id: "r", role: "assistant", parts: ["send_message", "bash"].map((name) => ({ type: "tool-" + name, toolCallId: name, state: "input-available", input: {} })) };
+  const states = (...how) => withStopped(onItsWay, ...how).parts.map((p) => p.state);
+  assert.deepEqual([states(), states(true)], [["input-available", "output-error"], ["output-error", "output-error"]]);
+  // Written to instead of answered, a message to allow wasn't declined; a question's agent is told they wrote.
+  const { ask, questionsAtSend } = require("../dist/main/requests");
+  const put = (id, kind) => ask({ id, threadId: "t", kind, questions: [] }, new AbortController().signal, () => {});
+  const waiting = [put("m", "message"), put("q", "questions")];
+  questionsAtSend("t").skip();
+  assert.deepEqual(await Promise.all(waiting), [null, false]);
   // A coding agent whose turn was stopped as its message went: its next is told what became of it.
   const { agentPrompt } = require("../dist/main/cli-agents/prompts");
   const stoppedAt = (output) => agentPrompt({ messages: [

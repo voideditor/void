@@ -11,7 +11,7 @@ import { appWindow, emit, type Handlers } from "./ipc";
 import { store } from "./data";
 import { oneAtATime } from "./layout";
 import { notifyWaiting } from "./notify";
-import { answerTo, NeverLeft, stoppedAfter, stoppedBefore, Unanswered, UNCONFIRMED, type SendEnd } from "./sendAnswer";
+import { answerTo, NeverLeft, onItsWay, sending as underWay, stoppedAfter, stoppedBefore, Unanswered, UNCONFIRMED, type SendEnd } from "./sendAnswer";
 import { sharedChat, teamRecipient } from "./teamChats";
 import { deliverTeammateMessage } from "./threads";
 
@@ -255,6 +255,7 @@ export async function arrivedAs(request: string, chat: string): Promise<{ status
   const { data, error } = await s.client.from("chat_inbox").select("id, owner_id").eq("request_id", request).eq("sender_id", s.me.id).maybeSingle();
   if (error || s !== host) return undefined;
   if (data) return { status: data.owner_id === s.me.id ? "queued" : "requested", inboxId: data.id };
+  if (onItsWay(request)) return undefined;
   const seen = await teamRecipient(s, chat).then(() => true, () => false);
   return seen ? null : undefined;
 }
@@ -263,9 +264,9 @@ export async function arrivedAs(request: string, chat: string): Promise<{ status
 export async function checkSent(inboxId: string) {
   if (!host) throw new Error("Connect to your team to check a message to a teammate's chat.");
   const s = host;
-  const { id, status } = await receiptOf(s, inboxId);
-  // Its row in the chat never says less than its agent was just told.
-  emit("cloud:receipt-changed", s.me.id, inboxId);
+  const { id, status, inboxId: own } = await receiptOf(s, inboxId);
+  // Its row in the chat never says less than its agent was just told, whichever ID it goes by.
+  for (const known of new Set([inboxId, own])) emit("cloud:receipt-changed", s.me.id, known);
   return { id, status };
 }
 
@@ -387,7 +388,7 @@ export async function sendRemoteChat(
   // Its request's own ID finds it once the server can be asked (receiptOf), as the one the server gives it does.
   const request = randomUUID();
   const leaving = () => sending.ends?.(stoppedAfter(to, request));
-  const sent = await sendApproved(s, recipient, { body, request_id: request, leaving }, { ...sending, replaces: inboxId }).catch((err: unknown) => {
+  const sent = await underWay(request, () => sendApproved(s, recipient, { body, request_id: request, leaving }, { ...sending, replaces: inboxId })).catch((err: unknown) => {
     if (err instanceof Unanswered) return null;
     throw err;
   });

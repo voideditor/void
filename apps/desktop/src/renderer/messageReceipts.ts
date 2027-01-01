@@ -18,7 +18,10 @@ async function receipt(userId: string, inboxId: string, chatId: string) {
   }
   batch.ids.push(inboxId);
   const rows = await batch.rows;
-  return rows.find((row) => (row.id === inboxId || row.request_id === inboxId) && row.chat_id === chatId)?.status ?? null;
+  const row = rows.find((r) => (r.id === inboxId || r.request_id === inboxId) && r.chat_id === chatId);
+  // Found by its request's ID, its call goes by the server's from now on (main/sentFate.ts): known by that already.
+  if (row && row.id !== inboxId) queryClient.setQueryData(["message-receipt", userId, row.id, chatId], row.status);
+  return row?.status ?? null;
 }
 
 function finished(status: unknown) {
@@ -36,13 +39,13 @@ on("cloud:receipt-changed", (userId, id) => {
 const LOOKS = 20;
 
 /** Keep the original tool result intact. Only the transcript follows the recipient's later decision. `unsure`: the server never
- *  said whether it went, so it's looked for till it's found. */
-export function useMessageReceipt(inboxId: string, chatId: string, unsure = false) {
+ *  said whether it went, so it's looked for till it's found. No `inboxId`, there's none to follow. */
+export function useMessageReceipt(inboxId: string | null, chatId: string, unsure = false) {
   const cloud = useAppState()?.cloud;
   const userId = cloud?.me?.id;
   const { data, isLoading } = useQuery({
     queryKey: ["message-receipt", userId, inboxId, chatId],
-    queryFn: userId && !cloud.cached ? () => receipt(userId, inboxId, chatId) : skipToken,
+    queryFn: inboxId !== null && userId && !cloud.cached ? () => receipt(userId, inboxId, chatId) : skipToken,
     staleTime: ({ state }) => finished(state.data) ? Infinity : 0,
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: true,

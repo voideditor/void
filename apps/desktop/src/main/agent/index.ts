@@ -56,11 +56,11 @@ export const createTools = (ctx: ToolContext, store: Store): ToolSet => stoppabl
  */
 function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
   const { signal } = ctx;
-  const untilStopped = async (work: PromiseLike<unknown>, toolCallId: string): Promise<unknown> => {
+  const untilStopped = async (work: PromiseLike<unknown>, call: { toolCallId: string }): Promise<unknown> => {
     let stop = () => {};
     const stopped = new Promise<unknown>((resolve, reject) => {
       stop = () => {
-        const end = ctx.ends?.get(toolCallId);
+        const end = ctx.ends?.get(call.toolCallId);
         if (end) resolve(end());
         else reject(new Error(stoppedWords(ctx.threadId)));
       };
@@ -71,14 +71,14 @@ function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
       return await Promise.race([work, stopped]);
     } finally {
       signal.removeEventListener("abort", stop);
-      if (!signal.aborted) ctx.ends?.delete(toolCallId);
+      if (!signal.aborted) ctx.ends?.delete(call.toolCallId);
     }
   };
-  const result = (output: unknown, toolCallId: string) => (isPromiseLike(output) ? untilStopped(output, toolCallId) : output);
+  const result = (output: unknown, call: { toolCallId: string }) => (isPromiseLike(output) ? untilStopped(output, call) : output);
   const each = Object.entries(tools).map(([name, tool]) => {
     if (!tool.execute) return [name, tool] as const;
     // Called on its tool, as the AI SDK calls it.
-    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) => result(tool.execute?.(input, options), options.toolCallId);
+    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) => result(tool.execute?.(input, options), options);
     return [name, { ...tool, execute }] as const;
   });
   return Object.fromEntries(each);

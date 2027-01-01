@@ -14,6 +14,7 @@ import { MenuOn } from "./RightClickMenu";
 import { useSharedChat } from "./sharedChatLink";
 import { Tip } from "./Tip";
 import { CallState, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
+import { str } from "./ToolOutput";
 import { Caret } from "./ui/Caret";
 
 type Source = NonNullable<Message["viaChat"]>;
@@ -107,6 +108,9 @@ function recipient(part: Part, input: Record<string, unknown>, output: Record<st
   return typeof target === "string" ? target : "";
 }
 
+/** Whether what becomes of it is still to come: asked of a teammate; or, its ID known, queued for another of the user's own computers. */
+const followed = (status: keyof typeof LABEL, inboxId: unknown) => status === "requested" || (status === "queued" && typeof inboxId === "string");
+
 export function OutgoingMessage({ part }: { part: Part }) {
   const input = inputOf(part);
   const output = part.state === "output-available" && isRecord(part.output) ? part.output : {};
@@ -114,26 +118,29 @@ export function OutgoingMessage({ part }: { part: Part }) {
   if (request && request.kind === "message") return null;
   const status = statusOf(part, output.status, !!request);
   const id = recipient(part, input, output);
-  const title = typeof output.title === "string" ? output.title : "";
-  const by = typeof output.by === "string" ? output.by : "";
+  const title = str(output.title);
+  const by = str(output.by);
   const destination = by ? { title, sharedId: id, sender: by } : { title, id };
-  const props = { ...destination, text: typeof input.message === "string" ? input.message : "", call: part };
+  const props = { ...destination, text: str(input.message), call: part };
   const unsure = output.status === "unconfirmed";
-  if (status !== "requested" && !unsure) return <ChatMessage {...props} status={status} />;
+  const follows = unsure || followed(status, output.inboxId);
+  const inboxId = follows && id && typeof output.inboxId === "string" ? output.inboxId : null;
   // Older sends lack a receipt. Two messages with identical text can have opposite decisions.
-  if (typeof output.inboxId !== "string" || !id) return <ChatMessage {...props} status="unknown" />;
-  return <RequestedMessage {...props} inboxId={output.inboxId} chatId={id} unsure={unsure} />;
+  return <FollowedMessage {...props} status={follows && !inboxId ? "unknown" : status} inboxId={inboxId} chatId={id} unsure={unsure} />;
 }
 
-function RequestedMessage({ inboxId, chatId, unsure, ...props }: ChatMessageProps & { inboxId: string; chatId: string; unsure: boolean }) {
-  const status = useMessageReceipt(inboxId, chatId, unsure);
+/** One row all along, so it stays open or folded as what's known of its message changes. */
+function FollowedMessage({ inboxId, chatId, unsure, ...props }: ChatMessageProps & { inboxId: string | null; chatId: string; unsure: boolean }) {
+  const receipt = useMessageReceipt(inboxId, chatId, unsure);
   const chat = useContext(ChatOf);
   const callId = props.call?.toolCallId;
   useEffect(() => {
     if (unsure && chat && callId) void api.followSent(chat, callId).catch(() => {});
   }, [unsure, chat, callId]);
+  if (inboxId === null) return <ChatMessage {...props} />;
   // One to a chat of the user's own, on another computer, isn't asked of anyone: it waits for that computer.
-  return <ChatMessage {...props} status={status === "requested" && !props.sender ? "queued" : status} />;
+  const waits = !props.sender && (receipt === "requested" || (receipt === "unknown" && !unsure));
+  return <ChatMessage {...props} status={waits ? "queued" : receipt} />;
 }
 
 interface ChatMessageProps extends Omit<IncomingProps, "viaChat"> {

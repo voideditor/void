@@ -30,6 +30,8 @@ const unavailable = [
 const earlier = [
   { type: "tool-message_chat", toolCallId: "old-chat", state: "output-available", input: { id: target.id, message: "Ready for the notes?" }, output: { ...target, status: "sent" } },
   { type: "tool-message_agent", toolCallId: "old-agent", state: "output-available", input: { agent: "Proofreader", message: "Check the spelling." }, output: { sent: true, id: randomUUID(), name: "Proofreader", status: "wake" } },
+  // Stopped, with nothing kept on whether it had left.
+  { type: "tool-send_message", toolCallId: "old-stop", state: "output-error", input: { to: target.id, message: "Wait for the notes." }, errorText: "The user stopped this." },
 ];
 
 function seed() {
@@ -180,11 +182,32 @@ async function answered(page) {
   console.log("ok   a chat answers the chat that messaged it unasked; its other sends, and an answer's answer, ask the user");
 }
 
+// Stopped as its card's up, in a chat that must ask: nothing's sent, and nobody declined it.
+async function stoppedBefore(page) {
+  const text = send(third, "Tidy them faster.");
+  const box = thread(page, source).locator(".thread-composer [role=textbox]");
+  await box.fill(send(target, text));
+  await thread(page, source).locator('.thread-composer button[aria-label="Send"][data-ready]').waitFor();
+  await box.press("Enter");
+  await page.waitForFunction(async (id) => (await window.api.getState()).requests.some((r) => r.chatId === id), third.id);
+  await page.evaluate((id) => window.api.stopReply(id), target.id);
+  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  const { messages } = await page.evaluate((id) => window.api.readChat(id), target.id);
+  const call = messages.at(-1).parts.find((p) => p.type === "tool-send_message");
+  assert.deepEqual([call.state, call.output], ["output-available", { ...third, status: "not-sent", note: "The user stopped this. It wasn’t sent." }]);
+  assert.equal(saved(third).messages.length, 2, "nothing reaches it");
+  await page.locator(`.project-tasks .row[data-title="${target.title}"]`).click();
+  const row = thread(page, target).locator(".messages:visible .chat-message.outgoing").last();
+  await row.waitFor();
+  assert.deepEqual([await row.getAttribute("data-status"), await row.locator(".chat-message-route").textContent()], ["unsent", `Not sent · ${third.title}`]);
+  console.log("ok   stopped before it's allowed, a message isn't sent, and says so");
+}
+
 async function earlierCalls(page) {
   await page.locator(`.project-tasks .row[data-title="${third.title}"]`).click();
   const log = thread(page, third).locator(".messages:visible");
   await log.locator('.chat-message.outgoing[data-status="sent"]').waitFor();
-  assert.deepEqual(await log.locator(".chat-message-route").allTextContents(), [`Sent a message to ${target.title}`, "Messaged Proofreader"]);
+  assert.deepEqual(await log.locator(".chat-message-route").allTextContents(), [`Sent a message to ${target.title}`, "Messaged Proofreader", `Stopped · ${target.title}`]);
   console.log("ok   messages sent by an earlier version's tools still show");
 }
 
@@ -309,6 +332,7 @@ async function exercise(takeShots) {
     if (!takeShots) {
       await rejected(page);
       await answered(page);
+      await stoppedBefore(page);
       await earlierCalls(page);
     }
     assert.deepEqual(errors, []);

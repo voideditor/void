@@ -42,7 +42,7 @@ export function usePage(pages: Page[], front?: string): [Page | undefined, (page
  * Dec 31; at the head's right end from Dec 24, as a row's still is).
  * `about`: a word more on it, quiet (when a chat request was edited).
  */
-export const AskHead = ({ what, about }: { what: string; about?: string | undefined }) => (
+export const AskHead = ({ what, about }: { what: string; about?: ReactNode }) => (
   <div className="asks-head">
     <ActivityDot activity="asking" />
     <span>{what}</span>

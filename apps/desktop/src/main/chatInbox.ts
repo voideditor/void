@@ -1,6 +1,7 @@
 import { REALTIME_SUBSCRIBE_STATES, type PostgrestSingleResponse, type RealtimeChannel } from "@supabase/supabase-js";
 import { app } from "electron";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { placeOf } from "../shared/teams";
 import type { TeammateRequest, ThreadHead } from "../shared/types";
 import { currentAccount, ok, profileMessages, teammateMessages } from "./account";
@@ -52,7 +53,9 @@ export function followInbox(session: Session | null): void {
     .on("postgres_changes", { event: "*", schema: "public", table: "chat_inbox", filter: `device_id=eq.${device}` }, refreshInbox)
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_inbox", filter: `sender_id=eq.${s.me.id}` }, ({ new: row }) => {
       if (host === s && row.status !== "pending" && typeof row.id === "string") replacing.get(row.id)?.();
-      if (host === s && row.via_chat && typeof row.id === "string") emit("cloud:receipt-changed", s.me.id, row.id);
+      if (host !== s || !row.via_chat) return;
+      // By its request too: one whose answer was lost is known by that alone.
+      for (const id of [row.id, row.request_id]) if (typeof id === "string") emit("cloud:receipt-changed", s.me.id, id);
     })
     .subscribe((status) => {
       if (status !== REALTIME_SUBSCRIBE_STATES.SUBSCRIBED || host !== s) return;
@@ -214,14 +217,31 @@ type Sending = { source: ThreadHead; signal: AbortSignal; held?: () => Promise<b
 /** The cards up to replace a message, by its ID: what takes each down once its recipient answers it. */
 const replacing = new Map<string, () => void>();
 
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
 const RECEIPT = { pending: "requested", accepted: "sent", delivered: "sent", declined: "declined", revoked: "revoked" } as const;
+
+/** A message sent, by its ID, or by its request's, all that's known of one whose answer was lost (Unanswered). */
+const sentAs = (inboxId: string) => `id.eq.${inboxId},request_id.eq.${inboxId}`;
 
 async function receiptOf(s: Host, inboxId: string) {
   const row = ok(await s.client.from("chat_inbox").select("id, chat_id, status, text")
-    .eq("id", inboxId).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
+    .or(sentAs(inboxId)).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
   if (s !== host) throw new Error("Your account changed.");
-  if (!row) throw new Error("Void couldn’t find that message. Its chat may not be shared any more.");
-  return { id: row.chat_id, status: RECEIPT[row.status], text: row.text };
+  if (!row) throw new Error("Void couldn’t find that message. If it came back unconfirmed, it was never sent, so you can send it again, and if it was to replace a message, that one wasn’t replaced. Otherwise, its chat may not be shared any more.");
+  return { inboxId: row.id, id: row.chat_id, status: RECEIPT[row.status], text: row.text };
+}
+
+/** The version of the message `inboxId` that's there now: itself, or, replaced since, the one in its place, however many edits on. */
+async function latestOf(s: Host, inboxId: string): Promise<string> {
+  const { inboxId: own, status } = await receiptOf(s, inboxId);
+  if (status !== "revoked") return own;
+  const sent = () => s.client.from("chat_inbox").select("id, original_id").eq("sender_id", s.me.id);
+  const old = await sent().eq("id", own).maybeSingle();
+  // A database from before edits, which has no such column, knows of none: each is the message it is.
+  if (old.error?.code === "42703") return own;
+  const now = ok(await sent().eq("original_id", ok(old)?.original_id ?? own).neq("status", "revoked").limit(1).maybeSingle());
+  return now?.id ?? own;
 }
 
 /** What became of a message an agent of this account's sent a teammate's chat (agent/messageChat.ts). */
@@ -276,15 +296,30 @@ async function approveReplacing(s: Host, recipient: { id: string; title: string;
   }
 }
 
-/** No answer came from the server, asked twice: what it was asked may be done. Its words are for the agent that sent it. */
+/** No answer came from the server, asked twice: what it was asked may be done. */
 class Unanswered extends Error {}
-const SENT_MAYBE = "Void’s servers didn’t answer, so this may or may not have gone. Say so to the user, and don’t send it again unless they ask, as it could arrive twice.";
-const REPLACED_MAYBE = "Void’s servers didn’t answer, so this may or may not have replaced the waiting message. Check the waiting one with check_message: if it’s revoked, this one took its place.";
+/** It never reached the server, either time. */
+class NeverLeft extends Error {}
+const UNCONFIRMED = "Void’s servers didn’t answer, so this may or may not have gone. Before you send it again, find out with check_message and this inboxId, as it could arrive twice.";
+/** How a request fails that never reached the server: its address not found, or nothing there to connect to. */
+const NEVER_LEFT = /\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ENETDOWN|EHOSTDOWN|UND_ERR_CONNECT_TIMEOUT|connect ETIMEDOUT)\b/;
+/** The server said something: what was asked, or its own error, which has a code (a gateway's has none). */
+const answered = ({ error }: { error: { code: string } | null }) => error === null || !!error.code;
+/** Before it's asked again: a connection that dropped can be back. */
+const AGAIN_MS = 1000;
 
-/** What the server says to `ask`; with no answer, asked once more. It's the same request (its request_id), so what it asks is never done twice. */
-async function answerTo<T>(ask: () => PromiseLike<PostgrestSingleResponse<T>>): Promise<PostgrestSingleResponse<T>> {
-  const response = await ask();
-  return response.error && !response.error.code ? ask() : response;
+/**
+ * What the server says to `ask`; with no answer, asked once more, but if it's been stopped meanwhile (`signal`). It's the same
+ * request (its request_id), so what it asks is never done twice. One that never left either time says so: it isn't in doubt.
+ */
+async function answerTo<T>(ask: () => PromiseLike<PostgrestSingleResponse<T>>, signal: AbortSignal): Promise<PostgrestSingleResponse<T>> {
+  const first = await ask();
+  if (answered(first)) return first;
+  await delay(AGAIN_MS, undefined, { signal });
+  const again = await ask();
+  if (answered(again)) return again;
+  if ([first, again].every(({ error }) => NEVER_LEFT.test(error?.details ?? ""))) throw new NeverLeft("Void couldn’t reach its servers, so this wasn’t sent. It’s safe to send again.");
+  throw new Unanswered();
 }
 
 type Replacement = { inboxId: string; chat: string; teamId: string; bearer: string; signal: AbortSignal };
@@ -294,8 +329,10 @@ type Replacement = { inboxId: string; chat: string; teamId: string; bearer: stri
  * words in the old one, which its recipient could be accepting. Refused (answered by now, no free messages left, a send that
  * fails), the old one's left as it was. Null: a database from before that.
  */
-async function replaceWaiting(s: Host, swap: () => PromiseLike<PostgrestSingleResponse<string>>, { inboxId, chat }: Replacement): Promise<string | null> {
-  const response = await answerTo(swap);
+async function replaceWaiting(s: Host, swap: () => PromiseLike<PostgrestSingleResponse<string>>, { inboxId, chat, signal }: Replacement): Promise<string | null> {
+  const response = await answerTo(swap, signal).catch((err: unknown) => {
+    throw err instanceof NeverLeft ? new Error("Void couldn’t reach its servers, so the waiting message wasn’t replaced. It’s still waiting.") : err;
+  });
   const { error } = response;
   if (!error) {
     emit("cloud:receipt-changed", s.me.id, inboxId);
@@ -304,7 +341,6 @@ async function replaceWaiting(s: Host, swap: () => PromiseLike<PostgrestSingleRe
   if (error.code === "PGRST202") return null;
   if (error.code === "PT402") throw new Error(NO_ROOM);
   if (error.code === "22023") await needWaiting(s, inboxId, chat);
-  if (!error.code) throw new Unanswered(REPLACED_MAYBE);
   // Denied (42501), it may be that the old one's chat is gone.
   throw new Error(`The waiting message wasn’t replaced.${error.code === "42501" ? "" : " It’s still waiting."} ${error.message}`);
 }
@@ -340,7 +376,9 @@ export async function sendRemoteChat(
   const body = messageBody(message);
   const recipient = await teamRecipient(s, id);
   const { id: chat, title, by, route } = recipient;
-  const { replaces: inboxId, putAway } = sending;
+  const { putAway } = sending;
+  // An agent can name an earlier version: the one it knows, or the one it was told of when a later one's answer was lost.
+  const inboxId = sending.replaces && (await latestOf(s, sending.replaces));
   if (inboxId) {
     await needWaiting(s, inboxId, chat);
     await needRoom(s, recipient.teamId);
@@ -355,32 +393,33 @@ export async function sendRemoteChat(
   if (ask && !(await asked())) return { id: chat, title, by, status: "declined" };
 
   // Neither sent nor not, to the user either: its row says Delivery unconfirmed (renderer/ChatMessage.tsx statusOf).
-  const sent = await sendApproved(s, recipient, body, sending).catch((err: unknown) => {
-    if (err instanceof Unanswered) return err;
+  // Its request's own ID finds it once the server can be asked (receiptOf), as the one the server gives it does.
+  const request = randomUUID();
+  const sent = await sendApproved(s, recipient, { body, request_id: request }, { ...sending, replaces: inboxId }).catch((err: unknown) => {
+    if (err instanceof Unanswered) return null;
     throw err;
   });
-  if (sent instanceof Unanswered) return { id: chat, title, ...(!own && { by }), status: "unconfirmed", note: sent.message };
+  if (sent === null) return { id: chat, title, ...(!own && { by }), status: "unconfirmed", inboxId: request, note: UNCONFIRMED };
   return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId: sent };
 }
 
-async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, body: string, { source, signal, replaces }: Sending) {
+async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, words: { body: string; request_id: string }, { source, signal, replaces }: Sending) {
   const origin = await sharedSource(s, teamId, source);
   // Supabase's client is shared between sign-ins. Pin the checked session to this request so even a
   // sign-in racing the client's asynchronous fetch cannot send the approved text under another account.
   const { session } = (await s.client.auth.getSession()).data;
   signal.throwIfAborted();
   if (s !== host || session?.user.id !== s.me.id) throw new Error("Your account changed.");
-  const args = { chat, body, request_id: randomUUID(), ...route };
+  const args = { chat, ...words, ...route };
   const bearer = `Bearer ${session.access_token}`;
   const send = (from: typeof origin) => s.client.rpc("send_chat_message", { ...args, ...from }).setHeader("Authorization", bearer);
   const sent = async () => {
-    let response = await answerTo(() => send(origin));
+    let response = await answerTo(() => send(origin), signal);
     // Only a missing overload is safe to retry on an older server. Keep the same request and pinned route.
     if (origin && response.error?.code === "PGRST202" && s === host) {
       signal.throwIfAborted();
-      response = await answerTo(() => send(null));
+      response = await answerTo(() => send(null), signal);
     }
-    if (response.error && !response.error.code) throw new Unanswered(SENT_MAYBE);
     if (response.error?.code === "PGRST202") throw new Error("This server doesn’t support sending messages from another chat yet.");
     return ok(response);
   };
@@ -402,9 +441,9 @@ export function registerInbox(need: () => Session) {
     // A sender can have chats on several teams. Read only their own receipts, never a teammate's shared declines.
     messageReceipts: async (userId, ids) => {
       const s = host;
-      if (!s || userId !== s.me.id || !ids.length || ids.length > 100) return [];
-      const rows = ok(await s.client.from("chat_inbox").select("id, chat_id, status")
-        .eq("sender_id", userId).eq("via_chat", true).in("id", ids));
+      if (!s || userId !== s.me.id || !ids.length || ids.length > 100 || !ids.every((id) => UUID.test(id))) return [];
+      const rows = ok(await s.client.from("chat_inbox").select("id, request_id, chat_id, status")
+        .eq("sender_id", userId).eq("via_chat", true).or(`id.in.(${ids.join()}),request_id.in.(${ids.join()})`));
       return s === host ? rows : [];
     },
     getTeammateMessages: (direction) => teammateMessages(direction),

@@ -3,6 +3,8 @@ import type { BotColor, OutgoingMessage, Review, Team, TeammateMessages, Teammat
 
 export type InboxRow = Pick<OutgoingMessage, "id" | "text"> & {
   status: OutgoingMessage["status"] | "revoked";
+  /** The sender's own ID for it, known before the server's answer (send_chat_message). */
+  request_id: string;
   org_id: string;
   task_id: string;
   chat_id: string;
@@ -19,8 +21,8 @@ export type InboxRow = Pick<OutgoingMessage, "id" | "text"> & {
   original_id?: string | null;
 };
 
-/** What an edit is to its recipient: when it was made, and the request whose place it has. */
-export function editOf({ edited_at, original_id }: Pick<InboxRow, "edited_at" | "original_id">): Pick<TeammateRequest, "edited"> {
+/** What an edit is to both who read it: when it was made, and the request whose place it has. */
+export function editOf({ edited_at, original_id }: Pick<InboxRow, "edited_at" | "original_id">): Pick<TeammateRequest, "edited"> & Pick<OutgoingMessage, "edited"> {
   return edited_at && original_id ? { edited: { at: Date.parse(edited_at), original: original_id } } : {};
 }
 

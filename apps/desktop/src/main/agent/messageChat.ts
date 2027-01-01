@@ -136,7 +136,7 @@ export function checkMessageTool() {
   return tool({
     description:
       "See what happened to a message you sent to a teammate's chat with send_message. You get back its status: requested (still waiting for them to accept it), sent (they accepted it, or their settings let it through), declined, or revoked (taken back, for example because you replaced it). Sent only means it was delivered, so to see what their agent did with it, use read_chat.",
-    inputSchema: z.strictObject({ inboxId: z.guid().describe("The inboxId that send_message gave you.") }),
+    inputSchema: z.strictObject({ inboxId: z.guid().describe("The inboxId that send_message gave you, for a message that came back unconfirmed too.") }),
     execute: ({ inboxId }) => checkSent(inboxId.toLowerCase()),
   });
 }

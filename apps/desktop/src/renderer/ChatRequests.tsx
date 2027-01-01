@@ -5,13 +5,12 @@ import type { TeammateRequest, Thread } from "../shared/types";
 import { api } from "./api";
 import { AskHead } from "./AskPager";
 import { IncomingMessage } from "./ChatMessage";
-import { useNow } from "./clock";
+import { Edited } from "./Edited";
 import { DeclinedMessage } from "./DeclinedMessage";
 import { MessageText } from "./MessageText";
 import { queryClient, stateKey } from "./queries";
 import type { Shell } from "./shell";
-import { ago } from "./time";
-import { showError } from "./ui/ErrorPopups";
+import { showErrorTill } from "./ui/ErrorPopups";
 
 /** Notifications point to one request. The sidebar shortcut cycles between chats, including other teams. */
 export async function openChatRequest(shell: Shell, id?: string) {
@@ -82,10 +81,14 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
   const justEdited = useJustEdited(request.id);
   const respond = useMutation({
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) => api.respondTeammateMessage(id, accept, placeOf(request)),
-    onMutate: ({ id }) => setAnswered(id),
+    onMutate: ({ id }) => {
+      setAnswered(id);
+      unanswered.get(placeOf(request))?.();
+      unanswered.delete(placeOf(request));
+    },
     onError: (err, { id }) => {
       setAnswered((now) => (now === id ? null : now));
-      showError("Couldn’t answer this request", err);
+      unanswered.set(placeOf(request), showErrorTill("Couldn’t answer this request", err));
     },
     onSettled: async (_, __, { accept }) => {
       await queryClient.invalidateQueries({ queryKey: stateKey });
@@ -98,7 +101,7 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
   if (answered === request.id) return null;
   return (
     <div className="chat-request pending-request" ref={ref} tabIndex={-1} role="group" aria-label={`Chat request from ${request.senderName}${request.viaChat ? " via agent" : ""}`}>
-      {request.edited ? <EditedHead at={request.edited.at} /> : <AskHead what="Chat request" />}
+      <AskHead what="Chat request" about={request.edited && <Edited at={request.edited.at} />} />
       <div className="message-row">
         {/* Edited, its words are a message of their own: open, and folded to ten lines if long, whatever was done with those before. */}
         {request.viaChat ? <IncomingMessage key={request.id} viaChat={request.viaChat} sender={request.senderName} text={request.text} defaultOpen hideCopy /> : <MessageText title={null} text={request.text} sender={request.senderName} />}
@@ -112,12 +115,8 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
   );
 }
 
-/** An edited request's line: when, as it is now. */
-function EditedHead({ at }: { at: number }) {
-  const now = useNow();
-  // The server's time: a little ahead of this computer's, it's now.
-  return <AskHead what="Chat request" about={`Edited ${ago(Math.min(at, now), true)}`} />;
-}
+/** Why each request couldn't be answered, by its place: what closes that, as it's answered again, in this view of it or another. */
+const unanswered = new Map<string, () => void>();
 
 /** How long after its words change under the pointer a click is still one meant for those before. */
 const CHANGED_MS = 700;

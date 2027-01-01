@@ -65,17 +65,22 @@ const prepare = () => {
 /**
  * Four rounded bars, 2 wide and 4 apart (14 in all, 5 clear of the mic's 24 each side): each one's height at full volume, and
  * how fast it sways (five in 28 till the user's call, Jan 1: "the 2 buttons sendbutton/dictate circle are still WAYYYYY too big";
- * five crowd a 24).
+ * five crowd a 24). Even, as their halves (the still wave) are: both ends of each, about the button's middle, on whole pixels.
  */
 const BARS = [
-  { height: 7, sway: 1.3 },
+  { height: 8, sway: 1.3 },
   { height: 12, sway: 1.7 },
   { height: 12, sway: 1.1 },
-  { height: 7, sway: 1.9 },
+  { height: 8, sway: 1.9 },
 ];
 const WIDE = 2 + 4 * (BARS.length - 1);
 /** Silent, a small still wave of them (in a button, dots would read as ⋯): this share of their height, the voice the rest. */
 const REST = 0.5;
+
+/** A bar's height about the button's middle, both its ends on whole device pixels: even at 1x, whole at 2x. */
+function onPixels(height: number, ratio: number) {
+  return (Math.round((height * ratio) / 2) * 2) / ratio;
+}
 
 type MeterMode = "opening" | "listening" | "finishing";
 // Till the microphone's open (its model downloading too, which the box says), the still wave.
@@ -129,7 +134,7 @@ function Meter({ level, mode }: { level: RefObject<number>; mode: MeterMode }) {
       BARS.forEach((bar, i) => {
         const sway = still ? 1 : 0.7 + 0.3 * Math.sin(s.phase * bar.sway + i * 1.7);
         const voice = mode === "opening" ? 0 : Math.max(lift, volume * sway);
-        const height = 2 + (bar.height - 2) * (REST + (1 - REST) * voice);
+        const height = onPixels(bar.height * (REST + (1 - REST) * voice), ratio);
         ctx.roundRect(from + i * 4, h / 2 - height / 2, 2, height, 1);
       });
       ctx.fill();

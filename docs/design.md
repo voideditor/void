@@ -1805,9 +1805,11 @@ a canvas as big as the button) in the mic's place; pressed again, it stops, the 
 user's call, Dec 31: "the person speaking indicator thing should go where the check mark currently goes, and clicking it
 should start and stop the dictation, and the check button just shouldn't exist"; a `Check` till then, the meter after the
 words). Nothing else in the box moves.
-The meter: four rounded bars in its middle, 2 wide and 4 apart (14 in all, 5 clear of the circle's sides), 7, 12, 12 and 7
-tall at full volume (five in 28 till Jan 1: five crowd a 24), each swaying a little on its own; silent, a small still wave of
-them, half that (as dots they'd read as ⋯ in a button); quieter
+The meter: four rounded bars in its middle, 2 wide and 4 apart (14 in all, 5 clear of the circle's sides), 8, 12, 12 and 8
+tall at full volume (five in 28 till Jan 1: five crowd a 24; 7, 12, 12 and 7 till the same day, whose 7 and its half put their
+ends half a pixel off), each swaying a little on its own; silent, a small still wave of them, half that, 4, 6, 6 and 4 (as
+dots they'd read as ⋯ in a button); both ends of every bar on whole device pixels, still and moving (each as tall as its
+voice makes it to an even pixel at 1x, a whole one at 2x, about the circle's middle); quieter
 speech moves them more than its share. They rise quickly and settle more slowly. Until the microphone is open the wave is
 still, in the mic's `--muted`; as listening starts it's `--text`, and the bars spring open once and settle into the voice
 level over 320ms (no bounce with reduced motion, where the bars hold still). Finishing the last words, they settle back to

@@ -610,7 +610,8 @@ const savedThreads = () => savedChats(DATA);
   // shows; its ⋯ its board row's menu; folded with its sessions. The window told, as nothing in it made them.
   const stateChanged = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const botIds = [];
-  for (const name of ["Code quality", "Docs"]) botIds.push((await page.evaluate((bot) => window.api.addRepoReviewer(bot), { projectId: "p-blog", name, instructions: `Check the ${name.toLowerCase()}.` })).id);
+  // Each with five words or more: one with fewer opens on its onboarding as its Instructions are come to (ReviewOnboard).
+  for (const name of ["Code quality", "Docs"]) botIds.push((await page.evaluate((bot) => window.api.addRepoReviewer(bot), { projectId: "p-blog", name, instructions: `Check the ${name.toLowerCase()} of each change.` })).id);
   await stateChanged();
   const blogBot = (name) => page.locator(`.project-tasks .row[data-bot="${name}"]`);
   await blogBot("Docs").waitFor({ timeout: 5000 });

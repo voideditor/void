@@ -350,8 +350,9 @@ async function check(page, app) {
   await selected(4);
   await button("Close").click();
   await viewer.waitFor({ state: "hidden" });
-  // Opened, its rows push the chat up (it keeps to its bottom), so one comes under the still pointer: its row's fill, every
-  // row's on hover (the user's call, Dec 23), the browser's :hover a frame after (hoverLag), not the app's to draw sooner.
+  // Opened, its rows grow down from its line, which stays under the pointer, the chat where it was (the user's call, Jan 1: "it
+  // brings me to bottom instead of keeping me where i was"), its ↓ there in that frame. hoverLag: the browser's :hover can come
+  // a frame after (every row's fill on hover: the user's call, Dec 23), not the app's to draw sooner.
   const result = await watch(page, () => toggle.click(), { hoverLag: true });
   assert.ok(result.ok && result.settled, describe(result).join("\n"));
   const calls = group.locator(".tool-call");

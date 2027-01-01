@@ -206,6 +206,30 @@ const mutedNow = (page) => page.evaluate(() => {
   check(onClick.start === onClick.end && onClick.length > 0 && said === "Copied", "its invite link, clicked: copied (Copy says so), nothing picked out", { ...onClick, said });
   const copiedColor = { check: await dialog.locator(".copy-field .icon-button").evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
   check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green)", copiedColor);
+  // The hand over all of it, edge to edge, Copy too, and a click anywhere on it copies (Mathew's call, Jan 1: "this whole
+  // field should get cursor pointer").
+  const notHand = await dialog.locator(".copy-field").evaluate((field) => {
+    const box = field.getBoundingClientRect();
+    const off = [];
+    for (let y = Math.ceil(box.top) + 0.5; y < box.bottom; y += 2) {
+      for (let x = Math.ceil(box.left) + 0.5; x < box.right; x += 2) {
+        const el = document.elementFromPoint(x, y);
+        if (!el || !field.contains(el) || getComputedStyle(el).cursor !== "pointer") off.push([Math.round(x - box.left), Math.round(y - box.top), el?.className]);
+      }
+    }
+    return off.slice(0, 5);
+  });
+  check(notHand.length === 0, "the hand all over its invite link's field, its edges and Copy too", notHand);
+  await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") !== "Copied", null, { timeout: 5000 }).catch(() => {});
+  // Copy in the field's middle: 2 in from its top, bottom and end, square (never hung past its edge, as a small icon button's 24 was).
+  const copyFit = await dialog.locator(".copy-field").evaluate((field) => {
+    const [input, copy] = [field.querySelector(".input"), field.querySelector(".icon-button")].map((el) => el.getBoundingClientRect());
+    return { size: [copy.width, copy.height], top: copy.top - input.top, bottom: input.bottom - copy.bottom, end: input.right - copy.right };
+  });
+  check(copyFit.size[0] === copyFit.size[1] && [copyFit.top, copyFit.bottom, copyFit.end].every((d) => Math.abs(d - 2) < 0.5), "Copy in the field's middle: square, 2 in from its top, bottom and end", copyFit);
+  await dialog.locator(".copy-field").click({ position: { x: 1, y: 1 } });
+  const cornerCopies = await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") === "Copied", null, { timeout: 3000 }).then(() => true, () => false);
+  check(cornerCopies, "clicked at its very corner, it copies too");
 
   const checkAccessPrompt = async (row, action, title, description) => {
     await settingsAction(page, row, action);
@@ -565,10 +589,11 @@ const mutedNow = (page) => page.evaluate(() => {
   await app.close();
 
   // ---- Usage data: each once, in order (Side project's joined as the app first saw it, Design's as it was approved), and
-  // nothing of the teams'. Opened again, the teams it's in aren't joined again.
+  // nothing of the teams'; the link copied twice, as it was (by Copy, then at the field's very corner). Opened again, the teams
+  // it's in aren't joined again.
   const teamEvents = () => posthog.events.map((e) => e.event).filter((name) => /team|invite/.test(name));
   const sent = teamEvents();
-  check(same(sent, ["team_joined", "invite_link_copied", "team_created", "team_joined", "team_sharing_on"]), "usage data: teams joined, a link copied, a team made and shared with, once each", sent);
+  check(same(sent, ["team_joined", "invite_link_copied", "invite_link_copied", "team_created", "team_joined", "team_sharing_on"]), "usage data: teams joined, a link copied (twice, as it was), a team made and shared with, once each", sent);
   const reads = () => cloud.requests.filter((r) => r === "POST rpc/my_orgs").length;
   const readBefore = reads();
   const again = await launch();

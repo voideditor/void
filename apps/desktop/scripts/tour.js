@@ -1,8 +1,8 @@
 // A tour of the app, to look a design change over (docs/design.md): seeds a repository with worktrees, chats, tests and
 // changes, then opens each screen of the built app (hidden, --mock-ai, scratch data) and captures it, light and dark; then
-// a team's board, a session's triggers, a PR bot's page and a new one's onboarding, on the demo's sample data (boardScreens); then
-// Settings › Team, signed in to the checks' stand-in for Void's cloud (teamScreens); then the first run's Welcome screen,
-// with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
+// a team's board, a session's triggers, a PR bot's row in the sidebar, its page and a new one's onboarding, on the demo's
+// sample data (boardScreens); then Settings › Team, signed in to the checks' stand-in for Void's cloud (teamScreens); then the
+// first run's Welcome screen, with nothing set up, once (it's always dark), and the Log in and Sign up forms it opens.
 // Usage: node scripts/tour.js <out-dir> [screen ...]   (all of them without names)
 const path = require("node:path");
 const fs = require("node:fs");
@@ -336,9 +336,15 @@ async function boardScreens() {
   await sleep(300);
   await shot("schedule-chat-menu");
   await shut();
-  // A PR bot's page.
+  // A PR bot's page, from its row in the sidebar, over its project's sessions (the user's call, Dec 31), pointed at first.
   await board("shop");
-  await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
+  const shopSessions = page.locator(".tree .group > .row", { has: page.locator(".row-main > .label", { hasText: /^shop$/ }) }).locator('.row-expand[aria-label="Sessions"]');
+  if ((await shopSessions.getAttribute("aria-expanded")) !== "true") await shopSessions.click();
+  const sidebarBot = page.locator('.project-tasks .row[data-bot="Code quality"]');
+  await sidebarBot.hover();
+  await sleep(300);
+  await shot("sidebar-bots");
+  await sidebarBot.locator(".row-main").click();
   const botTab = (name) => page.locator(".bot-page .main-header .main-tab", { hasText: name });
   await botTab("Runs").click();
   await page.locator(".bot-page .running-row").first().waitFor();
@@ -381,7 +387,7 @@ async function boardScreens() {
   await sleep(300);
   await shot("pr-bot-rule");
   await shut();
-  // A PR bot's mark on the board (Security's, on every branch), no tooltip: its menu (its branches, All, and what starts a run), a branch added.
+  // A PR bot's mark on the board (Security's, on every branch), no tooltip: its menu (its branches, All branches, and what starts a run), a branch added.
   await board("shop");
   const bolt = page.locator('.kanban .review-row[data-bot="Security"] .trigger-mark');
   await bolt.click();
@@ -867,6 +873,24 @@ async function teamScreens() {
   await shot("side-pr");
   await open("CI");
   await shot("side-ci");
+  // Full screen: the column all of the chat's room; then beside it again, more tabs than fit, fading out at both edges.
+  if (!ONLY.length || ONLY.some((name) => name === "side-full" || name === "side-tabs")) {
+    await page.click('.panel-toggles button[aria-label="Full screen"]');
+    await page.mouse.move(700, 500);
+    await shot("side-full");
+    await page.click('.panel-toggles button[aria-label="Exit full screen"]');
+    const tabs = page.locator('.side-tabs[data-place="top"] .side-tab');
+    const had = await tabs.count();
+    for (let i = 0; i < 5; i++) await page.click('.side-tabs[data-place="top"] button[aria-label="New tab"]');
+    await page.locator('.side-tabs[data-place="top"] .side-tab-list').evaluate((el) => (el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2));
+    await page.mouse.move(700, 500);
+    await sleep(900);
+    await shot("side-tabs");
+    while ((await tabs.count()) > had) {
+      await tabs.last().hover();
+      await tabs.last().locator(".side-tab-close").click();
+    }
+  }
   // A side chat, in the column: asked something, its reply in it.
   if (!ONLY.length || ONLY.includes("side-chat")) {
     await open("Side Chat");

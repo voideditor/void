@@ -527,7 +527,7 @@ const mutedNow = (page) => page.evaluate(() => {
   const divider = await page.locator(".main-header").evaluate((el) => ({ style: getComputedStyle(el).borderBottomStyle, width: parseFloat(getComputedStyle(el).borderBottomWidth) }));
   check(divider.style === "solid" && divider.width > 0, "with a divider line under it", divider);
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header's buttons: the side panel's alone (no Terminal, Changes or Browser)", headerButtons);
+  check(JSON.stringify(headerButtons) === '["Full screen","Side panel"]', "the header's buttons: the side panel's alone, its Full screen first (no Terminal, Changes or Browser)", headerButtons);
   // A tab's × shows while it's hovered.
   const closeTab = async (label) => {
     const tab = page.locator(".side-tabs .side-tab", { hasText: label });

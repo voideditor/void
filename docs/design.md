@@ -159,14 +159,14 @@ for a bar's title, a primary or danger button; `--weight-bold`
 | `--bar` | 32 (and its 1px line) | The bars across the top of the chat and each pane |
 | `--tab-bar` | 28 (and its 1px line) | Tabs inside a pane: a pull request's, Changes' history, open files |
 | `--control-lg` | 32 | A dialog's buttons, the New tab's choices, Settings' list items |
-| `--control-md` | 28 | Buttons, fields, pills, icon buttons, Send and the mic beside it, list items, menu items |
-| `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list |
+| `--control-md` | 28 | Buttons, fields, pills, icon buttons, list items, menu items |
+| `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list; an input box's +, mic and Send (circles), and a chat's ↓ |
 | `--control-xs` | 20 | A tag: the Auto modes' tab on the input box |
 
 Icons are lucide's, their lines 1.75 wide (`LucideProvider`, in `main.tsx`): 16 in bars and icon buttons, 14 in rows,
 menus and buttons with words, 12 for a × or a chevron. Ours where lucide has none that's right (`ui/GroupIcon.tsx`: a group's
 tag and status symbols; the robot, a push), drawn for 14, their corners soft; an input box's Send arrow and microphone, and the
-arrow back down over it (`ui/ComposerIcons.tsx`: Send and dictation's marks), drawn for 20, their lines 2. A setting's row is 36.
+arrow back down over it (`ui/ComposerIcons.tsx`: Send and dictation's marks), drawn for 16, their lines 2. A setting's row is 36.
 
 ### Space
 
@@ -176,7 +176,10 @@ width, so the box is a little wider than everything over it (the user's call, De
 than chat content"); a run's page, with no box, places them the same. Its messages are 720 wide at most; its input
 box, as a board's, `--bar-width`, 760, at most (the user's call, Dec 20, of the redesign's: "the width of the bar seems better
 instead of making it the full size"; 1100 till then), and what sits on it, its asks, what's running, a suggestion: the same bar on
-a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"); a side chat's, in the column beside
+a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"), centered
+as a board's is, the room at its left rounded down to a whole pixel, so a board's box and a chat's sit on the same pixel (with
+auto margins a chat's was half a pixel off whenever the room was odd: the user's call, Jan 1, "need these buttons to be very
+perfectly aligned nothing weird, pixel perfect"); a side chat's, in the column beside
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 A path cut short at its start (an ask's file outside the worktree) keeps at least `--path-least` (64) of its folder, its end
 beside the file's name (all of a shorter one), so where it is never goes; the file's name gives way after.
@@ -192,8 +195,12 @@ quietly keeps its thumb hidden. A chat's own scrollbar, up and down, is a standa
 and out (the user's calls, Dec 22: "just use standard scrollbar", "i meant for the vertical scrolling behavior up down;
 the tab scrolling shouldnt change"), and so is a table's, sideways (Table); the tabs' and every other list's stay as they are.
 
-A chat opens at the bottom and follows new content while the reader is there. Scrolling up stops that behavior.
-When the user opens or closes a tool group or a long message, follow the bottom only if they were already there.
+A chat opens at the bottom and follows what comes at its end (a reply streaming in, a new message) while the reader is there.
+Scrolling up stops that, and so does opening or closing anything in it (a tool's line, a run, a message, a long message's
+rest), at its end too: what's opened grows down from where it is, and the chat stays where it was, never taken down to its end
+(the user's call, Jan 1: "when i am scrolled down to bottom of session it locks the scroll to bottom so when i expand a long
+menu it brings me to bottom instead of keeping me where i was"). Back at its end, scrolled there or by its button back down
+(Scrolled up), it follows again.
 Returning to a chat restores its previous position, even when a reply grew while it was hidden. Sending a message
 returns to the bottom.
 
@@ -246,14 +253,19 @@ screen reader hears a spin button). Outlined `--accent` while it's typed in, as 
 A few short values in one field (a rule's branches, its files' globs): each a chip (20 tall, on `--bubble`, `--radius-xs`, in the
 words' own font, `--text-sm`, as typed: never mono, Mathew's call, Dec 31: "branches shouldn't be in mono font"), its × (10, in 16)
 at its end, `--hover` behind it pointed at; after them, what's typed, as wide as it is, the field's placeholder there with none.
-What none means can be a chip of its own (`all`: Branches' All, Mathew's call, Dec 31: "all should come pre-selected ... and if
-something is added then it all gets removed"): there while there are none, as a chip is but its words `--muted` and no ×, so a value
-named all is never taken for it; nothing takes it off but a value added, and the last value taken off brings it back. Beside it the
-placeholder ("Add branch") shows only while the field's typed in, its room kept. Enter, a comma or a space makes what's typed a
+What none means can be a chip of its own (`all`: Branches' All branches, Mathew's calls, Dec 31: "all should come pre-selected ... and if
+something is added then it all gets removed"; Jan 1, All branches, All till then): there while there are none, as a chip is but its
+words `--muted` and no ×, so a value is never taken for it; nothing takes it off but a value added, and the last value taken off brings
+it back. Beside it the
+placeholder ("Add branch") shows only while the field's typed in, and only with nothing offered (All branches and the offer say it,
+and there'd be no room for it whole: cut to "Add bra" till Jan 1). Enter, a comma or a space makes what's typed a
 chip, as does leaving the field (or its menu shutting); Backspace in an empty field takes the last off (the keys' way: a chip's × is
-the pointer's); each once. 28 tall as any field (24 in a menu's fields), more lines as its chips need them. Outlined `--accent` while
+the pointer's); each once. 28 tall as any field (24 in a menu's fields), more lines as its chips need them, its name with the first (a
+menu's row's `top`); with none, one line whatever it offers, the offer's name cut short first, so the first key typed moves nothing
+(UI Review, Jan 1: a long main branch put the offer on a line of its own, which the first key typed took away). Outlined `--accent` while
 it's typed in, as a field. While it's empty it can offer the value most would type (`suggest`: a project's main branch), a chip not
-there yet at its end (outlined, `--muted`, a `Plus` 10 before it, "Add main"): clicked, it's the field's.
+there yet at its end (no outline, `--muted`, a `Plus` 10 before it, "Add main"; outlined till Jan 1, its edge doubling the field's:
+Fields in a menu): clicked, it's the field's.
 
 ### Fields in a menu — `.fields`, `FieldRow`, `CheckRow` (`ui/Fields.tsx`)
 
@@ -268,7 +280,10 @@ names, till then):
   control's, as a label's is (a picker's list opens, a field takes the keys), but where its controls are several (a week's days, a
   count and what of: `several`). Its control pointed at is a button in a row (Hover buttons): its own room `--selected`, the row's
   `--hover` round it, the pointing hand; a field keeps the text cursor. What a field does, where its name can't say, under it in
-  `--text-sm` `--muted`.
+  `--text-sm` `--muted`. Pickers, fields, steppers and chips fields have one outline, `--border` on `--input`, their values `--text`,
+  so every menu's fields look alike (Mathew's call, Jan 1: "the colors in this menu look different color compared to repeats vs pr
+  trigger menu thing, pick whatever is right"; a schedule's were right). In a chips field its chips keep `--bubble`, what none means
+  its words `--muted`; what it offers is a button with no outline of its own, its Plus and words `--muted`, `--selected` only pointed at.
 - **A choice** (`CheckRow`), on or off: a menu's checkbox entry, 24, its bullet 8 before its words: off, a ring; on, a disc with its
   check cut out of it, as a plan's done step is, 14, `--muted` both (Mathew's call, Dec 31: "very nice looking bullet points ... the
   bullets should be like extremely subtle and small"); one target, one cursor (a menu's entry's arrow), toggled by a click anywhere
@@ -308,9 +323,12 @@ besides.
 ### Copy field — `CopyField`, `.copy-field`
 
 A value to copy (a team's invite link), as shadcn's input group with a copy button has it: a read-only Field, cut short at
-its end, Copy inside it at its right (a small icon button, 14, "Copy" its tooltip), as far in from its end as from its top
-and bottom (2), what's shown stopping short of it; over the field, the hand, never the text cursor, as nothing in it can be
-selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't select it"). A click on the field or on Copy copies it, nothing picked out (no highlight), Copy a check
+its end, Copy inside it at its right (an icon button, its icon 14, "Copy" its tooltip), square, as far in from its end as from
+its top and bottom (2: 20 in a field 24 tall, Settings' and Invite people's alike, never past the field's edge), what's shown
+stopping short of it; over the field, the hand, never the text cursor, as nothing in it can be
+selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't select it"), all of it, edge to edge,
+its words, its room and Copy alike, wherever it is (Settings, Invite people: Mathew's call, Jan 1, "this whole field should
+get cursor pointer"; a button's own arrow over Copy outside Settings till then). A click anywhere on it copies it, nothing picked out (no highlight), Copy a check
 then "Copied" (`--text-sm`, 4 apart, 6 in) in `--muted`, its icon's color, for 1.5s, over the field's end. No Copy button besides.
 
 ### Invite people — `InviteDialog`
@@ -356,13 +374,19 @@ A reply's table, and a Markdown file's (`Markdown`'s `Table`): no box, no fill a
 `--border` between its rows, the same under its head (the user's calls, Dec 31: "they look horrible now", of a full grid with a
 gray head; "go with ruled but with a less pronounced separator horizontal line"). `--text-md` on `--leading-md`, a step under
 the reply's; its head in `--weight-bold`, as dark as its rows; 8 over and under each cell, 28 between columns, its first
-column's words on the reply's own edge, 20 under it. Always as wide as the reply, its columns sharing the
+column's words on the reply's own edge, 20 under it, before a tool's line too. Always as wide as the reply, its columns sharing the
 room, however few (the user's call, Jan 1: "make all tables go all the way across ... even if they only have a few columns").
 
-Its columns go by what's in them (`markdownTables.ts`): one of short cells (24 characters or fewer) stays on one line; one with
+A `<br>` in a cell breaks its line, as in the rest of a reply (`lineBreaks`; the user's call, Jan 1: "we need to fix the br problem");
+any other HTML shows as written.
+
+Its columns go by what's in them (`markdownTables.ts`): one of short cells (lines of 24 characters or fewer) stays on one line; one with
 longer ones (its head too) wraps, never narrower than its longest word (18 characters at least, 42 at most), so no word breaks in
-its middle but one longer than that, and a file's path only at a slash or a hyphen; one of numbers, with a unit or not ("3 hours"), is at
-the right, its head too, unless the Markdown says where. Wider than the reply,
+its middle but one longer than that, and a file's path only at a slash or a hyphen; one of numbers, with a unit or not ("3 hours",
+"$20/mo"), is at the right, its head too, unless the Markdown says where. While a reply's written, what's half written in
+its last cell shows as it will whole (`asWhole`), so no column is as wide as what never shows: a link by its words, with none of its
+address; a path in `code` by its name so far; bold words without their `**` (the user's call, Jan 1, on columns swinging as links came
+in: "ok fine yes ignore the cell"; ignored whole, a long one was squeezed as narrow as its heading, hundreds of pixels tall). Wider than the reply,
 it scrolls sideways, its edges sharp, with a standard scrollbar under it all the while (`--scrollbar`; `--scrollbar-hover`
 pointed at or dragged), never a fade (the user's call, Jan 1: "dont give it fade if too wide just let it scroll and show the
 scroll").
@@ -438,11 +462,11 @@ clocks too); a time that's passed today is tomorrow's.
 
 Which pull requests set off a PR bot, by what GitHub says of each (its base branch, what happened to it, the files it changes:
 the user's call, Dec 26); a PR bot's alone (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): in the menu of a pill that says it
-short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; the task box's, and a PR
-bot's) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
+short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; at a PR bot's page's
+foot) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
 lines of icons and toggles, "too info dense"), as simple to follow as they can be (Mathew's calls, Dec 31: "extremely simple menu
 that's very easy to follow"; Into, When, Also and Drafts till then), what most rules go by there at once:
-- **Branches** (`branches`): chips, All (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
+- **Branches** (`branches`): chips, All branches (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
   most rules are into it, one click). Globs: `*` within a folder, `**` across them.
 - **Run when** (`types`): what starts a run, a choice each, in his words (Mathew's call, Dec 31: "on open, on new commit, on ready
   for review, on reopen"): On open (`opened`), On new commit (`synchronize`), On ready for review (`ready_for_review`), On reopen
@@ -463,9 +487,7 @@ a draft marked ready, as drafts are left out and a pull request opened as one wo
 mostly brings back a commit looked at already. A new bot's alone: a rule that lists no events (a bot's from before PR rules, a team's
 row, an agent's change that leaves them out) is on for all four, as 0.2.83 reads one, so a teammate on it and this build agree on what such
 a bot reviews (Mathew's call, Dec 31, settling it with Andrew's 0.2.83; `ruleFrom`). A chip's saved as it's made, the rest as it's picked, each as it'll come back (`ruleFrom`:
-a glob once). What a rule takes past its branches is said in whole words (`ruleAbout`, a session's old pull request trigger's): "When a PR is opened or
-gets new commits", "When a PR is opened or marked ready, or gets new commits" (the default), "… · only if it changes src/** · drafts
-too".
+a glob once).
 
 ### Rows gone to — `revealOnBoard`, `revealRow`
 
@@ -622,8 +644,16 @@ whatever"), and Back from a project's settings to that list rings it again ("whe
 indicator on it"); a board's row gone to (View on board, Back) and PR bots' + (its onboarding closed into it) ring the
 same, by the app (Rows gone to). A card's row lit, the card's whole width, has the ring inside it (the card's
 edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square").
-So does a tab beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Lit again,
+So does a tab beside the chat, in its own corners: its bar would clip one outside. Lit again,
 its light starts over; another lit, the one before is out at once.
+
+Whatever sends the user to a tab beside the chat that's open already lights it, in front or not, so a click always shows where
+it went (Andrew's call, Jan 1, of the chat's Background line, which didn't: "should highlight the tab if it's already open, like
+anything else"): a link, a file, a turn's changes, a background agent's or command's line, a command run in Terminal, a tab's key,
+a New tab's choice, and what one tab opens in another (Changes' Edit file). It's `openBeside`'s and `goToTab`'s own (shell.ts), never a
+caller's to remember. Not lit: a tab just made (but one made behind, with ⌘ or ⇧), one picked or dragged in the bar, one an agent brings to the
+front, what a tab shows within itself, nor the column shown by what also hides it (its button, Terminal's ⌃`) or with a page gone to for a side chat
+or a PR bot's run, whose row's ringed (`showBeside`). Another chat's page shown, it's out at once.
 
 A link into Settings (`SettingsLink`) opens it once it's read (as its row in the sidebar does: read as the link's reached,
 pointed at or come to by the keyboard) on its page, what it asks for ready there, not ringed (but a project's row, above):
@@ -715,7 +745,7 @@ conversation, that's kept with the chat (`Thread.agentSession`'s `has`), and the
 it to go on. One not known to be there goes again, never lost: an ACP agent's, which can't say, or a reply's that failed. A
 conversation its agent no longer has starts anew, told the whole chat.
 When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
-the empty input box offers Resume in Send’s place (its circle faint: Send; its `Play` 16px, filled, tooltip “Resume”; the user's
+the empty input box offers Resume in Send’s place (its circle faint: Send; its `Play` 12px, filled, tooltip “Resume”; the user's
 call, Dec 23, "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
@@ -812,7 +842,9 @@ The first is 2 in from the bar's left (a side column's, 4), and the chat's + aft
 the + its own there, over the room the split line is grabbed by (Mathew's call, Dec 31: "this rightmost plus button ... has
 too much space to its right, more than the left most tab has to its left"); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
-strip of the bar, the insets inside what scrolls. A bar's + never scrolls with them, so it's always in sight: right after
+strip of the bar, the insets inside what scrolls. The side panel's, and its open files', fade out at an edge with more past it, over the first 24
+scrolled, as every scrolling area does (Nothing under a fade; Andrew's call, Jan 1: "fade instead of having a hard scroll
+cutoff"); the chat's are cut off sharp there. A bar's + never scrolls with them, so it's always in sight: right after
 the last tab while they fit, at the bar's end, 2 from what ends it, while they scroll (core controls stay put: the column
 beside the chat, opened, had pushed the chat's + past its column's edge, Dec 31). Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
 `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled by the
@@ -950,9 +982,11 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. No tooltip ("See history" for screen
 readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips", the trigger marks' kept so by Mathew's choice of
-Dec 31: Triggers), no background pointed at, the pointing hand alone,
-on the board and in the sidebar (the user's calls, Dec 31: "I really don't like these things having a hover effect", "they should just be
-clickable"; Andrew's `--selected` from Dec 26 till then), `--selected` behind it while its menu is open, as every menu button has. A push
+Dec 31: Triggers). Pointed at, its own fill, as a row's ⋯ has (Hover buttons: `--selected` in its box, `--radius-sm`), and the pointing
+hand, on the board and in the sidebar, as a trigger's mark has (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead
+of getting no bg when hovered", back in force: the user's call, Jan 1, "i take it back, things like this should get bg hover effect";
+none from Dec 31, "I really don't like these things having a hover effect"); `--selected` behind it while its menu is open, as every
+menu button has. A push
 shows a commit's icon, a dot on its line (`GitCommitHorizontal`, 14, `--muted`; the user's call, Dec 31: "dont make push an up icon
 make it a commit -0- icon u know what i mean"; before that an arrow up out of its line, `ArrowUpFromLine`, and Andrew's branch icon, the
 branch picker's `GitBranch`, from Dec 24), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
@@ -967,11 +1001,16 @@ are one line (“3 pushes”, the newest's age), picked, its branch's pushes on 
 (`/activity?ref=<branch>`), each push and what it sent, there still once the branch is merged and deleted (the user's call, Dec 31: "you
 should be able to click on it ... the most relevant place on GitHub"; only said from Dec 22, as Changes never shows what one push sent);
 a project not on GitHub's, only said (a menu note). A PR, as its tab names it: its title, cut short past 140, then its number (`#12`,
-`--faint`, `.menu-tag`), its lines at its right as GitHub counts them (the one alone where the other's none), no age (the user's call, Dec
-31: "see how the pull request is displayed here ... the title and then the number more dimly", "a bit big"), opens in a tab beside the
-chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
+`--faint`, `.menu-tag`), its lines at its right as GitHub counts them (the one alone where the other's none) (the user's call, Dec 31:
+"see how the pull request is displayed here ... the title and then the number more dimly", "a bit big"), then, 8 after them, its age,
+where a push's line has its own and as it looks: since it was merged, a closed one's since it closed, else since it was opened (the
+user's calls, Jan 1: "for pr like here include time too to right", "pr/merge obviously"; none from Dec 31 till then). Its title's
+cut first: its number, lines and age are whole. It opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
 date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
-by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts are
+by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done, with no age: the
+team's cloud has none of a pull request's own dates, and their task's last change isn't one ("pr/merge obviously", Jan 1). Nothing's
+kept for what it lacks: its title and number start its line, where they'll be once GitHub lists it, its lines and age then after
+them. The line counts are
 the session's own, as its tab has them (what isn't committed in its worktree: Line counts), never its agents' (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then its history, and
 the Just me mark on private ones (a teammate's Avatar, 20, their name its tooltip, is before its title). Last, when you last wrote to it, at its right end (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
@@ -1397,8 +1436,11 @@ arrows is not consistent"; `.caret`: a line with a gap of its own gives it as `-
 before any detail that follows the name (a changed file's folder, a skill's description, a plugin's state), after a heading's count.
 Never before the name, nor at the row's end. A line that could fold but has nothing to open now (an added plugin not connected)
 has none, its room kept (`Caret room`), and isn't a button, never one that's off (Mathew's call, Dec 31: "in place never disabled"):
-nothing moves as it comes, as a tab that can't close has no ×. An arrow that opens a menu follows its words too (a pill's, the team switcher's); a menu's
-entry's own, to a submenu, is at its right, as every menu's is.
+nothing moves as it comes, as a tab that can't close has no ×. An arrow that opens a menu follows its words too (a pill's, the team switcher's), and so
+does a menu's entry's own, to a submenu: right after its words, or what's picked in it ("Effort Medium ›"), 5 from them as a
+caret is, nothing at its right, never out at the row's end with the keys (Mathew's call, Jan 1: "often the rightarrow is too far from text to its left in more options/effort and anything else check too"; at the row's
+right till then); More options' caret too, in a menu's entry (`.menu-item`'s `--fold-gap`). A field's own (a picker outlined in
+Fields in a menu) stays at its end: its outline holds its words and arrow together.
 **What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
 plugin, a skill, an internal prompt), its caret doing no more than the rest; pointed at, it has a row's `--hover` behind it, as any row a click
 does something on. Its words and caret stay as dark as they were: nothing changes color pointed at (Andrew's call, Dec 28: "the dropdown
@@ -1545,10 +1587,9 @@ A link to a comment on a pull request (a PR bot's) opens it on its Conversation,
 line's comment, on its Files changed (`openPrLink`).
 
 A site, a pull request or a preview open beside the chat already isn't opened again: its tab comes to the front (scrolled to
-in its bar, the column shown if it was hidden) and is lit, as what a link into Settings goes to is (Lit), so a click shows
+in its bar, the column shown if it was hidden) and is lit, as any tab gone back to is (Lit), so a click shows
 where it went even with that tab in front (the user's calls, Dec 23: "highlights the tab in a standard way"; Dec 24: "use the
-blink ring or whatever instead of the blue thing"). A tab the link has just made isn't lit, nor one picked in the bar, nor one
-an agent brings to the front.
+blink ring or whatever instead of the blue thing").
 
 ### Menu — `.menu`
 
@@ -1560,7 +1601,7 @@ every entry that's always there has one (his checklist: "menus should typically 
 options are always fixed"), a letter of the word that tells it apart, the same entry's the same wherever it is (Copy path C, Copy
 relative path R, Copy input I, Copy output O, Project settings S, Delete… D; Schedule S and Triggers T, in a row's menu and a + alike), or a number in a list of one kind (Open in's
 editors); entries listed from what there is (projects, pull requests, commits, a filter's choices), none;
-an entry with a submenu, its › at its right, never has a letter (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be
+an entry with a submenu, its › right after its words (Caret), never has a letter (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be
 allowed to have a letter too"; the code has no `key` for one): → opens it, the focus in it on its first entry, as a pointer on it does. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
 stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it (one of more than 60 entries, 360: only those near its view are drawn, Nothing freezes); longer than 420, or than the room there is
@@ -1582,7 +1623,7 @@ menu, 6 from its edge, at its right where there's room, else at its left, level 
 with one showing as without, and so with any tooltip in a menu (Fields in a menu). A menu can hold a thing's fields, entries of its
 own among them (`PanelItem`: More options), which leave it open. An item can lead to more in the menu's own place (its entries
 change, it stays open), as Existing GitHub Repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
-till it shuts),, or beside it (a submenu, a `ChevronRight` at its right), as New
+till it shuts),, or beside it (a submenu, a `ChevronRight` right after its words), as New
 project does in a menu of other things. A submenu can be a picker of its own instead of entries (Group ›: the group picker). A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
 tooltip stay in the chat's pane instead. One that removes or deletes (Remove…, Delete…) is in `--danger`, its icon too,
@@ -1615,8 +1656,8 @@ Clicking All providers shows the full list and keeps the active model. The menu 
 provider unless All providers was explicitly chosen. Only that preference carries across chats. The search list
 starts on the active model. Search applies within the visible list. Typing in
 search keeps the selected model and switching providers keeps the query. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
-separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
-(`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's
+separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level right after
+its name (`.menu-value`, 8 after it; Default where none's known, an agent's own), its › 5 after that, a small menu (`.effort-menu`, 112 wide) of the model's
 levels beside the menu, 4 off its edge as its providers' card is at its other side (never over it: the user's call, Dec 31,
 "should be a little to the right so that it doesn't overlap with the main menu"), its first level level with Effort, as a
 submenu's first entry is with its own; where that would run past the window's foot, up a whole level at a time till it
@@ -1669,11 +1710,17 @@ names the new branch, as it reads the worktree's own.
 Text right-clicked has the menu a browser gives it for editing, which Electron has none of (Andrew's call, Dec 31). It's
 the system's own, not `.menu`, as it's drawn over a browser tab's page. In a field: a misspelled word's guesses and Learn
 Spelling, then Undo and Redo, Cut, Copy, Paste, Select All, each off when it'd do nothing (Undo and Redo by the field's
-own steps: Undo in text; a terminal's always, what's typed there being its shell's,
-as is its Cut, and off a Mac no keys are shown there, ^C being its shell's); Paste and Match Style only where
-text can be styled, so only on a browser tab's page. On words selected: Copy; on a link, Copy Link Address. The same on a
-browser tab's page and in a terminal. No Look Up, no Search, and none of what macOS would add (Ask Siri, Writing Tools,
-Services): "i really just want the copy/paste/whatever" (his call, Dec 31).
+own steps: Undo in text); Paste and Match Style only where text can be styled, so only on a browser tab's page. On words
+selected: Copy; on a link, Copy Link Address. The same on a browser tab's page. No Look Up, no Search, and none of what
+macOS would add (Ask Siri, Writing Tools, Services): "i really just want the copy/paste/whatever" (his call, Dec 31).
+
+In a terminal: Copy, Paste, Select All, and no more (his call, Jan 1), as what's typed there is its shell's, with nothing to
+undo or cut; a background command's, only to read, has no Paste. Off a Mac no keys are shown beside them, ^C being its
+shell's; a background command's has no shell, so there they are, Ctrl+A and Ctrl+C doing as they say. Select All (the Edit
+menu's and ⌘A too) picks out its text to the last line with any, not the empty rows under it. Every terminal made calls
+`terminalText` (`textMenu.ts`), which does all this. In a background command's (`CommandTerminal`), what's selected or
+scrolled to stays so as more is printed, past the 200,000 characters kept of it too, unless most of those are new since it was
+last read (a burst, or its tab out of sight meanwhile): then it starts over, at its end. No cursor shows.
 
 A right-click selects nothing ("i dont like right click selecting a word in general": his call, Dec 31), as Chromium does on a
 Mac: what was selected stays so, and with nothing selected, words have no menu, and a field's Cut and Copy are off.
@@ -1683,10 +1730,14 @@ What has a right-click menu of the app's keeps it, but for a field in it (a row'
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add), as
+A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`PlusIcon`, an `.icon-button`, named Add), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
-other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
+other, on one line's middle as Send's; the words 8 after it, its +'s room to them the same as to the box's edge (Dec 20). A
+circle 24 across, as the mic and Send are, its `--hover` a circle, 10 from the box's edge as Send is from the other (the user's
+call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel perfect"; a 28 with a rounded square's hover
+till then, the words 6 after it, where they still are), its + drawn as their marks are (Send and dictation's marks). Its menu
+opens 12 over it, 2 over the box, at its left edge.
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
 Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
@@ -1706,20 +1757,26 @@ user's call, Dec 19: "plus button should be on all chat bars ... not just the ag
 the board's task box, before its words as a chat's, or stacked at its bottom left, as Send is at its bottom right. A teammate's task's box takes none (what's sent there is words alone), so has none. The board's
 box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
-### Send and dictation's marks — `SendIcon`, `MicIcon`, `ScrollDownIcon`
+### Send and dictation's marks — `SendIcon`, `MicIcon`, `PlusIcon`, `StopIcon`, `ScrollDownIcon`
 
 An input box's two marks are ours, drawn as a pair (`ui/ComposerIcons.tsx`; the user's call, Dec 31: "this icon looks really
-shitty ... custom make those"; lucide's `ArrowUp` 20 and `Mic` 16 till then). Both on a grid of 20, a unit of it a pixel, shown
-at 20: their lines 2 wide, round caps and joins, each about its box's middle, 11 or 12 across, so they're as heavy and as big as
-each other side by side. Heavier than lucide's lines (1.75 of its 24: under 1.5 at 20), as a mark cut out of a filled disc has
-to be to hold (a done step's check is too), and 2 is the one width whose edges fall on whole pixels at 1x and at 2x. Never
-shown smaller: at 16 their lines would be 1.6, off the pixels they're drawn on.
+shitty ... custom make those"; lucide's `ArrowUp` 20 and `Mic` 16 till then). Both on a grid of 16, a unit of it a pixel, shown
+at 16 in circles 24 across (20 in 32, then 18 in 28, till the user's calls, Dec 31: "the send button in the new version is way
+too big circle and probably mic too", Jan 1: "the 2 buttons sendbutton/dictate circle are still WAYYYYY too big in main"; at each smaller size they were drawn again for it,
+never scaled): their lines 2 wide, round caps and joins, their straight lines on whole pixels, each about its box's middle, 9 or
+10 across, so they're as heavy and as big as each other side by side. Heavier than lucide's lines (1.75 of its 24: 1.2 at 16),
+as a mark cut out of a filled disc has to be to hold (a done step's check is too), and 2 is the one width whose edges fall on
+whole pixels at 1x and at 2x. Never shown at another size: at 14 their lines would be 1.75, off the pixels they're drawn on.
 
-- **Send** (`SendIcon`): an arrow up, its shaft 11 long, its head at 45°, its arms 4.5 across and as far down: 11 across, 13
+- **Send** (`SendIcon`): an arrow up, its shaft 8 long, its head at 45°, its arms 3.5 across and as far down: 9 across, 10
   tall, as much room over it as under.
-- **Dictate** (`MicIcon`): a microphone, its capsule solid (5 by 9, its ends round), as Send's disc, Stop's square and Resume's
-  triangle are: a microphone at a glance, where an outlined capsule's inside would be 2 across. Its cradle a half circle about
-  the capsule's lower end's middle, 1.5 clear of it all the way round, its arms a half up; then a stem. 12 across, 15 tall.
+- **Dictate** (`MicIcon`): a microphone, its capsule solid (4 by 7, its ends round), as Send's disc, Stop's square and Resume's
+  triangle are: a microphone at a glance, where an outlined capsule's inside would be under 2 across. Its cradle a half circle
+  about the capsule's lower end's middle, 1 clear of it all the way round, its arms a half up; then a stem. 10 across, 12 tall.
+- **Add** (`PlusIcon`): the box's +, two lines crossing, 8 long, 10 across with their caps (lucide's `Plus` 16 till Jan 1, its
+  lines 1.2: thinner than the mic and Send beside it on the line); lucide's stays everywhere else.
+- **Stop** (`StopIcon`): a square 10 across, its corners soft (2), on whole pixels, in Send's disc while a reply goes (lucide's
+  `Square` 12 till then: a 9 half a pixel off them at 1x, blurred; a 6 reads as a dot at 1x).
 - **Back down** (`ScrollDownIcon`: Scrolled up): Send's arrow turned over, nothing else changed, in the round button over an
   input box (the user's call, Dec 31: "please custom make the downarrow thing for scroll to bottom indicator, the icon"; lucide's
   `ArrowDown` 16 till then). That button is as big as Send, a little way from it, so the two hold one arrow, down and up; what
@@ -1732,32 +1789,57 @@ without), each looked at at its own size, at 1x and 2x, light and dark. The queu
 
 ### Send — `SendButton`, `.send`
 
-At an input box's bottom right, 8 in from its corner, a circle 28 across (`--control-md`, as every icon button: Andrew's call, Jan 1, of 32 for
-a day: "they are too big"): Send, its arrow (`SendIcon`) in the
-middle; in its place while a reply goes and the box is empty, Stop, a filled `Square` (12, as heavy in it as the arrow: his, "make the stop icon slightly larger"); after a reply's stopped or cut
+At an input box's bottom right, a circle 24 across (`--control-sm`), its middle 22 in from the box's corner, level with the +
+and its line's middle (32 across, 6 in, for a day; then 28, as every icon button: Andrew's call, Jan 1, "they are too big"; 24
+the user's calls, Dec 31: "the send button in the new version is way too big circle and probably mic too", Jan 1: "the 2
+buttons sendbutton/dictate circle are still WAYYYYY too big in main"; its middle where it was, so nothing else in the box
+moved): Send, its arrow (`SendIcon`) in the middle;
+in its place while a reply goes and the box is empty, Stop, a filled square (`StopIcon`, 10: as large in it as Andrew's 12 in 28,
+his call, Jan 1: "make the stop icon slightly larger"; lucide's `Square` till then); after a reply's stopped or cut
 off, Resume (Interrupted). Send and Stop are filled with `--accent`, their marks `--on-accent`, as a primary button is (the
 user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a very prominent background"; a bare arrow and
 square till then, a round `--hover` behind them pointed at: "It looks really stupid"). Resume, less than they are, has
-`--selected` behind its mark in `--text` ("It needs a faint background at least"). Pointed at, Send and Stop take a film of
-their mark's color (12%, as any filled button: Button), Resume `--hover` over its fill: inside the circle, never a ring
-round it ("whatever the hover effect is ... goes around that outline"). Pressed, it looks as pointed at.
-Send is there as it is with nothing to send too, never dimmed or off (no control refuses its click): pressed then, it puts the
-cursor in the box. While what's sent is saved (a Resume's, `/compact`), a `LoaderCircle` (16) turns in it. Its arrow and the
+`--selected` behind its mark in `--text` ("It needs a faint background at least"). Send is solid only when it can send:
+something in the box (words, or a file) and nothing holding it (a teammate's chat still sending the last, or a Resume's or
+`/compact`'s spinner); else it's as quiet (`.quiet`): `--selected` behind its arrow in `--muted` (the user's call, Jan 1: "why does
+send button look prominent when no text and cannot send, fix"; solid at all times till then), solid from the frame it can send
+and quiet again the frame it can't, at once, nothing moving or resizing; dictating into an empty box too.
+Stop stays solid: it does something. Pointed at, Send and Stop take a film of their mark's color (12%, as any filled button:
+Button), Resume and the quiet Send `--hover` over their fill: inside the circle, never a ring round it ("whatever the hover
+effect is ... goes around that outline"). Pressed, it looks as pointed at.
+Quiet, Send is never off (no control refuses its click): pressed then, it puts the cursor in the box. While what's sent is
+saved (a Resume's, `/compact`), a `LoaderCircle` (12, its line 2 as the marks beside it are) turns in it, quiet. Its arrow and the
 mic are ours, drawn as a pair (Send and dictation's marks). Every input box has
 these in the same place, to the pixel: a board's, a chat's, a side chat's.
+Aligned to the pixel (the user's call, Jan 1: "spacing between dictate and send is too small i think? check make sure its good; need these buttons to be very perfectly aligned nothing weird, pixel perfect"), in
+a board's box, a chat's and a side chat's: the +, the mic and Send one shape, 24 circles, their middles and Just me's on one
+line, 22 from the box's bottom, every circle and every mark in it on whole device pixels (checked so at 1x and at 2x: at 2x a
+half pixel is a whole one); the words' lowercase letters' middle on that line too (within half a pixel: the font's own); each
+mark centered in its circle by its ink (the +, the arrow, the mic, the meter, Stop's square), Resume's ▶ between its box's
+middle and its weight's, as a triangle is; and nothing moving between idle, pointed at, dictating, Stop, Resume and the quiet
+Send (checked so at 2x). So with the column beside the chat too, at any width, while its line's dragged: every split's panes
+(the sidebar's, the chat and its column's, the column's two halves) are on whole pixels (`Split`: the pane after a line its
+share of the split rounded to a whole pixel, the one before it the rest; the shares themselves kept as they were, in percents,
+so the column's share stays its own as the window's resized), as a side chat's box and everything in it then are, and a chat's
+messages' column, `--bar-past` in from its box at both sides to the pixel (checked so at 1x and at 2x too).
 
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 20, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
-call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 4 left of Send, as big and as round (28, its `--hover` a
-circle: the user's call, Dec 31, "the dictation background should be circular. Since the send button is circular").
+On Apple silicon with macOS 26 or later, the voice button (`MicIcon` 16, `--muted`, tooltip with ⌥D; ⌃⇧D works too: the user's
+call, Dec 22, "make the dictation shortcut option d"; ⌥V till then) sits 8 left of Send (about as far as Send is from the box's
+edge; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?"), as big and as round (24, its `--hover` a
+circle: the user's calls, Dec 31, "the dictation background should be circular. Since the send button is circular", then of
+Send's size, "probably mic too"; Jan 1, "sendbutton/dictate circle are still WAYYYYY too big").
 Clicked, it's at once the Stop dictation button: pressed (`.on`, `--selected` behind it), the voice's meter (`.dictation-meter`,
 a canvas as big as the button) in the mic's place; pressed again, it stops, the words kept. No other button for it (the
 user's call, Dec 31: "the person speaking indicator thing should go where the check mark currently goes, and clicking it
 should start and stop the dictation, and the check button just shouldn't exist"; a `Check` till then, the meter after the
 words). Nothing else in the box moves.
-The meter: five rounded bars in its middle, 2 wide and 4 apart (18 in all), 8, 14, 18, 14 and 8 tall at full volume, each
-swaying a little on its own; silent, a small still wave of them, 30% of that (five dots would read as ⋯ in a button); quieter
+The meter: four rounded bars in its middle, 2 wide and 4 apart (14 in all, 5 clear of the circle's sides), 8, 12, 12 and 8
+tall at full volume (five in 28 till Jan 1: five crowd a 24; 7, 12, 12 and 7 till the same day, whose 7 and its half put their
+ends half a pixel off), each swaying a little on its own; silent, a small still wave of them, half that, 4, 6, 6 and 4 (as
+dots they'd read as ⋯ in a button); both ends of every bar on whole device pixels, still and moving (each as tall as its
+voice makes it to an even pixel at 1x, a whole one at 2x, about the circle's middle); quieter
 speech moves them more than its share. They rise quickly and settle more slowly. Until the microphone is open the wave is
 still, in the mic's `--muted`; as listening starts it's `--text`, and the bars spring open once and settle into the voice
 level over 320ms (no bounce with reduced motion, where the bars hold still). Finishing the last words, they settle back to
@@ -2007,11 +2089,13 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 
 ### Scrolled up — `ScrollDown`, `.scroll-down`
 
-A chat scrolled up from its end (a side chat, an agent's chat or a run's page too) has a round button 8 over its input box (over
+A chat scrolled up from its end, or away from it by what's opened there (Space; a side chat, an agent's chat, a run's page and a
+teammate's too: every chat that can be left away from its end has its way back), has a round button 8 over its input box (over
 its messages' end where it has none), in the middle, on a whole pixel (an odd width's middle, rounded down: never half one in, which
-blurs its mark at 1x): `ScrollDownIcon` 20 (Send and dictation's marks) in `--text`, 28 across (`--control-md`), in the box's color
+blurs its mark at 1x): `ScrollDownIcon` 16 (Send and dictation's marks) in `--text`, 24 across (`--control-sm`), as big as Send, in the box's color
 (`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
-stays solid. Clicked, the chat goes back down to its latest message, smoothly (at once, for reduced motion), and the button's gone;
+stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
+"when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button's gone with it;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
 streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is
 measured before it's drawn), never a frame or two after. It's over the messages, never the box, from a place with no height between them that's
@@ -2220,7 +2304,7 @@ were two thirds of what a chat started with, and few chats used one).
 What an agent would do outside its own session and those under it, or to a PR bot (`ProposalStep`; Agents), is laid out as a plugin's:
 its icon (16, `--muted`: `SessionIcon`, a move's too (Andrew's call, Dec 31; `Merge` till then), the repeat (`ScheduleIcon`) for a schedule, `Archive`, or the robot) and question, by name
 (“Start new session “CI watch”?”, or under another, “Start new session “CI watch” under “Fix totals”?”; “Move “Fix login” under “Plan the work”?”, “Make “Fix
-login” its own session?”; “Add a schedule to “Fix totals”?”, “Remove a schedule from “Fix totals”?” (an old pull request one, a trigger's); “Archive “Fix totals”?”; “Add the
+login” its own session?”; “Add a schedule to “Fix totals”?”, “Remove a schedule from “Fix totals”?”; “Archive “Fix totals”?”; “Add the
 PR bot “Docs”?”, “Change the PR bot “Code quality”?”), then what the question doesn't say, if anything (`--text-sm`, `--muted`: a
 new session's schedule by its repeat (14), “Starts now, then every day at 9:00 AM”; what goes with one moved or
 archived, and that it can be restored; when a schedule runs; a PR bot's “Renamed “Docs” · Reviews PRs into main · Shared with your
@@ -2231,7 +2315,9 @@ first message theirs, and its reply starts. Sending a message skips one waiting,
 
 The call's line says how it went, asked or not (`proposalLines.ts`): “Started “CI watch””, “Moved “Fix login” under “Plan the work””,
 “Added a schedule: every day at 9:00 AM” (“to “Fix totals”” where it isn't its own), “Archived “Fix totals””, “Changed the PR bot “Code
-quality””; under way, “Starting …”; skipped, “Skipped “CI watch””, “Skipped moving “Fix login””.
+quality””; under way, “Starting …”; skipped, “Skipped “CI watch””, “Skipped moving “Fix login””. One from Dec 26 to 31, when a session
+could run on pull requests, says so by its own input or what it gave back, “Added a pull request trigger: PRs into main” (UI review,
+Jan 1: “Added a schedule” for it till then): its words alone, as nothing's run or kept of it.
 
 A question an earlier version's reply ended on (`waitingAsk`) is one to answer as any is, its answer sent as a message; till Dec 28 its
 box had only the question, nothing to answer in (the user: "this image attached looks absolutely horrible").
@@ -2329,13 +2415,27 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   square: "extra hover space ... beyond what the background indicates", "closer to the text"; Dec 17; Dec 28; the icon centered
   in it; its box from where the name's words end, never over them) points down
   while the list is open. The sidebar lists all your sessions, including those on your other computers, in
-  board order: newest written to first (the user's call, Dec 21). Teammates’ sessions and PR bots stay on the board. Archived sessions
-  are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
+  board order: newest written to first (the user's call, Dec 21). Teammates’ sessions stay on the board. Archived sessions
+  are in Settings. Over the sessions, the project's PR bots (the user's calls, Dec 31: "all pr bots listed above al sessions for
+  now", for "the page we current have for each bot"): all of them, the team's too, in its board's order, each a row as a
+  session's (32 tall, its background 30), its robot (Bot icon: 14, `--muted`) where a session's title starts, then its name 8
+  after it, as on its board row (so it reads as a session's peer, not as an agent under one). Clicked, its page (A PR bot), as its
+  board row opens it, on Instructions; picked out while that's shown (its project folded, the project instead). Pointed at, its ⋯
+  at its end, as right-clicked: View on board (V) first, as a session's menu has (its board, PR bots opened out there, its row
+  gone to), then its board row's menu: Rename (R; in place, as a double-click does, the field short of the ⋯'s room, as a
+  session's is) and Delete… (D). Right after its name, which
+  pull requests it reviews, its mark as on its board row (Triggers). No rows for its reviews at work, and it doesn't drag. They
+  fold with the sessions, under their
+  project's arrow; a project with none looks as it did. They're in the app's state with its sessions, there from the first frame
+  with them: nothing moves as they come. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
   things"). Its group's tag or status symbol (Group tag) sits to the left of the title, a button (with none, the blank tag
   while it's pointed at), its menu the group picker, lined up with its left edge (the user's call, Dec 26: "tag goes to left of
   title in projectboard/sidebar").
   With groups off, no space for it: a title starts where its project's name does (Task row). A clipped title stays faded on hover, without a tooltip.
-  Right after the title, the board’s line counts (Line counts), whole; right-align the See history button. Omit either when
+  Right after a session's title, as on its board row, its schedule's mark (Triggers; a PR bot's, which pull requests it
+  reviews), then its arrow, a long title cut short before them (the user's call, Jan 1: "the repeats/pr indicator thing isn't
+  showing for some reason in left sidebar, make it").
+  At its right, the board’s line counts (Line counts), whole; right-align the See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
   user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
   its dot (`RowState`) or opening spinner is where it goes (the user's calls, Dec 23: the dot "at the row's rightmost side";
@@ -2361,8 +2461,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   when available. Otherwise show the disabled note “This is someone else's session” (`UsersRound`) for a teammate,
   or View on board for your own session on another device. Clicking a row opens the session. Double-click a local session's
   name to rename it in place and press Enter to save. Show ten at a time, with See more (in `--muted`, where a title
-  starts) for ten more. An open list marks your active session with `--selected` and scrolls to show it. If the list is
-  closed or your session isn't listed (archived), mark the project instead.
+  starts) for ten more. An open list marks your active session with `--selected` and scrolls to show it (a bot's page, its bot's
+  row). If the list is closed or your session isn't listed (archived), mark the project instead.
   Opening or messaging a teammate’s session leaves nothing selected in the sidebar and doesn't expand the project.
   Opening your session from a board or sending a message in it expands its project (`openProjects.ts`). Incoming replies leave
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
@@ -2773,9 +2873,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Dec 26: "Triggers should be a new option in settings for a session. and it should be allowed both on sessions and subsessions (nothing
   special about a root item)"); not a side chat or a background agent. A session with one is a session in all else: its row, its page,
   its place on the board. Only PR bots run on pull requests (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in
-  sessions, it should be devoted specifically to PR bots"; a session could have pull request triggers from Dec 26 till then): a session
-  takes none (setTriggers refuses a new one, and agents' tools take a schedule alone); one it had is kept with it as it was, but never
-  run, shown or said to its agent, so nothing's lost and nothing fires that can't be seen.
+  sessions, it should be devoted specifically to PR bots"): a session has schedules alone, as agents' tools take them. One could have pull
+  request triggers from Dec 26 to 31: those are dropped as its chat's read, its schedules kept (Mathew's call, Jan 1: "is anyone even
+  using this? just remove it dont worry about it breaking for some people").
   Set in four places, the same fields: Schedule (S wherever it is) in its row's menu (the board's and the sidebar's), its mark, its
   chat's + (Add files, with its icon as that menu's entries have), and the task box's +, for the session it makes (The board). **Schedule, never a submenu** (Mathew's call, Dec 31: "no nested
   hierarchy in menu, it should just say Schedule instead of Triggers"; its triggers a menu of their own till then, from Andrew's calls,
@@ -2792,7 +2892,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   buttons' icons are (`--faint` till Dec 31), in a button (Hover buttons): on its board row one 20 square,
   5 after its name, the arrow's background 5 after it (the user's call, Dec 29: "everything needs consistent margin"), as a PR bot's is after its own (Andrew's call, Dec 29: "put it between the text and the
   dropdown icon on sessions that have both"; as from Dec 27, before its name for a day on Dec 28), and at its title bar's right one of 24, before who made it (the chat the page is, an
-  agent's its own). Not in the sidebar. No tooltip, nor on a PR bot's (Andrew's calls, Dec 27: "remove the Triggers and history tooltips";
+  agent's its own); in the sidebar, the board row's, right after the name (the user's call, Jan 1: "the repeats/pr indicator thing
+  isn't showing for some reason in left sidebar, make it"; not there till then), a PR bot's too. No tooltip, nor on a PR bot's (Andrew's calls, Dec 27: "remove the Triggers and history tooltips";
   Dec 29: "remove the Triggers tooltips"; back in force by Mathew's choice of Dec 31, over his ask that morning, "I have no idea what it
   means. There's no tooltip", and a tooltip Schedule for part of that day): what it is ("Schedule") and when it runs ("Every hour on the
   hour") are said to screen readers. A teammate's has the icon, no button; yours, clicked, its schedule's fields.
@@ -2861,8 +2962,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   run them"). Its prompt names those set up, and says to wait for their checks and read what they found (Its check). A person
   can run one by hand (A PR bot).
 - **A PR bot** (`BotPage`): its page, as a task's is, titled its robot and its name alone (Andrew's call, Dec 29): what its row opens,
-  and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
-  out). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Review PR** (`RunBot`, a small button, its
+  on its board or in the sidebar, and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's
+  place, the sidebar as it was, its row there picked out (its project, folded). Its title bar a task's (`.page-title`): its crumbs › its name, and at its right **Review PR** (`RunBot`, a small button, its
   words then a `ChevronDown` 12, as a menu's button has it; Mathew's call, Dec 26: "can also manually trigger if really want"; ▶ Run
   till Dec 31, a play button whose effect couldn't be told): a menu of the repository's open pull requests, anyone's, each
   as a pull request's named everywhere (Mathew's call, Dec 31, "basically always"): its title, then its number right after
@@ -3006,11 +3107,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
   A browser tab's address, under it, ends where it does (the user's call, Dec 24: "too much padding right of search bar").
+  At the Side panel button's left, while the column's shown, Full screen (`Maximize2`; then Exit full screen, `Minimize2`; its tooltip its
+  name): the column has all of the chat's room, under the title bar, the sidebar where it was, and the chat is put away as it was
+  left (As it was left), its replies meanwhile new to you; then it's beside the chat again, as wide as it was (Andrew's call, Jan
+  1: "a fullscreen button that hides the central content pane allowing the right sidebar to get bigger"). Each tab's own, as the
+  rest of its column is, till the column's hidden. The chat asked for itself shows it again: its row clicked while its page is
+  shown, or while it has something for you (a question, a reply you haven't seen), a link to it, a notification's, a message ⌘K
+  found, a teammate's request. Keys that act where the user is act in the column then. The button takes no focus: what was typed
+  in beside the chat still is, both ways. Full screen, the terminal or side chat in front is typed in
+  once the user comes to it, or clicks or opens a tab there; never by what an agent opens, or the rest of what they're typing
+  would go to a shell. The button is in neither half: pressed, they're in the one they were in.
   Closing the last tab hides the column. Opening the empty column with its button shows a new tab.
   No board beside a chat (the user's call, Dec 16: a board is its own page; the sidebar lists a project's tasks). Every tab of a task's (Main
   agent, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of
   it its own: shown or hidden; its tabs and the one in front; its files open, its terminal and browser tabs; its width
-  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 220 at the least); and its folder,
+  (dragged, kept for that tab: its share of the room the chat and it have; at first 45%; 220 at the least; drawn that share
+  rounded to a whole pixel, so it and the chat start on whole pixels: Aligned to the pixel); and its folder,
   that tab's worktree (an agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one,
   whichever tab shows it).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's, and each of its tabs as
@@ -3088,7 +3200,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it's as it reads, or as it was left if it's open (in its source, it goes to that line). As it reads, it has its unsaved edits, ⌘S saves them, and ⌘F finds in its
   words. A link in it starts from the file's own folder and opens in Files, one to a heading goes to it, and a path in `code` is a
   link, as written, where the worktree has that file. The settings a file starts with (`---`) are a block of YAML; its comments don't
-  show; other HTML shows as written. A long one is cut into pieces between its blocks (`markdownPieces.ts`), only those near the view
+  show; other HTML shows as written, but a `<br>`, which breaks its line (Table). A long one is cut into pieces between its blocks (`markdownPieces.ts`), only those near the view
   drawn (Nothing freezes). An attached one opens the same, its source read-only. One with nothing in it says "Empty file" (Empty).
 - **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
@@ -3169,12 +3281,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). ⌘ or ⇧ held, one picked opens in a tab of its own behind, at its
   half's end, and the New tab stays, the tab lit in the bar, made now or there already (Andrew's call, Dec 31: "simply adds the tab and keeps the current page open"). In the middle when there's room, else
-  from the top, scrolled (a short half). At each one's right, its key, as a menu's entry has its own (`.side-new-key`, Keys;
-  `sideKeys.ts`, `main/shortcuts.ts`; the user's call, Dec 31: "use the typical keyboard shortcuts"): Side Chat ⌘; (his), Background
-  ⇧⌘U (an editor's Output), Changes ⌃⇧G (an editor's Source Control; a Mac's alone, Find previous's elsewhere), Files ⇧⌘E (its
-  Explorer), Terminal ⌃` (its terminal; ⌘J too), Browser ⇧⌘B, PR ⌥⌘P, CI ⌥⌘C. Pressed anywhere on a chat's page, a key does what
-  its choice does: one of a kind there already comes to the front, a side chat, a browser tab and a pull request's are new at the
-  column's end, the column shown; Terminal's alone, with it in front, hides the column again.
+  from the top, scrolled (a short half). Side Chat and Terminal alone have a key, at their right, as a menu's entry has its own
+  (`.side-new-key`, Keys; `sideKeys.ts`, `main/shortcuts.ts`): Side Chat ⌘; and Terminal ⌃` (⌘J too), the user's asks (Dec 31:
+  "use the typical keyboard shortcuts"). The others have none: each had one, tried and undone (the user's call, Dec 31: "the
+  keyboard shortcuts are a bit too not-uniform should just be cmd+; is ok ^` is ok"). Pressed anywhere on a chat's page, ⌘; is a
+  new side chat at the column's end, the column shown; ⌃` brings Terminal to the front, or with it there hides the column again.
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
   before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:
@@ -3556,8 +3667,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Dec 23: "the lists of files shouldn't have the file path desc next to the file names"), nor that it's new or deleted (Dec 22). Lines added and removed are a column each down
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
-- **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
-  icon button) opens Add file or folder (`Paperclip` 14, ⌘U), and Schedule and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
+- **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`PlusIcon` 16, its lines 2, `--muted`, on an
+  icon button 24 across, a circle as the mic and Send are: Add files) opens Add file or folder (`Paperclip` 14, ⌘U), and
+  Schedule and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.
   A folder picked or dropped has a `Folder` 16 icon and carries only its path. Its contents stay on disk.

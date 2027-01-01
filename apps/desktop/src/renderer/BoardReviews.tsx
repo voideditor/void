@@ -55,6 +55,21 @@ function NewReview({ places }: { places: ReviewPlace[] }) {
 }
 
 /**
+ * Which pull requests a PR bot reviews, its mark right after its name (TriggerButton: no tooltip, its words said to a screen reader), on
+ * its board row and its sidebar row alike: clicked, which pull requests (PrRuleMenu).
+ */
+export const BotPrMark = ({ bot }: { bot: RepoReviewer }) => (
+  <PrRuleMenu align="start" rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton label={PR_RULE} words={ruleText(bot.rule)} icon={<GitPullRequest size={12} />} />} />
+);
+
+/** A PR bot's menu, its ⋯'s and right-click's, on its board row and its sidebar row alike: Rename, then Delete…. */
+export const botMenu = (rename: () => void, remove: () => void): MenuEntry[] => [
+  { label: "Rename", key: "r", run: rename },
+  "separator",
+  { label: "Delete…", key: "d", danger: true, run: remove },
+];
+
+/**
  * A board's PR bots (docs/design.md, PR bots), each reviewing its project's pull requests as its trigger says. Its heading as a
  * section's, a + at its end that makes one (`places`); each one's row its own robot, in its color, where a session's title starts,
  * what triggers it after its name, as a session's (the user's call, Dec 27: "just add a trigger icon like eveywhere else"), and its ⋯ (`menuOf`) where a session's is. One, clicked, its page (BotPage).
@@ -71,12 +86,7 @@ export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, 
   setRenaming: (key: string | null) => void;
   actions: { openReview: (bot: RepoReviewer) => void; removeReview: (bot: RepoReviewer) => void; renameReview: (id: string, name: string) => void };
 }) {
-  // A PR bot's menu is shared by the ⋯ button and right-click.
-  const menuOf = (bot: RepoReviewer): MenuEntry[] => [
-    { label: "Rename", key: "r", run: () => setRenaming(bot.id) },
-    "separator",
-    { label: "Delete…", key: "d", danger: true, run: () => actions.removeReview(bot) },
-  ];
+  const menuOf = (bot: RepoReviewer) => botMenu(() => setRenaming(bot.id), () => actions.removeReview(bot));
   const renamed = (bot: RepoReviewer) => (name: string | null) => {
     setRenaming(null);
     if (name && name !== bot.name) actions.renameReview(bot.id, name);
@@ -116,7 +126,7 @@ function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { b
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
-        <PrRuleMenu align="start" rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} trigger={<TriggerButton label={PR_RULE} words={ruleText(bot.rule)} icon={<GitPullRequest size={12} />} />} />
+        <BotPrMark bot={bot} />
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="task-time" />

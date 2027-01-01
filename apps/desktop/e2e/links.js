@@ -313,7 +313,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await read.waitFor({ timeout: 5000 });
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
+  const filesLit = () => page.evaluate(() => !!document.querySelector('.side-tab[data-side-tab="files"][data-linked]'));
+  await page.evaluate(() => document.querySelector(".side-tab[data-linked]")?.removeAttribute("data-linked"));
   await page.locator('.changes [data-path="README.md"] button[aria-label="Edit file"]').click();
+  check(!!(await until(filesLit, 5000)), "sent from Changes to Files, open already: its tab's lit");
   await page.locator(".code-editor .cm-line", { hasText: "Added since." }).waitFor({ timeout: 5000 });
   check((await shownSideTab()) === "Files" && (await fileTabs()).includes("README.md *") && (await read.count()) === 0, "Edit file, in Changes, opens a Markdown file's source", await fileTabs());
   await page.locator('.side-tab[data-side-tab="changes"]').hover();
@@ -330,7 +333,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const webLink = reply.locator('a[href="https://example.com"]');
   await webLink.click();
   await until(async () => (await browsers()) === 1, 5000);
-  const lit = await page.locator("[data-linked]").count();
+  const lit = await page.locator('.side-tab[data-side-tab="browser"][data-linked]').count();
   const inBrowser = { browsers: await browsers(), shown: await page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab"), outside: await app.evaluate(() => globalThis.__opened), lit };
   await webLink.click({ modifiers: ["Meta"] });
   await until(async () => (await app.evaluate(() => globalThis.__opened)).length === 1, 5000);
@@ -348,7 +351,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const before = await shownTab();
   const ringed = page
     .waitForFunction(() => {
-      const el = document.querySelector("[data-linked]");
+      const el = document.querySelector('.side-tab[data-side-tab="browser"][data-linked]');
       return el && `${el.dataset.sideTab}: ${getComputedStyle(el).animationName}`;
     }, null, { timeout: 5000 })
     .then((handle) => handle.jsonValue(), () => null);

@@ -486,7 +486,7 @@ function launch() {
 
   // ---- a chat's + (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude
   // does it too"): before its words, Add files or photos (its name and its tooltip), its middle as far in from the box's left
-  // edge as Send's is from its right (22), level with Send's, the words 6 after it. Both binary and text files
+  // edge as Send's is from its right (22), level with Send's, the words 8 after its circle. Both binary and text files
   // picked with it have cards and are sent with the message.
   /**
    * The + in the box under `root`: its name and icon, before the words; its middle from the box's left, Send's from its right,
@@ -505,7 +505,7 @@ function launch() {
       return {
         placeholder: typed.querySelector("[role=textbox]").ariaPlaceholder,
         label: add.getAttribute("aria-label"),
-        icon: !!add.querySelector("svg.lucide-plus"),
+        icon: !!add.querySelector("svg.plus-icon"),
         before: !!(add.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING),
         in: tenth(a.left + a.width / 2 - b.left),
         sendIn: tenth(b.right - (s.left + s.width / 2)),
@@ -518,14 +518,14 @@ function launch() {
         onLine: middle >= w.top && middle <= w.bottom,
       };
     }, root);
-  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 6 after it (its +'s room to them the same as to the box's edge: the user's call, Dec 20). */
-  const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
+  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 8 after its 24 circle (its +'s room to them the same as to the box's edge: the user's call, Dec 20; where a 28's 6 had them, Jan 1). */
+  const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 8, 0.5) && (p.hintAfter === null || near(p.hintAfter, 8, 0.5));
   const plus = page.locator(".thread .composer .composer-add");
   await plus.waitFor({ timeout: 5000 });
   const placed = await plusIn(".thread");
   check(
     placed.placeholder === "Send a message" && placedWell(placed),
-    "chat: its box (Send a message) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after it",
+    "chat: its box (Send a message) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 8 after its circle",
     placed,
   );
   // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
@@ -534,6 +534,12 @@ function launch() {
   await page.getByRole("menu").waitFor();
   // Each item's words, not its keys (⌘U, drawn beside them).
   const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
+  // Over the box, 2 clear of its top, as when the + was a 28 (12 over its 24 circle, 2 lower: AttachMenu).
+  const menuOver = await page.evaluate(() => {
+    const [menu, box] = [document.querySelector('[role="menu"]'), document.querySelector(".thread .composer-box")].map((el) => el.getBoundingClientRect());
+    return Math.round((box.top - menu.bottom) * 10) / 10;
+  });
+  check(near(menuOver, 2, 0.5), "chat: the +'s menu 2 over its box", menuOver);
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
   check(same(offered.map((t) => t.trim()), [...(process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "Schedule", "Triggers"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), its schedule, or its triggers (what's coming)", offered);
@@ -589,7 +595,7 @@ function launch() {
 
   // ---- the board's task box has one too (the user's call, Dec 19: "plus button should be on all chat bars ... also
   // projectboard"): folded, before its words on their line, placed as a chat's is (its middle 22 in, Send's 22 in from the
-  // right, level with it, the hint and words 6 after it); a text file picked with it, its card in the task box.
+  // right, level with it, the hint and words 8 after its circle); a text file picked with it, its card in the task box.
   await page.locator(".page-title .crumb").first().click();
   const boardPlus = page.locator(".kanban .new-chat .composer .composer-add");
   await boardPlus.waitFor({ timeout: 5000 });
@@ -597,7 +603,7 @@ function launch() {
   const folded = await page.evaluate(() => !document.querySelector(".kanban .new-chat .composer-box.opened") && !document.querySelector(".kanban .new-chat-box.stacked"));
   check(
     folded && placedWell(boardPlaced) && boardPlaced.onLine,
-    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 6 after it",
+    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 8 after its circle",
     { folded, boardPlaced },
   );
   await pickWith(boardPlus, LIST);

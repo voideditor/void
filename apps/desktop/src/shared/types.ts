@@ -337,8 +337,8 @@ export type Editor = { id: string; name: string };
 /** What a keyboard shortcut asks the app to do. */
 export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats" | SideCommand;
 
-/** The column beside a chat's keys (renderer/sideKeys.ts): a new tab at its end, a side chat, or a kind of tab, as its New tab offers them. */
-export type SideCommand = "new-side-tab" | "side-chat" | "open-background" | "open-changes" | "open-files" | "open-browser" | "open-pr" | "open-ci";
+/** The column beside a chat's keys (renderer/sideKeys.ts): a new tab at its end, or a side chat in one. */
+export type SideCommand = "new-side-tab" | "side-chat";
 
 /** A chat's own fields, without its messages and steers: what a chat listed (ThreadInfo) and a chat read whole (Thread) share. */
 export interface ThreadHead extends CutOff {

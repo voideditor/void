@@ -6,7 +6,7 @@
 // folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another file's tab and back
 // (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and back. Both halves of a
 // split column, with a slow CI read finishing behind another tab. A long chat left partway up, more chats shown since than
-// are kept: at the same message.
+// are kept: at the same message; and behind its column, full screen, then beside it again.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
 const { randomUUID } = require("node:crypto");
@@ -317,17 +317,82 @@ async function run(page, app) {
   await back("more chats shown since than are kept, then it again", page.locator('.kanban .task-row[data-title="Long talk"]'), chatPlace, chatWas);
 
   // Partway up, a round button 8 over its box, in its middle (docs/design.md, Scrolled up), there from the frame it shows (above);
-  // clicked, the chat goes back down to its end, smoothly, and the button's gone there.
+  // clicked, the chat's at its end at once, the button gone with it, in the next frame already, never a slow scroll (the user's
+  // call, Jan 1: "when click on downarrow make it happen instantly not slow scroll").
   const thread = page.locator(".chat-place .thread:visible");
   const down = thread.locator(".scroll-down");
   const [button, field] = await Promise.all([down.boundingBox(), thread.locator(".composer-box").boundingBox()]);
   check(!!button && !!field && Math.abs(button.y + button.height + 8 - field.y) <= 1 && Math.abs(button.x + button.width / 2 - (field.x + field.width / 2)) <= 1, "partway up, a round button 8 over the box, in its middle", { button, field });
   await down.click();
-  const ended = await page.waitForFunction(() => {
+  const ended = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
     const el = document.querySelector(".chat-place .messages:not([hidden])");
-    return !!el && el.scrollHeight - el.clientHeight - el.scrollTop <= 2 && !el.closest(".thread")?.querySelector(".scroll-down");
-  }, null, { timeout: 5000 }).then(() => true, () => false);
-  check(ended, "clicked, the chat at its end and the button gone");
+    done({ left: el ? Math.round(el.scrollHeight - el.clientHeight - el.scrollTop) : null, button: !!el?.closest(".thread")?.querySelector(".scroll-down") });
+  })));
+  check(ended.left !== null && ended.left <= 2 && !ended.button, "clicked, the chat at its end and the button gone, in the next frame: no slow scroll", ended);
+
+  // ---- the column full screen (docs/design.md, The side column): all of the chat's room, the chat put away; then beside it
+  // again, the chat where it was scrolled, in the frame it's clicked, another task shown between or not
+  await toggle.click();
+  await page.locator(".side-body .side-new-option").first().waitFor();
+  const full = page.locator('.side-tabs .panel-toggles button[aria-label="Full screen"]');
+  const exit = page.locator('.side-tabs .panel-toggles button[aria-label="Exit full screen"]');
+  const rowPlace = () =>
+    page.evaluate(() => {
+      const box = (selector) => {
+        const r = document.querySelector(selector)?.getBoundingClientRect();
+        return r ? [Math.round(r.left), Math.round(r.right)] : null;
+      };
+      return { row: box(".main-split"), chat: box(".main-pane"), side: box('[data-pane="side"]'), buttons: [...document.querySelectorAll(".panel-toggles button")].map((b) => b.getAttribute("aria-label")) };
+    });
+  const split = await rowPlace();
+  await chat.evaluate(async (el) => {
+    el.scrollTop = 1200;
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+  });
+  const besideWas = await chatPlace();
+  check(same(split.buttons, ["Full screen", "Side panel"]) && !!split.chat, "Full screen, at the side panel's button's left", split);
+  const whole = { row: split.row, chat: null, side: split.row, buttons: ["Exit full screen", "Side panel"] };
+  await back("Full screen: the column all of the row, the chat gone", full, rowPlace, whole);
+  await back("out of it: the chat where it was scrolled", exit, chatPlace, besideWas);
+  check(same(await rowPlace(), split), "each as wide as it was", await rowPlace());
+  await full.click();
+  await openTask("Fix totals");
+  await openTask("Long talk");
+  check(same(await rowPlace(), whole), "another task, then this one again: full screen still", await rowPlace());
+  await back("then out of it: the chat where it was scrolled still", exit, chatPlace, besideWas);
+  // Hidden from full screen, it's beside the chat as it's shown again.
+  await full.click();
+  await toggle.click();
+  await page.locator(".side-body").waitFor({ state: "detached" });
+  await toggle.click();
+  await page.locator(".side-body").waitFor();
+  check(same(await rowPlace(), split), "hidden, then shown again: beside the chat", await rowPlace());
+  // A notification's chat shows, full screen or not.
+  await full.click();
+  await exit.waitFor();
+  await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:open", id), talk);
+  await full.waitFor();
+  check(same(await rowPlace(), split), "its notification clicked: the chat beside it again", await rowPlace());
+  // A reply that ended behind it isn't seen, a command of its still running: gone to from another task, its chat shows.
+  await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "sleep 90", "run_in_background": true}\n/tool bash {"command": "sleep 2"}');
+  await page.keyboard.press("Enter");
+  await page.locator('.conversation .thread-composer button[aria-label="Stop"]').waitFor();
+  await full.click();
+  await exit.waitFor();
+  const unseen = () =>
+    page.evaluate(async (id) => {
+      const { threads, replying } = await window.api.getState();
+      const t = threads.find((t) => t.id === id);
+      return !replying.includes(id) && (t?.finishedAt ?? 0) > (t?.seenAt ?? 0);
+    }, talk);
+  let isNew = false;
+  for (let i = 0; i < 100 && !isNew; i++) {
+    await sleep(100);
+    isNew = await unseen();
+  }
+  await openTask("Fix totals");
+  await openTask("Long talk");
+  check(isNew && same(await rowPlace(), split), "a reply ended behind it is new to you: its row shows the chat", { isNew, now: await rowPlace() });
 }
 
 (async () => {

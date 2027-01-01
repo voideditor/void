@@ -5,8 +5,6 @@ import { ChatOf } from "./Markdown";
 import { RightClickMenus } from "./RightClickMenu";
 import { ScrollDownIcon } from "./ui/ComposerIcons";
 
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
 /**
  * A chat's messages (`children`), scrolled by `scroll`; the files they mention, in `worktree`, linked to open; the chat (`chat`)
  * they're in. Under them, its way back down (ScrollDown).
@@ -23,24 +21,26 @@ export function ChatPane({ scroll, chat = null, worktree, onOpenFile, children }
           </div>
         </RightClickMenus>
       </div>
-      <ScrollDown atBottom={scroll.atBottom} onDown={(animation) => void scroll.scrollToBottom(animation)} />
+      <ScrollDown atBottom={scroll.atBottom} onDown={scroll.toEnd} />
     </>
   );
 }
 
 /**
  * A chat scrolled up from its end (docs/design.md, Scrolled up): a round button just over the end of its messages (over its input
- * box, in a chat; a side chat's too), in the middle, that goes back down to its latest message, smoothly (at once, for reduced
- * motion; the user's call, Dec 31: "make it so the standard down arrow appears if you're scrolled up"). None at its end, or near it
- * (chatScroll.ts atBottom), and nothing of it at all: no place of its own, nothing between the messages and the box. Over the
- * messages, never the box, from a place with no height of its own while it shows, so nothing moves as it comes and goes.
+ * box, in a chat; a side chat's and a teammate's too: RemoteTask.tsx), in the middle (the user's call, Dec 31: "make it so the
+ * standard down arrow appears if you're scrolled up"), that takes it to its latest message at once, in the frame it's clicked,
+ * the button gone with it, never a slow scroll (Jan 1: "when click on downarrow make it happen instantly not slow scroll"). None
+ * at its end, or near it (chatScroll.ts atBottom), and nothing of it at all: no place of its own, nothing between the messages and
+ * the box. Over the messages, never the box, from a place with no height of its own while it shows, so nothing moves as it comes
+ * and goes.
  */
-function ScrollDown({ atBottom, onDown }: { atBottom: boolean; onDown: (animation: "smooth" | "instant") => void }) {
+export function ScrollDown({ atBottom, onDown }: { atBottom: boolean; onDown: () => void }) {
   if (atBottom) return null;
   return (
     <div className="scroll-down-place">
-      <button type="button" className="scroll-down" aria-label="Scroll to bottom" onClick={() => onDown(reducedMotion.matches ? "instant" : "smooth")}>
-        <ScrollDownIcon size={20} />
+      <button type="button" className="scroll-down" aria-label="Scroll to bottom" onClick={onDown}>
+        <ScrollDownIcon />
       </button>
     </div>
   );

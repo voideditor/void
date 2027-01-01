@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { useStickToBottom, type StickToBottomInstance } from "use-stick-to-bottom";
 import { useShown } from "./kept";
 import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
@@ -37,24 +38,23 @@ export function readingTop(scroll: HTMLElement, saved?: ChatPosition): number | 
 
 /**
  * The chat's scrolling box's way to stop keeping it at its bottom (the library's), for a message gone to in it (scroll.ts
- * stopFollowing); again once it's `hidden` no more, as a view's box is only there once it's first shown.
+ * stopFollowing); again once it's `hidden` no more, as a view's box is only there once it's first shown. What the user opens or
+ * closes in it (a tool's line, a run, a message, a long one's rest: whatever folds) stops it too, as scrolling up does, before
+ * it opens: it grows down from where it is, the chat where it was, at its end too (the user's call, Jan 1: "when i expand a long
+ * menu it brings me to bottom instead of keeping me where i was"). Back at its end, scrolled there or sent there, it's kept
+ * there again (the library's).
  */
-function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBottomInstance, hidden: boolean, followed: RefObject<number>, measure: () => void) {
+function useStops({ scrollRef, stopScroll }: StickToBottomInstance, hidden: boolean, measure: () => void) {
   useEffect(() => {
     const scroll = scrollRef.current;
     if (!scroll || hidden) return;
     stopsWith(scroll, stopScroll, measure);
-    // Check before the disclosure grows. Afterwards the new gap looks just like a user scrolling up; so does what a chat kept at
-    // its bottom has grown since it was last followed (a reply streaming in, followed in the next frame or once the mouse is up).
     const toggle = (event: MouseEvent) => {
-      if (!clickedDisclosure(event)) return;
-      const unseen = state.isAtBottom ? Math.max(0, scroll.scrollHeight - followed.current) : 0;
-      if (state.targetScrollTop - unseen - scroll.scrollTop > 1) stopScroll();
-      else if (!state.isAtBottom) void scrollToBottom("instant");
+      if (clickedDisclosure(event)) stopScroll();
     };
     scroll.addEventListener("click", toggle, true);
     return () => scroll.removeEventListener("click", toggle, true);
-  }, [scrollRef, hidden, state, stopScroll, scrollToBottom, followed, measure]);
+  }, [scrollRef, hidden, stopScroll, measure]);
 }
 
 /**
@@ -86,7 +86,7 @@ function useBoxResized({ scrollRef, state }: StickToBottomInstance, hidden: bool
     if (!scroll || hidden) return;
     const resized = new ResizeObserver(() => {
       if (state.isAtBottom && !selecting(scroll)) scrollQuietly(scroll, state);
-      measure();
+      flushSync(measure);
     });
     resized.observe(scroll);
     return () => resized.disconnect();
@@ -99,13 +99,22 @@ const NEAR = 70;
 /**
  * Whether a chat's view is more than 70 from its end, as it's laid out: measured as it scrolls, and (`measure`) as what's in it
  * grows or shrinks and as the chat's shown or put back where it was, before that's drawn, so what shows by it (a button back down:
- * ScrollDown) is there in the chat's first frame, never a frame or two on, as the library's own sense of it comes.
+ * ScrollDown) is there in the chat's first frame, never a frame or two on, as the library's own sense of it comes. From an
+ * observer of a size, at once (flushSync): React draws an update made there a frame on, and a run opened at the chat's end has
+ * its ↓ in the frame it opens. Measured over a long reply streaming in: a look takes ~10 µs, none a long task, no frame slower.
  */
 function useAway(scrollRef: RefObject<HTMLElement | null>, hiddenNow: RefObject<boolean>) {
   const [away, setAway] = useState(false);
+  // What it last was: set only as it changes, so drawing it at once (flushSync) draws anything only as the ↓ comes or goes, never
+  // the chat again for a look that found it as it was (each of a streaming reply's growths).
+  const was = useRef(false);
   const measure = useCallback(() => {
     const scroll = scrollRef.current;
-    if (scroll && !hiddenNow.current) setAway(scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > NEAR);
+    if (!scroll || hiddenNow.current) return;
+    const now = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > NEAR;
+    if (now === was.current) return;
+    was.current = now;
+    setAway(now);
   }, [scrollRef, hiddenNow]);
   useEffect(() => {
     const scroll = scrollRef.current;
@@ -119,7 +128,7 @@ function useAway(scrollRef: RefObject<HTMLElement | null>, hiddenNow: RefObject<
  * A chat's scrolling: at its bottom as it grows, unless the user scrolls up; there before it's first drawn, once `ready`. The
  * library's first scroll, and its keeping up as the chat grows, come a frame late and wait while a mouse button is down (as it
  * is while a tab is pressed): this keeps up in the frame the chat changes, before the library's observer (made after this one)
- * looks. What the user opens or closes stays where it is: the chat keeps to its bottom only if it was there. While `hidden`,
+ * looks. What the user opens or closes stays where it is, and the chat's no longer kept at its bottom (useStops). While `hidden`,
  * neither looks: shown again, it's where it was, or at its bottom. `fromTop`: one read from its start (a review's: the user's
  * call, Dec 18, "dont make it scroll you down to the verdict, start at the top"), at its top first, not following its bottom.
  */
@@ -130,24 +139,21 @@ export function useChatScroll(ready: boolean, fromTop = false) {
   const initial = useRef(savedTop);
   const stick = useStickToBottom({ initial: "instant", resize: "instant" });
   const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = stick;
-  /** How tall the chat was as it was last followed: its observer's last look, but while it waits on a mouse button. */
-  const followed = useRef(0);
   const opened = useRef(false);
   const follow = useRef<ResizeObserver | null>(null);
   const content = useRef<HTMLElement | null>(null);
   const hiddenNow = useRef(hidden);
   const { away, measure } = useAway(scrollRef, hiddenNow);
-  useStops(stick, hidden, followed, measure);
+  useStops(stick, hidden, measure);
   useScrolledUp(stick, hidden, hiddenNow);
   useBoxResized(stick, hidden, measure);
   const follows = useCallback(() => {
     follow.current ??= new ResizeObserver(() => {
       const scroll = scrollRef.current;
       if (!scroll || selecting(scroll)) return;
-      followed.current = scroll.scrollHeight;
       // At its bottom, or past where the library keeps it (a pixel short of the end), which it would scroll back to.
       if (state.isAtBottom || scroll.scrollTop > state.targetScrollTop) scrollQuietly(scroll, state);
-      measure();
+      flushSync(measure);
     });
     const shown = hiddenNow.current ? null : content.current;
     follow.current.disconnect();

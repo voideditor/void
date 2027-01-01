@@ -103,6 +103,64 @@ async function aligned(rows) {
   assert.ok(offsets.length && offsets.every(fits), JSON.stringify(offsets));
 }
 
+/**
+ * At the chat's end, `toggle`'s run opened: the chat's no longer kept there, as when it's scrolled up (the user's call, Jan 1:
+ * "when i am scrolled down to bottom of session it locks the scroll to bottom so when i expand a long menu it brings me to
+ * bottom instead of keeping me where i was"). Its line where it was in every frame, the one it opens in too, what it opens
+ * growing down from it, the ↓ (Scrolled up) there in that frame; what comes at the chat's end after (a reply going on: `last`
+ * grown here) leaves it where it is. Back at its end by the ↓, it's kept there again as it grows. Left open, at its end.
+ */
+async function openedAtTheEnd(page, toggle, last) {
+  const place = () => toggle.evaluate((line) => {
+    const chat = line.closest(".messages");
+    return { top: chat.scrollTop, gap: chat.scrollHeight - chat.clientHeight - chat.scrollTop, down: !!chat.closest(".thread").querySelector(".scroll-down") };
+  });
+  const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.ok((await place()).gap <= 1, "at the chat's end first");
+  // Each frame once laid out (as lib/frames.js has it: an observer made in the frame runs after the app's own).
+  await toggle.evaluate((line) => {
+    const chat = line.closest(".messages");
+    const probe = document.body.appendChild(document.createElement("div"));
+    window.seen = [];
+    window.unseen = () => (probe.remove(), window.seen);
+    const look = () => {
+      if (!probe.isConnected) return;
+      const observer = new ResizeObserver(() => {
+        observer.disconnect();
+        const down = !!chat.closest(".thread").querySelector(".scroll-down");
+        window.seen.push({ line: line.getBoundingClientRect().top, top: chat.scrollTop, open: line.getAttribute("aria-expanded"), down });
+      });
+      observer.observe(probe);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  // A few frames of it shut first, then the click.
+  await page.waitForFunction(() => window.seen.length >= 3);
+  const words = await toggle.locator(".tool-group-title").boundingBox();
+  await page.mouse.click(words.x + words.width / 2, words.y + words.height / 2);
+  await page.waitForFunction(() => window.seen.filter((f) => f.open === "true").length >= 5);
+  const seen = await page.evaluate(() => window.unseen());
+  const opened = seen.findIndex((f) => f.open === "true");
+  assert.ok(opened > 0 && seen.every((f) => f.line === seen[0].line && f.top === seen[0].top), `opened, its line and the chat where they were in every frame: ${JSON.stringify(seen)}`);
+  assert.ok(seen.every((f, i) => f.down === i >= opened), `the ↓ there from the frame it opens in: ${JSON.stringify(seen)}`);
+  const away = await place();
+  assert.ok(away.gap > 70, JSON.stringify(away));
+  await last.evaluate((el) => (el.style.paddingBottom = "60px"));
+  await frames();
+  const after = await place();
+  assert.ok(after.top === away.top && after.gap > away.gap + 50, `what comes at its end after leaves it where it is: ${JSON.stringify({ away, after })}`);
+  await page.locator(".scroll-down").click();
+  const back = await place();
+  assert.ok(back.gap <= 1 && !back.down, `back at its end by the ↓: ${JSON.stringify(back)}`);
+  await last.evaluate((el) => (el.style.paddingBottom = "120px"));
+  await frames();
+  const kept = await place();
+  assert.ok(kept.gap <= 1 && !kept.down, `kept at its end again as it grows: ${JSON.stringify(kept)}`);
+  await last.evaluate((el) => (el.style.paddingBottom = ""));
+  await page.mouse.move(0, 0);
+}
+
 async function check(page) {
   const errors = [];
   page.on("pageerror", (err) => { errors.push(err); console.error(err); });
@@ -173,23 +231,9 @@ async function check(page) {
   await capture("folded");
   // What it lights a click, and no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
   // click not whole row"): it goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
-  // one 5 before its words shuts it. Where the line is, each time: opened, its run grows the chat, which keeps to its end, so the
-  // line moves up (out of sight under the bar, in this short chat).
-  // The chat follows its end in the frames after the click that grew it, so it's let settle first: brought into view before
-  // that, the line would be taken back under the bar.
-  const still = () => toggle.evaluate(async (el) => {
-    let at = NaN;
-    for (let same = 0, end = Date.now() + 3000; same < 5 && Date.now() < end; ) {
-      await new Promise((r) => requestAnimationFrame(r));
-      const { top } = el.getBoundingClientRect();
-      same = top === at ? same + 1 : 0;
-      at = top;
-    }
-  });
+  // one 5 before its words shuts it. Where the line is, each time, brought into view.
   const edge = async () => {
-    await still();
     await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    await still();
     return toggle.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, y: r.top + r.height / 2 };
@@ -205,9 +249,9 @@ async function check(page) {
   await page.mouse.click(at.left - 5, at.y);
   assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click just before its words shuts it");
   await page.mouse.move(0, 0);
+  await openedAtTheEnd(page, toggle, replies.last());
 
   // Opened, each call's own; none for a read, nor a failed edit.
-  await toggle.click();
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);

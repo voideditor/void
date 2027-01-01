@@ -111,6 +111,12 @@ function show(panes: Panes, tab: SideTab): Panes {
   return inHalf(panes, tab.key, (half) => (half.shown === tab.key ? half : { ...half, shown: tab.key }));
 }
 
+/** The tab a change brought to the front (`next`, from `was`), if it was there already: lit, so the click shows where it went (shell.ts goToTab). None if it's new. */
+export function wentBackTo(was: Panes, next: Panes): string | null {
+  const front = (next.at === "low" && next.low ? next.low : next).shown;
+  return front !== null && tabsOf(was).some((t) => t.key === front) ? front : null;
+}
+
 /** The tab `key` shown, in its half. */
 export const showKey = (panes: Panes, key: string): Panes => inHalf(panes, key, (half) => (half.shown === key ? half : { ...half, shown: key }));
 
@@ -131,7 +137,7 @@ export function openPrLink(panes: Panes, link: string): Panes {
   return inHalf(opened, tab.key, (half) => ({ ...half, side: half.side.map((t) => (t.key === tab.key && t.kind === "pr" ? { ...t, part: "conversation", reveal: { comment: at } } : t)) }));
 }
 
-/** A new tab, its key its own: for what's made in one as it's added (a side chat or a browser tab, by its keys: sideKeys.ts). */
+/** A new tab, its key its own: for what's made in one as it's added (a side chat, by its key: sideKeys.ts). */
 export const newTab = (): SideTab => tabOf("new");
 
 /** A new tab (`tab`, else another) at the end of a half, shown (its + clicked, or ⌥⌘T). */
@@ -163,9 +169,6 @@ export const openFile = (panes: Panes, path: string, line: number | null, edit =
   });
 
 export const showSource = (panes: Panes, path: string, on: boolean): Panes => withFiles(panes, (tab) => ({ ...withSource(tab, path, on), line: null }));
-
-/** The Files tab, as it was, shown (added at the end if there's none): its key's (⇧⌘E). */
-export const openFiles = (panes: Panes): Panes => withFiles(panes, (tab) => tab);
 
 export const showFile = (panes: Panes, path: string): Panes => withFiles(panes, (tab) => ({ ...tab, active: path, line: null }));
 
@@ -340,14 +343,15 @@ export function withoutBoard(panes: Panes): Panes {
   return joined(without({ side: panes.side, shown: panes.shown }, board), low);
 }
 
-/** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */
+/** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, its width once it's dragged (a percent), and whether it has all of the chat's room (Full screen). */
 export interface Side {
   open: boolean;
   panes: Panes;
   size?: number;
+  full?: boolean;
 }
 /** A column till it's first changed: hidden, with no tabs (docs/design.md, The side column). */
 export const closedSide: Side = { open: false, panes: noPanes };
 
-/** Closing the last tab hides the column. An explicit open can precede its first tab (a browser page being made). */
-export const withPanes = (side: Side, panes: Panes, open?: boolean): Side => ({ ...side, panes, open: open ?? (side.open && panes.side.length > 0) });
+/** Closing the last tab hides the column. An explicit open can precede its first tab (a browser page being made). Hidden, it's full screen no more: shown again, it's beside the chat. */
+export const withPanes = (side: Side, panes: Panes, open = side.open && panes.side.length > 0): Side => ({ ...side, panes, open, full: open && side.full === true });

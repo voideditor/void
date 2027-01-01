@@ -56,6 +56,20 @@
 }
 
 /*
+ * More of the column's tabs, or of its open files', than fit fade out at an edge with more past it, as every scrolling area does (styles.css's
+ * fade-start), not cut off hard (Andrew's call, Jan 1); the + and the buttons after them don't. What's scrolled to stops clear
+ * of it.
+ */
+.side-tab-list,
+.file-tabs {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  animation: fade-start linear both, fade-end linear both;
+  animation-timeline: scroll(self inline), scroll(self inline);
+  animation-range: 0px 1000000px, calc(100% - 24px) 100%;
+  scroll-padding-inline: 24px;
+}
+
+/*
  * Their scrollbar, as VS Code's (tabScrollbar.tsx): a thumb 3 high floating over the bar's bottom edge, taking no room,
  * --scrollbar (faint); in fast as the tabs are pointed at or scrolled, out slowly a moment after.
  */
@@ -313,6 +327,29 @@
   position: relative;
   height: 1px;
   background: var(--border);
+}
+
+/*
+ * Each split's panes on whole pixels (docs/design.md, Aligned to the pixel), so everything in them is: the pane after a line its
+ * share of the split (--share, Split's, as the library lays it out) rounded to a whole pixel, the line 1px, the pane before it
+ * the rest. Over the library's own min and max, hence !important; with no --share (till the split's laid out), they're its own.
+ * Not inherited, so a split in a pane never takes the pane's share for its own.
+ */
+@property --share {
+  syntax: "*";
+  inherits: false;
+}
+
+.split-handle + [data-panel] {
+  --whole: round(calc((100% - 1px) * var(--share) / 100), 1px);
+  min-width: var(--whole, 0px) !important;
+  max-width: var(--whole, 100%) !important;
+}
+
+.split-handle-row + [data-panel] {
+  --whole: round(calc((100% - 1px) * var(--share) / 100), 1px);
+  min-height: var(--whole, 0px) !important;
+  max-height: var(--whole, 100%) !important;
 }
 
 /* Easier to grab than the 1px lines. */

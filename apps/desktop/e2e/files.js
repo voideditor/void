@@ -148,6 +148,13 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     "offering, all at once, a side chat and Background, then changes and files (no Board: the board's the sidebar's), the terminal and the browser, a PR review and CI Overview",
     options,
   );
+  // Side Chat and Terminal alone have a key at their right, said to a screen reader too (the user's call, Dec 31: "should just be
+  // cmd+; is ok ^` is ok").
+  const keyed = await page.locator(".side-new-option").evaluateAll((els) =>
+    els.filter((el) => el.querySelector(".side-new-key") || el.hasAttribute("aria-keyshortcuts")).map((el) => [el.querySelector(".label").textContent, el.querySelector(".side-new-key")?.textContent ?? null, el.getAttribute("aria-keyshortcuts")]),
+  );
+  const mac = process.platform === "darwin";
+  check(same(keyed, [["Side Chat", mac ? "⌘;" : "Ctrl+;", mac ? "Meta+;" : "Control+;"], ["Terminal", mac ? "⌃`" : "Ctrl+`", "Control+`"]]), "Side Chat and Terminal alone show a key: ⌘; and ⌃`", keyed);
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");
@@ -158,7 +165,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await choose("Terminal");
   await page.locator(".side-body .xterm").waitFor({ timeout: 10000 });
   check(same(await sideTabs(), ["Changes", "Terminal"]) && (await page.locator(".terminal-pane, #terminal").count()) === 0, "the terminal is a tab in the column, with none under the chat", await sideTabs());
-  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Side panel"]), "the header's button is the side panel's alone (no board panel's)");
+  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Full screen", "Side panel"]), "the header's buttons are the side panel's alone, its Full screen first (no board panel's)");
   await shot("terminal");
 
   // ---- Files: the worktree's files, not ignored ones

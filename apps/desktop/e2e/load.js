@@ -236,9 +236,15 @@ const heaviest = (profile, n) => {
   const burstLists = await chatLists();
   check(lists > 0 && burstLists <= lists * 3, `the app's state asked for 20 times at once: every chat listed ${burstLists} times (at most ${lists * 3}, three reads')`, { lists, burstLists });
   // A project's git status, as its board and a task's page read it every 5s: the git commands it runs for each of its worktrees.
-  await spawned();
-  await page.evaluate(() => window.api.getStatus("p0"));
-  const status = await spawned();
+  // The fewest of three reads, as the next check's: asked for while the page's own read of it runs, it's read once more after
+  // that one (main/projects.ts, readStatus), and both counted.
+  let status = null;
+  for (let i = 0; i < 3; i++) {
+    await spawned();
+    await page.evaluate(() => window.api.getStatus("p0"));
+    const got = await spawned();
+    if (!status || got.count < status.count) status = got;
+  }
   const perWorktree = status.count / big.trees.length;
   noted(`processes started for big's status (${big.trees.length} worktrees), each 5s while it's shown`, JSON.stringify(status));
   check(perWorktree <= 3.5, `a project's status read: ${perWorktree.toFixed(1)} git commands a worktree (at most 3.5)`, status);
@@ -318,7 +324,12 @@ const heaviest = (profile, n) => {
     await idle();
   };
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  /** A row on its board, drawn first (each part ten at first, then fifty more each See more): its See more pressed till it is, not timed. */
+  /**
+   * A row on its board, drawn first (each part ten at first, then fifty more each See more): its See more pressed till it is, not
+   * timed; the pointer moved off it after each, as a person's is, as the other checks' (project-tasks.js): clicked, See more keeps
+   * its hover and the rows around it take no pointer till the pointer moves (holdHover), and the row it brings may be drawn right
+   * under it, where a press would go to the list, not the row.
+   */
   const boardRow = async (title) => {
     const found = row(title);
     const more = page.locator(".kanban .kanban-more");
@@ -326,6 +337,7 @@ const heaviest = (profile, n) => {
       const rows = await page.locator(".kanban .task-row").count();
       await more.first().click();
       await page.waitForFunction((n) => document.querySelectorAll(".kanban .task-row").length > n, rows);
+      await page.mouse.move(2, 400);
     }
     await idle();
     return found;

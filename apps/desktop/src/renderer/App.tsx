@@ -1,7 +1,7 @@
 import clsx from "clsx";
-import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
+import { Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
 import { NO_PROJECT, ownsSession, type AppState, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -43,10 +43,13 @@ import { chatRepo } from "./target";
 import { ChatTitle, Crumb } from "./ChatTitle";
 import { EmptyState } from "./ui/EmptyState";
 import { PageLoading } from "./ui/PageLoading";
+import { Split } from "./ui/Split";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { DragLook } from "./sessionDrag";
 import { restoreOf } from "./boardStatus";
+import { focusSide } from "./sideFocus";
+import { staysInColumn } from "./userAt";
 
 // Loaded once the window's first idle, so they draw at once from then on (`lazy` alone waits on the import even once it's
 // loaded, its fallback up for 300ms).
@@ -98,7 +101,7 @@ function Shell({ state }: { state: AppState }) {
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   useIncognitoLeft(shell.justMeFor);
-  const kept = useKeptChats(shell.thread?.id, state.threads);
+  const kept = useKeptChats(shell.chatInSight?.id, state.threads);
   const sideKept = useKeptChats(shownSideChats(shell), state.threads);
   useHeldKept([...kept.kept, ...sideKept.kept]);
   const tabsKept = useKeptTabs(shell);
@@ -110,9 +113,9 @@ function Shell({ state }: { state: AppState }) {
   const page = { shell, actions };
   return (
     <OpeningRemote.Provider value={shell.openingRemote}>
-      <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
+      <Split orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} page={shell.thread?.id ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} history={shell.history} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.chatInSight ?? null} page={shell.thread?.id ?? null} current={shell.row} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -129,7 +132,7 @@ function Shell({ state }: { state: AppState }) {
             <KeptSideTabs shell={shell} actions={actions} sideActions={sideActions} kept={tabsKept} />
           </main>
         </Panel>
-      </Group>
+      </Split>
       <Dialogs {...page} />
       <ImageViewer />
       <DragLook />
@@ -213,8 +216,8 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
  */
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
-  const { state, thread, taskRoot } = shell;
-  useSeen(thread ?? null);
+  const { state, taskRoot } = shell;
+  useSeen(shell.chatInSight ?? null);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
@@ -222,6 +225,7 @@ function ChatPage(props: PageProps & ChatProps) {
         {taskRoot && <TaskFacts state={state} task={taskRoot} chat={shell.page ?? taskRoot} />}
       </header>
       <ChatRow {...props} />
+      <StatusReads shell={shell} />
     </OpenAttachment.Provider>
   );
 }
@@ -229,13 +233,17 @@ function ChatPage(props: PageProps & ChatProps) {
 /**
  * The chat and the column beside it, one row (its widths: useRowWidths); the side panel's button in its top right corner: in
  * the column's bar while it's shown, else in the chat's header. No board beside a chat: tasks are the sidebar's and the
- * board page's (the user's call).
+ * board page's (the user's call). The column full screen, the row's its alone, the chat put away as it was left.
  */
 function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
-  const { thread, agentThread, sideShown } = shell;
+  const { thread, agentThread, sideShown, sideFull } = shell;
   // Read as its chat's shown, for what a new tab beside it says of them.
   useLinkedPreviews(thread?.id ?? null);
-  const toggles = <PanelToggles side={{ shown: sideShown, onToggle: shell.toggleSide }} />;
+  // Made full screen, or come to so: what's in front in it is typed in.
+  useEffect(() => {
+    if (sideFull) focusSide();
+  }, [sideFull, shell.sideKey]);
+  const toggles = <PanelToggles side={{ shown: sideShown, onToggle: shell.toggleSide }} full={{ shown: sideFull, onToggle: () => shell.fillSide(!sideFull) }} />;
   const split = useGroupRef();
   // The panels the row's laid out for: as they change, it's laid out anew for them (the library's), then as they're kept.
   const [panels, setPanels] = useState("");
@@ -243,21 +251,23 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
   // Its first frame as it's kept, before the library's laid it out (a chat put back in it is scrolled where it was then): the
   // chat and the column sharing the row, as they grow into it.
   const share = shell.sideSize ?? SIDE_WIDTH;
+  // Full screen too, though the chat isn't in it: as it comes back, its first frame is by what the library was last given, and
+  // with no width there it'd be a sliver, where it was scrolled lost.
   const first = useMemo(() => (sideShown ? { chat: 100 - share, side: share } : { chat: 100 }), [sideShown, share]);
   // With the column in it, another row to the library (its id), so the column's its own width from the start. Joining a row the
   // library had, it'd be a sliver till the next render (1 to the chat's 100), and what's in it is measured before then: a file
   // opened with the column had its lines numbered for a narrower editor, each number rows below its line, and they stayed so.
-  const row = sideShown ? "chat-and-side" : "chat-alone";
+  const row = `row-${[!sideFull && "chat", sideShown && "side"].filter(Boolean).join("-and-")}`;
   // Dragged: the column's width its tab's own (its share of the room the chat and it have).
   const dragged = (layout: Layout) => {
     if (layout.side !== undefined) shell.sizeSide((100 * layout.side) / (layout.side + (layout.chat ?? 0)));
   };
   return (
-    <Group id={row} orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
+    <Split id={row} orientation="horizontal" className="main-split" groupRef={split} defaultLayout={first} onLayoutChange={(layout) => setPanels(Object.keys(layout).join())} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && dragged(layout)}>
       {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
-      <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
+      {!sideFull && <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
         <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
-          <Group orientation="vertical" className="chat-split">
+          <Split orientation="vertical" className="chat-split">
             <Panel id="conversation" minSize="160px" className="conversation">
               <header className="bar main-header">
                 <TaskTabs shell={shell} actions={actions} />
@@ -272,11 +282,11 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
                 </Suspense>
               )}
             </Panel>
-          </Group>
+          </Split>
         </PopupBoundary.Provider>
-      </Panel>
+      </Panel>}
       {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
-    </Group>
+    </Split>
   );
 }
 
@@ -286,7 +296,7 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
   const canChat = !!thread && thread.worktreePath !== null && !thread.making;
   return (
     <>
-      <Separator className="split-handle" />
+      {!shell.sideFull && <Separator className="split-handle" />}
       <Panel id="side" defaultSize={`${shell.sideSize ?? SIDE_WIDTH}%`} minSize="220px">
         <Suspense fallback={<div className="bar side-tabs">{toggles}</div>}>
           <SidePanel
@@ -310,13 +320,22 @@ function useTaskStatusFocus({ task, page, agentChats }: PageProps["shell"]) {
   useStatusFocus(task?.projectId ?? null, [page?.worktreePath ?? null, ...(agentChats ?? []).map((a) => a.chat.worktreePath)]);
 }
 
+/**
+ * Its worktrees' statuses, read while its page is shown, its tabs on it or not (its column full screen): its row's lines in the
+ * sidebar are theirs. On its own, so a read draws nothing of the page again.
+ */
+function StatusReads({ shell }: Pick<PageProps, "shell">) {
+  useProjectStatus(shell.task?.projectId ?? null);
+  useTaskStatusFocus(shell);
+  return null;
+}
+
 /** Selecting the bar's own tab returns to its own chat (`page`: its session's own). */
 function TaskTabs({ shell, actions }: PageProps) {
   const { thread, page: chat, agentChats } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
   const pickMain = () => { if (chat && shownAgent) shell.openTab(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
-  useTaskStatusFocus(shell);
   return (
     <MainTabs
       label={ownTabLabel(shell)}
@@ -364,6 +383,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
               onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
               onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
               going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)} steering={state.steering.includes(chat.id)}
+              // Drawn anew as its column's full screen no more, the user typing there: theirs still.
+              autoFocus={!staysInColumn()}
               onAnswer={answer}
               onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
               onOpenFile={actions.openFile}
@@ -401,7 +422,7 @@ function Dialogs({ shell, shell: { state }, actions }: PageProps) {
             shell.setSearching(false);
             const projectId = state.threads.find((t) => t.id === hit.threadId)?.projectId;
             if (projectId) openProject(projectId);
-            actions.openChat(hit.threadId);
+            actions.openChat(hit.threadId, () => actions.leaveFull(hit.threadId));
             revealMessage(hit.messageId);
           }}
         />

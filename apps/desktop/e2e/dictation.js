@@ -88,11 +88,15 @@ async function check(app) {
     const { x, y, width, height } = actions.getBoundingClientRect();
     return { x, y, width, height, words: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
   });
-  // Send, never turned off: ready (data-ready) with words to send.
+  // Send, never turned off: ready (data-ready) with words to send; solid only when it can send, quiet otherwise (the user's call,
+  // Jan 1: "why does send button look prominent when no text and cannot send, fix").
   const checkSend = async () => {
     assert.equal(await send.getAttribute("aria-label"), "Send");
     assert.ok(await send.isEnabled());
-    assert.equal((await send.getAttribute("data-ready")) === "true", !!(await input.textContent()).trim());
+    const typed = !!(await input.textContent()).trim();
+    const ready = (await send.getAttribute("data-ready")) === "true";
+    assert.equal(ready, typed);
+    assert.equal(await send.evaluate((el) => el.classList.contains("quiet")), !ready);
   };
   /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */
   const draft = async (text) => {
@@ -152,6 +156,7 @@ async function check(app) {
     }, value);
     return Date.now() - from;
   };
+  const sendAt = {};
   const empty = async (box) => {
     await start.waitFor();
     await shot(`${box}-idle`);
@@ -161,6 +166,11 @@ async function check(app) {
     await stop.locator(".dictation-meter").waitFor();
     const [voice, sends, drawn] = [await stop.boundingBox(), await send.boundingBox(), await meter.boundingBox()];
     assert.ok(voice.width === sends.width && voice.height === sends.height && voice.x + voice.width <= sends.x && Math.abs(voice.y + voice.height / 2 - (sends.y + sends.height / 2)) <= 0.5, JSON.stringify({ voice, sends }));
+    // 8 apart (the user's call, Jan 1: "spacing between dictate and send is too small i think?"), and Send on the same pixel in a
+    // board's box and a chat's ("need these buttons to be very perfectly aligned nothing weird, pixel perfect").
+    assert.equal(sends.x - (voice.x + voice.width), 8, JSON.stringify({ voice, sends }));
+    sendAt[box] = sends;
+    if (sendAt.task && box !== "task") assert.deepEqual(sends, sendAt.task, "Send where it is in the board's box");
     assert.ok(Math.abs(drawn.x - voice.x) <= 0.5 && Math.abs(drawn.y - voice.y) <= 0.5 && Math.abs(drawn.width - voice.width) <= 0.5, JSON.stringify({ drawn, voice }));
     if (box === "task") {
       // Till the microphone's open, the box's own placeholder, and a still wave in the mic's gray.
@@ -171,6 +181,34 @@ async function check(app) {
         return color === getComputedStyle(el).getPropertyValue("--muted").trim() ? el.toDataURL() : null;
       });
       assert.ok(still, "the opening meter is in the mic's gray");
+      // Four bars (five crowded a 24: the user's call, Jan 1), each 2 wide and 4 from the next, in the button's middle, solid
+      // across whole pixels through their middles; the still wave half their height (4, 6, 6, 4), about the button's middle,
+      // their ends on whole device pixels (Dictation.tsx, onPixels). Their ends are round, so only where a bar starts and stops
+      // is read there.
+      const bars = await meter.evaluate((el) => {
+        const { width, height } = el;
+        const ratio = width / el.clientWidth;
+        const from = Math.round((el.clientWidth - 14) / 2);
+        const data = el.getContext("2d").getImageData(0, 0, width, height).data;
+        const alpha = (x, y) => data[(y * width + x) * 4 + 3];
+        const mid = height / 2;
+        const runs = [];
+        for (let x = 0; x < width; x++) {
+          const a = Math.min(alpha(x, mid - 1), alpha(x, mid));
+          if (a === 0) continue;
+          const last = runs.at(-1);
+          if (last?.end === x) Object.assign(last, { end: x + 1, solid: last.solid && a === 255 });
+          else runs.push({ start: x, end: x + 1, solid: a === 255 });
+        }
+        return runs.map(({ start, end, solid }) => {
+          const x = Math.floor((start + end) / 2);
+          let [top, bottom] = [mid - 1, mid];
+          while (top > 0 && alpha(x, top - 1) > 0) top--;
+          while (bottom < height - 1 && alpha(x, bottom + 1) > 0) bottom++;
+          return { at: start / ratio - from, wide: (end - start) / ratio, solid, tall: (bottom + 1 - top) / ratio, middle: top + bottom + 1 === height };
+        });
+      });
+      assert.deepEqual(bars, [0, 4, 8, 12].map((at, i) => ({ at, wide: 2, solid: true, tall: [4, 6, 6, 4][i], middle: true })), JSON.stringify(bars));
       assert.equal(await stop.locator(".spin").count(), 0);
       await settle(page);
       assert.equal(await meter.evaluate((el) => el.toDataURL()), still, "no movement before listening");

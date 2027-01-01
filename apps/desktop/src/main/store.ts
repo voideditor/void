@@ -6,7 +6,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { userMessage } from "../shared/newChat";
 import { listed } from "../shared/threadInfo";
-import { NO_PROJECT, type ChatMessages, type FolderSetting, type Fork, type Holding, type Thread, type ThreadInfo } from "../shared/types";
+import { NO_PROJECT, type ChatMessages, type FolderSetting, type Fork, type Holding, type Thread, type ThreadInfo, type Trigger } from "../shared/types";
 import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { light } from "./chatImages";
@@ -56,7 +56,7 @@ export interface Layout {
 }
 
 /** A thread file as older versions wrote it. */
-type Earlier = Omit<Thread, "role"> & {
+type Earlier = Omit<Thread, "role" | "triggers"> & {
   /** Versioned files store the user's literal text, including any leading brackets. */
   format?: number;
   mode?: string;
@@ -70,6 +70,8 @@ type Earlier = Omit<Thread, "role"> & {
   orgId?: string;
   /** Before chats had roles. */
   reviewer?: boolean;
+  /** A session ran on pull requests too, from Dec 26 to 31. */
+  triggers?: (Trigger | { kind: "pull_request" })[];
 };
 
 /** Its part (Role), as older versions said it: a reviewer flagged, a subtask or an agent none now (shared/sessions.ts), whom it reports to (`taskId`, a tab's session's own chat) unless it names another. */
@@ -81,8 +83,12 @@ function parted(now: Thread, { reviewer, role, taskId }: { reviewer: Earlier["re
 }
 
 function current(thread: Earlier): Thread {
-  const { format, spec, orgId, reviewer, role, mode, taskId, ...rest } = thread;
+  const { format, spec, orgId, reviewer, role, mode, taskId, triggers, ...rest } = thread;
   const now: Thread = rest;
+  // Only PR bots run on pull requests: a session's schedules are kept, any pull request trigger of before dropped (Mathew's call, Jan 1:
+  // "just remove it dont worry about it breaking for some people").
+  const schedules = triggers?.filter((t): t is Trigger => t.kind === "schedule");
+  if (schedules?.length) now.triggers = schedules;
   if (!format && mode !== "chat") migrateMessages(now, mode === "spec" || !!spec?.length);
   for (const item of spec ?? []) {
     if (!item.started) now.messages.push(userMessage({ id: item.id, typed: item.text, files: item.files ?? [], createdAt: item.createdAt }));

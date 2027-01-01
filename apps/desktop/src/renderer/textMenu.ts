@@ -1,6 +1,6 @@
 import type { Terminal } from "@xterm/xterm";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { on } from "./api";
+import { on, platform } from "./api";
 
 /**
  * Where text's own right-click menu opens (docs/design.md, Text's menu; main/textMenu.ts makes it): in a field, on words that
@@ -27,8 +27,43 @@ export function leaveToText(event: ReactMouseEvent): void {
   event.defaultPrevented = true;
 }
 
-/** A terminal, all its text picked out by Select All: Chromium's has only its hidden field. */
-export const selectsAll = (term: Terminal): void => term.element?.addEventListener("void:select-all", () => term.selectAll());
+const mac = platform === "darwin";
+
+/** All a terminal's text picked out, to its last line with any: xterm's own takes the empty rows under it too. */
+function selectText(term: Terminal): void {
+  const { active } = term.buffer;
+  let last = active.length - 1;
+  while (last > 0 && !active.getLine(last)?.translateToString(true)) last--;
+  term.selectLines(0, last);
+}
+
+/**
+ * Every terminal's, once it's opened: what its right-click menu and its keys do with its text. Select All, in either menu or by
+ * ⌘A, is all of it (Chromium's has only its hidden field); a right-click selects nothing; and off a Mac, one only to read has
+ * Ctrl+A and Ctrl+C, which xterm keeps for a shell.
+ */
+export function terminalText(term: Terminal): void {
+  term.options.rightClickSelectsWord = false;
+  term.element?.addEventListener("void:select-all", () => selectText(term));
+  // A right-click too on a Mac, which xterm takes for a plain one, letting go of what's selected.
+  const ctrlClick = (e: MouseEvent) => {
+    if (!mac || e.button !== 0 || !e.ctrlKey) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  term.element?.addEventListener("mousedown", ctrlClick, true);
+  term.attachCustomKeyEventHandler((e) => {
+    const ours = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey && term.options.disableStdin;
+    if (!ours || e.altKey || e.shiftKey) return true;
+    // By its code, as xterm goes: a Greek or Russian keyboard's letter there is another.
+    if (e.keyCode === 65) {
+      e.preventDefault();
+      if (e.type === "keydown") selectText(term);
+      return false;
+    }
+    return mac || e.keyCode !== 67;
+  });
+}
 
 /** Once, as the window starts (main.tsx): no menu for words selected elsewhere, where what's right-clicked isn't text. */
 export function installTextMenu(): void {

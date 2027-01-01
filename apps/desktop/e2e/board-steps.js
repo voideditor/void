@@ -259,18 +259,41 @@ const bots = () => {
   const receiptTitle = await row("Add the receipt").locator(".task-title").evaluate((t) => [...t.children].map((c) => (c.matches(".line-counts") ? c.textContent : c.className)));
   check(same(receiptTitle, ["label"]) && (await justMe("Add the receipt")) === 1, "without history, all its work committed, a private task's title is its name alone; Just me in its who column", receiptTitle);
   check((await row("Fix the totals").locator(".task-marks > .line-counts:first-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts are first at its right; Just me in its who column");
-  // Pointed at, no tooltip (Andrew's call, Dec 27; again, Dec 29), and no background, the pointing hand alone (the user's calls, Dec
-  // 31: "I really don't like these things having a hover effect", "they should just be clickable"); pressed while its menu's open.
+  // Pointed at, no tooltip (Andrew's call, Dec 27; again, Dec 29), and its own fill, as its row's ⋯ has (Andrew's call, Dec 26, back:
+  // the user's call, Jan 1, "i take it back, things like this should get bg hover effect"); pressed while its menu's open.
   const boardHistory = row("Fix the totals").locator(".row-pr");
   const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const fillOf = async (button) => {
+    await button.hover();
+    return button.evaluate((el) => ({ fill: getComputedStyle(el).backgroundColor, corner: getComputedStyle(el).borderRadius }));
+  };
   const plain = await background();
-  await boardHistory.hover();
+  await row("Fix the totals").hover();
+  const boardMore = await fillOf(row("Fix the totals").getByRole("button", { name: "More" }));
+  const boardPointed = await fillOf(boardHistory);
   await sleep(700);
-  const historyHover = { tip: await page.locator(".tooltip").evaluateAll((all) => all.map((el) => el.firstChild?.textContent ?? "")), background: await background() };
-  check(same(historyHover.tip, []) && plain === "rgba(0, 0, 0, 0)" && historyHover.background === plain, "its history pointed at: no tooltip, no background", { plain, ...historyHover });
+  const historyHover = { tip: await page.locator(".tooltip").evaluateAll((all) => all.map((el) => el.firstChild?.textContent ?? "")), ...boardPointed };
+  check(
+    same(historyHover.tip, []) && plain === "rgba(0, 0, 0, 0)" && historyHover.fill !== plain && same(boardPointed, boardMore),
+    "its history pointed at: no tooltip, its own fill, as its row's ⋯ has",
+    { plain, boardMore, ...historyHover },
+  );
   await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const tags = await page.locator(".menu .menu-item .menu-tag").allInnerTexts();
+  // Each line's age at its right, in one column and one look: a push's, and a pull request's after its lines, since it was merged or
+  // closed, else opened (the user's calls, Jan 1: "for pr like here include time too to right", "pr/merge obviously").
+  const ages = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((el) => {
+    const value = el.querySelector(".menu-value");
+    const when = value?.querySelector(":scope > .menu-when") ?? value;
+    const look = when && getComputedStyle(when);
+    return { age: when?.textContent ?? null, right: value && Math.round(value.getBoundingClientRect().right), last: !!when && (when === value || value.lastElementChild === when), look: look && `${look.color} ${look.fontSize}`, lines: !!value?.querySelector(":scope > .line-counts") };
+  }));
+  check(
+    ages.length === 3 && ages.every((a) => /^(now|\d+[ywdhm])$/.test(a.age ?? "") && a.last) && new Set(ages.map((a) => a.right)).size === 1 && new Set(ages.map((a) => a.look)).size === 1,
+    "history: every line's age at its right, in one column and one look, a pull request's after its lines",
+    ages,
+  );
   const openBackground = await background();
   check(openBackground !== plain, "its history's menu open: a pressed button's background", openBackground);
   // A push's line, its age at its right, opens its branch's pushes on GitHub (the user's call, Dec 31: "you should be able to click on it").
@@ -328,9 +351,14 @@ const bots = () => {
   // they should appear on the child"), as their tabs do (below).
   const agentCounts = await page.locator('.project-tasks .row.sub[data-title="Agent 1"] .line-counts').textContent({ timeout: 5000 }).catch(() => null);
   check(agentCounts === "+7", "its agent's row under it in the sidebar shows the agent's own lines (no −0)", agentCounts);
-  // Pointed at there, no background either, the pointing hand alone (the user's calls, Dec 31).
-  const sideBackground = await historyButton.evaluate((el) => ({ fill: getComputedStyle(el).backgroundColor, cursor: getComputedStyle(el).cursor }));
-  check(sideBackground.fill === "rgba(0, 0, 0, 0)" && sideBackground.cursor === "pointer", "the sidebar's history pointed at: the pointing hand, no background", sideBackground);
+  // Pointed at there, its own fill too, as its row's ⋯ has, and the pointing hand (the user's call, Jan 1).
+  const sideMore = await fillOf(session.getByRole("button", { name: "More" }));
+  const sideBackground = { ...(await fillOf(historyButton)), cursor: await historyButton.evaluate((el) => getComputedStyle(el).cursor) };
+  check(
+    sideBackground.fill !== "rgba(0, 0, 0, 0)" && sideBackground.fill === sideMore.fill && sideBackground.corner === sideMore.corner && sideBackground.cursor === "pointer",
+    "the sidebar's history pointed at: its own fill, as its row's ⋯ has, and the pointing hand",
+    { sideBackground, sideMore },
+  );
   await historyButton.click();
   await page.locator(".menu .menu-item").first().waitFor();
   const sideHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
@@ -671,6 +699,13 @@ const bots = () => {
   );
   const withOne = await botsGroup();
   check(/\bbot-icon\b/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New PR bot"]) && withOne.over === "sessions", "PR bots, once there's one: its count, its row our robot's head, its + still, over the sessions", withOne);
+  // What triggers it, a button as a row's ⋯ is: pointed at, the same fill (the user's call, Jan 1, as a row's history has).
+  const botRow = page.locator(".kanban .review-row");
+  await botRow.hover();
+  const botMore = await fillOf(botRow.getByRole("button", { name: "More" }));
+  const botMark = await fillOf(botRow.locator(".task-title > .trigger-mark"));
+  check(botMark.fill !== "rgba(0, 0, 0, 0)" && same(botMark, botMore), "a PR bot's pull request mark pointed at: its own fill, as its row's ⋯ has", { botMark, botMore });
+  await page.mouse.move(0, 0);
   // Clicked: its page, not its project's settings.
   await page.locator(".kanban .review-row").click();
   const botOpened = await itsPage();

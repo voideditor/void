@@ -9,9 +9,9 @@ import { Chips } from "./ui/Chips";
 import { CheckRow, FieldRow, FieldsHeading } from "./ui/Fields";
 
 /**
- * Which pull requests set off a trigger or a PR bot (docs/design.md, Which pull requests), by what GitHub says of each (its base
+ * Which pull requests set off a PR bot (docs/design.md, Which pull requests), by what GitHub says of each (its base
  * branch, what happened to it, the files it changes: the user's call, Dec 26), as simply as it can be followed (Mathew's calls,
- * Dec 31: "extremely simple menu that's very easy to follow"): its branches, All till one's added; what starts a run, a choice
+ * Dec 31: "extremely simple menu that's very easy to follow"): its branches, All branches till one's added; what starts a run, a choice
  * each; the rest (the files it changes, drafts) under More options.
  */
 /** What starts a run, under Run when, in his words (Mathew's call, Dec 31: "on open, on new commit, on ready for review, on reopen"). */
@@ -75,8 +75,8 @@ export function PrRuleFields({ rule, projectId, onChange }: { rule: PrRule; proj
   };
   return (
     <div className="fields pr-rule" role="group" aria-label="Which pull requests">
-      <FieldRow label="Branches">
-        <Chips label="Branches" placeholder="Add branch" all="All" suggest={base} value={rule.branches} onValue={(branches) => change({ ...rule, branches })} />
+      <FieldRow label="Branches" top>
+        <Chips label="Branches" placeholder="Add branch" all="All branches" suggest={base} value={rule.branches} onValue={(branches) => change({ ...rule, branches })} />
       </FieldRow>
       <FieldsHeading>Run when</FieldsHeading>
       {PR_EVENTS.map((event) => (
@@ -93,28 +93,6 @@ export function PrRuleFields({ rule, projectId, onChange }: { rule: PrRule; proj
   );
 }
 
-/** A few of something, in words: "a", "a or b", "a, b or c". */
-const orList = (all: readonly string[]) => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} or ${all.at(-1) ?? ""}`);
-
-/** What starts a run, as a sentence's start: "When a PR is opened or gets new commits". */
-function eventsWords(types: readonly PrEvent[]): string {
-  const is = [types.includes("opened") && "opened", types.includes("ready_for_review") && "marked ready", types.includes("reopened") && "reopened"].filter((word) => typeof word === "string");
-  const parts = [is.length > 0 && `is ${orList(is)}`, types.includes("synchronize") && "gets new commits"].filter((word) => typeof word === "string");
-  // A comma before the last only where what's before it has an "or" of its own.
-  return `When a PR ${parts.join(is.length > 1 ? ", or " : " or ")}`;
-}
-
-/**
- * What a rule takes past its branches (ruleText says those), under them in a trigger's row, in whole words: what starts a run, then its
- * files and drafts where it has them: "When a PR is opened or gets new commits · only if it changes src/** · drafts too".
- */
-export function ruleAbout({ types, paths, pathsIgnore, drafts }: PrRule): string {
-  const globs = paths ?? pathsIgnore ?? [];
-  const which = globs.length > 2 ? `${globs.length} paths` : orList(globs);
-  const files = paths ? `only if it changes ${which}` : `not if it only changes ${which}`;
-  return [eventsWords(types), globs.length > 0 ? files : "", drafts ? "drafts too" : ""].filter(Boolean).join(" · ");
-}
-
 type RuleMenuProps = { rule: PrRule; projectId?: string | null | undefined; align?: "start" | "end"; onChange: (rule: PrRule) => void };
 
 /** What a rule's menu is named: its pill's, and a PR bot's mark's (its pull request's icon after its name), to a screen reader. */
@@ -125,7 +103,7 @@ export const PrRuleMenu = ({ rule, projectId, align = "end", trigger, onChange }
   <Dropdown align={align} entries={[{ id: "pr-rule", panel: <PrRuleFields rule={rule} projectId={projectId} onChange={onChange} /> }]} trigger={trigger} />
 );
 
-/** A pull request trigger's pill: a picker saying which (ruleText), its menu its fields. The task box's, and a PR bot's at its page's foot. */
+/** A PR bot's rule's pill, at its page's foot: a picker saying which (ruleText), its menu its fields. */
 export function PrRulePill({ icon, ...menu }: RuleMenuProps & { icon?: ReactNode }) {
   return (
     <PrRuleMenu

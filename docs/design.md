@@ -2950,7 +2950,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   repository, or the bot's this computer's own), your GitHub account does. Nobody's mentioned by one (each @ is broken). One
   that couldn't be posted says why on its run's row.
   **Its check** (`main/prCheck.ts`; Andrew's call, Dec 30: "they should be checks") is on the commit, by the bot's name, among CI's:
-  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict (which is no pass), it says so. One begun is ended, tried again till GitHub has it, offline or after a quit; where it can't be (a teammate deleted the bot), no agent here waits on it.
+  going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict (which is no pass), it says so, never why: an error can say what's private, so that's on this computer alone (its run's row and page, and what agents here are told). One begun is ended, tried again till GitHub has it, offline or after a quit; where it can't be (a teammate deleted the bot), no agent here waits on it.
   Void's GitHub App makes it; where that can't, it's a commit status from your account, which GitHub lists the same. It blocks no merge,
   unless the repository requires it. An agent's watch_checks waits for it as for CI, from when it's asked for here, so before GitHub has it,
   and its report says what each found. Agents are told to read that before they merge or say it's ready, to fix what's really wrong,
@@ -3077,8 +3077,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   literally represents what the verdict is"; at the row's right end from Dec 24 till then, still there in the Background tab, where
   it's the row's only status); then what it found; and at its right which commit and when. The verdict's word, in the text's own
   color, always whole (Passed, Failed, Reviewing, Canceled, No verdict; each row "says
-  Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"), or
-  that it couldn't comment, and why,
+  Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"), why it gave no verdict where it failed
+  ("Your API key has expired…"; Andrew's call, Jan 1; cut short, whole in its tooltip, and in its run's page's Verdict), or that it couldn't comment, and why,
   as any detail (`--muted`), cut short first where the row runs out of room; and at its right which commit, its short id alone, its
   tooltip "Commit" (Dec 31: "whatever this hash is i have no idea ... there should probably be a tooltip for it"; no subject: "leave
   out the commit description"; one a teammate's computer ran, their name, a dot, then the short id: "Ana Lopez · 81c8301", their

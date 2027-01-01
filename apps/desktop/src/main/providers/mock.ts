@@ -150,7 +150,7 @@ function toolAnswer(asked: string, turn: Prompt, tools: string[]): Answer | null
 /**
  * A PR bot's next call: the pull request's changes (pr_diff); then, where a line they add says "Learn: …", that kept (save_learning); then
  * its verdict on them, a minute later if a line they add says "review slowly" (a review to stop meanwhile); once it's given, none.
- * "/tools", a line they add, says which tools it has, in its summary.
+ * "/tools", a line they add, says which tools it has, in its summary; "break the review" fails its reply there, with no verdict.
  */
 function prReviewAnswer(results: Prompt, tools: string[]): Answer | null {
   const [changes, ...after] = results;
@@ -159,6 +159,7 @@ function prReviewAnswer(results: Prompt, tools: string[]): Answer | null {
   const learning = /^\+Learn: (.+)$/m.exec(read)?.[1];
   if (learning && after.length === 0) return { tool: "save_learning", input: JSON.stringify({ learning }) };
   if (after.length > (learning ? 1 : 0)) return null;
+  if (/^\+.*break the review/m.test(read)) throw new Error("The mock request failed.");
   const verdict = /^\+\/tools$/m.test(read) ? { verdict: "pass", summary: tools.join(" ") } : verdictOn(read);
   return { tool: "finish_review", input: JSON.stringify(verdict), ...(/^\+.*review slowly/m.test(read) && { delay: 60_000 }) };
 }

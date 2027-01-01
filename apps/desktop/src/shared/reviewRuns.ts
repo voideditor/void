@@ -1,5 +1,11 @@
-/** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale, or by you (its Stop). */
-export type Review = { state: "running" | "none" } | { state: "canceled"; by?: "you" } | { state: "passed"; summary: string; critique?: string } | { state: "failed"; summary: string; critique?: string };
+/** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale, or by you (its Stop); none, and `why` where it failed. */
+export type Review = { state: "running" } | { state: "none"; why?: string } | { state: "canceled"; by?: "you" } | { state: "passed"; summary: string; critique?: string } | { state: "failed"; summary: string; critique?: string };
+
+/** What a review said in a line: what it found, or why it gave no verdict. */
+export function reviewSaid(review: Review): string | null {
+  if (review.state === "none") return review.why ?? null;
+  return "summary" in review ? review.summary : null;
+}
 
 /** The pull request a review's of. */
 export interface ReviewedPr { number: number; title: string; url: string }

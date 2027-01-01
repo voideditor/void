@@ -21,7 +21,7 @@ import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
 import { pageBox } from "./backKeys";
 import { lightSide, revealRow } from "./moved";
-import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
+import { botPage, boxAt, boxOf, showing, type Box, type ProjectTab, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { previewFailed } from "./previewFailed";
 import { browserInto, halfAt, shownIn, sideCommands, tabMade } from "./sideKeys";
@@ -94,7 +94,8 @@ function boxActions(s: Shell) {
       if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target });
       if (view.kind === "new") s.markBox(view.target, false);
       s.markBox(target, true);
-      s.setView(boxAt(target));
+      // On the tab it's on (a project's page's).
+      s.setView(boxAt(target, view.kind === "new" ? view.tab : undefined));
     },
     makeTask: (box: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }) => makeTask(s, box, sent),
   };
@@ -111,7 +112,8 @@ function removeOnce(key: string, run: () => Promise<void>) {
 
 function projectActions(s: Shell) {
   return {
-    openKanban: (projectId: string | null) => s.startNew(boardTarget(s.state.projects, projectId)),
+    /** A project's page (none: All projects), on its New session tab unless another's asked for (View on board's Sessions). */
+    openKanban: (projectId: string | null, tab?: ProjectTab) => s.startNew(boardTarget(s.state.projects, projectId), s.setView, tab),
     /**
      * New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list,
      * or a folder added; its page shows as soon as it's to be made. Asked from a box (`from`), what's in it goes with it.

@@ -33,7 +33,7 @@ import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { useShareAsk } from "./ShareTeamDialog";
-import { useShell, type Box, type Shell as ShellModel, type View } from "./shell";
+import { useShell, type Box, type ProjectTab, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, type KeptTabs } from "./SideChats";
 import { KeptPlace } from "./kept";
@@ -164,10 +164,13 @@ function Page(props: PageProps & ChatProps) {
 function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; box: Box }) {
   const state = useMemo(() => boardState(shell.state), [shell.state]);
   const setup = scope.kind === "project" && scope.project.needsSetup ? scope.project : null;
+  const { view } = shell;
   return (
     <Kanban
       state={state}
       scope={scope}
+      // A project's page's tabs (docs/design.md, A project's page): switched in place, not a page of their own to go back to.
+      {...(view.kind === "new" && scope.kind === "project" && { tab: view.tab, onTab: (tab: ProjectTab) => shell.setView({ ...view, tab }) })}
       justMeFor={shell.justMeFor}
       actions={actions}
       suggestions={!setup && <AgentChats target={box.target} onContinue={actions.attachAgentChat} />}

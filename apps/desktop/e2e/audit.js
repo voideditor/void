@@ -215,8 +215,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       inTitleBar: document.querySelectorAll(".kanban .board-bar .board-more").length,
       filters: [...document.querySelectorAll(".kanban .board-bar .filter-button, .kanban .heading-tools [aria-label^='Filter']")].map((b) => b.getAttribute("aria-label")),
       filterGap: Math.round(box(".board-more").left - box(".kanban .filter-button").right),
-      // Its lists 8 under its title bar's line.
-      under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
+      // Its lists 8 under its tabs' line (its page's Sessions shown).
+      under: Math.round(box(".kanban-tasks").top - box(".kanban > .main-header").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
       // Its ⋯ as far in from the title bar's right as its left (6: the user's call, Dec 17, the lesser of the two).
       right: Math.round(box(".kanban .board-bar").right - box(".board-more").right),

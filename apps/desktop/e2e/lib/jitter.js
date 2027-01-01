@@ -59,6 +59,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // words do, and one that asks first ends in … (picked, then its question shut).
 const DENY = "^(session$|new pr bot|pr bot$|send|stop|connect|delete|remove(?! schedule)|never|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to|scroll to bottom)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
+/** A project's page's tabs (New session, Sessions): not on its board's screens, whose controls are all on Sessions. */
+const PROJECT_TABS = ".kanban > .main-header";
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
 /**
@@ -208,11 +210,17 @@ async function sweep(part, names, only = []) {
   const SCREENS = [
     // The sidebar, over a board.
     screen("sidebar", () => board("shop"), boardHere("shop"), [".sidebar"]),
-    // Each board: a project's (its PR bots, its sessions, its box), All projects', a project without a folder's, No project's.
-    screen("board", () => board("shop"), boardHere("shop"), [".kanban"], { group: "the boards" }),
+    // Each board: a project's (its PR bots, its sessions, its box), All projects', a project without a folder's, No project's. A
+    // project's page opens on its board here (its Sessions tab: VOID_PROJECT_TAB, main.ts), its tabs left alone (the next has them).
+    screen("board", () => board("shop"), boardHere("shop"), [".kanban"], { group: "the boards", skip: PROJECT_TABS }),
+    // A project's page's New session tab: Void's cube and its question over the box, in its middle; its tabs (Sessions leaves it).
+    screen("a project's new session", async () => {
+      await board("shop");
+      await page.getByRole("tab", { name: "New session", exact: true }).click();
+    }, [() => document.querySelector(".kanban .board-title")?.textContent === "shop" && !!document.querySelector(".kanban-home") && !document.querySelector(".page.settings"), null], [".kanban"], { group: "the boards" }),
     screen("all projects", () => board("All projects"), boardHere("All projects"), [".kanban"], { group: "the boards" }),
-    screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards" }),
-    screen("no project", () => board("No project"), boardHere("No project"), [".kanban"], { group: "the boards" }),
+    screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards", skip: PROJECT_TABS }),
+    screen("no project", () => board("No project"), boardHere("No project"), [".kanban"], { group: "the boards", skip: PROJECT_TABS }),
     // A task's page: its main chat, another with answered questions, an agent's tab.
     screen("chat", async () => {
       await task("Add the checkout flow");

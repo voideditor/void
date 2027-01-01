@@ -631,12 +631,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban .board-title").innerText()) === "demo", "the project's row, clicked from a task, opens its Kanban");
 
-  // ---- few tasks: from the top all the same, just under its title bar
+  // ---- few tasks: from the top all the same, just under its page's tabs (its Sessions shown), its ⋯ in its title bar
   const apart = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { over: Math.round(box(".kanban-tasks").top - box(".kanban > .board-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools") };
+    return { over: Math.round(box(".kanban-tasks").top - box(".kanban > .main-header").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools") };
   });
-  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle, "few, the tasks are from the top all the same, just under its title bar, its ⋯ in that", apart);
+  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle, "few, the tasks are from the top all the same, just under its page's tabs, its ⋯ in its title bar", apart);
 
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

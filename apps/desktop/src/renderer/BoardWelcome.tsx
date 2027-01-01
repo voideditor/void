@@ -16,18 +16,19 @@ for (const src of [cube, cubeDark]) {
 }
 
 /**
- * A board with nothing on it yet, no session of anyone's and no PR bot: in its middle, over the box that makes its first, Void's
- * logo over a question (Andrew's call, Dec 29, "Welcome to Void [void icon] Start your first session below"; Mathew's, Dec 31:
- * "should say What should we work on? ... the logo ... should be the standard logo"). The box says what to do in it.
+ * Over the box that makes a session, Void's logo over a question (Andrew's call, Dec 29, "Welcome to Void [void icon] Start your
+ * first session below"; Mathew's, Dec 31: "should say What should we work on? ... the logo ... should be the standard logo"): a
+ * project's page's New session tab, in its middle with the box; All projects' board with nothing on it yet. The box says what to
+ * do in it. No question where there's no box to answer it in (`question`: a project's folder disconnected).
  */
-export function BoardWelcome() {
+export function BoardWelcome({ question = true }: { question?: boolean }) {
   return (
     <div className="kanban-welcome">
       <span className="kanban-welcome-logo">
         <img className="logo-light" src={cube} alt="" draggable={false} />
         <img className="logo-dark" src={cubeDark} alt="" draggable={false} />
       </span>
-      <h1>What should we work on?</h1>
+      {question && <h1>What should we work on?</h1>}
     </div>
   );
 }

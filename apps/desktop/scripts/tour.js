@@ -36,7 +36,9 @@ fs.writeFileSync(path.join(WORK, "prs.json"), JSON.stringify([
   { number: 9, title: "Fix totals", url: "https://github.com/acme/shop/pull/9", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", createdAt: new Date(Date.now() + 60_000).toISOString(), isCrossRepository: false },
 ]));
 fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\nif [ "$1 $2" = "pr list" ]; then cat "${path.join(WORK, "prs.json")}"; else echo '[]'; fi\n`, { mode: 0o755 });
-const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+// A project's page opens on its board (its Sessions tab) here, as the screens below were taken before it had tabs; its New
+// session tab is shot on its own (kanban-new-session, board-new-session). VOID_PROJECT_TAB: main.ts.
+const env = { ...process.env, VOID_PROJECT_TAB: "sessions", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
 const write = (root, file, text) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -229,9 +231,16 @@ async function boardScreens() {
   const { app, page } = await demo.launch(world, { hidden: true });
   const shot = shooter(app, page);
   const rest = () => page.mouse.move(0, 400);
-  const board = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) }).click();
+  // A project's page opens on its New session tab (the demo's as a person's: no VOID_PROJECT_TAB); its board's on Sessions.
+  const board = async (name) => {
+    await page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) }).click();
+    await page.getByRole("tab", { name: "Sessions", exact: true }).click();
+  };
   await rest();
   await sleep(500);
+  await shot("board-new-session");
+  await page.getByRole("tab", { name: "Sessions", exact: true }).click();
+  await page.locator(".kanban .task-row").first().waitFor();
   await shot("board-lists");
   const filter = async (names) => {
     await page.locator(".kanban .board-bar .filter-button").click();
@@ -575,6 +584,12 @@ async function teamScreens() {
   await sleep(800);
   // The project's home, its Kanban: who's on it, its tasks, and the input box to start one.
   await shot("kanban");
+  // Its page's other tab, New session: Void's cube and its question over the box, in the page's middle; then its board again.
+  await page.getByRole("tab", { name: "New session", exact: true }).click();
+  await page.locator(".kanban-home").waitFor();
+  await shot("kanban-new-session");
+  await page.getByRole("tab", { name: "Sessions", exact: true }).click();
+  await page.locator(".kanban .kanban-tasks").waitFor();
   // A task's row pointed at, its ⋯ over its time, its group's blank tag toward its right end (it's in none); then two
   // picked (⌘-clicked), to act on together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("rows-"))) {

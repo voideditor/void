@@ -71,6 +71,12 @@ import { serveWidgets, widgetScheme } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
 startReaper();
+/**
+ * The checks' (--mock-ai) first tab of a project's page, VOID_PROJECT_TAB=sessions (e2e/run.js sets it): its board, as the checks
+ * that look at one were written for, before its page had tabs; those of its New session tab leave it out.
+ */
+const projectTabArgs = () => (process.argv.includes("--mock-ai") && process.env.VOID_PROJECT_TAB === "sessions" ? ["--void-project-tab=sessions"] : []);
+
 // --smoke-test: load hidden, check the UI rendered and things run, save a screenshot, quit. --hidden: for the checks.
 const smokeTest = process.argv.includes("--smoke-test");
 const hidden = smokeTest || process.argv.includes("--hidden");
@@ -311,7 +317,7 @@ function createWindow(): BrowserWindow {
     backgroundColor: windowBackground(),
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
     // Developer tools open on the app's own page only when it's run from source.
-    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
+    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: [...dictationWindow.args(), ...projectTabArgs()] },
   });
   // Closing the last window quits on Windows and Linux. Keep it open until the user decides.
   if (process.platform !== "darwin") win.on("close", (event) => {

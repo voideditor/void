@@ -2353,7 +2353,8 @@ box had only the question, nothing to answer in (the user: "this image attached 
 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
 it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
-instead, if there are any (A preview). A board with no session on it and no PR bot (`BoardWelcome`): in its middle, over its box,
+instead, if there are any (A preview). A board with no session on it and no PR bot, and a project's page's New session tab
+whatever's on its board (`BoardWelcome`): in its middle, over its box,
 Void's logo, 72 wide (`--logo`; as tall as its cube is for that, 83, on whole pixels), and 12 under it “What should we work
 on?” (`--text-2xl` 500), nothing more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there;
 Mathew's, Dec 31: "should say What should we work on?", "the logo ... should be the standard logo", not the one-color line glyph
@@ -2367,7 +2368,7 @@ whose picture the site's header has), cut to the cube and drawn at twice its siz
 the page's color and its outline too faint to hold it, its brand's own for dark: the same cube outlined, its faces lifted
 (`brand/void-logo/master/png/void-dark-2048.png`, cut to the cube the same way: `assets/void-cube-dark.webp`; Logo). Both are
 read as the app loads, so the theme's is whole in the first frame it's in; not where its folder's disconnected, with no box to
-start one in. Behind it, and behind every board, the page's
+start one in (on a project's page's New session tab, the logo alone there, no question; its column 520 whatever's on the board). Behind it, and behind every board, the page's
 own background alone (Andrew's call, Jan 1: "mathew added some bg patters. pls remove them for now"; a dotted pattern for a day,
 `VoidArrival`, from #1159). Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
@@ -2510,6 +2511,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
+- **A project's page** (`Kanban`, `ProjectTabs`): under its title bar, two tabs (Mathew's call, Dec 31: "for now can u make it
+  so there are 2 tabs on project page, the sessions and just the default thing like andrew added with my modifications of
+  centered inputbox and title"), in a session's tab bar's place and look (`TabItem`, `.main-tab-list`: its bar as tall, its
+  first tab 2 in), so nothing moves from one page to the other. **New session**, which a project opens on (its row in the
+  sidebar, + New and ⌘N, a project made), what a board with nothing on it shows and nothing else (Mathew's call, Jan 1: "one with
+  what currently shows, and another (default open) with just what shows when nothing is currently present (just a centered send
+  message whole block thing, with pattern in back)"; of the pattern, then: "actually remove the pattern for now too"): Void's logo
+  and “What should we work on?” (`BoardWelcome`), and 24 under them the board's box, its + and pickers, the two together in the
+  middle of what's under the tabs, as much room over them as under, the page's own background behind; sent, a session, as from
+  the board. **Sessions**: the board as it is (below), its box at its foot, its own welcome with nothing on it yet. One box for
+  both, only where it sits changing; its filter in the title bar on Sessions alone (what it filters). Each tab kept as it was left
+  while the other shows (where it's scrolled, what's folded), switched at once, in place (Back doesn't step between them);
+  left and come back to by Back or Forward, the one it was on. A session's project crumb opens Sessions, its row lit there;
+  View on board too. ⌃Tab and ⌃⇧Tab go from one to the other, as a session's tabs; the arrow keys and Enter or Space on them
+  too. All projects' board has no tabs. ⌘↩ in the box sends and stays on the tab it's on (the session's row in the
+  sidebar). Labels short, a noun each (Astra's pick, Dec 31: New session as the project's ⋯ says it).
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
   title bar (`.page-title`) has the same height as a task’s, and its line under it, as every page's (the user's call, Dec 21:
   rows scrolling under a bar with no line looked cut off by it). Its name
@@ -2565,7 +2582,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it (Dec 20: "too pronounced").
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
-  The task box stays at the bottom, as wide as the board's rows and at least 32px from each side
+  The task box stays at the bottom (on a project's New session tab, in its middle: A project's page), as wide as the board's rows and at least 32px from each side
   (`--kanban-inset`, `--text-md`); with nothing on the board yet, 520 at most, its column with it (Empty), and so is the notice
   that stands in its place where the project's folder is disconnected, so the box that follows it is where it was. It makes a session, and only that: one that's to run by itself is a session given a
   trigger (below), and a PR bot is made from its section. Its placeholder says what to do in it, coding or chatting, nothing

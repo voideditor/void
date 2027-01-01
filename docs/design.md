@@ -3734,7 +3734,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
-  - Sent now, by a message's **Send now** or the pair's **Send all now** (below), or by Stop, which sends all that's queued, and
+  - Sent now, by a message's **Send now** or the pair's **Send all** (below), or by Stop, which sends all that's queued, and
     what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
     Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
     providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). The same for every agent
@@ -3756,7 +3756,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   buttons (`.icon-button.small`, 2 apart, their words their tooltips) for all that's queued, both queues' (Andrew's calls, Dec 23:
   "just have 1 pair of buttons that appears after all the queued messages", "icons with tooltips"; Dec 31: "queued messages
   go with the 2 icons", over a Cancel above and Send above in words under each queue): **Edit all** (`Pencil`), which takes all of it out
-  and puts it back in the box, and **Send all now** (`ArrowUp`). Of several, each, pointed at, has its own pair at its left,
+  and puts it back in the box, and **Send all** (`ArrowUp`; Mathew's call, Jan 1: "it should say Edit all or Send all"; Send all
+  now from Dec 31 till then). Of several, each, pointed at, has its own pair at its left,
   **Edit** and **Send now**, it alone (Dec 31: "make it so individual ones can be sent now too, using icons on the left"). One
   message alone has just the pair under it, named **Edit** and **Send now**. Back in the box, it
   goes above what's typed there, never over it (all of it in the order it's shown, a blank line between). Nothing to reorder.

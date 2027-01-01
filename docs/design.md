@@ -1408,11 +1408,14 @@ report.
 - Keep the status visible even when folded. While the teammate decides, keep the full headline
   “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
   “Declined” or “Revoked” without changing the fold or the chat link.
-  Show “Delivery unconfirmed” when the request can’t be verified.
+  Show “Delivery unconfirmed” when the request can’t be verified, or the server never said whether it went (asked twice, as the
+  same request, so it’s never sent twice).
   The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words
-  in the old one. On Ask, its card says so: “Replace the waiting message to”,
-  with the old words over the new, on one line (whole on hover), and goes as the old one’s answered. A free team at its limit keeps the old one waiting.
+  in the old one: one step on the server (`supabase/migrations`’ `edited_chat_requests`), so whatever refuses it, a free team’s limit
+  or a send that fails, leaves the old one waiting; a database from before that revokes, then sends. On Ask, its card says so: “Replace the
+  waiting message to”, with the old words over the new, on one line (whole on hover), over what scrolls, so they’re in sight however
+  long the new ones are, and goes as the old one’s answered. What its recipient sees: Chat requests.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
   or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
@@ -3858,6 +3861,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, its count at the
   right, centered where the rows' ⋯ are, room after it as it's pointed at: the user's call, Dec 22, "the number looks like a
   bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
+  Changed by the agent that sent it as it waits, a request stays where it is, never gone for a frame, its words changed, and beside
+  “Chat request”, when: “Edited 6m ago” (`--faint`, kept as it is now: the user’s call, Jan 1, “can we write “Edited 6m ago” or
+  whatever”). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
+  it was folded (ten lines of them, then See more, as any). Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
+  never one to the new, and one that comes as they’re edited says so: “The request was edited. Read the new words, then answer.”
   Accept starts a turn or steers the running agent. Decline leaves the text and initials visible to the team
   with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
   of the agent’s history. Leaving the chat keeps the request pending. Choosing Allow for **Teammates can message my AI** skips review for new messages.

@@ -75,10 +75,15 @@ async function launch(cloud, who) {
     executablePath: require("electron"), args: [path.join(__dirname, ".."), "--hidden", "--mock-ai"],
     env: {
       ...process.env, HOME: data, PATH: path.join(data, "bin") + ":" + process.env.PATH, VOID_DATA_DIR: data,
-      VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_SHARE_EVERY_MS: "150", VOID_INBOX_EVERY_MS: "120000",
+      VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_SHARE_EVERY_MS: "150", VOID_INBOX_EVERY_MS: "120000", VOID_NOTIFICATIONS: "1",
     },
   });
   apps.set(who, app);
+  // Notifications are kept here, not shown, as if the app weren't in front (its window stays hidden).
+  await app.evaluate(({ Notification }) => {
+    globalThis.notes = [];
+    Notification.prototype.show = function () { globalThis.notes.push(this); };
+  });
   quiet(app.process().stderr).on("data", (d) => {
     if (!/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set|Test connection failure|Lost response/.test(String(d))) console.error(String(d));
   });
@@ -380,7 +385,7 @@ async function caller(cloud, page, who) {
     }
     const call = await settled("send_message", text, before, !answer);
     await thread.locator(send).waitFor();
-    const status = call.state === "output-error" ? "failed" : call.output.status;
+    const status = call.state === "output-error" ? "failed" : { unconfirmed: "unknown" }[call.output.status] ?? call.output.status;
     const outgoing = outgoingRows.nth(next);
     // An automatic delivery can finish before the sender sees the original tool result.
     const automatic = status === "requested" && cloud.db.chat_inbox.at(-1).auto_send;
@@ -592,16 +597,44 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   console.log("ok   sender tracks acceptance, decline and revocation independently for identical messages");
 
   // Its agent checks a message still waiting, and changes it: the first withdrawn, the second asked of Sam on its own.
+  await apps.get(owner).evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].isFocused = () => false; });
+  const notes = () => apps.get(owner).evaluate(() => globalThis.notes.length);
+  const announced = (await notes()) + 1;
   const first = (await call("Check the refund on gift cards.")).output.inboxId;
   assert.deepEqual(await call.check(first), { id: agent, status: "requested" });
   await item.locator(".chat-message-body", { hasText: "gift cards" }).waitFor();
   const fuller = "Check the refund on vouchers instead.";
+  // Its card stays where it is as it changes, never gone for a frame, nor announced as a new one. Accept pressed as its words
+  // change was meant for those before: it accepts neither.
+  assert.equal(await notes(), announced, "a new request is announced");
+  // Folded, it opens again for the new words: nothing's accepted that was never shown.
+  await item.locator("button.chat-message-toggle").click();
+  await item.locator(".chat-message-body").waitFor({ state: "hidden" });
+  await item.evaluate((card, words) => {
+    window.edit = { card, gone: false, clicked: false };
+    new MutationObserver(() => {
+      if (!card.isConnected || !card.getClientRects().length) window.edit.gone = true;
+      if (window.edit.clicked || !card.textContent.includes(words)) return;
+      window.edit.clicked = true;
+      card.querySelector(".button.primary").click();
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  }, fuller);
   const second = (await call(fuller, undefined, undefined, first)).output.inboxId;
+  await item.locator(".chat-message-body", { hasText: fuller }).waitFor();
+  assert.deepEqual(await item.evaluate((card) => ({ gone: window.edit.gone, clicked: window.edit.clicked, same: card === window.edit.card, head: card.querySelector(".asks-head").innerText.split("\n") })),
+    { gone: false, clicked: true, same: true, head: ["Chat request", "Edited just now"] });
+  assert.equal(await notes(), announced, "an edit isn't announced");
+  // The notification of the one it was at first opens it as it is now.
+  await apps.get(owner).evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:review", id), first);
+  await until(() => item.evaluate((card) => card === document.activeElement), "the edited request focused by the first one's notification");
   assert.notEqual(second, first);
   await checkReceipt(outgoingRows.nth(next + 2), "revoked");
   assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status, r.text]), [[first, "revoked", ""], [second, "pending", fuller]]);
+  const [was, edited] = db.chat_inbox.slice(-2);
+  assert.deepEqual([edited.original_id, edited.created_at], [first, was.created_at], "in the place of the one it's an edit of");
   assert.deepEqual(await call.check(first), { id: agent, status: "revoked" });
-  await item.locator(".chat-message-body", { hasText: fuller }).waitFor();
+  // Past the moment in which a click is still one for the words before (ChatRequests CHANGED_MS).
+  await sleep(750);
   await accept.click();
   await item.waitFor({ state: "hidden" });
   await delivered(db.chat_inbox.at(-1), agent);
@@ -629,9 +662,77 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   cloud.answering["rpc/team_sync_limit"] = 3;
   await refused(/used its free messages.*still waiting/, "pending");
   delete cloud.answering["rpc/team_sync_limit"];
+  cloud.refusing["rpc/replace_chat_message"] = "Test connection failure";
+  await refused(/wasn’t replaced. It’s still waiting. Test connection failure/, "pending");
+  delete cloud.refusing["rpc/replace_chat_message"];
+  // A database from before edits: revoked, then sent, so a send that fails leaves neither. Said so.
+  cloud.missing.add("replace_chat_message");
   cloud.refusing["rpc/send_chat_message"] = "Test connection failure";
   await refused(/earlier message was revoked, but this one wasn’t sent.*Test connection failure/, "revoked");
   delete cloud.refusing["rpc/send_chat_message"];
+  const before1 = (await call("Check the tips.")).output.inboxId;
+  const plain = (await call("Check the tips and fees.", undefined, undefined, before1)).output.inboxId;
+  assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status, r.edited_at]), [[before1, "revoked", undefined], [plain, "pending", undefined]]);
+  await item.locator(".chat-message-body", { hasText: "tips and fees" }).waitFor();
+  assert.equal(await item.locator(".asks-head").innerText(), "Chat request", "nothing says it was edited, as nothing knows");
+  // The team's limit reached as the card's up: looked at again before the old one's revoked.
+  await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
+  const atLimit = await call("Check the tips twice.", "Approve", () => { cloud.answering["rpc/team_sync_limit"] = 3; }, plain);
+  delete cloud.answering["rpc/team_sync_limit"];
+  await viewer.evaluate(() => window.api.setTeammateMessages("immediate", "outgoing"));
+  assert.match(atLimit.errorText, /used its free messages/);
+  assert.deepEqual([db.chat_inbox.at(-1).id, db.chat_inbox.at(-1).status], [plain, "pending"]);
+  cloud.missing.delete("replace_chat_message");
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+
+  // An ordinary one's answer lost on the way back: asked again as the same request, it's one message, and nobody's told it failed.
+  const asks = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
+  const [askedBefore, sentBefore] = [asks(), db.chat_inbox.length];
+  cloud.refusing["after rpc/send_chat_message"] = "Lost response";
+  const maybe = await call("Check the change.");
+  delete cloud.refusing["after rpc/send_chat_message"];
+  assert.equal(maybe.output.status, "unconfirmed");
+  assert.match(maybe.output.note, /may or may not have gone.*don’t send it again/);
+  assert.deepEqual([asks() - askedBefore, db.chat_inbox.length - sentBefore], [2, 1], "asked twice, sent once");
+  await item.locator(".chat-message-body", { hasText: "Check the change." }).waitFor();
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+
+  // A replacement's answer lost on the way back, it's asked again as the same request, and is the same one. Edited before one sent after it, it
+  // keeps its place; when, as it was told.
+  const [early, after] = [(await call("Check the deposits.")).output.inboxId, (await call("Check the payouts.")).output.inboxId];
+  const held = db.chat_inbox.length;
+  cloud.refusing["after rpc/replace_chat_message"] = "Lost response";
+  const unsure = await call("Check the deposits in May.", undefined, undefined, early);
+  delete cloud.refusing["after rpc/replace_chat_message"];
+  assert.equal(unsure.output.status, "unconfirmed");
+  assert.equal(db.chat_inbox.length, held + 1, "asked twice, replaced once");
+  const inMay = db.chat_inbox.at(-1);
+  const cards = host.locator(".chat-request.pending-request:visible");
+  await cards.filter({ hasText: "in May" }).waitFor();
+  assert.deepEqual(await cards.locator(".chat-message-body").allTextContents(), ["Check the deposits in May.", "Check the payouts."]);
+  cloud.realtime.writing(() => { inMay.edited_at = new Date(Date.now() - 370_000).toISOString(); });
+  await cards.first().getByText("Edited 6m ago", { exact: true }).waitFor();
+  assert.deepEqual(await cards.locator(".asks-head").evaluateAll((heads) => heads.map((h) => h.innerText.split("\n"))), [["Chat request", "Edited 6m ago"], ["Chat request"]]);
+  await capture(host, "edited-request", cards.first());
+  // Answered as it's edited, before its recipient's app has heard: neither words are accepted, and it says why.
+  const inJune = { ...inMay, id: uuid(), request_id: uuid(), text: "Check the deposits in June.", edited_at: new Date().toISOString() };
+  Object.assign(inMay, { status: "revoked", text: "" });
+  db.chat_inbox.push(inJune);
+  await cards.first().getByRole("button", { name: "Accept", exact: true }).click();
+  const popup = host.locator(".error-popup", { hasText: "Couldn’t answer this request" });
+  assert.match(await popup.innerText(), /The request was edited\. Read the new words, then answer\./);
+  await popup.getByRole("button", { name: "Close" }).click();
+  await cards.filter({ hasText: "in June" }).waitFor();
+  assert.deepEqual([inMay.status, inJune.status, await cards.count()], ["revoked", "pending", 2]);
+  await sleep(750);
+  for (const id of [inJune.id, after]) {
+    await cards.first().getByRole("button", { name: "Decline", exact: true }).click();
+    await until(() => db.chat_inbox.find((r) => r.id === id).status === "declined", "declined, the edited one first");
+  }
+  await cards.first().waitFor({ state: "hidden" });
+  console.log("ok   an edited request keeps its place and says when; older databases revoke, then send");
 
   // Replaced on Ask, its card says which; accepted as another card waits, that card goes, and it's the one that stays.
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
@@ -658,10 +759,24 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.equal(db.chat_inbox.length, before2);
   // Approved, it goes, and the one it's in place of is revoked.
   const old = (await call("Check the invoice fees.", "Approve")).output.inboxId;
-  const swapped = await call("Check the invoice taxes.", "Approve", undefined, old);
+  // The one waiting is in sight however long the new one is, all of it shown and scrolled to its end.
+  const long = "Check the invoice taxes, then every line under them. ".repeat(90).trim();
+  const swapped = await call(long, "Approve", async (_link, ask) => {
+    await ask.getByRole("button", { name: "See more", exact: true }).click();
+    const seen = await ask.evaluate((el) => {
+      const body = el.querySelector(".asks-body");
+      body.scrollTop = body.scrollHeight;
+      const [box, line, words] = [el.querySelector(".asks-box"), el.querySelector(".asks-about"), body].map((n) => n.getBoundingClientRect());
+      const on = document.elementFromPoint(line.left + 20, line.top + line.height - 4);
+      return { scrolls: body.scrollTop > 0, whole: line.height >= el.querySelector(".asks-about").scrollHeight - 1 && line.height > 14, inside: line.top >= box.top && line.bottom <= words.top + 1, drawn: !!on?.closest(".asks-about") };
+    });
+    assert.deepEqual(seen, { scrolls: true, whole: true, inside: true, drawn: true });
+    await capture(viewer, "replace-long", ask);
+  }, old);
   assert.equal(swapped.output.status, "requested");
   assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status]), [[old, "revoked"], [swapped.output.inboxId, "pending"]]);
   await item.locator(".chat-message-body", { hasText: "invoice taxes" }).waitFor();
+  await sleep(750);
   await item.getByRole("button", { name: "Decline", exact: true }).click();
   await item.waitFor({ state: "hidden" });
   await until(() => db.chat_inbox.at(-1).status === "declined", "the replacement declined");
@@ -702,7 +817,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   assert.equal((await call("Ask again.", "Reject")).output.status, "declined");
-  assert.equal(db.chat_inbox.length, before + 12);
+  assert.equal(db.chat_inbox.length, before + 19);
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 

@@ -1,8 +1,8 @@
 import type { Schedule } from "./types";
 
 /**
- * What can set off a pull request trigger, by GitHub Actions' names for them (`on: pull_request: types:`): opened, a commit
- * pushed to it, opened again after it was closed, or a draft marked ready.
+ * What can set off a PR bot, by GitHub Actions' names for them (`on: pull_request: types:`): opened, a commit pushed to it, opened
+ * again after it was closed, or a draft marked ready.
  */
 export const PR_EVENTS = ["opened", "synchronize", "ready_for_review", "reopened"] as const;
 export type PrEvent = (typeof PR_EVENTS)[number];
@@ -16,7 +16,7 @@ export type PrEvent = (typeof PR_EVENTS)[number];
 export const DEFAULT_PR_EVENTS: readonly PrEvent[] = ["opened", "synchronize", "ready_for_review"];
 
 /**
- * Which pull requests set off a trigger, as a GitHub Actions workflow's `on: pull_request` says it: on which events (`types`), into
+ * Which pull requests set off a PR bot, as a GitHub Actions workflow's `on: pull_request` says it: on which events (`types`), into
  * which branches (`branches`, globs; none, any), and with a change to which files (`paths`, or all but `pathsIgnore`: one or the
  * other, as there; neither, any). Drafts only where `drafts` says.
  */
@@ -30,14 +30,12 @@ export interface PrRule {
 
 /**
  * What sends a session a message (docs/design.md, Triggers): a schedule, next due at `nextAt` (ms since the epoch). `text`, what it says;
- * none, the app's words for it. A pull request one is what a session could have till Dec 31, kept as it was but never run: only PR bots
- * run on pull requests now (Mathew's call: "triggers for running after PR shouldn't exist in sessions").
+ * none, the app's words for it. Only PR bots run on pull requests (main/store.ts drops a session's of before).
  */
-export type Trigger = { id: string; text?: string } & ({ kind: "schedule"; schedule: Schedule; nextAt: number } | { kind: "pull_request"; rule: PrRule; since: number });
-export type TriggerKind = Trigger["kind"];
+export type Trigger = { id: string; text?: string; kind: "schedule"; schedule: Schedule; nextAt: number };
 
-/** A trigger as it's asked for: when it's next due, or counted from, is the main process's to say. */
-export type NewTrigger = { text?: string | undefined } & ({ kind: "schedule"; schedule: Schedule } | { kind: "pull_request"; rule: PrRule });
+/** A trigger as it's asked for: when it's next due is the main process's to say. */
+export type NewTrigger = { text?: string | undefined; kind: "schedule"; schedule: Schedule };
 
 /** What a schedule says with no words of its own. */
 export const NEXT_RUN = "It’s time for your next run.";

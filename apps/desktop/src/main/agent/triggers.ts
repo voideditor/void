@@ -8,7 +8,7 @@ import type { Store } from "../store";
 import { addTrigger, setTriggers } from "../triggers";
 import { tool, type ToolContext } from "./context";
 import { declined, REASON, SESSION, sessionFor } from "./reach";
-import { schedulesOf, TRIGGER, triggerOf, triggerSaid } from "./triggerInput";
+import { TRIGGER, triggerOf, triggerSaid } from "./triggerInput";
 
 /**
  * What triggers a session, and archiving its own once it's done (the user's calls, Dec 26 and 27): its own and those under it, just done;
@@ -31,7 +31,7 @@ export function triggerTools(ctx: ToolContext, store: Store) {
         }
         const made = await addTrigger(chat.id, trigger);
         stateChanged();
-        return { added: made.id, ...on, ...(made.kind === "schedule" && { when: triggerSaid(made) }), trigger: made };
+        return { added: made.id, ...on, when: triggerSaid(made), trigger: made };
       },
     }),
     remove_trigger: tool({
@@ -41,8 +41,7 @@ export function triggerTools(ctx: ToolContext, store: Store) {
         const { chat, own } = await sessionFor(ctx, store, session);
         const { triggers = [] } = await store.need(chat.id);
         const trigger = triggers.find((t) => t.id === id);
-        const schedules = schedulesOf(triggers);
-        if (!trigger) throw new Error(`“${chat.title}” has no schedule with that id. ${schedules.length ? `Its schedules: ${schedules.map((t) => `(${t.id}) ${triggerSaid(t)}`).join("; ")}.` : "It has none."}`);
+        if (!trigger) throw new Error(`“${chat.title}” has no schedule with that id. ${triggers.length ? `Its schedules: ${triggers.map((t) => `(${t.id}) ${triggerSaid(t)}`).join("; ")}.` : "It has none."}`);
         const on = { session: chat.title, ...(chat.id === ctx.threadId && { this: true as const }) };
         if (!own) {
           const no = await declined(ctx, toolCallId, reason, (why) => ({ kind: "trigger", session: chat.title, trigger, remove: true, reason: why }));

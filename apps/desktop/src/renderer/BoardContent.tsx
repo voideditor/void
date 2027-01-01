@@ -13,7 +13,6 @@ import type { RowsContext } from "./rowMenus";
 import type { Drawer } from "./SessionRows";
 import { titleOf } from "../shared/labels";
 import { markOf, ScheduleIcon, SessionIcon, stateName, type SessionState } from "./stateIcons";
-import { schedulesOf } from "./Triggers";
 import { BOARD_SESSIONS, boardTarget, useDropTarget } from "./sessionDrag";
 import { agentsOf, doingOf, nested, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
@@ -61,7 +60,7 @@ const STATUS: Facet = {
 
 /** Whether a session, or an agent under it, has something that sends it messages (docs/design.md, Triggers): what bots and repeating sessions were found by. */
 const TRIGGER: Facet = { id: "trigger", name: "Schedule", choices: [{ key: "some", name: "Has a schedule", icon: <ScheduleIcon size={14} /> }] };
-const triggersIn = (row: Row): boolean => (row.kind === "local" && schedulesOf(row.chat.triggers).length > 0) || agentsOf(row).some(triggersIn);
+const triggersIn = (row: Row): boolean => (row.kind === "local" && !!row.chat.triggers?.length) || agentsOf(row).some(triggersIn);
 
 const NO_GROUP = "none";
 /** Whose it is, by the filter: a teammate's id; yours, this. */

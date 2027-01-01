@@ -1,7 +1,7 @@
 // Triggers (docs/design.md, Triggers; main/triggers.ts, main/oldBots.ts): what sends a session messages by itself, a session's own or an
 // agent's. A schedule due says its own words, or that it's time (the first message again, once the chat's been compacted); one due as the chat's
-// at work waits, once. Only PR bots run on pull requests (Mathew's call, Dec 31): a session takes no pull request trigger, and one it had before isn't
-// run; an old PR bot's rule, its events never listed, is on for all four, reopened too. Set in the row menu's Schedule (its Triggers beside it saying what's coming), by the mark after a session's name, in the box a session's made in,
+// at work waits, once. Only PR bots run on pull requests (Mathew's call, Dec 31): a session's pull request trigger of before is gone as its chat's read
+// (Jan 1); an old PR bot's rule, its events never listed, is on for all four, reopened too. Set in the row menu's Schedule (its Triggers beside it saying what's coming), by the mark after a session's name, in the box a session's made in,
 // or added by its agent, another session's only as the user says so; taken off by either. Archived, a session's don't run; an agent
 // can archive its own. The bots and repeating sessions of earlier versions are sessions with them.
 // Usage: node e2e/triggers.js
@@ -37,9 +37,9 @@ const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) 
   chat.messages.push({ id: randomUUID(), role: "assistant", text: "", createdAt: Date.now() - 1000, finished: true, parts: [{ type: "data-compaction", id: "c", data: { summary: "Did things.", recent: "", kept: 0 } }] });
   save(`threads/${compacted.id}`, chat);
   const helper = world.session("Helper", "helper", { parentId: watcher.id });
-  // A pull request trigger a session had before Dec 31, when only PR bots came to run on them: kept as it was, never run, never shown.
+  // A pull request trigger a session could have from Dec 26 to 31, beside its schedule.
   const watched = read(`threads/${watcher.id}`);
-  watched.triggers = [{ id: "p", kind: "pull_request", rule: { types: ["opened", "synchronize"], branches: ["main"] }, since: Date.now() - DAY, text: "Take a look." }];
+  watched.triggers = [{ id: "p", kind: "pull_request", rule: { types: ["opened", "synchronize"], branches: ["main"] }, since: Date.now() - DAY, text: "Take a look." }, { id: "w", kind: "schedule", schedule: daily, nextAt: Date.now() + DAY }];
   save(`threads/${watcher.id}`, watched);
   // A PR bot saved before PR rules, by the branch it was run before merging into: its rule lists no events.
   save("repo-reviewers", [{ id: REVIEWER, projectId: "shop", name: "Old reviewer", instructions: "Check it reads well.", runs: { kind: "local" }, mergeInto: "main" }]);
@@ -54,6 +54,10 @@ const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) 
   const run = (id, trigger) => page.evaluate(([chat, one]) => window.api.runTrigger(chat, one), [id, trigger]);
 
   // ---- earlier versions'
+  // A session's pull request trigger, gone as its chat's read; its schedule kept (Mathew's call, Jan 1: "just remove it dont worry about
+  // it breaking for some people").
+  const watching = (await infoOf(watcher.id)).triggers;
+  check(same(watching?.map((t) => [t.id, t.kind]), [["w", "schedule"]]), "a session's pull request trigger of before is gone as its chat's read, its schedule kept", watching);
   const was = await infoOf(old.id);
   check(was.triggers?.length === 1 && was.triggers[0].schedule.hour === 9 && !was.triggers[0].text, "a bot's session has its schedule", was.triggers);
   const never = await named("Never ran");
@@ -107,15 +111,13 @@ const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) 
   check((await infoOf(helper.id)).triggers.length === 1 && told(helper.id).length === quiet, "archived, it keeps them, not run");
 
   // ---- pull requests: only PR bots run on them (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions")
-  const refused = await page.evaluate(([chat, all]) => window.api.setTriggers(chat, all).then(() => "saved", () => "refused"), [feature.id, [{ id: "p", kind: "pull_request", rule: { types: ["opened"], branches: ["main"] } }]]);
-  check(refused === "refused" && !(await infoOf(feature.id)).triggers, "a session takes no pull request trigger", refused);
   await set(feature.id, [{ id: "s", kind: "schedule", schedule: daily }]);
   await looked();
   const first = push(feature.tree, "a.md", "x\n");
   github.open({ number: 7, title: "Notes", branch: "feature" });
   await looked();
   await looked();
-  check(told(watcher.id).length === 0 && (await infoOf(watcher.id)).triggers?.[0]?.kind === "pull_request", "one a session had before is kept as it was, but no session's told of a pull request", { told: told(watcher.id), triggers: (await infoOf(watcher.id)).triggers });
+  check(told(watcher.id).length === 0, "no session's told of a pull request, the one that had a trigger on them neither", { told: told(watcher.id) });
   // A rule that lists no events is on for all four, as 0.2.83 reads it, where a new bot's skips reopened (Mathew's call, Dec 31): the
   // old PR bot reviews the pull request opened, then reopened with a commit pushed while it was shut.
   const reviewed = (sha) => read("review-runs", []).some((r) => r.reviewerId === REVIEWER && r.commit.sha === sha);
@@ -176,7 +178,7 @@ const [RAN, NEVER, BLANK, REPEAT, REVIEWER] = ["1", "2", "3", "4", "5"].map((n) 
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   await row("Compacted").waitFor();
   const marks = { feature: await row("Feature").locator(".trigger-mark").count(), compacted: await row("Compacted").locator(".trigger-mark").count(), watcher: await row("Watcher").locator(".trigger-mark").count() };
-  check(same(marks, { feature: 1, compacted: 0, watcher: 0 }), "a session with a schedule has a mark by its name; one with none, or only an old pull request trigger, none", marks);
+  check(same(marks, { feature: 1, compacted: 0, watcher: 1 }), "a session with a schedule has a mark by its name; one with none, none", marks);
   const mark = row("Feature").locator(".trigger-mark");
   await mark.hover();
   // No tooltip (Andrew's calls, Dec 27 and Dec 29, Mathew's choice of Dec 31): what it is and when it runs are a screen reader's. One would

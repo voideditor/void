@@ -445,8 +445,8 @@ clocks too); a time that's passed today is tomorrow's.
 
 Which pull requests set off a PR bot, by what GitHub says of each (its base branch, what happened to it, the files it changes:
 the user's call, Dec 26); a PR bot's alone (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in sessions"): in the menu of a pill that says it
-short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; the task box's, and a PR
-bot's) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
+short (`ruleText`: "All PRs", "PRs into main", "PRs into main or release/**"; past two, "PRs into 3 branches"; at a PR bot's page's
+foot) or of a PR bot's mark. Its fields (Fields in a menu; Andrew's calls, Dec 28: five lines all on show till then; then three
 lines of icons and toggles, "too info dense"), as simple to follow as they can be (Mathew's calls, Dec 31: "extremely simple menu
 that's very easy to follow"; Into, When, Also and Drafts till then), what most rules go by there at once:
 - **Branches** (`branches`): chips, All (the field's `all`) with none, its project's main branch offered while there's none ("+ main":
@@ -470,9 +470,7 @@ a draft marked ready, as drafts are left out and a pull request opened as one wo
 mostly brings back a commit looked at already. A new bot's alone: a rule that lists no events (a bot's from before PR rules, a team's
 row, an agent's change that leaves them out) is on for all four, as 0.2.83 reads one, so a teammate on it and this build agree on what such
 a bot reviews (Mathew's call, Dec 31, settling it with Andrew's 0.2.83; `ruleFrom`). A chip's saved as it's made, the rest as it's picked, each as it'll come back (`ruleFrom`:
-a glob once). What a rule takes past its branches is said in whole words (`ruleAbout`, a session's old pull request trigger's): "When a PR is opened or
-gets new commits", "When a PR is opened or marked ready, or gets new commits" (the default), "… · only if it changes src/** · drafts
-too".
+a glob once).
 
 ### Rows gone to — `revealOnBoard`, `revealRow`
 
@@ -2796,9 +2794,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Dec 26: "Triggers should be a new option in settings for a session. and it should be allowed both on sessions and subsessions (nothing
   special about a root item)"); not a side chat or a background agent. A session with one is a session in all else: its row, its page,
   its place on the board. Only PR bots run on pull requests (Mathew's call, Dec 31: "triggers for running after PR shouldn't exist in
-  sessions, it should be devoted specifically to PR bots"; a session could have pull request triggers from Dec 26 till then): a session
-  takes none (setTriggers refuses a new one, and agents' tools take a schedule alone); one it had is kept with it as it was, but never
-  run, shown or said to its agent, so nothing's lost and nothing fires that can't be seen.
+  sessions, it should be devoted specifically to PR bots"): a session has schedules alone, as agents' tools take them. One could have pull
+  request triggers from Dec 26 to 31: those are dropped as its chat's read, its schedules kept (Mathew's call, Jan 1: "is anyone even
+  using this? just remove it dont worry about it breaking for some people").
   Set in four places, the same fields: Schedule (S wherever it is) in its row's menu (the board's and the sidebar's), its mark, its
   chat's + (Add files, with its icon as that menu's entries have), and the task box's +, for the session it makes (The board). **Schedule, never a submenu** (Mathew's call, Dec 31: "no nested
   hierarchy in menu, it should just say Schedule instead of Triggers"; its triggers a menu of their own till then, from Andrew's calls,

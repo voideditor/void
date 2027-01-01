@@ -56,6 +56,20 @@
 }
 
 /*
+ * More of the column's tabs, or of its open files', than fit fade out at an edge with more past it, as every scrolling area does (styles.css's
+ * fade-start), not cut off hard (Andrew's call, Jan 1); the + and the buttons after them don't. What's scrolled to stops clear
+ * of it.
+ */
+.side-tab-list,
+.file-tabs {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  animation: fade-start linear both, fade-end linear both;
+  animation-timeline: scroll(self inline), scroll(self inline);
+  animation-range: 0px 1000000px, calc(100% - 24px) 100%;
+  scroll-padding-inline: 24px;
+}
+
+/*
  * Their scrollbar, as VS Code's (tabScrollbar.tsx): a thumb 3 high floating over the bar's bottom edge, taking no room,
  * --scrollbar (faint); in fast as the tabs are pointed at or scrolled, out slowly a moment after.
  */

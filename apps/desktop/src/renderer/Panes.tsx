@@ -1,5 +1,5 @@
 import { Layers, MessageSquare, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
 import type { Pane } from "../shared/types";
@@ -23,6 +23,7 @@ import { TerminalView } from "./TerminalView";
 import { LineCounts } from "./LineCounts";
 import { ariaKeys, SIDE_KEYS } from "./sideKeys";
 import { Keys } from "./ui/Keys";
+import { putOutIn } from "./ui/light";
 import { Split } from "./ui/Split";
 
 /**
@@ -63,8 +64,12 @@ interface SidePanelProps {
  * them dragged to size them; one half's last tab dragged to the other, it's one again.
  */
 export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
+  // A tab lit in one chat's column isn't in another's: the same kind's tab there is the same element, drawn again.
+  const { column } = props.at;
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => putOutIn(section.current), [column]);
   return (
-    <section className="pane side" aria-label="Side panel" data-pane="side">
+    <section ref={section} className="pane side" aria-label="Side panel" data-pane="side" data-column={column}>
       <SideDrag panes={panes} chats={chats} actions={props.at.actions}>
         <Split orientation="vertical" className="side-split">
           <Panel id="side-top" minSize="120px" className="side-half">
@@ -120,12 +125,14 @@ function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner }, c
  */
 function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, turn, runs }: Column): ReactNode {
   const update = (change: (panes: Panes) => Panes) => actions.update(change, column);
-  const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => update(change), cwd);
+  const goTo = (change: (panes: Panes) => Panes) => actions.goTo(change, column);
+  /** A file shown in Files: from Files itself, or from another tab, which goes there. */
+  const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => (tab.kind === "files" ? update : goTo)(change), cwd);
   switch (tab.kind) {
     case "changes":
       return (
         cwd !== null && (
-          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.at !== undefined && (tab.commit || tab.file) ? { commit: tab.commit, at: tab.at, turn: tab.turn, file: tab.file } : undefined} latest={turn} onEdit={(file, line) => open(file, (p) => openFile(p, file, line, true))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
+          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.at !== undefined && (tab.commit || tab.file) ? { commit: tab.commit, at: tab.at, turn: tab.turn, file: tab.file } : undefined} latest={turn} onEdit={(file, line) => open(file, (p) => openFile(p, file, line, true))} onOpenPr={(url) => goTo((p) => openSide(p, "pr", url))} />
         )
       );
     case "ci":
@@ -207,7 +214,7 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
     void api.trackPane(KINDS[kind].pane);
     if (kind === "browser") return actions.openBrowser(tabKey, behind);
     if (behind) return actions.behind(tabKey, firstOf(kind), column);
-    const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind), column);
+    const chosen = () => actions.goTo((p) => chooseSide(p, tabKey, kind), column);
     const reading = read(kind);
     if (!reading) return chosen();
     // Once what it shows is read (as the pointer came to it, mostly), so it's drawn whole from its first frame; not waiting
@@ -220,7 +227,7 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
   const running = (behind: boolean) => {
     void api.trackPane("running");
     if (behind) return actions.behind(tabKey, firstOf("running"));
-    actions.update((p) => chooseRunning(p, tabKey));
+    actions.goTo((p) => chooseRunning(p, tabKey));
   };
   // A side chat asked for before its chat's worktree is made: made as soon as it can be.
   const asked = useRef<{ behind: boolean } | null>(null);

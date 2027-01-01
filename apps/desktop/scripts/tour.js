@@ -873,6 +873,24 @@ async function teamScreens() {
   await shot("side-pr");
   await open("CI");
   await shot("side-ci");
+  // Full screen: the column all of the chat's room; then beside it again, more tabs than fit, fading out at both edges.
+  if (!ONLY.length || ONLY.some((name) => name === "side-full" || name === "side-tabs")) {
+    await page.click('.panel-toggles button[aria-label="Full screen"]');
+    await page.mouse.move(700, 500);
+    await shot("side-full");
+    await page.click('.panel-toggles button[aria-label="Exit full screen"]');
+    const tabs = page.locator('.side-tabs[data-place="top"] .side-tab');
+    const had = await tabs.count();
+    for (let i = 0; i < 5; i++) await page.click('.side-tabs[data-place="top"] button[aria-label="New tab"]');
+    await page.locator('.side-tabs[data-place="top"] .side-tab-list').evaluate((el) => (el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2));
+    await page.mouse.move(700, 500);
+    await sleep(900);
+    await shot("side-tabs");
+    while ((await tabs.count()) > had) {
+      await tabs.last().hover();
+      await tabs.last().locator(".side-tab-close").click();
+    }
+  }
   // A side chat, in the column: asked something, its reply in it.
   if (!ONLY.length || ONLY.includes("side-chat")) {
     await open("Side Chat");

@@ -787,9 +787,15 @@ async function exercise(cloud) {
   assert.ok(await draft.evaluate((el) => el === document.activeElement));
   const another = await send("Review the shipping fees too.");
   await host.locator(".sidebar .count[role=status]", { hasText: /^2$/ }).first().waitFor();
+  // Its chat behind its column, full screen: the request's chat shows all the same.
+  await host.click('.panel-toggles button[aria-label="Side panel"]');
+  await host.click('.panel-toggles button[aria-label="Full screen"]');
+  await host.locator(".main-pane").waitFor({ state: "detached" });
   // Simulate the notification's click event in the hidden app without posting a system notification.
   await apps.get(owner).evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:review", id), another.id);
   await until(() => queued(another).evaluate((el) => el === document.activeElement), "notification focusing its request");
+  await host.click('.panel-toggles button[aria-label="Side panel"]');
+  await host.locator(".side").waitFor({ state: "detached" });
   assert.equal(await host.locator(".chat-request:visible").count(), 2);
   await host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first().click();
   await queued(another).waitFor({ state: "hidden" });

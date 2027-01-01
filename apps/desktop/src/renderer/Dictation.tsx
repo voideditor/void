@@ -24,7 +24,7 @@ export function dictationShortcut(event: KeyboardEvent) {
   const el = document.activeElement;
   if (!el || el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm')) return;
   if (!el.matches(`${WORDS}, button, body`)) return;
-  const box = el.closest(".composer") ?? document.querySelector(".conversation .composer, .kanban .composer");
+  const box = el.closest(".composer") ?? document.querySelector(".conversation .composer, .kanban .composer") ?? document.querySelector('[data-pane="side"] .composer');
   const mic = box?.querySelector<HTMLButtonElement>(".dictation");
   if (!mic?.checkVisibility()) return;
   event.preventDefault();

@@ -99,7 +99,7 @@ export function newSideChat(s: Shell, key: string, behind = false) {
   const chat = sideChatBeingMade(s.state, beside, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), ai: s.aiSettings });
   const done = startMaking(chat);
   s.updatePanes((p) => chooseChat(p, key, chat.id, behind), beside.id);
-  if (behind) lightSide(chatTab(chat.id).key);
+  if (behind) lightSide(beside.id, chatTab(chat.id).key);
   else focusSideChat();
   api.createSideChat(beside.id, chat.id).then(
     ({ state: next }) => {

@@ -644,8 +644,16 @@ whatever"), and Back from a project's settings to that list rings it again ("whe
 indicator on it"); a board's row gone to (View on board, Back) and PR bots' + (its onboarding closed into it) ring the
 same, by the app (Rows gone to). A card's row lit, the card's whole width, has the ring inside it (the card's
 edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square").
-So does a tab beside the chat a link goes back to (Link), in its own corners: its bar would clip one outside. Lit again,
+So does a tab beside the chat, in its own corners: its bar would clip one outside. Lit again,
 its light starts over; another lit, the one before is out at once.
+
+Whatever sends the user to a tab beside the chat that's open already lights it, in front or not, so a click always shows where
+it went (Andrew's call, Jan 1, of the chat's Background line, which didn't: "should highlight the tab if it's already open, like
+anything else"): a link, a file, a turn's changes, a background agent's or command's line, a command run in Terminal, a tab's key,
+a New tab's choice, and what one tab opens in another (Changes' Edit file). It's `openBeside`'s and `goToTab`'s own (shell.ts), never a
+caller's to remember. Not lit: a tab just made (but one made behind, with ⌘ or ⇧), one picked or dragged in the bar, one an agent brings to the
+front, what a tab shows within itself, nor the column shown by what also hides it (its button, Terminal's ⌃`) or with a page gone to for a side chat
+or a PR bot's run, whose row's ringed (`showBeside`). Another chat's page shown, it's out at once.
 
 A link into Settings (`SettingsLink`) opens it once it's read (as its row in the sidebar does: read as the link's reached,
 pointed at or come to by the keyboard) on its page, what it asks for ready there, not ringed (but a project's row, above):
@@ -834,7 +842,9 @@ The first is 2 in from the bar's left (a side column's, 4), and the chat's + aft
 the + its own there, over the room the split line is grabbed by (Mathew's call, Dec 31: "this rightmost plus button ... has
 too much space to its right, more than the left most tab has to its left"); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
-strip of the bar, the insets inside what scrolls. A bar's + never scrolls with them, so it's always in sight: right after
+strip of the bar, the insets inside what scrolls. The side panel's, and its open files', fade out at an edge with more past it, over the first 24
+scrolled, as every scrolling area does (Nothing under a fade; Andrew's call, Jan 1: "fade instead of having a hard scroll
+cutoff"); the chat's are cut off sharp there. A bar's + never scrolls with them, so it's always in sight: right after
 the last tab while they fit, at the bar's end, 2 from what ends it, while they scroll (core controls stay put: the column
 beside the chat, opened, had pushed the chat's + past its column's edge, Dec 31). Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
 `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled by the
@@ -1573,10 +1583,9 @@ A link to a comment on a pull request (a PR bot's) opens it on its Conversation,
 line's comment, on its Files changed (`openPrLink`).
 
 A site, a pull request or a preview open beside the chat already isn't opened again: its tab comes to the front (scrolled to
-in its bar, the column shown if it was hidden) and is lit, as what a link into Settings goes to is (Lit), so a click shows
+in its bar, the column shown if it was hidden) and is lit, as any tab gone back to is (Lit), so a click shows
 where it went even with that tab in front (the user's calls, Dec 23: "highlights the tab in a standard way"; Dec 24: "use the
-blink ring or whatever instead of the blue thing"). A tab the link has just made isn't lit, nor one picked in the bar, nor one
-an agent brings to the front.
+blink ring or whatever instead of the blue thing").
 
 ### Menu — `.menu`
 
@@ -3086,6 +3095,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
   A browser tab's address, under it, ends where it does (the user's call, Dec 24: "too much padding right of search bar").
+  At the Side panel button's left, while the column's shown, Full screen (`Maximize2`; then Exit full screen, `Minimize2`; its tooltip its
+  name): the column has all of the chat's room, under the title bar, the sidebar where it was, and the chat is put away as it was
+  left (As it was left), its replies meanwhile new to you; then it's beside the chat again, as wide as it was (Andrew's call, Jan
+  1: "a fullscreen button that hides the central content pane allowing the right sidebar to get bigger"). Each tab's own, as the
+  rest of its column is, till the column's hidden. The chat asked for itself shows it again: its row clicked while its page is
+  shown, or while it has something for you (a question, a reply you haven't seen), a link to it, a notification's, a message ⌘K
+  found, a teammate's request. Keys that act where the user is act in the column then. The button takes no focus: what was typed
+  in beside the chat still is, both ways. Full screen, the terminal or side chat in front is typed in
+  once the user comes to it, or clicks or opens a tab there; never by what an agent opens, or the rest of what they're typing
+  would go to a shell. The button is in neither half: pressed, they're in the one they were in.
   Closing the last tab hides the column. Opening the empty column with its button shows a new tab.
   No board beside a chat (the user's call, Dec 16: a board is its own page; the sidebar lists a project's tasks). Every tab of a task's (Main
   agent, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of

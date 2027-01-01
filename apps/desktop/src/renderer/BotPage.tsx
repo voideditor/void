@@ -71,7 +71,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: BotView; c
   /** Its session's page (⌘← comes back here), its column's Background tab on the run's row, which flashes (as a moved row does). */
   const jumpTo = (threadId: string, run: string) => {
     shell.setView({ kind: "thread", threadId });
-    shell.openBeside((panes) => openRunning(panes, { kind: "reveal", id: run }), threadId);
+    shell.showBeside((panes) => openRunning(panes, { kind: "reveal", id: run }), threadId);
     revealRow(`[data-pane="side"] .running-row[data-running="run:${CSS.escape(run)}"]`);
   };
   return (

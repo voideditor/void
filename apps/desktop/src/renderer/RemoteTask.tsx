@@ -1,6 +1,7 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
+import { placeOf } from "../shared/teams";
 import type { OutgoingMessage, RemoteChat, RemoteTask } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import { IncomingMessage } from "./ChatMessage";
@@ -9,6 +10,7 @@ import { agentTabValue, MainTabs } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
+import { Edited } from "./Edited";
 import { Find } from "./find/FindBar";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { WORDS } from "./MessageField";
@@ -203,11 +205,13 @@ function Outbox({ task, chat, viewer }: RemoteProps) {
     void queryClient.invalidateQueries({ queryKey });
     if (composer?.isConnected && (document.activeElement === button || document.activeElement === document.body)) composer.focus();
   };
+  const places = new Set(entries.map(placeOf));
   return [...entries, ...missing.map((a) => a.entry)].map((entry) => {
     const attempt = attempts.find((a) => a.entry.id === entry.id);
     const canRevoke = entry.status === "pending" && !!task.canMessage;
     return (
-      <div key={entry.id} className="outgoing-request" data-status={entry.status}>
+      // Edited, it stays the one it was, open if it was.
+      <div key={!entries.includes(entry) && places.has(placeOf(entry)) ? `gone:${entry.id}` : placeOf(entry)} className="outgoing-request" data-status={entry.status}>
         <OutboxRow entry={entry}>
           {canRevoke && (
             <button type="button" className="button small" disabled={attempt?.busy} onClick={(e) => void revoke(entry, e.currentTarget)}>
@@ -221,12 +225,12 @@ function Outbox({ task, chat, viewer }: RemoteProps) {
 }
 
 function OutboxRow({ entry, children }: { entry: OutgoingMessage; children: ReactNode }) {
-  const { id, text, senderName, viaChat, status } = entry;
+  const { id, text, senderName, viaChat, status, edited } = entry;
   if (status === "declined") return <DeclinedMessage text={text} senderName={senderName} viaChat={viaChat} />;
   const row = status === "pending" ? "message-row pending-request" : "message-row";
   const actions = (
     <div className="message-edit-buttons outgoing-actions">
-      <span className="field-about" role="status">{statusText[status]}</span>
+      <span className="field-about"><span role="status">{statusText[status]}</span>{edited && <> · <Edited at={edited.at} /></>}</span>
       {children}
     </div>
   );

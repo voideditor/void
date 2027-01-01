@@ -100,18 +100,20 @@ export interface TeammateRequest {
 }
 
 /** One request through its edits, each a request of its own: the one it was at first. */
-export const placeOf = (request: Pick<TeammateRequest, "id" | "edited">): string => request.edited?.original ?? request.id;
+export const placeOf = (request: Pick<TeammateRequest | OutgoingMessage, "id" | "edited">): string => request.edited?.original ?? request.id;
 
 export type OutgoingMessage = {
   id: string;
   text: string;
   senderName?: string;
   viaChat?: TeammateSource;
+  /** As TeammateRequest's. */
+  edited?: { at: number; original: string };
   status: "pending" | "accepted" | "declined" | "delivered";
 };
 
-/** The sender's copy of a decision, keyed by the inbox row returned by send_chat_message. */
-export type MessageReceipt = { id: string; chat_id: string; status: OutgoingMessage["status"] | "revoked" };
+/** The sender's copy of a decision, by the inbox row send_chat_message returned, or, its answer lost, by the request's own ID. */
+export type MessageReceipt = { id: string; request_id: string; chat_id: string; status: OutgoingMessage["status"] | "revoked" };
 
 /** A task shared with the team picked by someone else (or by this account on another computer). */
 export interface RemoteTask {

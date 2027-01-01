@@ -1,6 +1,6 @@
 import type { Message, OutgoingMessage, RemoteChat } from "../shared/types";
 import { ok, type Cloud } from "./account";
-import { agentSource } from "./cloudRows";
+import { agentSource, editOf } from "./cloudRows";
 import type { Session } from "./cloudSync";
 import { receivedParts } from "./sharedTranscript";
 
@@ -53,7 +53,7 @@ export async function requestHistory(session: Session | null, scope: { taskId: s
     for (const row of rows) {
       const { id, chat_id, conversation_id, text, status, sender_id } = row;
       if (status === "revoked" || (status !== "declined" && sender_id !== session.me.id)) continue;
-      history.push({ id, chat_id, conversation_id, text, status, senderName: names.get(sender_id) ?? "Teammate", ...agentSource(row) });
+      history.push({ id, chat_id, conversation_id, text, status, senderName: names.get(sender_id) ?? "Teammate", ...agentSource(row), ...editOf(row) });
     }
     if (rows.length < 1000) break;
   }

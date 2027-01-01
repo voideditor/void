@@ -2,9 +2,10 @@
 // dot, chip) centered on the lowercase letters beside it, none before a line's words; a question's
 // numbers in their rows' middle, where its words start; short messages at the column's right with
 // their controls below; a run of tool calls' lines in a box under its title; a background around
-// what it holds, with as much room each side; buttons in a bar the same size, on one line. Where
-// words sit is read from layout (a zero-size box on their baseline) and the font's x-height, on the
-// device's pixels as they're drawn; within 0.5px.
+// what it holds, with as much room each side; buttons in a bar the same size, on one line; an input
+// box's round buttons 24, on one line, all of it on whole device pixels with a side chat beside the
+// chat too. Where words sit is read from layout (a zero-size box on their baseline) and the font's
+// x-height, on the device's pixels as they're drawn; within 0.5px.
 // Usage: node e2e/align-chat.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -154,7 +155,8 @@ const HELPERS = () => {
 };
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  // Dictation's mocked, so every box has its mic.
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", "--mock-dictation", RETINA], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   const logs = [];
@@ -429,6 +431,63 @@ const HELPERS = () => {
       got,
     );
   });
+
+  // ---- the input boxes' round buttons, with a side chat in the column beside the chat, at widths the split's percents come to
+  // fractions of a pixel at, then with no column, the room round the box odd and even: the +, the mic and Send 24 circles, their
+  // middles on one line in each box, the ↓ 24 too; the split's panes, each box, their buttons and marks, the ↓ and the messages'
+  // column on whole device pixels, the column --bar-past (20) in from the box at both sides (docs/design.md, Aligned to the
+  // pixel; the user's call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel perfect"). Short
+  // messages, long enough to scroll up from its end, so it shows its ↓.
+  await open("Short messages");
+  const sidePanel = page.locator('.panel-toggles button[aria-label="Side panel"]');
+  await sidePanel.click();
+  await choose("Side Chat");
+  await page.locator('[data-pane="side"] .thread-composer [role=textbox]').waitFor();
+  const scroller = page.locator(".main-pane .messages:not([hidden])");
+  for (const [width, beside] of [[1400, true], [1333, true], [1517, true], [1400, false], [1401, false]]) {
+    const where = `at ${width} wide${beside ? ", a side chat beside it" : ""}`;
+    if (!beside && (await page.locator(".main-split > .split-handle").count())) {
+      await sidePanel.click();
+      await page.locator(".main-split > .split-handle").waitFor({ state: "detached" });
+    }
+    await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 540), width);
+    await page.waitForFunction((width) => innerWidth === width && innerHeight === 540, width);
+    // From its end, scrolled up by the wheel, as a person would: the chat lets go of its end (as it wouldn't for a scroll of the
+    // page's own while it's keeping up with the window's resizing), and shows its ↓.
+    await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const chat = await scroller.boundingBox();
+    await page.mouse.move(chat.x + chat.width / 2, chat.y + chat.height / 2);
+    await page.mouse.wheel(0, -1000);
+    await page.locator(".main-pane .scroll-down").waitFor();
+    const got = await page.evaluate((beside) => {
+      const dpr = devicePixelRatio;
+      const q = (s, root = document) => root.querySelector(s);
+      const rect = (el) => el.getBoundingClientRect();
+      const whole = (el) => [rect(el).left, rect(el).top, rect(el).right, rect(el).bottom].every((v) => Math.abs(v * dpr - Math.round(v * dpr)) < 0.01);
+      const boxes = { chat: q(".main-pane .thread-composer .composer-box"), ...(beside && { "side chat": q('[data-pane="side"] .thread-composer .composer-box') }) };
+      const inner = q(".main-pane .messages:not([hidden]) .messages-inner"), down = q(".main-pane .scroll-down");
+      const drawn = { panes: [...document.querySelectorAll(".main-split > [data-panel]")], column: [inner], down: [down, q("svg", down)] };
+      const round = {};
+      for (const [name, box] of Object.entries(boxes)) {
+        const buttons = [".composer-add", ".dictation", ".send"].map((s) => q(s, box));
+        round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), middles: buttons.map((b) => (rect(b).top + rect(b).bottom) / 2) };
+        drawn[name] = [box, ...buttons, ...buttons.map((b) => q("svg", b))];
+      }
+      return {
+        round,
+        down: [rect(down).width, rect(down).height],
+        off: Object.entries(drawn).flatMap(([name, els]) => els.flatMap((el, i) => (whole(el) ? [] : [`${name} ${i}: ${JSON.stringify(rect(el))}`]))),
+        column: [rect(inner).left - rect(boxes.chat).left, rect(boxes.chat).right - rect(inner).right],
+      };
+    }, beside);
+    await page.locator(".main-pane .scroll-down").click();
+    const sizes = Object.values(got.round).flatMap((b) => b.sizes);
+    check(sizes.length === (beside ? 6 : 3) && [...sizes, got.down].every(([w, h]) => w === 24 && h === 24), `${where}: the +, the mic and Send 24 circles in each box, the ↓ 24 too`, { round: got.round, down: got.down });
+    check(Object.values(got.round).every((b) => new Set(b.middles).size === 1), `${where}: the +, the mic and Send's middles on one line in each box`, got.round);
+    check(got.off.length === 0, `${where}: the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels`, got.off);
+    check(got.column.every((inset) => inset === 20), `${where}: the messages' column 20 in from the box at both sides`, got.column);
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
 
   // ---- a new chat: the project's Kanban's box (its row in the sidebar opening it; no project picker, the project's the Kanban's),
   // on a new worktree and on a worktree picked in it: all pills' icons on their words, the footer's pills on one line

@@ -659,6 +659,17 @@ const bots = () => {
   await page.locator(".kanban .new-session").click();
   const boxLit = await until(() => page.evaluate(() => !!document.activeElement?.closest(".new-chat [role=textbox]") && !!document.querySelector(".new-chat .composer-box[data-linked]")), 3000);
   check(!!boxLit, "Sessions' + puts you in the box, and lights it");
+  // Pressed again while it's lit, its light starts over (Andrew's call, Jan 1: "the highlight that that thing gets should restart.
+  // right now it disappears on 2nd click"): still there some frames on, younger than it was.
+  const ringAge = () => page.evaluate(() => document.querySelector(".new-chat .composer-box[data-linked]")?.getAnimations().find((a) => a.animationName === "linked")?.currentTime ?? null);
+  const grown = await until(async () => (await ringAge()) > 400, 3000);
+  const before = await ringAge();
+  await page.locator('.kanban .kanban-group[data-group="sessions"] > .kanban-heading').hover();
+  await page.locator(".kanban .new-session").click();
+  await page.evaluate(() => new Promise((r) => { const next = (n) => (n ? requestAnimationFrame(() => next(n - 1)) : r()); next(8); }));
+  const after = await ringAge();
+  // Its age read after the click, so a slow machine's wait counts for it: younger than it'd be had it gone on.
+  check(!!grown && after !== null && after < before, "pressed again, its light starts over, never out", { before, after });
   await page.locator('.kanban .kanban-group[data-group="reviews"] > .kanban-heading').hover();
   await page.locator(".kanban .new-review").click();
   await page.locator(".ro-onboard-starter", { hasText: "Tests" }).click();

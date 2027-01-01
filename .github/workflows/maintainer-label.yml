@@ -1,0 +1,27 @@
+name: maintainer-label
+
+# Labels a pull request "maintainer" if its author is an admin of this repository. (Not by author_association: it calls a
+# member whose membership is private a contributor.) It's pull_request_target so it can also label one from a fork, or one
+# that conflicts with its base. That runs main's copy of this file with a token that can write, so never check out or run
+# the pull request's code here.
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .role_name)
+          echo "$AUTHOR: ${role:-none}"
+          if [ "$role" = admin ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" -f "labels[]=maintainer"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          NUMBER: ${{ github.event.pull_request.number }}

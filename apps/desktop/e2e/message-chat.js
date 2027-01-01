@@ -131,6 +131,9 @@ async function rejected(page) {
   const [named] = await turn(page, [tool("send_message", { to: target.title, message: body })]);
   assert.equal(named.state, "output-error");
   assert.match(named.errorText, /no one with that name in your session/);
+  const [replacing] = await turn(page, [tool("send_message", { to: target.id, message: body, replaces: randomUUID() })]);
+  assert.equal(replacing.state, "output-error");
+  assert.match(replacing.errorText, /Only a message waiting for a teammate to accept it can be replaced/);
   assert.equal(saved(target).messages.length, 4);
   for (const chat of unavailable) assert.deepEqual(saved(chat).messages, []);
   console.log("ok   rejects self, blank, archived, other account, other device and a chat by name without sending");

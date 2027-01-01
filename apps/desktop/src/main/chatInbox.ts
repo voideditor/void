@@ -204,32 +204,50 @@ async function sharedSource(s: Host, teamId: string, source: ThreadHead) {
  */
 type Sending = { source: ThreadHead; signal: AbortSignal; held?: () => Promise<boolean>; replaces?: string | undefined };
 
-const RECEIPT = { pending: "requested", accepted: "sent", delivered: "sent", declined: "declined", revoked: "withdrawn" } as const;
+const RECEIPT = { pending: "requested", accepted: "sent", delivered: "sent", declined: "declined", revoked: "revoked" } as const;
 
 async function receiptOf(s: Host, inboxId: string) {
   const row = ok(await s.client.from("chat_inbox").select("id, chat_id, status")
     .eq("id", inboxId).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
   if (s !== host) throw new Error("Your account changed.");
-  if (!row) throw new Error("There's no message with that inboxId, or its chat isn't shared any more.");
+  if (!row) throw new Error("Void couldn't find that message. Its chat may not be shared any more.");
   return { id: row.chat_id, status: RECEIPT[row.status] };
 }
 
 /** What became of a message an agent of this account's sent a teammate's chat (agent/messageChat.ts). */
 export async function checkSent(inboxId: string) {
   if (!host) throw new Error("Connect to your team to check a message to a teammate's chat.");
-  return receiptOf(host, inboxId);
+  const s = host;
+  const receipt = await receiptOf(s, inboxId);
+  // Its row in the chat never says less than its agent was just told.
+  emit("cloud:receipt-changed", s.me.id, inboxId);
+  return receipt;
 }
 
 const SETTLED = {
   sent: "That message was already sent, so it can't be changed. Send another one if it needs correcting.",
   declined: "That message was declined, so it can't be changed.",
-  withdrawn: "That message was already withdrawn. To send this one, leave out replaces.",
+  revoked: "That message was already revoked. Send this one as a new message.",
 };
 
 async function needWaiting(s: Host, inboxId: string, chat: string): Promise<void> {
   const { id, status } = await receiptOf(s, inboxId);
   if (id !== chat) throw new Error("The message to replace was sent to a different chat.");
   if (status !== "requested") throw new Error(SETTLED[status]);
+}
+
+/**
+ * The message `inboxId` revoked, for the one that goes instead: a new request, never new words in the old one, which its
+ * recipient could be accepting. It goes first, so they never have both. The server refuses if they've answered it by now.
+ */
+async function revokeWaiting(s: Host, inboxId: string, { id: chat, teamId }: { id: string; teamId: string }, bearer: string): Promise<void> {
+  // At its limit, a free team couldn't send the other one: the old one's left waiting.
+  const seats = ok(await s.client.rpc("team_sync_limit", { org: teamId }).setHeader("Authorization", bearer));
+  if (seats > 0) throw new Error("This team has used its free messages, so the waiting message wasn't replaced. It's still waiting.");
+  const revoked = await s.client.rpc("revoke_chat_message", { request_id: inboxId }).setHeader("Authorization", bearer);
+  if (revoked.error?.code === "22023") await needWaiting(s, inboxId, chat);
+  ok(revoked);
+  emit("cloud:receipt-changed", s.me.id, inboxId);
 }
 
 /** The recipient’s inbox applies the same rules to a teammate and their AI. */
@@ -278,13 +296,9 @@ async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<Return
     return ok(response);
   };
   if (!replaces) return sent();
-  // A new request rather than new words in the old one: its recipient could be accepting what they've just read. The old one
-  // goes first, so they never have both; the server refuses if they've answered it by now.
-  const withdrawn = await s.client.rpc("revoke_chat_message", { request_id: replaces }).setHeader("Authorization", bearer);
-  if (withdrawn.error?.code === "22023") await needWaiting(s, replaces, chat);
-  ok(withdrawn);
+  await revokeWaiting(s, replaces, { id: chat, teamId }, bearer);
   return sent().catch((err: unknown) => {
-    throw new Error(`The earlier message was withdrawn, but this one wasn't sent. To try again, leave out replaces. ${messageOf(err)}`);
+    throw new Error(`The earlier message was revoked, but this one wasn't sent. To try again, send it as a new message. ${messageOf(err)}`);
   });
 }
 

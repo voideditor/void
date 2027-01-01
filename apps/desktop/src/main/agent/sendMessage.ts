@@ -66,7 +66,7 @@ export function sendTools(ctx: ToolContext, store: Store) {
       inputSchema: z.strictObject({
         to: to.describe(`Who to send it to. ${NAME} Outside it: the chat's id, from list_chats or search_chats.`),
         message,
-        replaces: z.guid().optional().describe("To change a message that's still waiting for a teammate to accept it, its inboxId. It's withdrawn and this one is sent instead, so give the whole new text."),
+        replaces: z.guid().optional().describe("To change a message that's still waiting for a teammate to accept it, its inboxId. It's revoked and this one is sent instead, so give the whole new text."),
       }),
       execute: (input, { toolCallId }) => send(ctx, store, input, toolCallId),
     }),

@@ -444,19 +444,37 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await rulePill.click();
   await rule.waitFor();
   const allOf = () => rule.locator(".chips").evaluate((c) => ({ all: c.querySelector(".chip-all")?.textContent ?? null, removes: c.querySelectorAll(".chip-remove").length }));
-  await rule.locator('input[aria-label="Branches"]').press("Backspace");
+  /** How tall the field is, where Run when is, and its name's top against the field's. */
+  const shape = () => rule.evaluate((r) => {
+    const at = (q) => r.querySelector(q).getBoundingClientRect();
+    return { field: Math.round(at(".chips").height), runWhen: Math.round(at(".fields-heading").top), name: Math.round(at(".fields-row .fields-label").top - at(".chips").top) };
+  });
+  const branches = rule.locator('input[aria-label="Branches"]');
+  await branches.press("Backspace");
   const allNone = await allOf();
-  await rule.locator('input[aria-label="Branches"]').fill("all");
-  await rule.locator('input[aria-label="Branches"]').press("Enter");
+  const bare = await shape();
+  await branches.press("a");
+  const typing = await shape();
+  await branches.fill("all");
+  await branches.press("Enter");
   const allNamed = await allOf();
-  await rule.locator('input[aria-label="Branches"]').press("Backspace");
+  await branches.press("Backspace");
   const allAgain = await allOf();
-  await rule.locator('input[aria-label="Branches"]').fill("main");
-  await rule.locator('input[aria-label="Branches"]').press("Enter");
+  // More than a line of them: its name with the first.
+  for (const name of ["release/**", "hotfix/**", "staging", "preview/**"]) {
+    await branches.fill(name);
+    await branches.press("Enter");
+  }
+  const wrapped = await shape();
+  for (let i = 0; i < 4; i++) await branches.press("Backspace");
+  await branches.fill("main");
+  await branches.press("Enter");
   await until(() => same(ruleOf(), RULE), 5000);
   await page.keyboard.press("Escape");
   await rule.waitFor({ state: "detached" });
   check(same(allNone, { all: "All branches", removes: 0 }) && same(allNamed, { all: null, removes: 1 }) && same(allAgain, allNone), "no branch: All branches, with no ×; a branch named all is a chip of its own, All branches gone; it taken off, All branches back", { allNone, allNamed, allAgain });
+  // One line with none, whatever it offers, so the first key typed moves nothing; past a line, its name stays with the first (UI Review, Jan 1).
+  check(same(typing, bare) && bare.name === 0 && wrapped.field > bare.field && wrapped.name === 0, "All branches and + main on one line: the first key typed moves nothing; more branches than a line, Branches level with the first", { bare, typing, wrapped });
 
   // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model
   // picker every box has; the user's call, Dec 19): one made before bots had their own shows your default chat model (its

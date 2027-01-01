@@ -257,9 +257,12 @@ What none means can be a chip of its own (`all`: Branches' All branches, Mathew'
 something is added then it all gets removed"; Jan 1, All branches, All till then): there while there are none, as a chip is but its
 words `--muted` and no ×, so a value is never taken for it; nothing takes it off but a value added, and the last value taken off brings
 it back. Beside it the
-placeholder ("Add branch") shows only while the field's typed in, its room kept. Enter, a comma or a space makes what's typed a
+placeholder ("Add branch") shows only while the field's typed in, and only with nothing offered (All branches and the offer say it,
+and there'd be no room for it whole: cut to "Add bra" till Jan 1). Enter, a comma or a space makes what's typed a
 chip, as does leaving the field (or its menu shutting); Backspace in an empty field takes the last off (the keys' way: a chip's × is
-the pointer's); each once. 28 tall as any field (24 in a menu's fields), more lines as its chips need them. Outlined `--accent` while
+the pointer's); each once. 28 tall as any field (24 in a menu's fields), more lines as its chips need them, its name with the first (a
+menu's row's `top`); with none, one line whatever it offers, the offer's name cut short first, so the first key typed moves nothing
+(UI Review, Jan 1: a long main branch put the offer on a line of its own, which the first key typed took away). Outlined `--accent` while
 it's typed in, as a field. While it's empty it can offer the value most would type (`suggest`: a project's main branch), a chip not
 there yet at its end (no outline, `--muted`, a `Plus` 10 before it, "Add main"; outlined till Jan 1, its edge doubling the field's:
 Fields in a menu): clicked, it's the field's.

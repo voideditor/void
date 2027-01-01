@@ -75,7 +75,7 @@ export function PrRuleFields({ rule, projectId, onChange }: { rule: PrRule; proj
   };
   return (
     <div className="fields pr-rule" role="group" aria-label="Which pull requests">
-      <FieldRow label="Branches">
+      <FieldRow label="Branches" top>
         <Chips label="Branches" placeholder="Add branch" all="All branches" suggest={base} value={rule.branches} onValue={(branches) => change({ ...rule, branches })} />
       </FieldRow>
       <FieldsHeading>Run when</FieldsHeading>

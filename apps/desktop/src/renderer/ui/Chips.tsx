@@ -35,9 +35,11 @@ export function Chips({ label, placeholder, value, suggest, all, onValue }: { la
     if (e.key === "Enter") keep();
     if (e.key === "Backspace" && typed === "" && value.length > 0) onValue(value.slice(0, -1));
   };
+  // What it offers, while it has none and nothing's typed; with none, it keeps to one line (ui.css), so the first key typed moves nothing.
+  const offered = suggest && value.length === 0 && typed === "" ? suggest : null;
   return (
     // A click on its room, not on a chip (All branches' is its room's: nothing to do to it): the field's.
-    <div className="chips" onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target instanceof Element && e.target.closest(".chip-all"))) { e.preventDefault(); field.current?.focus(); } }}>
+    <div className={clsx("chips", value.length === 0 && "none")} onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target instanceof Element && e.target.closest(".chip-all"))) { e.preventDefault(); field.current?.focus(); } }}>
       {all && value.length === 0 && (
         <span className="chip chip-all">
           <span className="chip-label">{all}</span>
@@ -53,10 +55,11 @@ export function Chips({ label, placeholder, value, suggest, all, onValue }: { la
       ))}
       <input
         ref={field}
-        // Beside All branches, what to type is said only as it's typed in: it and what's offered say the rest.
+        // Beside All branches, what to type is said only as it's typed in, and only with nothing offered: All branches and the offer say
+        // it, and there'd be no room for it whole.
         className={clsx("chips-input", all && "hint")}
         aria-label={label}
-        placeholder={value.length > 0 ? "" : placeholder}
+        placeholder={value.length > 0 || offered ? "" : placeholder}
         spellCheck={false}
         value={typed}
         onChange={(e) => {
@@ -70,10 +73,10 @@ export function Chips({ label, placeholder, value, suggest, all, onValue }: { la
         onBlur={keep}
         onKeyDown={keys}
       />
-      {suggest && value.length === 0 && typed === "" && (
-        <button type="button" className="chip suggested" aria-label={`Add ${suggest}`} onClick={() => onValue([suggest])}>
+      {offered && (
+        <button type="button" className="chip suggested" aria-label={`Add ${offered}`} onClick={() => onValue([offered])}>
           <Plus size={10} />
-          <span className="chip-label">{suggest}</span>
+          <span className="chip-label">{offered}</span>
         </button>
       )}
     </div>

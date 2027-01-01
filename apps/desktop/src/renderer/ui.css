@@ -1251,6 +1251,11 @@ svg.group-icon {
   border-color: var(--accent);
 }
 
+/* With none, one line whatever it offers (All branches, then + main): the offer's name cut short first, so nothing moves as it's typed in. */
+.chips.none {
+  flex-wrap: nowrap;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -1266,6 +1271,7 @@ svg.group-icon {
 
 /* What none means (Branches' All branches): a chip as the others are, but its words --muted and no ×, so a value is never taken for it. */
 .chip.chip-all {
+  flex: none;
   padding-right: 6px;
   color: var(--muted);
   cursor: text;

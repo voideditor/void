@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gaveVerdict, WARNING } from "../shared/reviewRuns";
 import type { Review, ReviewRun } from "../shared/types";
 import { ghJson } from "./github";
 import { repoArgs } from "./openPullRequests";
@@ -11,7 +12,8 @@ import * as team from "./teamPrBots";
  * A PR bot's review as a check on the commit it's of, by the bot's name, beside CI's (Andrew's call, Dec 30: "they should be checks"):
  * going as it begins, then how it came out and what it found in a line, a link to its comment. By Void's GitHub App, as its comment is
  * (prComment.ts); else from the user's account, as a commit status, which GitHub lists with the checks: only an app can make a check.
- * One that failed blocks no merge, unless the repository asks for it by name.
+ * One that failed blocks no merge, unless the repository asks for it by name; one that warned never does (the user's call, Dec 31): the
+ * app's check ends neutral, a status (which has no neutral) passes, and either way its words start "Warning: " (WARNING).
  *
  * One begun is always ended, or it'd say Reviewing for good, and every agent waiting on it would wait: its run keeps whose it is
  * (ReviewRun.check) till its end's on GitHub, tried again (showEnds) offline, signed out, on another team, or after a quit.
@@ -19,9 +21,12 @@ import * as team from "./teamPrBots";
 
 /** GitHub's own limit on a status's words. */
 const LONGEST = 140;
-const STATE = { running: "pending", passed: "success", failed: "failure", canceled: "error", none: "error" } as const;
+const STATE = { running: "pending", passed: "success", warned: "success", failed: "failure", canceled: "error", none: "error" } as const;
 const WORDS = { running: "Reviewing", canceled: "Canceled", none: "No verdict" } as const;
-const wordsOf = (review: Review) => (review.state === "passed" || review.state === "failed" ? review.summary : WORDS[review.state]);
+function wordsOf(review: Review): string {
+  if (review.state === "warned") return `${WARNING}${review.summary}`;
+  return gaveVerdict(review) ? review.summary : WORDS[review.state];
+}
 
 async function byUser(run: ReviewRun, url: string): Promise<void> {
   const at = repoArgs(url);

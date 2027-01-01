@@ -45,6 +45,8 @@ export interface Target {
 export interface Reviewed {
   head_sha: string;
   status: string;
+  /** It passed with a warning (its status then passed: supabase/migrations' pr_bot_warned); none from a database from before warnings. */
+  warned?: boolean;
   summary: string | null;
   pr_url: string | null;
   comment_url: string | null;
@@ -72,7 +74,10 @@ export function database(signal: AbortSignal) {
       return (data as Target[])[0];
     },
     async review(id: string) {
-      const { data, error } = await db.from("pr_bot_reviews").select("head_sha, status, summary, pr_url, comment_url, bot:pr_bots(name)").eq("id", id).maybeSingle();
+      const ask = (columns: string) => db.from("pr_bot_reviews").select(`${columns}, bot:pr_bots(name)`).eq("id", id).maybeSingle();
+      let { data, error } = await ask("head_sha, status, warned, summary, pr_url, comment_url");
+      // A database from before warnings has no warned: each review as it was kept, a warning's a pass.
+      if (error?.code === "42703" && /warned/.test(error.message)) ({ data, error } = await ask("head_sha, status, summary, pr_url, comment_url"));
       if (error) throw unavailable("Void");
       return data as unknown as Reviewed | null;
     },

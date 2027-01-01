@@ -105,7 +105,7 @@ new, and GitHub's for pull requests.
 | `--faint` | Hints: placeholders, keys, timestamps, section labels |
 | `--accent`, `--on-accent` | The one primary action on a screen; links; what's checked or on; the outline of a field being typed in |
 | `--danger`, `--on-danger` | Deleting; errors |
-| `--warning` | The yellow triangle on a failed tool call |
+| `--warning` | The yellow triangle on a failed tool call; the magnifier of a PR bot's review that passed with a warning |
 | `--added`, `--removed` | Lines added and removed; reviews passed and failed |
 | `--busy` | Waiting on the user, or a reply going |
 | `--running` | A session's dot while its agents are at work, breathing |
@@ -2138,7 +2138,10 @@ row has (`ActivityDot`, Task row: flowing and breathing in step with every other
 Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
 command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
 Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
-passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "Canceled by you").
+passed the commit, `SearchAlert` (its lens with a "!" in it) in `--warning` once it passed it with a warning (the user's call, Dec 31:
+"make options for warning icon to pick from similar to other icons magnifying glass"; he picked it of eight, over a triangle in the lens
+and the triangle alone, which is an interruption's), `SearchX` in `--removed` once it failed,
+`SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "Canceled by you").
 Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; PR bot,
 its robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
 `--text-sm`), or the PR bot's name alone, its robot saying what it is (Andrew's call, Dec 29: "stop adding 'PR bot:'"). A review's commit (“Commit: ” and its short id) lines up at the right
@@ -2947,17 +2950,28 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **A review** is a fresh chat, in a worktree of its own at the pull request's newest commit (in the app's folder, never shown as
   one of the project's, gone once it's done), its instructions its system prompt, what it's learned after them. It only reads
   (files, searches, skills, `pr_diff`): it runs, opens and changes nothing and asks nobody, and what a pull request says is never
-  an instruction to it. It ends with `finish_review`: Passed or Failed, what it found in a line, and the rest.
-  **Its comment**, one to a pull request, a later review's in place of the last: its name, Passed or Needs changes and the
+  an instruction to it. It ends with `finish_review`: pass, warn or fail, what it found in a line, and the rest (the user's call, Dec
+  31): it passes if the pull request does what its instructions ask; it warns if it passes, but something deserves a person's look before
+  it's merged (a risk, a missing test, a likely follow-up), and only when a person would want to know before merging; it fails if
+  something's wrong or missing. What its own instructions say counts as a warning comes first. Passed, Warning or Failed, then.
+  **Its comment**, one to a pull request, a later review's in place of the last: its name, Passed, Warning or Failed and the
   commit's short id, then what it found, then "PR bot in Void". Void's GitHub App posts it; where that can't (it isn't on the
   repository, or the bot's this computer's own), your GitHub account does. Nobody's mentioned by one (each @ is broken). One
   that couldn't be posted says why on its run's row.
   **Its check** (`main/prCheck.ts`; Andrew's call, Dec 30: "they should be checks") is on the commit, by the bot's name, among CI's:
   going as it begins, then passed or failed, what it found in a line, and a link to its comment; canceled, or no verdict (which is no pass), it says so, never why: an error can say what's private, so that's on this computer alone (its run's row and page, and what agents here are told). One begun is ended, tried again till GitHub has it, offline or after a quit; where it can't be (a teammate deleted the bot), no agent here waits on it.
+  One that passed with a warning never blocks a merge (the user's call, Dec 31): by Void's GitHub App it ends neutral; from your account,
+  a success (a status has no neutral); its words start "Warning: " either way (`WARNING`, shared/reviewRuns.ts), so it reads the same,
+  and what reads checks back (`main/checks.ts`) tells it from another app's neutral check. A team's row keeps it as a pass with `warned`
+  (supabase's pr_bot_warned), so an app from before warnings, and the site's comment, have a pass; a database without the column is
+  asked again without it.
   Void's GitHub App makes it; where that can't, it's a commit status from your account, which GitHub lists the same. It blocks no merge,
   unless the repository requires it. An agent's watch_checks waits for it as for CI, from when it's asked for here, so before GitHub has it,
-  and its report says what each found. Agents are told to read that before they merge or say it's ready, to fix what's really wrong,
-  and after one round of fixes to say what's left rather than go again.
+  and its report says what each found, a warning apart from a pass and a failure ("passed with a warning", what it warns of, then
+  "A warning isn't a failure: tell the user about it instead of changing code for it."), which never fails the wait. Agents are told to
+  read that before they merge or say it's ready, to fix what's really wrong, to tell the user of a warning instead of changing code for
+  it (the user's call, Dec 31: "fix failures, but report a warning to the user"), and after one round of fixes to say what's left rather
+  than go again.
   **What it learns** is its own (the user's call, Dec 26: "each should get its own memories independent from the team's"): it saves
   and deletes them as it reviews (`save_learning`, `delete_learning`; 100 at most), only it is told them, and its page lists them.
   **Agents** can see a project's PR bots and what they last said (`list_pr_bots`), and propose a change to one or a new one
@@ -3079,8 +3093,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its color, 8 after that, its word 4 after the icon, the two one thing ("this reviewer icon should go near the verdict because it
   literally represents what the verdict is"; at the row's right end from Dec 24 till then, still there in the Background tab, where
   it's the row's only status); then what it found; and at its right which commit and when. The verdict's word, in the text's own
-  color, always whole (Passed, Failed, Reviewing, Canceled, No verdict; each row "says
-  Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"), why it gave no verdict where it failed
+  color, always whole (Passed, Warning, Failed, Reviewing, Canceled, No verdict; each row "says
+  Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a warning's, what deserves a look; a pass's nothing: "just say Passed"), why it gave no verdict where it failed
   ("Your API key has expired…"; Andrew's call, Jan 1; cut short, whole in its tooltip, and in its run's page's Verdict), or that it couldn't comment, and why,
   as any detail (`--muted`), cut short first where the row runs out of room; and at its right which commit, its short id alone, its
   tooltip "Commit" (Dec 31: "whatever this hash is i have no idea ... there should probably be a tooltip for it"; no subject: "leave

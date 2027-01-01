@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { WARNING } from "../shared/reviewRuns";
 import { askGitHub } from "./github";
 
 /**
@@ -32,7 +33,8 @@ export type CheckTarget = { host: string; owner: string; repo: string } & ({ pr:
 
 export interface Check {
   name: string;
-  state: "going" | "passed" | "skipped" | "failed";
+  /** warned: a PR bot's pass with a warning, which blocks nothing (the user's call, Dec 31). */
+  state: "going" | "passed" | "warned" | "skipped" | "failed";
   /** How it failed: "failed", "was cancelled", "timed out"… */
   how: string;
   url: string | null;
@@ -82,22 +84,27 @@ const Answered = z.union([
 const FAILED: Partial<Record<string, string>> = {
   FAILURE: "failed", ERROR: "failed", CANCELLED: "was cancelled", TIMED_OUT: "timed out", STARTUP_FAILURE: "couldn’t start", ACTION_REQUIRED: "needs someone to act", STALE: "was given up by GitHub",
 };
-const outcome = (conclusion: string | null): Pick<Check, "state" | "how"> => {
+/** One that passed with a warning: a PR bot's whose words start with it, a status (a success, with no neutral) or Void's app's check (neutral). */
+const WARNED = { state: "warned", how: "passed with a warning" } as const;
+const warns = (words: string | null | undefined) => !!words?.trimStart().startsWith(WARNING);
+const outcome = (conclusion: string | null, words?: string | null): Pick<Check, "state" | "how"> => {
   const how = FAILED[conclusion ?? ""];
   if (how) return { state: "failed", how };
-  return conclusion === "SKIPPED" ? { state: "skipped", how: "was skipped" } : { state: "passed", how: "passed" };
+  if (conclusion === "SKIPPED") return { state: "skipped", how: "was skipped" };
+  return (conclusion === "NEUTRAL" || conclusion === "SUCCESS") && warns(words) ? WARNED : { state: "passed", how: "passed" };
 };
 const GOING = { state: "going", how: "is still going" } as const;
 /** A check's name is whoever wrote the workflow's, a stranger's on a public pull request: a name in a message, never lines of it. */
 const oneLine = (name: string) => name.replace(/\s+/g, " ").slice(0, 120);
-const saidIn = (words: string | null | undefined) => words?.replace(/\s+/g, " ").trim().slice(0, 300) || null;
+/** What it says of itself, in a line; a warning's without the word it starts with, which how it came out says. */
+const saidIn = (words: string | null | undefined) => (warns(words) ? words?.trimStart().slice(WARNING.length) : words)?.replace(/\s+/g, " ").trim().slice(0, 300) || null;
 
 /** A suite's checks. One with neither a workflow nor checks is an app's that has nothing to say here (Vercel's stays queued for good): none. */
 function checksOf({ status, conclusion, workflowRun, checkRuns }: z.infer<typeof Suite>): Check[] {
   const going = status !== "COMPLETED";
   const runs = (checkRuns?.nodes ?? []).map((run): Check => ({
     name: oneLine(run.name),
-    ...(run.status === "COMPLETED" ? outcome(run.conclusion) : GOING),
+    ...(run.status === "COMPLETED" ? outcome(run.conclusion, workflowRun ? null : run.title) : GOING),
     url: run.detailsUrl,
     job: workflowRun ? run.databaseId : null,
     said: workflowRun ? null : saidIn(run.title),
@@ -114,7 +121,7 @@ function standingOf({ oid, checkSuites, status }: CommitChecks): Standing {
   const suites = (checkSuites?.nodes ?? []).map((s) => ({ at: s.updatedAt, checks: checksOf(s) })).filter((s) => s.checks.length > 0);
   const statuses = (status?.contexts ?? []).map((c) => ({
     at: c.createdAt,
-    checks: [{ name: oneLine(c.context), ...(c.state === "PENDING" || c.state === "EXPECTED" ? GOING : outcome(c.state)), url: c.targetUrl, job: null, said: saidIn(c.description) }],
+    checks: [{ name: oneLine(c.context), ...(c.state === "PENDING" || c.state === "EXPECTED" ? GOING : outcome(c.state, c.description)), url: c.targetUrl, job: null, said: saidIn(c.description) }],
   }));
   const all = [...suites, ...statuses];
   const checks = all.flatMap((s) => s.checks);
@@ -142,7 +149,7 @@ export type Answer = Standing | null | Error;
 /** A commit's PR bots on this computer, by name: going (asked for too, whose checks may not be on GitHub yet), and how each done came out, the latest last. */
 export interface Reviewed {
   going: string[];
-  done: { name: string; state: "passed" | "failed" | "canceled" | "none"; said: string | null; url: string | null }[];
+  done: { name: string; state: "passed" | "warned" | "failed" | "canceled" | "none"; said: string | null; url: string | null }[];
 }
 /** Where that's from (prBotRuns.ts, which this knows nothing else of); `look`, a project's pull requests looked at, so a push just made is found. */
 interface Reviews { of: (commit: string) => Promise<Reviewed>; look: (projectId: string) => Promise<void> }
@@ -153,7 +160,7 @@ export const lookForReviews = (projectId: string): Promise<boolean> => Promise.r
 
 /** How a review came out, as a check. One canceled is neither: someone stopped it, or a newer commit did. */
 const CAME_OUT = {
-  passed: { state: "passed", how: "passed" }, failed: { state: "failed", how: "failed" }, none: { state: "failed", how: "ended with no verdict" }, canceled: { state: "skipped", how: "was canceled" },
+  passed: { state: "passed", how: "passed" }, warned: WARNED, failed: { state: "failed", how: "failed" }, none: { state: "failed", how: "ended with no verdict" }, canceled: { state: "skipped", how: "was canceled" },
 } as const;
 
 /**

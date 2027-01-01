@@ -1380,6 +1380,42 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { pickedFirst, autoOpened, autoStep, autoInto, autoLit, notForDocs },
   );
 
+  // ---- a review that passed with a warning (the user's call, Dec 31), its bot's newest: on its Runs, its magnifier with a "!" in
+  // --warning right before the word Warning, then what it warns of, nothing at the row's end. Docs', its first: Tests is deleted
+  // by now (above).
+  const runsFile = path.join(DATA, "review-runs.json");
+  const withWarning = run("run-warned", "b-docs", "Docs", TOTALS, PRS.totals, { sha: SHA.totals, subject: "Round totals to cents" }, { state: "warned", summary: "No test covers half-cent totals", critique: "Add one before it's merged." }, 40);
+  fs.writeFileSync(runsFile, JSON.stringify([...JSON.parse(fs.readFileSync(runsFile, "utf8")), { ...withWarning, chat: "bbbbbbbb-0000-4000-8000-000000000004" }]));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+  await openBoard();
+  await openBot("Docs");
+  await tab("Runs").click();
+  const warnedRow = page.locator('.bot-page .running-row[data-running="run:run-warned"]');
+  await warnedRow.waitFor({ timeout: 5000 });
+  const warnedLook = await warnedRow.evaluate((r) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--warning)";
+    document.body.append(probe);
+    const warning = getComputedStyle(probe).color;
+    probe.remove();
+    const icon = r.querySelector(":scope > .running-verdict > .reviewer-icon");
+    return {
+      verdict: icon?.dataset.verdict ?? null,
+      name: icon?.getAttribute("aria-label") ?? null,
+      colored: !!icon && getComputedStyle(icon).color === warning,
+      mark: !!icon?.querySelector("svg.lucide-search-alert"),
+      word: r.querySelector(":scope > .running-verdict > .label")?.textContent ?? null,
+      found: r.querySelector(":scope > .running-result")?.textContent ?? null,
+      endIcons: r.querySelectorAll(":scope > .state-icon").length,
+      first: r.closest(".running-part")?.querySelector(".running-row") === r,
+    };
+  });
+  check(
+    same(warnedLook, { verdict: "warned", name: "Warning", colored: true, mark: true, word: "Warning", found: "No test covers half-cent totals", endIcons: 0, first: true }),
+    "a review that passed with a warning: on its bot's Runs, first of its pull request's, its magnifier with a ! in --warning right before the word Warning, then what it warns of",
+    warnedLook,
+  );
+
   check(logs.length === 0, "no errors", logs);
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

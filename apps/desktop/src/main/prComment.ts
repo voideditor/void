@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gaveVerdict } from "../shared/reviewRuns";
 import type { ReviewRun } from "../shared/types";
 import { ghJson } from "./github";
 import { APP_WEBSITE } from "./identity";
@@ -15,7 +16,8 @@ import * as team from "./teamPrBots";
 type Posted = Exclude<ReviewRun["comment"], undefined | { failed: string }>;
 
 const LONGEST = 60_000;
-const OUTCOME = { passed: "Passed", failed: "Failed" } as const;
+/** How it came out, as its comment's head says it: a warning's, Warning (the user's call, Dec 31). */
+const OUTCOME = { passed: "Passed", warned: "Warning", failed: "Failed" } as const;
 /** Cut short, never through a character (a pair of code units): a database takes no half of one. */
 export const cut = (text: string, most: number) => text.slice(0, most).replace(/[\uD800-\uDBFF]$/, "");
 /** Nobody's told of what a bot wrote: a zero width space after each @, and nothing it says is a command to another bot. */
@@ -24,7 +26,7 @@ export const quiet = (text: string) => text.replaceAll("@", "@\u{200B}").replace
 /** Its comment, whole: whose it is and how it came out, of which commit, then what it found. */
 export function commentBody(run: Pick<ReviewRun, "reviewer" | "review" | "commit">): string | null {
   const { review } = run;
-  if (review.state !== "passed" && review.state !== "failed") return null;
+  if (!gaveVerdict(review)) return null;
   const head = `**${run.reviewer.replace(/[*_`[\]<>\\]/g, "")}** · ${OUTCOME[review.state]} · ${run.commit.sha.slice(0, 7)}`;
   const said = [head, review.summary, ...(review.critique ? [review.critique] : [])].map((part) => quiet(part.trim())).join("\n\n");
   const foot = `\n\n*PR bot in [Void](${APP_WEBSITE})*`;

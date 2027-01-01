@@ -263,9 +263,9 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
   );
 }
 
-const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", failed: "Failed", canceled: "Canceled", none: "No verdict" };
+const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", warned: "Warning", failed: "Failed", canceled: "Canceled", none: "No verdict" };
 
-/** What a review found, on its row after its verdict's word, where it gave one; a pass's nothing (the user's call, Dec 18: "just say Passed"); or why it gave none. */
+/** What a review found, on its row after its verdict's word, where it gave one (a warning's, what deserves a look); a pass's nothing (the user's call, Dec 18: "just say Passed"); or why it gave none. */
 const findingOf = (review: Review) => {
   const said = reviewSaid(review);
   return review.state !== "passed" && said ? { verdict: review.state, text: said } : null;

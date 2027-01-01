@@ -560,6 +560,53 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const jumped = { page: await page.locator(".bot-page .page-title .bar-title").textContent(), row: await until(async () => (await page.locator(`.bot-page .running-row[data-running="run:${byYou?.id}"]`).count()) === 1, 5000) };
   check(jumped.page === "Code quality" && !!jumped.row, "its page says Canceled by you; its Jump to PR bot opens its bot's page, on its Runs, that review in them", jumped);
 
+  // ---- a review that passes with a warning (the user's call, Dec 31): its magnifier with a "!" in --warning, named Warning, on its
+  // bot's Runs beside the word Warning and what it warns of, and in its session's Background tab at its row's end
+  fs.writeFileSync(path.join(REPO, "notes.md"), "Notes: worth a look\n");
+  for (const args of [["add", "."], ["commit", "-qm", "Tidy the notes"], ["push", "-q", "origin", "work"]]) execFileSync("git", args, { cwd: REPO, env });
+  const warnedSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO, env }).toString().trim();
+  const runsNow = () => JSON.parse(fs.readFileSync(path.join(DATA, "review-runs.json"), "utf8"));
+  const warnedRun = await until(() => runsNow().find((r) => r.commit.sha === warnedSha && r.review.state === "warned"), 30000);
+  const looksOf = (row) =>
+    row.evaluate((r) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--warning)";
+      document.body.append(probe);
+      const warning = getComputedStyle(probe).color;
+      probe.remove();
+      const icon = r.querySelector(".reviewer-icon");
+      return { verdict: icon?.dataset.verdict ?? null, name: icon?.getAttribute("aria-label") ?? null, colored: !!icon && getComputedStyle(icon).color === warning, mark: !!icon?.querySelector("svg.lucide-search-alert"), word: r.querySelector(".running-verdict > .label")?.textContent ?? null, found: r.querySelector(".running-result")?.textContent ?? null, last: r.lastElementChild === icon };
+    });
+  const onItsRuns = page.locator(`.bot-page .running-row[data-running="run:${warnedRun?.id}"]`);
+  await onItsRuns.waitFor({ timeout: 10000 });
+  const warnedOnRuns = await looksOf(onItsRuns);
+  check(
+    !!warnedRun && warnedRun.review.summary === "It works, but no test covers it" && JSON.stringify(warnedOnRuns) === JSON.stringify({ verdict: "warned", name: "Warning", colored: true, mark: true, word: "Warning", found: "It works, but no test covers it", last: false }),
+    "a review that passes with a warning: on its bot's Runs, its magnifier with a !, in --warning, beside the word Warning and what it warns of",
+    { warnedRun, warnedOnRuns },
+  );
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await page.keyboard.press("Meta+ArrowLeft");
+  const inBackground = page.locator(`.side-body .running-row[data-running="run:${warnedRun?.id}"]`);
+  await page.locator(`.thread[data-chat="${CHAT}"]`).waitFor({ timeout: 5000 });
+  // Its column as it was left, on the canceled review's page: back to its list.
+  const toList = page.locator(".side-body .running-item .sub-bar > .crumb").first();
+  if (await toList.isVisible().catch(() => false)) await toList.click();
+  if ((await pastHead.getAttribute("aria-expanded").catch(() => null)) === "false") await pastHead.click();
+  await inBackground.waitFor({ timeout: 10000 });
+  const warnedInBackground = await looksOf(inBackground);
+  check(
+    warnedInBackground.verdict === "warned" && warnedInBackground.name === "Warning" && warnedInBackground.colored && warnedInBackground.mark && warnedInBackground.last,
+    "and in its session's Background tab, the same magnifier, named Warning, at its row's end, as every status there is",
+    warnedInBackground,
+  );
+  // Its page: its Verdict says Warning, the same magnifier beside it, then what it warns of and what it said.
+  await inBackground.click();
+  const warnedVerdict = page.locator('.side-body .running-item .review-verdict[data-verdict="warned"]');
+  await warnedVerdict.waitFor({ timeout: 10000 });
+  const verdictSays = await warnedVerdict.evaluate((v) => ({ outcome: v.querySelector(".review-verdict-outcome")?.textContent ?? null, icon: v.querySelector(".review-verdict-outcome .reviewer-icon")?.dataset.verdict ?? null, said: v.querySelector(".review-verdict-said")?.textContent ?? null, critique: v.textContent.includes("Add a test before it's merged.") }));
+  check(JSON.stringify(verdictSays) === JSON.stringify({ outcome: "Warning", icon: "warned", said: "It works, but no test covers it", critique: true }), "its page's Verdict: Warning, its magnifier beside it, then what it warns of", verdictSays);
+
   await app.close();
   // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.
   for (const mark of ["sleep 60.4471", "sleep 60.4472", "sleep 60.4473", "sleep 60.4474", "sleep 60.4475"]) {

@@ -46,6 +46,11 @@
   color: var(--removed);
 }
 
+/* A pass with a warning (the user's call, Dec 31): --warning, as a tool call's failure's triangle is. */
+.reviewer-icon[data-verdict="warned"] {
+  color: var(--warning);
+}
+
 /* A bot's robot, by its name wherever it's named (docs/design.md, Bot icon): --muted, as every icon beside words is. */
 .bot-icon {
   flex: none;

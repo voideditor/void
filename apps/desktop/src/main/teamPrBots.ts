@@ -1,5 +1,5 @@
 import { ruleFrom } from "../shared/triggers";
-import { BOT_COLORS, type RepoReviewer, type ReviewRun } from "../shared/types";
+import { BOT_COLORS, type RepoReviewer, type Review, type ReviewRun } from "../shared/types";
 import { ok } from "./account";
 import { botsChanged } from "./botsChanged";
 import { cloudSession, cloudState } from "./cloud";
@@ -40,7 +40,19 @@ function sharing(): { s: Session; team: string } | null {
 
 const EFFORTS = ["none", "low", "medium", "high", "xhigh", "max"] as const;
 const BOT = "id, project_id, name, system_prompt, trigger, model, effort, fast, created_at";
-const REVIEW = "id, bot_id, project_id, reviewer, pr_number, pr_title, pr_url, head_sha, status, summary, comment_id, comment_url, created_at, finished_at";
+const REVIEW = "id, bot_id, project_id, reviewer, pr_number, pr_title, pr_url, head_sha, status, warned, summary, comment_id, comment_url, created_at, finished_at";
+/** Asked of a database from before warnings, which has no `warned`: each review then as it was kept, a warning's a pass. */
+const REVIEW_BEFORE_WARNINGS = "id, bot_id, project_id, reviewer, pr_number, pr_title, pr_url, head_sha, status, summary, comment_id, comment_url, created_at, finished_at";
+
+/** A database from before warnings: what asks for `warned` is refused, and asked again without it. */
+const noWarned = (error: { code?: string | undefined; message?: string | undefined } | null) => !!error && ["42703", "PGRST204"].includes(error.code ?? "") && /warned/.test(error.message ?? "");
+
+/**
+ * A verdict as the team's row keeps it: a warning's a pass with `warned` (the user's call, Dec 31), so the apps from before warnings, and
+ * the site's comment, which know only passed and failed, have a pass, and blocks nothing.
+ */
+const rowStatus = (state: Review["state"]): { status: Exclude<Review["state"], "warned">; warned?: true } => (state === "warned" ? { status: "passed", warned: true } : { status: state });
+const withoutWarned = <T extends { warned?: true }>({ warned: _, ...rest }: T) => rest;
 const RUNS_READ = 200;
 
 /** The team's project rows, each to the project here of its repository. */
@@ -58,9 +70,15 @@ function botFrom(row: Omit<PrBotRow, "org_id" | "color" | "enabled">, team: stri
   };
 }
 
+/** How a teammate's review came out, as its row keeps it: a pass that warned is a warning (the user's call, Dec 31). */
+function reviewOf({ status, warned, summary }: Pick<PrReviewRow, "status" | "warned" | "summary">): Review {
+  if (status === "passed" && warned) return { state: "warned", summary: summary ?? "" };
+  if (status === "passed" || status === "failed") return { state: status, summary: summary ?? "" };
+  return { state: status };
+}
+
 function runFrom(row: Omit<PrReviewRow, "org_id" | "comment">, at: { projectId: string; bot: string; by: string }): ReviewRun {
-  const said = { summary: row.summary ?? "" };
-  const review = row.status === "passed" || row.status === "failed" ? { state: row.status, ...said } : { state: row.status };
+  const review = reviewOf(row);
   return {
     id: row.id, reviewerId: row.bot_id, reviewer: at.bot, projectId: at.projectId, task: null, by: at.by, chat: "",
     pr: { number: row.pr_number, title: row.pr_title, url: row.pr_url }, commit: { sha: row.head_sha, subject: "" }, review, at: Date.parse(row.created_at) || 0,
@@ -81,10 +99,10 @@ export async function refresh(): Promise<boolean> {
     const projectId = places.get(row.project_id);
     return projectId ? [botFrom(row, team, projectId)] : [];
   });
-  const [reviews, members] = await Promise.all([
-    s.client.from("pr_bot_reviews").select(REVIEW).eq("org_id", team).neq("reviewer", s.me.id).order("created_at", { ascending: false }).limit(RUNS_READ),
-    s.client.rpc("org_members_of", { org: team }),
-  ]);
+  const ask = <Columns extends typeof REVIEW | typeof REVIEW_BEFORE_WARNINGS>(columns: Columns) =>
+    s.client.from("pr_bot_reviews").select(columns).eq("org_id", team).neq("reviewer", s.me.id).order("created_at", { ascending: false }).limit(RUNS_READ);
+  const [asked, members] = await Promise.all([ask(REVIEW), s.client.rpc("org_members_of", { org: team })]);
+  const reviews = noWarned(asked.error) ? await ask(REVIEW_BEFORE_WARNINGS) : asked;
   const names = new Map(ok(members).map((m) => [m.user_id, m.display_name || m.github_login || "Teammate"]));
   const seen = ok(reviews).flatMap((row) => {
     const bot = found.find((b) => b.id === row.bot_id);
@@ -193,11 +211,15 @@ export async function unclaim(botId: string, sha: string): Promise<void> {
   if (at) await at.s.client.from("pr_bot_reviews").delete().eq("bot_id", botId).eq("head_sha", sha).eq("reviewer", at.s.me.id);
 }
 
-type Said = Partial<Pick<PrReviewRow, "status" | "summary" | "comment" | "finished_at" | "comment_id" | "comment_url">>;
-/** How a review came out, or its comment, for the team to see; not a team's, nothing. */
-export async function said(botId: string, runId: string, change: Said): Promise<void> {
+type Said = Partial<Pick<PrReviewRow, "summary" | "comment" | "finished_at" | "comment_id" | "comment_url"> & { status: Review["state"] }>;
+/** How a review came out, or its comment, for the team to see; not a team's, nothing. A warning's on a database from before warnings, as a pass. */
+export async function said(botId: string, runId: string, { status, ...rest }: Said): Promise<void> {
   const at = await teamBot(botId).catch(() => null);
-  if (at) ok(await at.s.client.from("pr_bot_reviews").update(change).eq("id", runId).eq("reviewer", at.s.me.id));
+  if (!at) return;
+  const change = { ...rest, ...(status && rowStatus(status)) };
+  const write = (to: typeof change) => at.s.client.from("pr_bot_reviews").update(to).eq("id", runId).eq("reviewer", at.s.me.id);
+  const got = await write(change);
+  ok(noWarned(got.error) ? await write(withoutWarned(change)) : got);
 }
 
 /** How a review of this account's came out, on its team's row, whichever team is shown: whether it's there. */
@@ -205,7 +227,10 @@ export async function ended({ id, review, ended: at }: ReviewRun): Promise<boole
   const s = cloudSession();
   if (!s) return false;
   const summary = "summary" in review ? { summary: review.summary.slice(0, 4000).replace(/[\uD800-\uDBFF]$/, "") } : {};
-  return ok(await s.client.from("pr_bot_reviews").update({ status: review.state, ...summary, finished_at: new Date(at ?? Date.now()).toISOString() }).eq("id", id).eq("reviewer", s.me.id).select("id")).length > 0;
+  const change = { ...rowStatus(review.state), ...summary, finished_at: new Date(at ?? Date.now()).toISOString() };
+  const write = (to: typeof change) => s.client.from("pr_bot_reviews").update(to).eq("id", id).eq("reviewer", s.me.id).select("id");
+  const got = await write(change);
+  return ok(noWarned(got.error) ? await write(withoutWarned(change)) : got).length > 0;
 }
 
 /** The team shown's session, to read and write a bot's learnings with, if it's the bot's. */

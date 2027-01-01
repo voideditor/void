@@ -979,8 +979,12 @@ place, a dot of its own, then one with its status's: "it looks bad revert that c
 name is a column between those and what's at the right (the user's call, Dec 27: "a column between text and the right aligned stuff"):
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
-History is a row button (24 tall) showing the newest event's icon and, for pushes, how many right after it, 3 on (`--text-sm`, `--muted`), icon and number one
-button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. No tooltip ("See history" for screen
+History is a row button (24 tall) showing what's still open: an open PR's icon (a draft's too; the newest, if more) while there is one, as pushes
+after it are its own; otherwise the newest event's, as the menu's first line: a merged or closed PR's, or the pushes since it (or with none yet), how many right after
+their icon, 3 on (`--text-sm`, `--muted`), icon and number one
+button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. The user's call,
+Jan 1, picking "what's still open" of four shown side by side ("should we show pushes if there are prior merges/prs?"): pushes to an open PR hid it, and
+work after a merge has to show as pushes, not as done (the newest event alone till then, a push even after a PR was opened: Andrew's call, Dec 20). No tooltip ("See history" for screen
 readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips", the trigger marks' kept so by Mathew's choice of
 Dec 31: Triggers). Pointed at, its own fill, as a row's ⋯ has (Hover buttons: `--selected` in its box, `--radius-sm`), and the pointing
 hand, on the board and in the sidebar, as a trigger's mark has (Andrew's call, Dec 26: "make it so pr histoyr appears as a button instead
@@ -989,7 +993,7 @@ none from Dec 31, "I really don't like these things having a hover effect"); `--
 menu button has. A push
 shows a commit's icon, a dot on its line (`GitCommitHorizontal`, 14, `--muted`; the user's call, Dec 31: "dont make push an up icon
 make it a commit -0- icon u know what i mean"; before that an arrow up out of its line, `ArrowUpFromLine`, and Andrew's branch icon, the
-branch picker's `GitBranch`, from Dec 24), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+branch picker's `GitBranch`, from Dec 24), after a merged or closed PR too, as work no PR has yet. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s own current and earlier
 branches together, newest first, with the age on the right; its agents' are on their own rows (the user's call, Dec 25: "yes per

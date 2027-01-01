@@ -195,8 +195,12 @@ quietly keeps its thumb hidden. A chat's own scrollbar, up and down, is a standa
 and out (the user's calls, Dec 22: "just use standard scrollbar", "i meant for the vertical scrolling behavior up down;
 the tab scrolling shouldnt change"), and so is a table's, sideways (Table); the tabs' and every other list's stay as they are.
 
-A chat opens at the bottom and follows new content while the reader is there. Scrolling up stops that behavior.
-When the user opens or closes a tool group or a long message, follow the bottom only if they were already there.
+A chat opens at the bottom and follows what comes at its end (a reply streaming in, a new message) while the reader is there.
+Scrolling up stops that, and so does opening or closing anything in it (a tool's line, a run, a message, a long message's
+rest), at its end too: what's opened grows down from where it is, and the chat stays where it was, never taken down to its end
+(the user's call, Jan 1: "when i am scrolled down to bottom of session it locks the scroll to bottom so when i expand a long
+menu it brings me to bottom instead of keeping me where i was"). Back at its end, scrolled there or by its button back down
+(Scrolled up), it follows again.
 Returning to a chat restores its previous position, even when a reply grew while it was hidden. Sending a message
 returns to the bottom.
 

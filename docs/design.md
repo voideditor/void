@@ -1510,7 +1510,7 @@ as the chat's left and come back to (moving on, if more came meanwhile); sending
 
 ### Count — `.count`
 
-A number, or a word, after words (a tab's; a new tab's Browser, how many previews it offers; a menu choice's tag, as
+A number, or a word, after words (a tab's; a new tab's Browser, how many previews it offers, and its Background, how many are running; a menu choice's tag, as
 Providers' Recommended), right after them, on their baseline: plain words, `--text-sm` in `--faint`, its figures all one
 width, never a bubble, which reads as a button (the redesign's, Dec 20; an 18 tall `--bubble` pill till then).
 
@@ -3282,7 +3282,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The New tab**: its choices as large list items, 280 wide (less in a narrower column, 260 at least, which still has room for each one's name, counts
   and key, none cut short; Andrew's call, Jan 1), 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
-  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
+  (`Layers`, beside a chat; one open already shows, and the new tab goes; how many it has under Running, whatever its filter, right after its word, as Browser's previews:
+  Count; none, nothing; Andrew's call, Jan 1); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). ⌘ or ⇧ held, one picked opens in a tab of its own behind, at its
   half's end, and the New tab stays, the tab lit in the bar, made now or there already (Andrew's call, Dec 31: "simply adds the tab and keeps the current page open"). In the middle when there's room, else

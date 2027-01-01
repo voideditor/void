@@ -64,7 +64,7 @@ const REPLY = [
   "",
   `The guide has more: \`${FEATURE}/docs/guide.md#L3\`. The logo is \`assets/logo.png\`, its bytes \`assets/logo.bin\`.`,
   "",
-  "Not files: `missing/file.ts`, `npm test`, `true`, and [the site](https://example.com). A note: [its line](https://github.com/acme/demo/pull/7#discussion_r101).",
+  "Not files: `missing/file.ts`, `npm test`, `true`, and [the site](https://example.com). A note: [its line](https://github.com/acme/demo/pull/7#discussion_r101), [in its files](https://github.com/acme/demo/pull/7/files#r101).",
   "",
   "On another computer: `/net/void-e2e-host/share/a.txt`, `//void-e2e-host/share/a.txt`, `\\\\void-e2e-host\\share\\a.txt`, [its share](//void-e2e-host/share/b.txt) and ![a diagram](//void-e2e-host/share/c.png).",
   "",
@@ -344,10 +344,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     { inBrowser, outside },
   );
   // One to a comment on a line of a pull request: on GitHub, which goes to it (a PR tab would only show its files).
-  await reply.locator('a:text-is("its line")').click();
-  await until(async () => (await app.evaluate(() => globalThis.__opened)).length === 2, 5000);
+  for (const words of ["its line", "in its files"]) await reply.locator(`a:text-is("${words}")`).click();
+  await until(async () => (await app.evaluate(() => globalThis.__opened)).length === 3, 5000);
   const lineNote = { opened: (await app.evaluate(() => globalThis.__opened)).slice(1), prTabs: await page.locator('.side-tabs .side-tab[data-side-tab="pr"]').count(), browsers: await browsers() };
-  check(JSON.stringify(lineNote) === JSON.stringify({ opened: ["https://github.com/acme/demo/pull/7#discussion_r101"], prTabs: 0, browsers: 1 }), "a link to a comment on a line of a pull request opens on GitHub, in the system's browser, and no tab", lineNote);
+  check(JSON.stringify(lineNote) === JSON.stringify({ opened: ["https://github.com/acme/demo/pull/7#discussion_r101", "https://github.com/acme/demo/pull/7/files#r101"], prTabs: 0, browsers: 1 }), "a link to a comment on a line of a pull request opens on GitHub, in the system's browser, and no tab", lineNote);
   // Clicked again (another tab in front meanwhile), and double-clicked: it opens once, as in a browser; its tab comes to the
   // front, lit as what a link into Settings goes to is (docs/design.md, Lit), the ring inside it: watched for from before the click.
   const shownTab = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab");

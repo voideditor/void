@@ -253,7 +253,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     openUrl: (url: string, from?: Element) => {
       const pr = pullRequestOf(url);
       const here = pr !== null && pr === pullRequestOf(from?.closest<HTMLElement>("[data-pull-request]")?.dataset.pullRequest);
-      if ((here && !PR_COMMENT.test(url)) || LINE_COMMENT.test(url) || s.shownKey === null) return void api.openExternal(url).catch(report);
+      if ((here && !PR_COMMENT.test(url)) || (pr !== null && LINE_COMMENT.test(url)) || s.shownKey === null) return void api.openExternal(url).catch(report);
       if (PR_URL.test(url)) return s.openBeside((p) => openPrLink(p, url));
       const owner = s.sideKey;
       const link = `${owner}\n${address(url)}`;

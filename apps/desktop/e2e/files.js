@@ -155,6 +155,50 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   );
   const mac = process.platform === "darwin";
   check(same(keyed, [["Side Chat", mac ? "⌘;" : "Ctrl+;", mac ? "Meta+;" : "Control+;"], ["Terminal", mac ? "⌃`" : "Ctrl+`", "Control+`"]]), "Side Chat and Terminal alone show a key: ⌘; and ⌃`", keyed);
+  // Its choices, 280 wide with room for it; the column dragged to its narrowest (260), each still whole, Changes' lines counted: no
+  // name cut short, nothing past its row. And a shortcut (Keys) on one line, as wide as its keys, whatever it's in (here a box 10
+  // wide, its keys three times over).
+  await page.locator(".side-new-option .line-counts").waitFor({ timeout: 8000 });
+  const choices = () =>
+    page.evaluate(() => {
+      const rows = [...document.querySelectorAll(".side-new-option")];
+      const cut = rows.filter((row) => row.querySelector(".label").scrollWidth > row.querySelector(".label").clientWidth || row.scrollWidth > row.clientWidth).map((row) => row.textContent);
+      return { side: Math.round(document.querySelector(".side-body").getBoundingClientRect().width), wide: [...new Set([...document.querySelectorAll(".side-new-group")].map((g) => g.getBoundingClientRect().width))], counted: !!document.querySelector(".side-new-option .line-counts"), cut };
+    });
+  const roomy = await choices();
+  check(same(roomy.wide, [280]) && roomy.counted && roomy.cut.length === 0, "a new tab's choices are 280 wide, each whole", roomy);
+  const edge = async () => {
+    const box = await page.locator(".main-split > .split-handle").boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + 200 };
+  };
+  const dragEdge = async (to) => {
+    const from = await edge();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to, from.y, { steps: 10 });
+    await page.mouse.up();
+  };
+  const was = await edge();
+  await dragEdge(was.x + 800);
+  await until(async () => (await choices()).side <= 261);
+  const narrow = await choices();
+  check(Math.abs(narrow.side - 260) <= 1 && narrow.wide[0] < 280 && narrow.counted && narrow.cut.length === 0, "the column at its narrowest (260), each is still whole, its name, its lines and its key", narrow);
+  await dragEdge(was.x);
+  await until(async () => Math.abs((await choices()).side - roomy.side) <= 2);
+  const squeezed = await page.evaluate(() => {
+    const key = document.querySelector(".side-new-key");
+    const box = document.createElement("div");
+    box.style.cssText = "position: fixed; display: flex; width: 10px";
+    const keys = key.cloneNode(true);
+    for (const part of [...key.children, ...key.children]) keys.append(part.cloneNode(true));
+    box.append(keys);
+    document.body.append(box);
+    const typed = [...keys.querySelectorAll(".key-typed")].map((el) => Math.round(el.getBoundingClientRect().top));
+    const got = { typed: typed.length, lines: new Set(typed).size, squeezed: keys.scrollWidth > keys.clientWidth };
+    box.remove();
+    return got;
+  });
+  check(squeezed.typed >= 3 && squeezed.lines === 1 && !squeezed.squeezed, "a shortcut never wraps, nor is squeezed, in a box narrower than it is", squeezed);
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");

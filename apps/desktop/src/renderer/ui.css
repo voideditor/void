@@ -2782,9 +2782,12 @@ svg.group-icon {
 }
 
 /* A shortcut (Keys): its keys on the line as words are, a pixel apart; ⌘ ⇧ ⌥ ↩ drawn, on its lowercase letters' middle as an
-   icon beside words is, each's character kept, unseen. */
+   icon beside words is, each's character kept, unseen. Never on two lines nor squeezed, whatever it's in: what's beside it gives
+   way, or wraps, first. */
 .keys {
+  flex: none;
   font: inherit;
+  white-space: nowrap;
 }
 
 /* Not `> * + *`, the same keys: a sibling rule of any element restyled the whole page as Settings, a menu or a tooltip came and went. */

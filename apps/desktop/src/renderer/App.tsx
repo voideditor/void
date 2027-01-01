@@ -297,7 +297,7 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
   return (
     <>
       {!shell.sideFull && <Separator className="split-handle" />}
-      <Panel id="side" defaultSize={`${shell.sideSize ?? SIDE_WIDTH}%`} minSize="220px">
+      <Panel id="side" defaultSize={`${shell.sideSize ?? SIDE_WIDTH}%`} minSize="260px">
         <Suspense fallback={<div className="bar side-tabs">{toggles}</div>}>
           <SidePanel
             panes={shell.panes}

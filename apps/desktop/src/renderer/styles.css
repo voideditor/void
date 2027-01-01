@@ -2149,7 +2149,7 @@ svg.interrupted-icon {
 
 /* While a message is edited, what sending it takes away (all after it but what waits to be steered in): dimmed. By a class
    (UserBubble's), not :has(): one looked for from every element of a long chat back along its siblings made it slow to show. */
-.messages-inner > .user-message.editing ~ :not(.steers, .steer-stack) {
+.messages-inner > .user-message.editing ~ :not(.steers) {
   opacity: var(--dimmed);
 }
 
@@ -2306,8 +2306,8 @@ svg.interrupted-icon {
 }
 
 /*
- * The going reply's activity line (ActivityLine): a row of its own at the chat's end, after any messages being sent and
- * over what's queued, never beside or over what's above it. Its run of calls, opened, under it as a reply's run's are.
+ * The going reply's activity line (ActivityLine): a row of its own at the chat's end, after any messages waiting to be
+ * taken in, never beside or over what's above it. Its run of calls, opened, under it as a reply's run's are.
  */
 .reply-pending,
 .reply-left {

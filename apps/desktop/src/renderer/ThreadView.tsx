@@ -166,7 +166,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       <ResettingContext.Provider value={resetting}>
         <div className="thread" data-chat={thread.id} data-replying={replying || undefined}>
           <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
-            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} stopping={!!stopping} steering={!!steering} given={asks.given} end={steers.sent} queued={steers.queued} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
+            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} stopping={!!stopping} steering={!!steering} given={asks.given} end={steers} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
               {/* All that waits on the user in one box, one at a time (Asks). */}
               {asks.questions.length + asks.actions.length > 0 && <Asks asks={[...asks.questions, ...asks.actions]} />}
               {pendingMessages}
@@ -261,9 +261,8 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpe
   going: boolean;
   /** The questions answered here, by their calls, as they'll return (useChatAsks): answered from the frame they go. */
   given: ReadonlyMap<string, Fields>;
-  /** The user's messages being sent, after all the rest, over the activity line; and what's queued, under it (useSteers). */
+  /** The messages waiting to be taken in (useSteers), after all the rest, and before only the activity line. */
   end: ReactNode;
-  queued: ReactNode;
   /** GitHub connected from the chat (its last reply's push failed without it): the agent's told to try again. */
   onGitHub: () => void;
   /** Its New line (useNewMark). */
@@ -271,7 +270,7 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpe
   children: ReactNode;
 }
 
-function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, stopping, steering = false, given, end, queued, onGitHub, mark, children }: ChatLogProps) {
+function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, stopping, steering = false, given, end, onGitHub, mark, children }: ChatLogProps) {
   // The user's own messages being sent (Steer.sending), sent since the reply's prompt, for which what the agent's doing is cut
   // (main/queues.ts): those sent now (Steer.atOnce: Send now, or Stop with them queued), and any sent as the agent waited on the
   // user, where it has no way in as it goes. It's shown stopped from the frame they're shown sent, till the reply has them. The
@@ -301,7 +300,7 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
-        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} stopping={stopping} end={end} queued={queued} saved={thread.messages} mark={mark}>
+        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} stopping={stopping} end={end} saved={thread.messages} mark={mark}>
           {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
           <GitHubWanted messages={messages} onConnected={onGitHub} />
           {children}
@@ -367,14 +366,13 @@ interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live
   interrupting?: boolean;
   /** Its reply stopped, not ended yet: its activity line gone at once, not faded out (EndsWithActivity). */
   stopping?: boolean;
-  /** After all its messages, over the activity line, the user's being sent; under it, what's queued (useSteers). */
+  /** After all its messages, before the activity line: the messages waiting to be taken in (useSteers). */
   end?: ReactNode;
-  queued?: ReactNode;
   children?: ReactNode;
 }
 
 /** `edits`: what each turn changed (Message.edits), by the ID of the reply they're kept on, shown after it once it's ended. */
-export function MessageList({ messages, incoming, edits, saved, working, interrupting = false, stopping = false, end, queued, mark, children, planId = null, plan = null, going = false, ...props }: ListProps) {
+export function MessageList({ messages, incoming, edits, saved, working, interrupting = false, stopping = false, end, mark, children, planId = null, plan = null, going = false, ...props }: ListProps) {
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
   const farOf = useFarReplies(shown);
@@ -390,7 +388,7 @@ export function MessageList({ messages, incoming, edits, saved, working, interru
   const listed = saved ? withActivity(rows, { shown, messages, saved }, ending) : [...rows, ending];
   if (working === undefined) return listed;
   const newFrom = line?.at === lastAt ? line.part : undefined;
-  return <EndsWithActivity end={end} queued={queued} activity={lineOf({ working, interrupting, newFrom }, shown.at(-1), planId, going)} stopped={stopping}>{listed}</EndsWithActivity>;
+  return <EndsWithActivity end={end} activity={lineOf({ working, interrupting, newFrom }, shown.at(-1), planId, going)} stopped={stopping}>{listed}</EndsWithActivity>;
 }
 
 /**

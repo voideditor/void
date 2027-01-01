@@ -29,13 +29,13 @@ export type Activity = { id: string | undefined; calls: GroupItem[]; words: stri
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
- * A chat's messages (`children`), then those being sent (`end`), then, while its reply works, its activity line (`activity`), and
- * under it what's queued for after what it says (`queued`; Andrew's call, Dec 31: "below the Running <tool> thing but above the bg stuff"): the one place the cube turns, so nothing else in the chat does (ActivityAtEnd). Once the reply's over or
+ * A chat's messages (`children`), then those waiting to be taken in (`end`), then, while its reply works, its activity line
+ * (`activity`): the one place the cube turns, so nothing else in the chat does (ActivityAtEnd). Once the reply's over or
  * waits on the user, the line it had fades out where it was (out of sight, or with reduced motion, it's just gone); should
  * the reply go on meanwhile, it's back at once. `stopped`, its reply's stopped: gone at once, never a cube turning on as it
  * fades (the user's call, Dec 23: "when I stop there's a loading symbol fuck that").
  */
-export function EndsWithActivity({ children, end, queued, activity, stopped = false }: { children: ReactNode; end: ReactNode; queued: ReactNode; activity: Activity | null; stopped?: boolean }) {
+export function EndsWithActivity({ children, end, activity, stopped = false }: { children: ReactNode; end: ReactNode; activity: Activity | null; stopped?: boolean }) {
   const [runs] = useState(() => new Set<string>());
   const shown = useShown();
   // What it last said, and whether it's on: from the render before, as derived state (the words a string, so they settle).
@@ -61,7 +61,6 @@ export function EndsWithActivity({ children, end, queued, activity, stopped = fa
         {children}
         {end}
         {line && <ActivityLine {...line} leaving={!activity} onLeft={() => setLeft(null)} />}
-        {queued}
       </OpenRuns.Provider>
     </ActivityAtEnd.Provider>
   );

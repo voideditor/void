@@ -1737,7 +1737,7 @@ most under the size asked for that sits on the dots). Lucide's `LoaderCircle` sp
 From the moment a message is sent until its reply ends, a chat ends with one activity line (`ActivityLine`): the small
 spinning cube, 7px from what the reply is doing now, no timer (the user's call, Dec 22: “a simple way of shwoing the action
 the ai is currently taking if anything on the bottom of the chat”). It's a row of its own at the end of the conversation,
-after the plan and any messages being sent, over what's queued, never beside or over anything. It says Thinking; while the reply
+after the plan and any messages waiting to be taken in, never beside or over anything. It says Thinking; while the reply
 ends with a run of calls, which opens under it, what its call does (Tool activity); Compacting while a summary's awaited. Its
 words change in place at most once a second, the new crossfading over the old in 400ms while the line's width glides
 (`WordsIn`), its caret coming with a run to open; with reduced motion, at once. It stays through streaming text,
@@ -3305,9 +3305,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   question away and goes at once, shown sent from the frame it's sent, into the reply with what the question then says (the
   user wrote instead, their message next), so the agent reads both together; ⌘↩'s leaves the question up, its turn ending once it's
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
-  At the chat's end, under the activity line, which says what they wait for, and over Running (Andrew's call, Dec 31: "when a
-  message is pending we need to put it below the Running <tool> thing but above the bg stuff"; over that line from Dec 22 till
-  then; once sent, a message is over it, as all that's been said), the send-now queue's messages, each its own bubble in the order they came,
+  At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
   then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
   (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Under them all, always shown, one pair of icon
   buttons (`.icon-button.small`, 2 apart, their words their tooltips) for all that's queued, both queues' (Andrew's calls, Dec 23:

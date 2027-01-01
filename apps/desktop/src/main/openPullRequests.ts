@@ -27,9 +27,10 @@ const has = (repo: string, sha: string) => git(repo, "cat-file", "-e", `${sha}^{
 /** A pull request's commit here (fetched, if it isn't yet), and where its work starts: what it's compared with. */
 export async function rangeOf(repo: string, pr: Pick<OpenPr, "number" | "headRefOid" | "baseRefName">): Promise<{ from: string; to: string }> {
   const to = pr.headRefOid;
-  // By its own ref, which GitHub has for a fork's too.
-  if (!(await has(repo, to))) await gitOrigin(repo, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", `refs/pull/${pr.number}/head`).catch(() => {});
-  if (!(await has(repo, to))) throw new Error(`Pull request #${pr.number} moved on past ${to.slice(0, 7)}.`);
+  // By its own ref, which GitHub has for a fork's too. Not fetched, why: else, fetched, it has a newer commit.
+  let failed: Error | undefined;
+  if (!(await has(repo, to))) await gitOrigin(repo, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", `refs/pull/${pr.number}/head`).catch((err: unknown) => (failed = err instanceof Error ? err : new Error(String(err))));
+  if (!(await has(repo, to))) throw failed ?? new Error(`Pull request #${pr.number} moved on past ${to.slice(0, 7)}.`);
   await fetchBranch(repo, pr.baseRefName);
   for (const base of [`refs/remotes/origin/${pr.baseRefName}`, `refs/heads/${pr.baseRefName}`]) {
     const from = await git(repo, "merge-base", base, to).then((out) => out.trim(), () => "");

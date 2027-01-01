@@ -152,13 +152,13 @@ test("PR bots are waited on with CI: one not on GitHub yet, then what it found",
     assert.equal(reports(chat).length, 0, "CI done, its review isn't");
     // Done here, that's how they came out, though GitHub still says one's reviewing (its end couldn't be sent).
     const link = "https://github.com/acme/demo/pull/1#issuecomment-";
-    Object.assign(bots, { going: [], done: [{ name: "UI Review", state: "canceled", said: null, url: null }, { name: "UI Review", state: "failed", said: "Escape does\nnothing", url: `${link}9` }, { name: "Docs", state: "passed", said: "One typo.", url: `${link}10` }, { name: "Speed", state: "canceled", said: null, url: null }] });
+    Object.assign(bots, { going: [], done: [{ name: "UI Review", state: "canceled", said: null, url: null }, { name: "UI Review", state: "failed", said: "Escape does\nnothing", url: `${link}9` }, { name: "Docs", state: "passed", said: "One typo.", url: `${link}10` }, { name: "Speed", state: "canceled", said: null, url: null }, { name: "Style", state: "none", said: "Your API key has expired.", url: null }] });
     github({ "#1": { ...ci, statuses: [{ context: "UI Review", state: "PENDING", targetUrl: null, createdAt: AGO, description: "Reviewing" }] } });
     await until(() => reports(chat).length === 1, "its report");
     const [text] = reports(chat);
-    assert.match(text, /: 2 passed, 2 failed, 1 skipped\n/);
+    assert.match(text, /: 2 passed, 3 failed, 1 skipped\n/);
     assert.match(text, /- Docs failed: \S+\n {2}Its log: /);
-    for (const line of [`- UI Review failed: Escape does nothing. [Its comment](${link}9)`, `- Docs passed: One typo. [Its comment](${link}10)`, "- Speed was canceled."]) assert.ok(text.split("\n").includes(line), text);
+    for (const line of [`- UI Review failed: Escape does nothing. [Its comment](${link}9)`, `- Docs passed: One typo. [Its comment](${link}10)`, "- Speed was canceled.", "- Style ended with no verdict: Your API key has expired."]) assert.ok(text.split("\n").includes(line), text);
     // Another commit's reviews aren't this one's.
     bots.going = ["UI Review"];
     github({ "#2": { commit: B, suites: [suite({ build: "SUCCESS" })] } });

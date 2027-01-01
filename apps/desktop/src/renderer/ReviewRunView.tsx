@@ -12,6 +12,7 @@ import { queryClient, useAppState } from "./queries";
 import { RunView } from "./RunView";
 import { MessageList } from "./ThreadView";
 import { Caret } from "./ui/Caret";
+import { Said } from "./ui/ErrorPopups";
 
 /** A review's chat as saved: read again as it's stopped, and once it's done (its verdict in, its reply saved), as it stays from then on. */
 const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state, run.ending === true], queryFn: () => api.reviewChat(run.id) });
@@ -112,7 +113,7 @@ function changedOf(asked: string): { name: string; added: number; removed: numbe
 const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: null, commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
 
 /** How each verdict came out, as its block says it. */
-const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled", none: "No verdict" };
+const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled", none: "None" };
 
 /**
  * Its verdict, at the end of its chat, where the review ends (the user's call, Dec 17: "indicate it is the verdict"): a block
@@ -135,7 +136,8 @@ function Verdict({ review }: { review: Review }) {
           {reviewerIcon(review)}
         </span>
       </div>
-      {said && <p className="review-verdict-said">{said}</p>}
+      {/* Why there's none as a chat says why its reply failed: whole, where in Settings it sends you a link (Resume.tsx). */}
+      {said && (review.state === "none" ? <p className="review-verdict-said why"><Said message={said} /></p> : <p className="review-verdict-said">{said}</p>)}
       {"critique" in review && review.critique && <Markdown text={review.critique} />}
     </section>
   );

@@ -3074,7 +3074,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it's the row's only status); then what it found; and at its right which commit and when. The verdict's word, in the text's own
   color, always whole (Passed, Failed, Reviewing, Canceled, No verdict; each row "says
   Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a pass's nothing: "just say Passed"), why it gave no verdict where it failed
-  ("Your API key has expired…"; Andrew's call, Jan 1), or that it couldn't comment, and why,
+  ("Your API key has expired…"; Andrew's call, Jan 1; cut short, whole in its tooltip, and in its run's page's Verdict), or that it couldn't comment, and why,
   as any detail (`--muted`), cut short first where the row runs out of room; and at its right which commit, its short id alone, its
   tooltip "Commit" (Dec 31: "whatever this hash is i have no idea ... there should probably be a tooltip for it"; no subject: "leave
   out the commit description"; one a teammate's computer ran, their name, a dot, then the short id: "Ana Lopez · 81c8301", their

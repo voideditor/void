@@ -195,7 +195,7 @@ async function alone() {
   await until(() => runOf(cut)?.review.state === "running");
   await app.close();
   const again = await world.launch();
-  check(!!(await until(() => runOf(cut)?.review.state === "none")), "one a quit cut off is settled as the app opens", runOf(cut));
+  check(!!(await until(() => runOf(cut)?.review.state === "none" && runOf(cut).review.why === "Void closed before it finished.")), "one a quit cut off is settled as the app opens, and says so", runOf(cut));
   check(errors.length === 0 && again.errors.length === 0, "no errors in the page", [...errors, ...again.errors]);
   await again.app.close();
 }

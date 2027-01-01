@@ -222,7 +222,7 @@ async function begin({ project, pr, task }: Pick<Asked, "pr" | "task"> & { proje
     const now = Date.now();
     const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · #${pr.number}`, createdAt: now, updatedAt: now, reviewRun: run.id, ...own, autoApprove: false, messages: [appMessage(text, [], now)] };
     await store.saveThread(chat);
-    if (repliesHeld()) throw new Error("Signed out as it began.");
+    if (repliesHeld()) throw new Error("You signed out before it started.");
     await reply(chat.id);
   } catch (err) {
     console.error(`couldn't review #${pr.number}:`, err);
@@ -233,7 +233,11 @@ async function begin({ project, pr, task }: Pick<Asked, "pr" | "task"> & { proje
 /** No verdict, and why: only for this computer, never GitHub's or the team's, as an error can say what's private (a path, an account). */
 const noVerdict = (why?: string): Review => ({ state: "none", ...(why && { why }) });
 
-const verdictOf = (chat: Thread | null): Review => (chat?.review && chat.review.state !== "running" ? chat.review : noVerdict(chat?.failed?.why));
+/** The verdict its chat gave; else none, and why: its reply failed (a lost connection's raw words say little), or `otherwise`. */
+function verdictOf(chat: Thread | null, otherwise?: string): Review {
+  if (chat?.review && chat.review.state !== "running") return chat.review;
+  return noVerdict(chat?.failed?.offline ? "Connection lost" : chat?.failed?.why ?? otherwise);
+}
 
 const worktreeOf = (chat: Thread | null): Worktree | null => (chat?.worktreePath ? { path: chat.worktreePath, label: chat.worktreeLabel, branch: chat.worktreeLabel || null, isMain: false } : null);
 
@@ -303,7 +307,8 @@ async function settleLeft(starting: boolean): Promise<void> {
   };
   for (const run of await going()) {
     if (run.app ? await isOpen(run.app) : !starting) continue;
-    if (take(run)) await finish(run, worktreeOf(await store.thread(run.chat)));
+    const chat = await store.thread(run.chat);
+    if (take(run)) await finish(run, worktreeOf(chat), verdictOf(chat, "Void closed before it finished."));
   }
 }
 

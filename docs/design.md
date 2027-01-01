@@ -3163,12 +3163,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). ⌘ or ⇧ held, one picked opens in a tab of its own behind, at its
   half's end, and the New tab stays, the tab lit in the bar, made now or there already (Andrew's call, Dec 31: "simply adds the tab and keeps the current page open"). In the middle when there's room, else
-  from the top, scrolled (a short half). At each one's right, its key, as a menu's entry has its own (`.side-new-key`, Keys;
-  `sideKeys.ts`, `main/shortcuts.ts`; the user's call, Dec 31: "use the typical keyboard shortcuts"): Side Chat ⌘; (his), Background
-  ⇧⌘U (an editor's Output), Changes ⌃⇧G (an editor's Source Control; a Mac's alone, Find previous's elsewhere), Files ⇧⌘E (its
-  Explorer), Terminal ⌃` (its terminal; ⌘J too), Browser ⇧⌘B, PR ⌥⌘P, CI ⌥⌘C. Pressed anywhere on a chat's page, a key does what
-  its choice does: one of a kind there already comes to the front, a side chat, a browser tab and a pull request's are new at the
-  column's end, the column shown; Terminal's alone, with it in front, hides the column again.
+  from the top, scrolled (a short half). Side Chat and Terminal alone have a key, at their right, as a menu's entry has its own
+  (`.side-new-key`, Keys; `sideKeys.ts`, `main/shortcuts.ts`): Side Chat ⌘; and Terminal ⌃` (⌘J too), the user's asks (Dec 31:
+  "use the typical keyboard shortcuts"). The others have none: each had one, tried and undone (the user's call, Dec 31: "the
+  keyboard shortcuts are a bit too not-uniform should just be cmd+; is ok ^` is ok"). Pressed anywhere on a chat's page, ⌘; is a
+  new side chat at the column's end, the column shown; ⌃` brings Terminal to the front, or with it there hides the column again.
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
   before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:

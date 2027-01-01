@@ -172,10 +172,10 @@ function SideBrowser({ id, chat, onBehind, find }: { id: string; chat: string | 
 
 /**
  * A choice of the New tab's (`behind`: with ⌘ or ⇧ held, its tab made behind this one, which stays: sideTabs.ts addBehind): a large
- * list item, its icon and name, then its `count`, and at its right its key (sideKeys.ts), as a menu's entry has its own; what it
- * shows read as the pointer (or the focus) comes to it.
+ * list item, its icon and name, then its `count`, and at its right its key if it has one (Side Chat's and Terminal's: sideKeys.ts),
+ * as a menu's entry has its own; what it shows read as the pointer (or the focus) comes to it.
  */
-function Choice({ icon: Icon, label, count, keys, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; keys: string | null; read?: () => void; onChoose: (behind: boolean) => void }) {
+function Choice({ icon: Icon, label, count, keys, read, onChoose }: { icon: LucideIcon; label: string; count?: ReactNode; keys?: string | undefined; read?: () => void; onChoose: (behind: boolean) => void }) {
   return (
     <button type="button" className="list-item large side-new-option" aria-keyshortcuts={keys ? ariaKeys(keys) : undefined} onPointerEnter={read} onFocus={read} onClick={(e) => onChoose(isBehind(e))}>
       <Icon size={16} />
@@ -239,7 +239,7 @@ function NewTab({ column, tabKey, cwd, projectId, chat, canChat, coming, actions
       {(canChat || coming || chat !== null) && (
         <div className="side-new-group">
           {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" keys={SIDE_KEYS.chat} onChoose={newChat} />}
-          {chat !== null && <Choice icon={Layers} label="Background" keys={SIDE_KEYS.running} onChoose={running} />}
+          {chat !== null && <Choice icon={Layers} label="Background" onChoose={running} />}
         </div>
       )}
       {groups.map((group) => (

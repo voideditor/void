@@ -44,7 +44,9 @@ const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 /** The pull request a link's to, whatever part of it (its files, a review): null for any other page. */
 const pullRequestOf = (url = "") => PR_URL.exec(url)?.[0].toLowerCase() ?? null;
 /** A link to a comment on a pull request, which its tab goes to (sideTabs.ts openPrLink). */
-const PR_COMMENT = /\/pull\/\d+#(issuecomment|discussion)/;
+const PR_COMMENT = /\/pull\/\d+#issuecomment/;
+/** One to a comment on a line of its changes (…/pull/7#discussion_r101, …/pull/7/files#r101). */
+const LINE_COMMENT = /\/pull\/\d+[^#]*#(discussion_)?r\d+/;
 
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
@@ -245,12 +247,13 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     /**
      * A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. In the
      * system's browser where neither would show it: with no chat shown, so no column (a bot's page, a shared task's), or a link
-     * (`from`, what was clicked) in a pull request to that pull request, here already, or a part of it but a comment.
+     * (`from`, what was clicked) in a pull request to that pull request, here already, or a part of it but a comment; or one to a
+     * line's comment, which Files changed couldn't go to: its files' lines are drawn only as they come near the view.
      */
     openUrl: (url: string, from?: Element) => {
       const pr = pullRequestOf(url);
       const here = pr !== null && pr === pullRequestOf(from?.closest<HTMLElement>("[data-pull-request]")?.dataset.pullRequest);
-      if ((here && !PR_COMMENT.test(url)) || s.shownKey === null) return void api.openExternal(url).catch(report);
+      if ((here && !PR_COMMENT.test(url)) || (pr !== null && LINE_COMMENT.test(url)) || s.shownKey === null) return void api.openExternal(url).catch(report);
       if (PR_URL.test(url)) return s.openBeside((p) => openPrLink(p, url));
       const owner = s.sideKey;
       const link = `${owner}\n${address(url)}`;

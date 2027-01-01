@@ -61,7 +61,7 @@ export function PluginStep({ ask, onDone }: { ask: AskOf<"plugin">; onDone: () =
   const title = <span className="asks-plugin-title"><Logo url={server.icon} dark={server.iconDark} /><span>{question}</span></span>;
   return (
     <>
-      <Shell what="Permission needed" about={ask.about} title={title} buttons={buttons}>
+      <Shell what="Needs your permission" about={ask.about} title={title} buttons={buttons}>
         <div className="asks-plugin">
           <span className="asks-plugin-source">{server.add === "package" ? "Local plugin" : "Web plugin"} · <bdi>{server.name}</bdi></span>
           <span>{ask.reason}</span>

@@ -268,6 +268,21 @@ async function check(page) {
   await row.hover();
   const lit = await row.evaluate(behind);
   assert.ok(lit[0] === "BUTTON" && lit[1] && lit[1] !== "rgba(0, 0, 0, 0)" && lit[2] === still[2], JSON.stringify({ still, lit }));
+  // And its click reaches its box, as outside: 5 past its words opens it, 8 past does nothing (the user's call, Dec 31: "just fix
+  // the hitbox since it was broken and u need to be precise click not whole row").
+  const rowEdge = () => row.evaluate((el) => ((r) => ({ right: r.right, y: r.top + r.height / 2 }))(el.getBoundingClientRect()));
+  const rowOpen = () => row.getAttribute("aria-expanded");
+  const shut = await rowOpen();
+  let spot = await rowEdge();
+  await page.mouse.click(spot.right + 8, spot.y);
+  assert.equal(await rowOpen(), shut, "in a run, a click past a line's box does nothing");
+  spot = await rowEdge();
+  await page.mouse.click(spot.right + 5, spot.y);
+  assert.notEqual(await rowOpen(), shut, "in a run, a click in a line's box past its words opens it");
+  spot = await rowEdge();
+  await page.mouse.click(spot.right + 5, spot.y);
+  assert.equal(await rowOpen(), shut, "and again shuts it");
+  await page.mouse.move(0, 0);
   // Its box 6 past its words, the run never scrolls sideways for it: nothing in it does (what's opened wraps).
   assert.deepEqual(await group.locator(".tool-group-body").evaluate((el) => [getComputedStyle(el).overflowX, el.scrollWidth <= el.clientWidth]), ["hidden", true]);
   await aligned(replies.locator(".tool-call"));

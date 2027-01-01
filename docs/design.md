@@ -3895,7 +3895,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
   Changed by the agent that sent it as it waits, a request stays where it is, never gone for a frame, its words changed, and beside
   “Chat request”, when: “Edited 6m ago” (`--faint`, kept as it is now: the user’s call, Jan 1, “can we write “Edited 6m ago” or
-  whatever”), the head's orange dot right after it, at the end of its words (Asks). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
+  whatever”), after the head's orange dot, which stays right after “Chat request” so it never moves as the minutes change (Asks). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
   it was folded (ten lines of them, then See more, as any). Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
   never one to the new, and one that comes as they’re edited says so: “The request was edited. Read the new words, then answer.”, till it’s
   answered again. Its sender’s view of the chat says when too, after “Pending”.

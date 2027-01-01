@@ -1813,6 +1813,10 @@ svg.interrupted-icon {
   height: var(--control-round);
   margin: 0 0 3px -7px;
   border-radius: 50%;
+}
+
+/* The hand while it takes a click, as the mic and Send beside it show it; not while what's sent is saved (busy, off). */
+.composer-add:enabled {
   cursor: pointer;
 }
 

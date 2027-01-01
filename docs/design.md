@@ -1139,17 +1139,17 @@ Dec 22: "> often has way too much space to its left"), always the line's last ("
 rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
 `--radius-lg`, 8 over and under and 12 at its sides: "for dropdown subitems never use quote lines |"), each line in it as it is outside, as tall, as far
-from the next (8) and what it opens to under it, but nothing behind one pointed at (Andrew's call, Dec 29: "the sub tool items should not get
+from the next (8), as it is pointed at and what it opens to under it (Andrew's call, Dec 29: "the sub tool items should not get
 a bg when hovered. they should basically appear in the tool group expansion the same way they appear ooutside it"; rows filled across from Dec 22); what a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
-at, as every row that folds (Caret; Andrew's call, Dec 28; none from Dec 22, a step less dim from Dec 27), `--radius-sm`, 6 past its words and 1 over and under, its
-words, icons and caret as they were; one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
-(Running), go to the Background tab, so they're buttons (`.tool-call-button`): the same behind them,
+to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on is a step less dim pointed
+at, its words, icons and caret together (`--muted` 35% of the way to `--text`), with nothing behind it: a line of the reply, not a button (Andrew's
+call, Dec 31: "i made it get brighter and not have bg appear"; his, Dec 27; a fill, as every row that folds elsewhere has, from Dec 28); one with nothing to open stays as it is. A background agent's or command's line, and the one counting those running
+(Running), go to the Background tab, so they're buttons (`.tool-call-button`): `--hover` behind them too, but in an opened run, `--radius-sm`, 6 past their words and 1 over and under,
 their words staying in line with the others' (his call, Dec 27: "show bg color in the bg when hovered like a button"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a

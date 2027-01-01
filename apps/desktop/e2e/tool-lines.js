@@ -146,8 +146,7 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, a background behind it, its words and its counts in the colors they had (Andrew's call, Dec 28: "nothing should have
-  // color change on hover"); the arrow over it, and its words not text to select (the app's, not text: Dec 22).
+  // Pointed at, its words a step less dim, its counts in the colors they had, and nothing behind it (Andrew's call, Dec 31); the arrow over it, and its words not text to select (the app's, not text: Dec 22).
   const drawn = () => toggle.evaluate((el) => {
     const both = [el, el.querySelector(".tool-group-title")];
     const before = getComputedStyle(el, "::before");
@@ -160,8 +159,8 @@ async function check(page) {
   const rest = await drawn();
   await counts.hover();
   const pointed = await drawn();
-  assert.deepEqual([pointed.words, pointed.counts], [rest.words, rest.counts]);
-  assert.ok(rest.behind === null && pointed.behind !== null && pointed.behind !== "rgba(0, 0, 0, 0)", JSON.stringify({ rest, pointed }));
+  assert.deepEqual([pointed.behind, pointed.counts], [null, rest.counts]);
+  assert.ok(new Set(pointed.words).size === 1 && pointed.words[0] !== rest.words[0], JSON.stringify({ rest, pointed }));
   assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);
@@ -172,10 +171,10 @@ async function check(page) {
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
-  // As a line outside it is, but with nothing behind it pointed at (Andrew's call, Dec 29).
-  await calls.first().locator(".tool-call-head").hover();
-  const behind = (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").content];
-  assert.deepEqual(await calls.first().locator(".tool-call-head").evaluate(behind), ["rgba(0, 0, 0, 0)", "none"]);
+  // As a line outside it is: less dim pointed at, as that one was, nothing behind it (Andrew's calls, Dec 29 and 31).
+  const edit = calls.locator("button.tool-call-head").first();
+  await edit.hover();
+  assert.deepEqual(await edit.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el, "::before").content, getComputedStyle(el).color]), ["rgba(0, 0, 0, 0)", "none", pointed.words[0]]);
   await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");

@@ -23,7 +23,6 @@
 button:is(.tool-call-head, .tool-group-head),
 .chat-message-head:has(.chat-message-toggle) {
   position: relative;
-  isolation: isolate;
 }
 
 /*
@@ -38,19 +37,13 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Pointed at, a line a click does something on has --hover behind it, as every row that folds has, its words, icons and caret as
- * they were (Andrew's call, Dec 28: "nothing should have color change on hover"; a step less dim with no background from Dec 27).
- * Its words stay where every line's are: the fill goes 6 past them and 1 over and under. One with nothing to open stays as it is.
+ * Pointed at, a line a click does something on is a step less dim, all of it that's gray, its words, icons and caret, with nothing behind it: a
+ * line of the reply, not a button, in an opened run as outside it (Andrew's call, Dec 31: "i made it get brighter and not have bg appear"; his,
+ * Dec 27, "Ran commands and its icon should all get slightly less dimm when hovered"; a fill from Dec 28). One with nothing to open stays as it is.
  */
-button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):hover::before,
-.chat-message-head:has(.chat-message-toggle):hover::before {
-  content: "";
-  position: absolute;
-  inset: -1px -6px;
-  z-index: -1;
-  border-radius: var(--radius-sm);
-  background: var(--hover);
-  pointer-events: none;
+button:is(.tool-call-head, .tool-group-head):not(:disabled):hover,
+.chat-message-head:has(.chat-message-toggle):hover {
+  color: color-mix(in srgb, var(--muted), var(--text) 35%);
 }
 
 /*
@@ -218,11 +211,6 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button):h
 
 .tool-group-body > * {
   flex: none;
-}
-
-.tool-group-body button:is(.tool-call-head, .tool-group-head):hover::before,
-.tool-group-body .chat-message-head:hover::before {
-  content: none;
 }
 
 /* With nothing behind it here, it goes no further than its words, which a narrow chat's group would scroll across to. */

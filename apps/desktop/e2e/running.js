@@ -593,7 +593,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     });
   const onItsRuns = page.locator(`.bot-page .running-row[data-running="run:${warnedRun?.id}"]`);
   await onItsRuns.waitFor({ timeout: 10000 });
-  const warnedOnRuns = await looksOf(onItsRuns);
+  // Its row, there while it ran, drawn as ended a moment after its file says so: how it looks once it is (Reviewing till then).
+  let warnedOnRuns = null;
+  await until(async () => (warnedOnRuns = await looksOf(onItsRuns)).verdict !== "running", 5000);
   check(
     !!warnedRun && warnedRun.review.summary === "It works, but no test covers it" && JSON.stringify(warnedOnRuns) === JSON.stringify({ verdict: "warned", name: "Warning", colored: true, mark: true, word: "Warning", found: "It works, but no test covers it", last: false }),
     "a review that passes with a warning: on its bot's Runs, its magnifier with a !, in --warning, beside the word Warning and what it warns of",
@@ -608,7 +610,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   if (await toList.isVisible().catch(() => false)) await toList.click();
   if ((await pastHead.getAttribute("aria-expanded").catch(() => null)) === "false") await pastHead.click();
   await inBackground.waitFor({ timeout: 10000 });
-  const warnedInBackground = await looksOf(inBackground);
+  let warnedInBackground = null;
+  await until(async () => (warnedInBackground = await looksOf(inBackground)).verdict !== "running", 5000);
   check(
     warnedInBackground.verdict === "warned" && warnedInBackground.name === "Warning" && warnedInBackground.colored && warnedInBackground.mark && warnedInBackground.last,
     "and in its session's Background tab, the same magnifier, named Warning, at its row's end, as every status there is",

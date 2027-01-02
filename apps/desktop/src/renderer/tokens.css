@@ -162,11 +162,10 @@
 
   /* Dimmed content previews what a message edit would remove. */
   --dimmed: 0.5;
-  /* The send-now queue's messages, and another chat's waiting to be taken in: grayed, a little less than the later queue's (the
-     user's call, Dec 23; Mathew's, Jan 1, of another chat's). */
-  --dimmed-less: 0.65;
-  /* The later queue's messages, waiting for the turn's end: clearly fainter than the send-now queue's (Mathew's call, Dec 31:
-     "should be slightly fainter, more so, so it's clear they're really sent later"). */
+  /* The later queue's messages, waiting for the turn's end: grayed, clearly (Mathew's call, Dec 31: "should be slightly fainter,
+     more so, so it's clear they're really sent later"). The send-now queue's aren't, nor another chat's waiting to be taken in,
+     which looks as they do (Mathew's calls, Jan 2: "messages in send now queue shouldn't be grayed out"; Jan 1; --dimmed-less,
+     0.65, till then). */
   --dimmed-more: 0.4;
 
   font-family: var(--ui-font);
@@ -353,13 +352,17 @@
 
 /*
  * The chat's (the user's chat style rules, Dec 22): links in --link ("blue links", calm, never too bright); a box's outline
- * --hairline of --edge, nothing filled ("suble thin outlines around collapsible boxes"); a picked row --picked; a reply's
- * prose stopping --prose-end short of its column's end, fluid ("--prose-end: clamp(0rem, (100% - 20rem) * 0.16, 3.5rem)").
+ * --hairline of --edge, nothing filled ("suble thin outlines around collapsible boxes"); the chat's ↓ alone, over its messages
+ * on the chat's own color, a --hairline of --edge-strong (22%, to --edge's 10, 11 in dark), so it's seen there (Mathew's call,
+ * Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"), the input box, ⌘F's bar and menus keeping
+ * their --border; a picked row --picked; a reply's prose stopping --prose-end short of its column's end, fluid ("--prose-end:
+ * clamp(0rem, (100% - 20rem) * 0.16, 3.5rem)").
  */
 :root {
   --link: #1d5bb5;
   --hairline: 0.5px;
   --edge: rgb(0 0 0 / 0.1);
+  --edge-strong: rgb(0 0 0 / 0.22);
   --picked: color-mix(in srgb, var(--text) 13%, transparent);
   --prose-end: clamp(0rem, (100% - 20rem) * 0.16, 3.5rem);
   /* What waits on the user, at its widest, every kind alike, and what they answered. */
@@ -373,5 +376,6 @@
   :root {
     --link: #6a9fd8;
     --edge: rgb(255 255 255 / 0.11);
+    --edge-strong: rgb(255 255 255 / 0.22);
   }
 }

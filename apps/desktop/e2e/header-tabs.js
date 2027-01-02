@@ -226,12 +226,33 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     "the column's + is the task tabs' own: as big, its icon as big, the same gray behind it pointed at",
     { rest, sideHover, mainHover },
   );
+  // Its first tab as far in from the column's left as the chat's first is from its bar's, 2 (Mathew's call, Jan 2: "horizontal
+  // space between tab and wall is too big in right sidebar compared to main session tabs"; 4 till then).
+  const insets = await page.evaluate(() => {
+    const from = (bar, tab) => tab.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    return {
+      side: from(document.querySelector('.side-tabs[data-place="top"]'), document.querySelector('.side-tabs[data-place="top"] .side-tab')),
+      main: from(document.querySelector(".main-header"), document.querySelector(".main-header .main-tab-item")),
+    };
+  });
+  check(insets.side === 2 && insets.main === 2, "the column's first tab as far in from its left as the chat's is from its bar's, 2", insets);
   const sideTabs = () => page.evaluate(() => [...document.querySelectorAll('.side-tabs[data-place="top"] .side-tab')].map((t) => t.textContent + (t.classList.contains("selected") ? "*" : "")));
   const before = (await sideTabs()).length;
   const box = await plus.boundingBox();
   await page.mouse.click(box.x + 2, box.y + 2);
   await until(async () => (await sideTabs()).length === before + 1);
   check((await sideTabs()).length === before + 1, "clicked at its corner, it opens a new tab", await sideTabs());
+  // Pressed just past the split line's room to grab (the resize library's, 4.5 into the column: its first few pixels are the
+  // line's, as the chat's first tab's are the sidebar's), the first tab is picked: the line would have taken the press, and
+  // the tab's pick (on its mousedown) never come.
+  const edge = await page.evaluate(() => {
+    const bar = document.querySelector('.side-tabs[data-place="top"]');
+    const first = bar.querySelector(".side-tab").getBoundingClientRect();
+    return { x: bar.getBoundingClientRect().left, y: first.top + first.height / 2 };
+  });
+  await page.mouse.click(edge.x + 6, edge.y);
+  await until(async () => (await sideTabs())[0]?.endsWith("*"));
+  check((await sideTabs())[0]?.endsWith("*"), "pressed 6 in from the column's edge, past the split line's room to grab, its first tab is picked", { tabs: await sideTabs(), edge });
 
   // ---- the column's tabs, dragged into another order
   await openByHand(page);
@@ -388,8 +409,9 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   // Scrolled to their start or their end, the + in sight at their bar's end, outside what scrolls (core controls stay put: the
   // column beside the chat, opened, had pushed it past the chat's column's edge, Dec 31), as far from what ends their bar (the
   // chat's column's edge, the column beside it open; its toggle, shut) as the first tab is from its left (Mathew's call, Dec 31:
-  // "this rightmost plus button ... has too much space to its right, more than the left most tab has to its left"), and all of it
-  // its own: none of it the split line's room to grab.
+  // "this rightmost plus button ... has too much space to its right, more than the left most tab has to its left"). With the column
+  // open, its last few pixels are the split line's to grab (the resize library's room, 4.5 either side of the line, no element of
+  // its own to find), as the first tab's first are the sidebar's.
   const ends = () =>
     list.evaluate((el) => {
       const bar = document.querySelector(".main-header").getBoundingClientRect();
@@ -397,8 +419,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
       const at = (left) => {
         el.scrollLeft = left;
         const plus = document.querySelector(".main-header .main-tab-add").getBoundingClientRect();
-        const own = [0.5, 1.5].every((d) => document.elementFromPoint(plus.right - d, plus.top + plus.height / 2)?.closest(".main-tab-add"));
-        return { after: (toggle ? toggle.getBoundingClientRect().left : bar.right) - plus.right, own, scrolled: el.scrollLeft };
+        return { after: (toggle ? toggle.getBoundingClientRect().left : bar.right) - plus.right, scrolled: el.scrollLeft };
       };
       const [start, end] = [at(0), at(el.scrollWidth)];
       el.scrollLeft = 0;
@@ -415,8 +436,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   await toggled(asLeft.to === "toggle");
   const sides = Object.fromEntries([asLeft, flipped].filter(Boolean).map((e) => [e.to === "edge" ? "open" : "shut", e]));
   check(
-    !!sides.open && !!sides.shut && [sides.open, sides.shut].every((e) => e.before === 2 && e.end.scrolled > 0 && [e.start, e.end].every((p) => Math.abs(p.after - e.before) <= 0.5 && p.own)),
-    "their + in sight at their bar's end, scrolled to their start or their end: as far from what ends their bar as the first tab is from its left, 2: the chat's column's edge, the column beside it open, all of the + its own there; its toggle, shut",
+    !!sides.open && !!sides.shut && [sides.open, sides.shut].every((e) => e.before === 2 && e.end.scrolled > 0 && [e.start, e.end].every((p) => Math.abs(p.after - e.before) <= 0.5)),
+    "their + in sight at their bar's end, scrolled to their start or their end: as far from what ends their bar as the first tab is from its left, 2: the chat's column's edge, the column beside it open; its toggle, shut",
     sides,
   );
 

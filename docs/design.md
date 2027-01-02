@@ -613,7 +613,7 @@ account's is on it already. Till then: nothing of it goes up
 (no session, project, memory or skill), its projects' memories and skills are kept on this computer (Only you after their
 names), and it has no invite link: its Invite link row has Create link… instead. Inviting anyone asks first: Create link…,
 Add a member, or Invite people… (Share your work with <team>?: Void will securely store your sessions, memories and skills
-so everyone in <team> can see them. Other teams and workspaces are not affected. Preview shared files ↗, a link out of the app
+so everyone in <team> can see them. Other teams and workspaces are not affected. Preview shared files ↗ (`LinkArrow`), a link out of the app
 (its arrow after it): Cancel or Share; the user's words, Dec 20, the link's Dec 31). Preview shared files opens in Finder one
 folder of the team's, `sharedFiles.ts`, made afresh from this computer's files each time: its README, Sessions (each as Share
 sends its chats), Memories and Skills (each file named for its project too). Void keeps them in files of every team's
@@ -1599,7 +1599,8 @@ picture, a recording or a PDF, a link to it or a call's line about it opens in t
 shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
 read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
 place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
-a Main agent links its agents), `ArrowUpRight` (12, its words' color, 2 after them) ending it, as every
+a Main agent links its agents), `ArrowUpRight` (12, its words' color, 2 after them, their underline
+running on under it: the user's call, Jan 2, "arrow needs to be underlined in general"; `ui/LinkArrow.tsx`) ending it, as every
 link to a session or an agent has, as the web's do (the user's calls, Dec 22: "links to other sessions/agents should be cursor
 and have link indicator icon simple arrow thing"; Dec 26, after a day starting with it: "revoke nonstandard ui changes like
 adding the link icon to the left of the link instead fo the right"): one of a task's agents named as its tab is, whatever its words (Agent 1,
@@ -2152,7 +2153,7 @@ there with none in it too, each row's kind's icon saying what it is; its heading
 bubble), then its caret, as a board's heading has them (Caret), no icon ("just dropdown")), all of it folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
 visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, over its rows' states: its own
-filter, as a board heading's + is, there while its heading's pointed at, and always while anything's picked in it (Andrew's call, Dec 29: "make Running and
+filter, as a board heading's + is, there while its heading's pointed at, gone at once with the pointer (Jan 2), and always while anything's picked in it (Andrew's call, Dec 29: "make Running and
 Past styled the same as the headers on the board"; always there till then) (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
 icon on the right", over a row of icons atop the groups till then): Agents (`Sparkles`, as their rows; "Background agents" till Dec 29, Andrew's call, with a "Type" heading over them), Commands (`SquareTerminal`) and
 PR bots (their robot), any number on, their icons in its button; its group and its count show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able

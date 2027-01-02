@@ -768,15 +768,19 @@ test("questions wait for answers; an older text prompt clears when the user resp
 });
 
 test("a call a quit or a crash cut off is told its model and agent as cut off, never left out as if never made, so it isn't made again blindly", async () => {
-  const { CUT_SHORT, fromLatest } = require("../dist/main/compaction");
+  const { fromLatest } = require("../dist/main/compaction");
   const { agentPrompt } = require("../dist/main/cli-agents/prompts");
+  const { SAID_NO, saidNo } = require("../dist/shared/saidNo");
   const push = { type: "tool-bash", toolCallId: "push", state: "input-available", input: { command: "git push" } };
   const { messages } = await fromLatest([{ id: "u", role: "user", parts: [{ type: "text", text: "Ship it" }] }, { id: "a", role: "assistant", parts: [{ type: "step-start" }, push] }], {});
   const result = messages.find((m) => m.role === "tool")?.content[0];
-  assert.deepEqual([result?.toolCallId, result?.output], ["push", { type: "error-text", value: CUT_SHORT }]);
-  const chat = [user("Ship it"), { id: "a", role: "assistant", text: "", parts: [push], createdAt: 2 }];
+  assert.deepEqual([result?.toolCallId, result?.output], ["push", { type: "error-text", value: SAID_NO.cutShort }]);
+  // As a restart keeps it (main/replyDrafts.ts), and as the chat shows it: Stopped.
+  const ended = { ...push, state: "output-error", errorText: SAID_NO.cutShort };
+  assert.deepEqual([saidNo(SAID_NO.cutShort), saidNo(SAID_NO.quit)], ["Stopped", "Stopped"]);
+  const chat = [user("Ship it"), { id: "a", role: "assistant", text: "", parts: [ended], createdAt: 2 }];
   const resumed = agentPrompt({ messages: [...chat, { id: "r", role: "user", text: "Continue from where you were interrupted.", app: true, createdAt: 3 }] }, false);
-  assert.ok(resumed.includes(`You: [bash {"command":"git push"}: ${CUT_SHORT}]`), resumed);
+  assert.ok(resumed.includes(`You: [bash {"command":"git push"}: ${SAID_NO.cutShort}]`), resumed);
   // What the asks a quit left it came to, once they're answered (main/keptAsks.ts), before it goes on.
   const told = agentPrompt({ messages: chat }, false, { told: ['- ask_user_options: {"answers":{"Which host?":"Local"}}'] });
   assert.ok(told.endsWith('<answered-after-restart>\nYou were waiting on the user when Void restarted. They\'ve answered since, and your calls went on with what they said:\n- ask_user_options: {"answers":{"Which host?":"Local"}}\n</answered-after-restart>\n\nGo on from where you stopped.'), told);
@@ -800,4 +804,30 @@ test("as Void quits, a call under way that says how it ends is kept ended so, as
   answerRequest("asking", null);
   await asked;
   assert.equal(pendingRequests().length, 0);
+});
+
+test("a reply the last run left, quit or crashed, is taken in as the app starts: what it asked left asking, any other call under way ended as cut off", async (t) => {
+  const { recoverReplies } = require("../dist/main/replyDrafts");
+  const { SAID_NO } = require("../dist/shared/saidNo");
+  const dir = await mkdtemp(path.join(tmpdir(), "recovered-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(path.join(dir, "threads"));
+  await mkdir(path.join(dir, "reply-drafts"));
+  const prompt = user("Ship it");
+  const chat = (id) => ({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ship it", createdAt: 1, updatedAt: 1, messages: [prompt] });
+  const calls = [{ type: "step-start" }, { type: "tool-bash", toolCallId: "push", state: "input-available", input: { command: "git push" } }, { type: "tool-ask_user_options", toolCallId: "which", state: "input-available", input: { questions: [] } }];
+  const draft = (asks) => ({ format: 1, pid: 999999, conversation: "", from: 1, after: prompt.id, createdAt: prompt.createdAt, resumes: false, message: { id: "reply", parts: calls }, ...(asks && { asks }) });
+  const asking = randomUUID(), cut = randomUUID(), again = randomUUID();
+  for (const [id, asks, more] of [[asking, [{ id: "which", threadId: asking, kind: "questions", questions: [] }], {}], [cut], [again, undefined, { afterCrash: true }]]) {
+    await writeFile(path.join(dir, "threads", id + ".json"), JSON.stringify(chat(id)));
+    await writeFile(path.join(dir, "reply-drafts", id + ".json"), JSON.stringify({ ...draft(asks), conversation: id, ...more }));
+  }
+  assert.deepEqual(await recoverReplies(new Store(dir)), { cut: [cut], again: [again] });
+  const read = async (id) => JSON.parse(await readFile(path.join(dir, "threads", id + ".json"), "utf8"));
+  const kept = await read(asking);
+  assert.deepEqual(kept.messages[1].parts.map((p) => [p.toolCallId, p.state, p.errorText]), [[undefined, undefined, undefined], ["push", "output-error", SAID_NO.cutShort], ["which", "input-available", undefined]]);
+  assert.deepEqual([kept.asking, kept.stopped], [[{ request: { id: "which", threadId: asking, kind: "questions", questions: [] } }], undefined]);
+  const ended = await read(cut);
+  assert.deepEqual(ended.messages[1].parts.map((p) => [p.toolCallId, p.state]), [[undefined, undefined], ["push", "output-error"], ["which", "output-error"]]);
+  assert.deepEqual([ended.asking, ended.stopped?.by], [undefined, "quit"]);
 });

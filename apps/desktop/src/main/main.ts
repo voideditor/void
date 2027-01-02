@@ -156,13 +156,13 @@ function replyEnded(threadId: string, outcome: ReplyOutcome): void {
 
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
-  await recoverReplies(store);
+  const recovered = await recoverReplies(store);
   // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
   // tab seen as its session was, which goes by them too. One that fails is tried again at the next start. Then, each start, no
   // open chat left under a closed one.
   await linkTabs(store).then(seenByTab).then(() => liftFromClosed(store)).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
-  // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
-  const cutOff = await takeCutOff(store).catch((err: unknown) => {
+  // The chats the last quit (or crash) cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
+  const cutOff = await takeCutOff(store, recovered).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);
     return new Set<string>();
   });
@@ -237,14 +237,13 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       if (ready && pendingBilling) openBillingSettings();
     },
     // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it, those
-    // waiting for the connection once it's back.
+    // waiting for the connection, or for their own model, once it's back.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
       drawn = true;
       if (pendingBilling) openBillingSettings();
-      void resumeCutOff(store);
-      goOnOnceOnline(store);
+      void resumeCutOff(store).finally(() => goOnOnceOnline(store));
       void goOnWaiting().catch((err: unknown) => console.error("Couldn't go on waiting for CI:", err));
     },
   };

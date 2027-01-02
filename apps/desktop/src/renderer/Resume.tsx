@@ -56,7 +56,7 @@ export function useResume(thread: Thread, { replying, draft, reply, scroll }: Re
 export function Interruption({ thread, replying }: { thread: Thread; replying: boolean }) {
   const { failed } = thread;
   if (replying || !wasCutOff(thread)) return null;
-  const why = failed?.offline ? "connection lost" : failed?.why.trim();
+  const why = failed?.offline && !failed.model ? "connection lost" : failed?.why.trim();
   return <Paused label="Interrupted" {...(why && { why })} />;
 }
 

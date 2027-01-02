@@ -13,8 +13,13 @@ export const SAID_NO = {
   changesNotAllowed: "The user didn't allow these changes.",
   stopped: "The user stopped this.",
   stoppedByParent: "The agent that started you stopped this.",
-  quit: "Void quit as this was going.",
+  quit: "Void closed as this was going.",
+  /** A call Void's quit or crash cut off that never ended, as it's kept (main/replyDrafts.ts): its model or agent told it may have run. */
+  cutShort: "Void closed as this was going, so it may or may not have finished. Check before you do it again.",
 };
+
+/** A call's error, if Void's quit or crash cut it off (SAID_NO.quit, SAID_NO.cutShort): it opens to Stopped, and may have run. */
+export const cutByClosing = (error: string): boolean => error.startsWith("Void closed as this was going");
 
 /**
  * A call's error, if it's the user's no (one of SAID_NO's, as it is or within an agent's own words), as the chat says it: what
@@ -22,6 +27,6 @@ export const SAID_NO = {
  */
 export function saidNo(error: string): "Skipped" | "Denied" | "Stopped" | null {
   if (/\bThe user (?:skipped these questions|didn't give \S+)\./.test(error)) return "Skipped";
-  if (/\bThe (?:user|agent that started you) stopped this\.|\bVoid quit as this was going\./.test(error)) return "Stopped";
+  if (/\bThe (?:user|agent that started you) stopped this\.|\bVoid closed as this was going\b/.test(error)) return "Stopped";
   return /\bThe user (?:declined this|didn't allow (?:this command|these changes))\./.test(error) ? "Denied" : null;
 }

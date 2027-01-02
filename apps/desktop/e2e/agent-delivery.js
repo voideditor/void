@@ -248,6 +248,19 @@ test("a quit cuts off no agent waiting on one that goes on by itself", async (t)
   assert.match((await appLines(main)).join(), /^\[agent report\] Alone was cut off as the app quit/);
 });
 
+test("a quit cuts off no agent still asking the user what it asked, nor one waiting on it: it goes on once answered, owing its report", async (t) => {
+  const { afterRestart, midTurn, stateOf } = require("../dist/main/agent/agents");
+  const { main, page, tests } = await nested(t);
+  const request = { id: randomUUID(), threadId: page, kind: "questions", questions: [] };
+  await data.store.update(tests, (c) => void (c.asking = [{ request }]));
+  await afterRestart(data.store, new Set());
+  const [waits, asks] = await Promise.all([page, tests].map((id) => data.store.need(id)));
+  assert.deepEqual([waits.owed, waits.stopped, asks.owed, asks.stopped], [true, undefined, true, undefined]);
+  assert.deepEqual([stateOf(asks), await midTurn(data.store, asks)], ["waiting", true]);
+  assert.deepEqual(await appLines(main), []);
+  assert.deepEqual(await appLines(page), [], "its parent isn't told it was cut off");
+});
+
 test("a turn its chat came under another in is reported there as it ends, once, holding up nothing else of that one's", async (t) => {
   const { agentTurnEnded, midTurn } = require("../dist/main/agent/agents");
   const { main, page, tests } = await nested(t);

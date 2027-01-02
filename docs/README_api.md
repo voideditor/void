@@ -71,10 +71,10 @@ The better way to make Enter work in Cursor is its SDK, `@cursor/sdk`, whose `ru
 
 ## A turn Void's quit cuts off
 
-Quitting Void, or restarting it for an update, ends every agent's program, so its own record of the turn ends wherever it was. The reply is saved as far as it got (`replyDrafts.ts`), and the agent's next turn starts a new conversation, told the chat so far. What was still going is handled so the user never sees Interrupted for it, and the agent never does anything twice:
+Quitting Void, restarting it for an update, or a crash ends every agent's program, so its own record of the turn ends wherever it was. The reply is saved as far as it got (`replyDrafts.ts`), and the agent's next turn starts a new conversation, told the chat so far. A turn that was working goes on by itself once Void is back (`resumeAfterQuit.ts`). What was still going is handled so the user never sees Interrupted for it, and the agent never does anything twice:
 
 - **What the agent asked the user is still asked.** A question, a call to allow or a key it was waiting on is saved with the chat and asked again when Void starts (`keptAsks.ts`). Once the user has answered all of it, the turn goes on in the same reply. Each of Void's tools that asked runs again in Void with the answer, and the agent is told what each came to, in `<answered-after-restart>` before its prompt. A call of the agent's own to allow (an ACP agent's, or Codex's) can't run without its program, so the agent is told it didn't run, and when it makes the call again it's allowed as the user said, without asking again.
-- **Nothing under way is done twice.** A message it was sending is saved with what became of it, as Stop saves it: not sent, sent, or in doubt with its inboxId. Any other call left unfinished, like a command, is quoted to the agent as cut off, so it may or may not have done what it does, and the agent checks before doing it again. A model from an API key is told the same, as the call's result.
+- **Nothing under way is done twice.** A message it was sending is saved with what became of it, as Stop saves it: not sent, sent, or in doubt with its inboxId. Any other call left unfinished, like a command, is saved as cut off (the chat shows it Stopped). The agent is told, in the chat it's quoted, that the call may or may not have done what it does, so it checks before doing it again. A model from an API key gets the same words as the call's result.
 
 ## Folders an agent has to trust
 

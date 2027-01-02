@@ -220,8 +220,8 @@ async function runAgain(tool: ToolSet[string], call: Call, signal: AbortSignal):
   }
 }
 
-/** A call cut off by the app's quit that only its agent's own program could have gone on with. */
-const NOT_RUN = "Void restarted before this ran.";
+/** A call cut off by the app's quit that only its agent's own program could have gone on with: it opens to Stopped (saidNo). */
+const NOT_RUN = SAID_NO.quit;
 
 /**
  * What a quit left asking that the app can't run again: a call of an agent's own tool to allow (only its program could run it),

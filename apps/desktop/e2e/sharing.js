@@ -165,6 +165,9 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   const replyId = partial()?.id;
   process.kill(app.process().pid, "SIGKILL");
   await app.close().catch(() => {});
+  // Kept as the kill left it, for these checks of its place: a crash's reply goes on by itself (main/resumeAfterQuit.ts), but
+  // not with a quit's list, which says none is to.
+  fs.writeFileSync(path.join(DATA, "resume-after-quit.json"), JSON.stringify({ threads: [] }));
   ({ app, page } = await launch());
   await open(page);
   const recovered = here().at(-1);

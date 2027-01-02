@@ -122,11 +122,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   // Stopped, shown as the stop leaves it from the frame it's pressed, not once its agent's ended its turn (useStoppedShown).
   const active = isReplying(status, going) && !stopping;
   const replying = active || draft.sendingMessage;
+  const { asking, midTurn, plan } = useTurn(thread, messages, replying, !!stopping);
   const { reply } = useInlineReply(thread, onSteer);
-  // The turn's plan only while its turn runs, its reply working or waiting on the user's answer: over for any reason (its agent
-  // ended it, Stop from the frame it's pressed, a quit cut it off, it failed, it ran out of steps), none, its calls in its reply as
-  // their lines (the user's calls, Dec 31: "also when stopped the plan shouldnt show up"; Dec 23: "stop should make the plan disappear").
-  const plan = useMemo(() => (replying && !stopping && !thread.stopped ? latestPlan(messages) : null), [messages, replying, stopping, thread.stopped]);
   const steers = useSteers(thread, messages, draft.restoreInput);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /**
@@ -137,7 +134,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
    */
   const send = async (typed: string, given = false, queue: Steer["queue"] = "now") => {
     const files = given ? [] : draft.files;
-    const kind = replying || going || draft.composer.saving ? "steer" : "chat";
+    const kind = midTurn || going || draft.composer.saving ? "steer" : "chat";
     const now = queue === "now" && (!!stopping || requests.some((r) => r.threadId === thread.id && PUT_AWAY_BY_A_MESSAGE.has(r.kind)));
     const how: SteerHow = { queue, ...(now && { sending: true as const }) };
     openChatProject(thread);
@@ -185,12 +182,12 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               <Composer
                 draftId={thread.id} projectId={thread.projectId} adds={adds}
                 {...draft.composer}
-                placeholder={replying ? QUEUEING : SEND}
-                onStop={active ? () => stopOrReset(thread, messages, resetting) : undefined}
+                placeholder={midTurn ? QUEUEING : SEND}
+                onStop={active || asking ? () => stopOrReset(thread, messages, resetting) : undefined}
                 onResume={resume}
                 autoFocus={autoFocus}
                 onSubmit={submit}
-                onSubmitAlt={replying ? (typed) => send(typed, false, "later") : undefined}
+                onSubmitAlt={midTurn ? (typed) => send(typed, false, "later") : undefined}
                 trailing={<ChatPickers thread={thread} onChange={onSettingsChange} onOpenSettings={onOpenSettings} />}
               >
                 <ChatBranch repo={repo} onSwitch={(branch) => void send(`Switch to the ${branch} branch`, true).catch(() => {})} />
@@ -201,6 +198,21 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       </ResettingContext.Provider>
     </WorkLinks.Provider>
   );
+}
+
+/**
+ * Whether its turn's under way (`midTurn`): its reply's going, or it's still asking what a quit left it asking (`asking`:
+ * main/keptAsks.ts), which waits on the user as it did before the quit, its Stop, its queue and its plan as they were, though no
+ * reply's going. The turn's plan only while its turn runs, its reply working or waiting on the user's answer: over for any reason
+ * (its agent ended it, Stop from the frame it's pressed, a quit cut it off, it failed, it ran out of steps), none, its calls in its
+ * reply as their lines (the user's calls, Dec 31: "also when stopped the plan shouldnt show up"; Dec 23: "stop should make the
+ * plan disappear").
+ */
+function useTurn(thread: Thread, messages: UIMessage[], replying: boolean, stopping: boolean) {
+  const asking = !stopping && !!thread.asking?.some((ask) => !ask.answered);
+  const midTurn = replying || asking;
+  const plan = useMemo(() => (midTurn && !stopping && !thread.stopped ? latestPlan(messages) : null), [messages, midTurn, stopping, thread.stopped]);
+  return { asking, midTurn, plan };
 }
 
 function InputOrArchived({ restore, children }: { restore: ThreadViewProps["restore"]; children: ReactNode }) {

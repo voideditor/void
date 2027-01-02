@@ -2,9 +2,9 @@ import type { FileUIPart, UIMessage } from "ai";
 import { inlineImage } from "../../shared/attachmentTypes";
 import { fieldsOf } from "../../shared/messages";
 import type { Message, ProjectSkill, Thread } from "../../shared/types";
+import { cutByClosing, SAID_NO } from "../../shared/saidNo";
 import { modelParts } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
-import { CUT_SHORT } from "../compaction";
 import type { AgentPrompt, PromptPart } from "./types";
 
 /** What a coding agent's told (reply.ts, delivery.ts): the user's messages, as a prompt of its own, and what it may not know before them. */
@@ -69,16 +69,18 @@ const INPUT_SHOWN = 300;
 /**
  * A part of a reply, as its agent's told of it: its words, or its tool call's name; the chat's latest plan (`plan`) with its
  * steps, so a conversation started afresh still has it (the user's call, Dec 23: "ai in new turn can see prior plan checklist").
- * A call it was cut off in (a quit, a crash), what it was given too, and that it may have done it: never made again blindly.
+ * A call Void's quit or crash cut off, what it was given too, and that it may have done it: never made again blindly.
  */
 function replyWords(part: ReplyPart, plan?: ReplyPart): string[] {
   if (part.type === "text") return [part.text];
   if (!("toolCallId" in part)) return [];
   const sent = part.type === "tool-send_message" ? sentWords(part) : null;
   if (sent !== null) return [sent];
-  if (part.state === "input-available") {
+  const closed = part.state === "output-error" && cutByClosing(part.errorText) ? part.errorText : null;
+  const cut = part.state === "input-available" ? SAID_NO.cutShort : closed;
+  if (cut) {
     const given = JSON.stringify(part.input ?? {});
-    return [`[${part.type === "dynamic-tool" ? part.toolName : part.type.replace(/^tool-/, "")} ${given.slice(0, INPUT_SHOWN)}${given.length > INPUT_SHOWN ? "…" : ""}: ${CUT_SHORT}]`];
+    return [`[${part.type === "dynamic-tool" ? part.toolName : part.type.replace(/^tool-/, "")} ${given.slice(0, INPUT_SHOWN)}${given.length > INPUT_SHOWN ? "…" : ""}: ${cut}]`];
   }
   return [`[${part.type.replace(/^tool-/, "")}]${part === plan && "input" in part ? planSteps(part.input) : ""}`];
 }

@@ -3,6 +3,7 @@ import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { savedPart } from "../shared/compacting";
 import { weave } from "../shared/messages";
+import { SAID_NO } from "../shared/saidNo";
 import type { Message, Thread, UserRequest } from "../shared/types";
 import { store } from "./data";
 import { anotherInstance } from "./instances";
@@ -31,13 +32,18 @@ interface Snapshot {
   message: Pick<UIMessage, "id" | "parts"> | null;
   /** What the reply waits on the user for (requests.ts askedBy): cut off, the chat's left asking it (Thread.asking). */
   asks?: UserRequest[];
+  /** It went on by itself after a crash (resumeAfterQuit.ts): cut off again, it's left for Resume, so a crash can't repeat. */
+  afterCrash?: true;
 }
+
+/** The chats going on by themselves after a crash (resumeAfterQuit.ts), till each one's reply has its draft (Snapshot.afterCrash). */
+export const afterCrash = new Set<string>();
 
 function snapshot(thread: Thread): Snapshot {
   const last = thread.messages.at(-1);
   return {
     format: 1, pid: process.pid, conversation: thread.conversationId ?? thread.id, from: thread.messages.length, after: last?.id ?? "",
-    createdAt: last?.createdAt ?? 0, resumes: false, message: null,
+    createdAt: last?.createdAt ?? 0, resumes: false, message: null, ...(afterCrash.delete(thread.id) && { afterCrash: true as const }),
   };
 }
 
@@ -62,11 +68,25 @@ function keepEdits(before: Message[], newest: Message, { edits, folded }: Partia
   if (edits) newest.edits = edits;
 }
 
-/** Save a reply once, splitting it around the messages it took in. Only the last piece has the outcome. */
-function applyReply(thread: Thread, draft: Snapshot, end?: End): string | null {
+type Part = UIMessage["parts"][number];
+
+/** A part of a reply's draft: what's saved of it (savedPart), and the calls under way, which a restart ends or leaves asking (recover). */
+const draftPart = (part: Part): boolean => savedPart(part) || ("toolCallId" in part && part.state === "input-available");
+
+/**
+ * A reply as the last run left it, recovered: each call still under way ended as cut off, as a Stop ends it, its model or agent told
+ * it may have run (never left out, as if it was never made, to be made again: a message sent twice); one waiting on the user
+ * (`asking`) left waiting.
+ */
+function cutShort(parts: Part[], asking: ReadonlySet<string>): Part[] {
+  return parts.map((part) => ("toolCallId" in part && part.state === "input-available" && !asking.has(part.toolCallId) ? { ...part, state: "output-error", errorText: SAID_NO.cutShort } : part));
+}
+
+/** Save a reply once, splitting it around the messages it took in. Only the last piece has the outcome. `asking`: its calls left waiting on the user. */
+function applyReply(thread: Thread, draft: Snapshot, end?: End, asking: ReadonlySet<string> = new Set()): string | null {
   const { message, from, resumes } = draft;
   if (!message) return null;
-  const parts = message.parts.filter(savedPart);
+  const parts = message.parts.filter((part) => savedPart(part) || ("toolCallId" in part && asking.has(part.toolCallId)));
   if (!parts.some((part) => part.type !== "step-start" && part.type !== "steering-message")) return null;
   const now = Date.now();
   const woven = weave(thread.messages.slice(from), parts).map((piece, i): Message => {
@@ -114,7 +134,7 @@ export class ReplyDraft {
     this.draft.message = message;
     this.draft.resumes = resumes;
     if (!this.hasContent) {
-      if (!message.parts.some((p) => savedPart(p) && p.type !== "step-start" && p.type !== "steering-message")) return;
+      if (!message.parts.some((p) => draftPart(p) && p.type !== "step-start" && p.type !== "steering-message")) return;
       this.hasContent = true;
       void this.flush().catch(report);
     } else if (!this.timer) {
@@ -127,7 +147,7 @@ export class ReplyDraft {
 
   /**
    * As the app quits: each call under way that says what it ends with if it's stopped (ToolContext.ends: a message's, whether it
-   * had left), ended so in what's kept, as a Stop would end it (the user's report: a message sent twice, once Void was back); one
+   * had left), ended so in what's kept, as a Stop would end it (Andrew's list: a message sent twice, once Void was back); one
    * waiting on the user left asking (keptAsks.ts).
    */
   endCalls(ends: ReadonlyMap<string, () => unknown> | undefined): void {
@@ -135,17 +155,17 @@ export class ReplyDraft {
   }
 
   /** A part as it's kept: a call ended as the app quit, with what it ended with (endCalls). */
-  private kept(part: UIMessage["parts"][number]): UIMessage["parts"][number] {
+  private kept(part: Part): Part {
     if (!("toolCallId" in part) || part.state !== "input-available" || !this.ended.has(part.toolCallId)) return part;
     return { ...part, state: "output-available", output: this.ended.get(part.toolCallId) };
   }
 
-  /** Written as it is now, with what it waits on the user for. */
+  /** Written as it is now, with what it waits on the user for, and its calls under way (recover ends them, or leaves them asking). */
   flush(): Promise<void> {
     return this.write(async () => {
       if (this.closed) return;
       const { message } = this.draft;
-      const saved = message && { id: message.id, parts: message.parts.filter(savedPart).map((part) => this.kept(part)) };
+      const saved = message && { id: message.id, parts: message.parts.map((part) => this.kept(part)).filter(draftPart) };
       const asks = askedBy(this.thread.id);
       await writeJson(this.file, { ...this.draft, message: saved, ...(asks.length > 0 && { asks }) });
     });
@@ -188,38 +208,59 @@ const isRequest = (value: unknown): value is UserRequest =>
   typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "threadId" in value && typeof value.threadId === "string" && "kind" in value && typeof value.kind === "string";
 
 /**
- * Recover before cloud sync, agent reports and queued messages. A turn without words still gets Resume on its original prompt.
- * Never invent a result for a tool that was running when the app quit. One that was asking the user is left asking it, as it was
- * (Thread.asking, keptAsks.ts): never cut off.
+ * What a reply recovered leaves its chat: asking what it asked (Thread.asking, keptAsks.ts), or cut off, and whether it was
+ * going on by itself after a crash as it was ("again"). None for an archived chat's.
  */
-async function recover(target: Store, id: string): Promise<void> {
+function leftBy(thread: Thread, draft: Snapshot, asking: UserRequest[]): "cut" | "again" | null {
+  if (thread.archivedAt) {
+    delete thread.asking;
+    return null;
+  }
+  if (asking.length > 0) thread.asking = asking.map((request) => ({ request }));
+  // One still asking what an earlier quit left it asking (answered, it was about to go on): asked again, never cut off.
+  if (thread.asking?.length) return null;
+  thread.stopped = { at: Date.now(), by: "quit" };
+  return draft.afterCrash ? "again" : "cut";
+}
+
+/**
+ * Recover before cloud sync, agent reports and queued messages. A turn without words still gets Resume on its original prompt.
+ * Never invent a result for a tool that was running when the app quit: it ends cut off (cutShort). One that was asking the user is
+ * left asking it, as it was: never cut off. How it's left (leftBy).
+ */
+async function recover(target: Store, id: string): Promise<"cut" | "again" | null> {
   const file = fileOf(target, id);
   const draft = await readJson<Snapshot>(file);
-  if (draft && anotherInstance(draft.pid)) return;
+  if (draft && anotherInstance(draft.pid)) return null;
   const thread = await target.thread(id);
+  let cut: "cut" | "again" | null = null;
   if (draft && thread && stillCurrent(thread, draft)) {
     if (!draft.format && draft.message) draft.message.parts = migrateDraft(draft.message.parts);
-    applyReply(thread, draft);
     const asks: unknown[] = Array.isArray(draft.asks) ? draft.asks : [];
-    const asking = asks.filter(isRequest);
-    if (thread.archivedAt) delete thread.asking;
-    else if (asking.length > 0) thread.asking = asking.map((request) => ({ request }));
-    // One still asking what an earlier quit left it asking (answered, it was about to go on): asked again, never cut off.
-    else if (!thread.asking?.length) thread.stopped = { at: Date.now(), by: "quit" };
+    const asking = thread.archivedAt ? [] : asks.filter(isRequest);
+    const waits = new Set(asking.map((request) => request.id));
+    if (draft.message) draft.message.parts = cutShort(draft.message.parts, waits);
+    applyReply(thread, draft, undefined, waits);
+    cut = leftBy(thread, draft, asking);
     // The CLI may have persisted a different prefix of the turn. Rebuild from the recovered transcript.
     delete thread.agentSession;
     await target.saveThread(thread);
   }
   await rm(file, { force: true });
+  return cut;
 }
 
-export async function recoverReplies(target: Store): Promise<void> {
+/** The replies the app's last run left, recovered: those cut off (`again`, those going on by themselves after a crash as it came). */
+export async function recoverReplies(target: Store): Promise<{ cut: string[]; again: string[] }> {
   const files = await readdir(folder(target)).catch((error: unknown) => {
     if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) report(error);
     return [];
   });
+  const recovered: { cut: string[]; again: string[] } = { cut: [], again: [] };
   for (const file of files) {
     const id = path.basename(file, ".json");
-    if (file === id + ".json" && isThreadId(id)) await recover(target, id).catch(report);
+    const cut = file === id + ".json" && isThreadId(id) ? await recover(target, id).catch(report) : null;
+    if (cut) recovered[cut === "again" ? "again" : "cut"].push(id);
   }
+  return recovered;
 }

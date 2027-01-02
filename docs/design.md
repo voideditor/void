@@ -763,16 +763,20 @@ itself, once Void has started again and its window is drawn (the user's call, De
 automatically as if user pressed resume button"): as Resume would, “Continue from
 where you were interrupted.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
 words. Agents too, each still owing its parent its report. One waiting on the user (an approval, an answer, a key) isn't cut
-off at all: it's still asking (Asks). Not a PR bot's review (its run settles it), one just stopped
-(its Stop not yet saved), nor one whose own model isn't there as
-Void starts (a local one not up yet: its reply would fall back to another, maybe a cloud one, which only the user may
-choose): those keep Interrupted and Resume.
-Nothing under way as Void quit is done twice as its reply goes on after it (Andrew's list of bugs, Jan 1: "the agent can send it
+off at all: it's still asking (Asks). One whose own model isn't there as Void starts (a local one not up yet: its reply would
+fall back to another, maybe a cloud one, which only the user may choose) says “Interrupted: waiting for” its model, and goes on
+by itself once that's back, never on another (Mathew's call, Jan 2, over Andrew's of Dec 22, which left it for Resume): looked
+for again every 30 s (`main/backOnline.ts`). Not a PR bot's review (its run settles it), nor one just stopped (its Stop not yet
+saved): those keep Interrupted and Resume.
+Nothing under way as Void closed is done twice as its reply goes on after it (Andrew's list of bugs, Jan 1: "the agent can send it
 twice"): a call that says what it ends with if it's stopped (a message on its way: whether it had left) is saved so, as a Stop
-saves it (`ReplyDraft.endCalls`); any other left unfinished (a command, a plugin's call), its model or agent is told was cut off,
-so it may or may not have done what it does, to check before doing it again (`compaction.ts` CUT_SHORT), the chat keeping it as
-it was.
-After a crash or a Force Quit, nothing goes on by itself: Interrupted and Resume, as above.
+saves it (`ReplyDraft.endCalls`); any other left unfinished (a command, a plugin's call) is kept ended as cut off, opening to
+Stopped, its model or agent told it may or may not have done what it does, to check before doing it again (`SAID_NO.cutShort`;
+till Jan 2 such a call was left out of the saved reply, as if never made: Andrew's of Dec 20).
+After a crash or a Force Quit, the same, once (Mathew's call, Jan 2, over Andrew's of Dec 22: nothing went on by itself): the
+replies it cut off, as their drafts have them, go on by themselves as Void starts again; a quit always leaves its list
+(`resume-after-quit.json`), so none there is a crash's. One that was itself going on after a crash, cut off by another
+(`Snapshot.afterCrash`), is left Interrupted, for Resume, so a crash can't repeat.
 A reply that fails is Interrupted too, on its rows and tab as well, never an error popup's, nor said as if it were the reply
 (the user's calls, Dec 24: "i thought they would show as interrupted or something", "why is it appearing as a plaintext
 message and not an error?"). Its line says why after “Interrupted: ”, in its agent's or provider's own words, all of them,
@@ -2255,14 +2259,16 @@ Add or Remove; a new PR bot, Skip and Add; a change to one, Skip and Save; a mes
 What waits on the user outlasts a quit, an update's restart and a crash, as it was (Mathew's call, Jan 1: "if something has an
 orange dot meaning there is a question asked of the user, it should NEVER be interruptable ... restarting or "interrupting" the
 program should leave it as-is asking for user input"): saved with its reply's draft as it's asked (`main/replyDrafts.ts`), then
-with its chat (`Thread.asking`), and asked again as Void starts (`main/keptAsks.ts`): its box, its orange dot, never Interrupted
-or Resume, never counted as at work (not resumed by itself, nor keeping the computer awake). Answered, the reply that asked goes
+with its chat (`Thread.asking`), and asked again as Void starts (`main/keptAsks.ts`): its box, its orange dot, its plan, its
+Stop and its input box's “⌘↩ adds to queue” as they were, never Interrupted or Resume, never counted as at work (not resumed by
+itself, nor keeping the computer awake). Answered, the reply that asked goes
 on, the same reply, as if no quit had come: the agent's own program went with the quit, so each call that asked runs again in
 Void with its answer, its result where it was, and a coding agent, whose record the quit lost, is told what each came to
 ([docs/README_api.md](README_api.md)); an agent's own call to allow (an ACP agent's, Codex's), which only its program could run,
 ends saying it didn't, its agent's told so, and its call made again is allowed without asking. It goes on once all it asked is
 answered; what's sent meanwhile waits for it, as it would have for the reply that asked (a question put away by it, as ever). Its
-Stop (its parent's, an archive, a reset or an edit) puts what it asked away, as it would have that reply's.
+Stop (its own, its parent's, signing out, an archive, a reset or an edit) puts what it asked away, as it would have that reply's.
+Any other call the reply had under way as Void closed ends cut off, opening to Stopped (Interrupted).
 An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the
 user's call, Dec 22). A file outside the chat's worktree (read, written, edited, searched, shown, or opened
 in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it

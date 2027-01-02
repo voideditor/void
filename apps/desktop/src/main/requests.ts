@@ -14,6 +14,9 @@ export const pendingRequests = (): UserRequest[] => [...pending.values()].map((p
 /** What a chat's reply waits on the user for now (its draft keeps it: replyDrafts.ts), not what a quit left it (Thread.asking). */
 export const askedBy = (of: string): UserRequest[] => [...pending.values()].flatMap((p) => (p.of === of && !p.kept ? [p.request] : []));
 
+/** The chats still asking the user what a quit left them asking, with no reply going (keptAsks.ts). */
+export const keptBy = (): string[] => [...new Set([...pending.values()].flatMap((p) => (p.kept && p.of !== undefined ? [p.of] : [])))];
+
 /** Whether a call waits on the user: as the app quits, it's left as it is (agent/index.ts stoppable), its ask kept. */
 export const waitsOnUser = (id: string): boolean => pending.has(id);
 

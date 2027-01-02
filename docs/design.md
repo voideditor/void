@@ -1436,7 +1436,9 @@ report.
   long the new ones are, and goes as the old one’s answered. What its recipient sees: Chat requests.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
-  or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
+  or error. Another chat's message waiting to be taken in is dimmed as the send-now queue's are (`--dimmed-less`), no outline round
+  it, where it'll be once taken in (Mathew's call, Jan 1: "this thing should look like a sendnow queue message not with a dotted
+  line"; dimmed and dashed from Dec 15, Andrew's). A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with

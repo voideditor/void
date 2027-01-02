@@ -1,10 +1,21 @@
 import { PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
 import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type Proposal, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { isClosing } from "./replies";
 
-const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
+/**
+ * What waits on the user: each request, what answers it, and the chat whose reply asked (`of`: a background agent's is shown in its
+ * parent's, its `threadId`). `kept`: one a quit left, asked again as the app started (keptAsks.ts), no call waiting on it.
+ */
+const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void; of?: string; kept?: true }>();
 
 /** Tool calls waiting for permission, an answer or a secret. */
 export const pendingRequests = (): UserRequest[] => [...pending.values()].map((p) => p.request);
+
+/** What a chat's reply waits on the user for now (its draft keeps it: replyDrafts.ts), not what a quit left it (Thread.asking). */
+export const askedBy = (of: string): UserRequest[] => [...pending.values()].flatMap((p) => (p.of === of && !p.kept ? [p.request] : []));
+
+/** Whether a call waits on the user: as the app quits, it's left as it is (agent/index.ts stoppable), its ask kept. */
+export const waitsOnUser = (id: string): boolean => pending.has(id);
 
 const ALLOW: Record<string, string> = {
   bash: "Allow a command",
@@ -47,8 +58,11 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
   return proposed(request);
 }
 
-/** Waits for the user's answer; `onChange` runs as it's asked and as it's answered. The reply stopped, it's skipped (null). */
-export function ask(request: UserRequest, signal: AbortSignal, onChange: () => void): Promise<RequestAnswer> {
+/**
+ * Waits for the user's answer to what `of`'s reply asks; `onChange` runs as it's asked and as it's answered. The reply stopped,
+ * it's skipped (null); cut off as the app quits, it's left waiting, kept with its chat for the next start (keptAsks.ts).
+ */
+export function ask(request: UserRequest, signal: AbortSignal, onChange: () => void, of?: string): Promise<RequestAnswer> {
   return new Promise((resolve) => {
     if (signal.aborted) return resolve(null);
     const settle = (answer: RequestAnswer) => {
@@ -57,16 +71,33 @@ export function ask(request: UserRequest, signal: AbortSignal, onChange: () => v
       resolve(answer);
       onChange();
     };
-    pending.set(request.id, { request, resolve: settle });
-    signal.addEventListener("abort", () => settle(null), { once: true });
+    pending.set(request.id, { request, resolve: settle, ...(of !== undefined && { of }) });
+    signal.addEventListener("abort", () => !isClosing() && settle(null), { once: true });
     onChange();
   });
 }
 
 /** Whether the user allows the tool call; or, offered (`always`), "always": the tool from now on. */
-export async function requestApproval(approval: Omit<Approval, "kind">, signal: AbortSignal, onChange: () => void): Promise<boolean | "always"> {
-  const answer = await ask({ kind: "approval", ...approval }, signal, onChange);
+export async function requestApproval(approval: Omit<Approval, "kind">, signal: AbortSignal, onChange: () => void, of?: string): Promise<boolean | "always"> {
+  const answer = await ask({ kind: "approval", ...approval }, signal, onChange, of);
   return answer === "always" ? "always" : answer === true;
+}
+
+/** What a quit left `of` asking, asked again as the app starts: answered (as any is, `taken`), it's `answered`'s (keptAsks.ts). */
+export function keep(request: UserRequest, of: string, answered: (answer: RequestAnswer) => void): void {
+  const settle = (answer: RequestAnswer) => {
+    if (pending.get(request.id)?.resolve !== settle) return;
+    pending.delete(request.id);
+    answered(answer);
+  };
+  pending.set(request.id, { request, resolve: settle, of, kept: true });
+}
+
+/** What a quit left `of` asking, asked no more: its turn's been reset or edited away, or the chat archived. */
+export function forgetKept(of: string): boolean {
+  const kept = [...pending].filter(([, p]) => p.of === of && p.kept);
+  for (const [id] of kept) pending.delete(id);
+  return kept.length > 0;
 }
 
 /** Only the user's explicit choice counts. Sharing also requires a team named on the original request. */

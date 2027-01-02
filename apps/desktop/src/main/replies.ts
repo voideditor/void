@@ -47,6 +47,8 @@ export interface Going extends Steered {
   offline?: boolean;
   /** Its calls waiting on the user: an approval, an answer, a key (requests.ts), wherever they're shown. */
   asking?: number;
+  /** Its agent's own calls the user allowed after a quit cut them off, made again as it goes on: allowed, once each (keptAsks.ts). */
+  allowed?: { tool: string; summary: string; answer: boolean | "always" }[];
 }
 export const replies = new Map<string, Reply>();
 
@@ -81,13 +83,18 @@ export function modelAsked(threadId: string): string | undefined {
   return reply?.state === "asked" ? reply.model : undefined;
 }
 
-/** A reply's call waiting on the user meanwhile (Going.asking). */
+/**
+ * A reply's call waiting on the user meanwhile (Going.asking), its draft saved with what it asks as it's asked and as it's answered
+ * (replyDrafts.ts): a quit, an update's restart or a crash leaves it asking, not cut off (keptAsks.ts).
+ */
 export async function asking<T>(reply: Going, waiting: Promise<T>): Promise<T> {
   reply.asking = (reply.asking ?? 0) + 1;
+  void reply.draft?.flush().catch(() => {});
   try {
     return await waiting;
   } finally {
     reply.asking = (reply.asking ?? 1) - 1;
+    void reply.draft?.flush().catch(() => {});
   }
 }
 
@@ -121,8 +128,11 @@ export async function stopGoing(threadId: string, reply: Going | undefined, keep
   if ((reply.cut || reply.ends?.size) && !keepSteers) emit("chat:saved", threadId);
 }
 
-/** What a call going as the chat's reply is stopped ends with: who stopped it (its parent, or the user). */
-export const stoppedWords = (threadId: string): string => (stopping.get(threadId) === "parent" ? SAID_NO.stoppedByParent : SAID_NO.stopped);
+/** What a call going as the chat's reply is stopped ends with: who stopped it (its parent, or the user), or that the app quit. */
+export function stoppedWords(threadId: string): string {
+  if (closing) return SAID_NO.quit;
+  return stopping.get(threadId) === "parent" ? SAID_NO.stoppedByParent : SAID_NO.stopped;
+}
 
 /** What ends a call in a reply's chunks: its result, its failure or refusal, or its input refused (not a preliminary result). */
 const endsCall = (chunk: UIMessageChunk) =>
@@ -233,13 +243,21 @@ export const outcomeOf = (entry: Going): ReplyOutcome => {
   return entry.failure === undefined ? "done" : "error";
 };
 
-/** Once quit is confirmed, stop work without starting follow-ups or treating cancellation as a
- * finished turn. Leave each draft for the next launch. */
+/**
+ * Once quit is confirmed, stop work without starting follow-ups or treating cancellation as a finished turn. Leave each draft for
+ * the next launch, each call that says what it ends with if it's stopped now (a message: whether it had left) ended so in it, as a
+ * Stop would end it: the reply that goes on after the restart knows, and never does it again. What waits on the user is left
+ * asking (keptAsks.ts).
+ */
 let closing = false;
 export const isClosing = () => closing;
 export function stopRepliesOnQuit(): void {
   closing = true;
-  for (const entry of replies.values()) if (entry.state === "going") entry.controller.abort();
+  for (const entry of replies.values()) {
+    if (entry.state !== "going") continue;
+    entry.draft?.endCalls(entry.ends);
+    entry.controller.abort();
+  }
 }
 
 /** Signed out (stopSessions.ts): no reply starts till someone's signed in again. */

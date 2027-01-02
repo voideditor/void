@@ -1,7 +1,8 @@
 import type { ToolExecutionOptions, ToolSet } from "ai";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { stoppedWords } from "../replies";
+import { isClosing, stoppedWords } from "../replies";
+import { waitsOnUser } from "../requests";
 import { commandShellName, userShell } from "../shellEnv";
 import { marksCommands } from "../shellMarks";
 import type { Store } from "../store";
@@ -53,7 +54,8 @@ export const createTools = (ctx: ToolContext, store: Store): ToolSet => stoppabl
  * Each call ended as its reply's stopped (the user's Stop, or its parent's), whatever it's doing, saying who stopped it
  * (stoppedWords): its tool's own work stops as `ctx.signal` tells it (a command killed, a wait given up). What a call set going
  * in the background goes on: a command run in the background, a background agent not waited on, a preview's server. One made
- * once it's stopped doesn't begin, and a message then says it wasn't sent.
+ * once it's stopped doesn't begin, and a message then says it wasn't sent. One waiting on the user as the app quits is left
+ * waiting: its chat's left asking (keptAsks.ts).
  */
 function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
   const { signal } = ctx;
@@ -61,6 +63,7 @@ function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
     let stop = () => {};
     const stopped = new Promise<unknown>((resolve, reject) => {
       stop = () => {
+        if (isClosing() && waitsOnUser(call.toolCallId)) return;
         const end = ctx.ends?.get(call.toolCallId);
         if (!end) return reject(new Error(stoppedWords(ctx.threadId)));
         const output = end();

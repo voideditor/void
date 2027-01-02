@@ -766,3 +766,38 @@ test("questions wait for answers; an older text prompt clears when the user resp
   assert.equal(waitingFor(savedLog([older, user("Looks good")])), null);
   assert.equal(waitingFor(savedLog([{ ...older, parts: [] }])), null);
 });
+
+test("a call a quit or a crash cut off is told its model and agent as cut off, never left out as if never made, so it isn't made again blindly", async () => {
+  const { CUT_SHORT, fromLatest } = require("../dist/main/compaction");
+  const { agentPrompt } = require("../dist/main/cli-agents/prompts");
+  const push = { type: "tool-bash", toolCallId: "push", state: "input-available", input: { command: "git push" } };
+  const { messages } = await fromLatest([{ id: "u", role: "user", parts: [{ type: "text", text: "Ship it" }] }, { id: "a", role: "assistant", parts: [{ type: "step-start" }, push] }], {});
+  const result = messages.find((m) => m.role === "tool")?.content[0];
+  assert.deepEqual([result?.toolCallId, result?.output], ["push", { type: "error-text", value: CUT_SHORT }]);
+  const chat = [user("Ship it"), { id: "a", role: "assistant", text: "", parts: [push], createdAt: 2 }];
+  const resumed = agentPrompt({ messages: [...chat, { id: "r", role: "user", text: "Continue from where you were interrupted.", app: true, createdAt: 3 }] }, false);
+  assert.ok(resumed.includes(`You: [bash {"command":"git push"}: ${CUT_SHORT}]`), resumed);
+  // What the asks a quit left it came to, once they're answered (main/keptAsks.ts), before it goes on.
+  const told = agentPrompt({ messages: chat }, false, { told: ['- ask_user_options: {"answers":{"Which host?":"Local"}}'] });
+  assert.ok(told.endsWith('<answered-after-restart>\nYou were waiting on the user when Void restarted. They\'ve answered since, and your calls went on with what they said:\n- ask_user_options: {"answers":{"Which host?":"Local"}}\n</answered-after-restart>\n\nGo on from where you stopped.'), told);
+});
+
+test("as Void quits, a call under way that says how it ends is kept ended so, as a Stop ends it; one waiting on the user is kept asking", async (t) => {
+  const { ReplyDraft } = require("../dist/main/replyDrafts");
+  const dir = await mkdtemp(path.join(tmpdir(), "quit-draft-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const thread = { id: randomUUID(), projectId: null, worktreePath: null, worktreeLabel: "", title: "Tell Sam", createdAt: 1, updatedAt: 1, messages: [user("Tell Sam")] };
+  const draft = new ReplyDraft(new Store(dir), thread);
+  const asked = ask({ id: "asking", threadId: thread.id, kind: "questions", questions: [] }, new AbortController().signal, () => {}, thread.id);
+  const sending = { type: "tool-send_message", toolCallId: "sending", state: "input-available", input: { to: "Sam", message: "Hi" } };
+  const asking = { type: "tool-ask_user_options", toolCallId: "asking", state: "input-available", input: { questions: [] } };
+  draft.update({ id: "a", role: "assistant", parts: [sending, asking] }, false);
+  draft.endCalls(new Map([["sending", () => ({ sent: true, status: "queued" })], ["asking", () => "never"]]));
+  await draft.flush();
+  const saved = JSON.parse(await readFile(path.join(dir, "reply-drafts", thread.id + ".json"), "utf8"));
+  assert.deepEqual(saved.message.parts.map((p) => [p.toolCallId, p.state, p.output]), [["sending", "output-available", { sent: true, status: "queued" }], ["asking", "input-available", undefined]]);
+  assert.deepEqual(saved.asks.map((r) => r.id), ["asking"]);
+  answerRequest("asking", null);
+  await asked;
+  assert.equal(pendingRequests().length, 0);
+});

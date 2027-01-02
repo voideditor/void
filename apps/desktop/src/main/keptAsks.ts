@@ -1,0 +1,240 @@
+import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage, UIMessageChunk } from "ai";
+import { SAID_NO } from "../shared/saidNo";
+import type { RequestAnswer, Thread, UserRequest } from "../shared/types";
+import { createTools, type ToolContext } from "./agent";
+import type { Produced } from "./agent/loop";
+import { contentOf } from "./cli-agents/reply";
+import { messageOf } from "./cli-agents/types";
+import { emit } from "./ipc";
+import { saveStop, type Going } from "./replies";
+import { forgetKept, keep, requestLabel } from "./requests";
+import type { Store } from "./store";
+
+// What a reply was asking the user as the app quit (a question, a call to allow, a key, a plugin, a session to start…), kept
+// with its chat (Thread.asking, as its draft had it: replyDrafts.ts) and asked again as the app starts, as it was: the chat's
+// asking, its orange dot's, never Interrupted, never at work (the user's call, Jan 1: "if something has an orange dot meaning
+// there is a question asked of the user, it should NEVER be interruptable"). Answered, its reply goes on with what was said
+// (goOnWith), as if it had been said before the quit. The agent's own program went with the quit, so each call that asked is
+// run again by the app, its answer given it at once; an agent's own tool's, which only that program could run, is made again by
+// the agent, allowed as the user said (Going.allowed).
+
+type Part = UIMessage["parts"][number];
+type Call = ToolUIPart | DynamicToolUIPart;
+/** How a call ends: with its result, or its error. */
+type End = { state: "output-available"; output: unknown } | { state: "output-error"; errorText: string };
+/** Where a chat's answers go: the store, its reply asked for once all are in (`goOn`), the page told of each (`changed`). */
+type Answering = { store: Store; goOn: (id: string) => void; changed: () => void };
+
+/** Their answers, by request (its call's ID): in memory alone (a key's never written), till the reply that goes on takes them. */
+const answers = new Map<string, RequestAnswer>();
+
+/** Whether the chat waits on the user for what a quit left it asking: its reply goes on only once all of it's answered. */
+export const stillAsking = (chat: Pick<Thread, "asking">): boolean => !!chat.asking?.some((ask) => !ask.answered);
+
+/** An answer to what a quit left a chat asking, as its call runs again (goOnWith): given once. */
+function keptAnswer(id: string): RequestAnswer | undefined {
+  const answer = answers.get(id);
+  answers.delete(id);
+  return answer;
+}
+
+/**
+ * As the app starts, once its replies are recovered, before its window asks for anything: what each chat was asking, asked again
+ * (requests.ts keep). Answers given before the last quit went with it, so what they answered is asked again. Each answer's kept;
+ * all of a chat's given, its reply goes on (`goOn`). A chat deleted takes what it asks with it.
+ */
+export async function keepAsking(store: Store, answering: Omit<Answering, "store">): Promise<void> {
+  store.onDelete((chat) => void dropKept(chat));
+  for (const chat of await store.threads()) {
+    if (!chat.asking?.length) continue;
+    const asking = await store.update(chat.id, (t) => {
+      if (t.archivedAt) delete t.asking;
+      for (const ask of t.asking ?? []) delete ask.answered;
+      return t.asking ?? [];
+    });
+    for (const { request } of asking) keep(request, chat.id, (answer) => void answered({ store, ...answering }, { of: chat.id, id: request.id }, answer));
+  }
+}
+
+async function answered({ store, goOn, changed }: Answering, { of, id }: { of: string; id: string }, answer: RequestAnswer): Promise<void> {
+  answers.set(id, answer);
+  try {
+    const asking = await store.update(of, (t) => {
+      const ask = t.asking?.find((a) => a.request.id === id);
+      if (ask) ask.answered = true;
+      return t.asking ?? [];
+    });
+    changed();
+    if (asking.length > 0 && asking.every((ask) => ask.answered)) goOn(of);
+  } catch (err) {
+    console.error("Couldn’t go on with what a chat was asking as Void quit:", err);
+  }
+}
+
+/** What a quit left a chat asking, asked no more (its turn stopped, reset or edited away, the chat archived or deleted): its answers too. */
+export function dropKept(chat: Pick<Thread, "id" | "asking">): boolean {
+  for (const { request } of chat.asking ?? []) answers.delete(request.id);
+  return forgetKept(chat.id);
+}
+
+/**
+ * What a quit left a chat asking, asked no more as it's stopped (its parent's Stop, an archive, a reset, an edit: ai.ts interrupt),
+ * as the reply that asked would have been: stopped by whoever stopped it, but for an edit's or a reset's stop (`keepSteers`),
+ * whose own change follows. False, it wasn't asking.
+ */
+export async function stopAsking(store: Store, id: string, { keepSteers, changed }: { keepSteers: boolean; changed: () => void }): Promise<boolean> {
+  const chat = await store.info(id);
+  if (!chat?.asking?.length) return false;
+  dropKept(chat);
+  await store.update(id, (t) => {
+    delete t.asking;
+  });
+  if (!keepSteers) await saveStop(store, id);
+  changed();
+  return true;
+}
+
+/**
+ * An approval decided already (ai.ts approval): one a quit left asking, answered since, as its call runs again; or, as its reply
+ * goes on, an agent's own call the user allowed after the quit, made again (Going.allowed), allowed once.
+ */
+export function keptApproval(entry: Going, { id, tool, summary, always }: { id: string; tool: string; summary: string; always: boolean }): boolean | "always" | undefined {
+  const answer = keptAnswer(id);
+  const at = answer === undefined ? (entry.allowed?.findIndex((a) => a.tool === tool && a.summary === summary) ?? -1) : -1;
+  const kept = at < 0 ? answer : entry.allowed?.splice(at, 1)[0]?.answer;
+  if (kept === undefined) return undefined;
+  return kept === "always" && always ? "always" : kept === true || kept === "always";
+}
+
+/** What the agent's told of each call that asked, gone on with its answer; the chunks that end them in the page's copy of the reply. */
+type GoneOn = { told: string[]; chunks: UIMessageChunk[] };
+
+/** How much of a call's result, gone on with, its agent's told in words (cli-agents/prompts.ts answeredAt): it has the rest in its chat. */
+const TOLD = 2000;
+
+const isCall = (part: Part): part is Call => part.type.startsWith("tool-") || part.type === "dynamic-tool";
+const isAsyncIterable = (value: unknown): value is AsyncIterable<unknown> => typeof value === "object" && value !== null && Symbol.asyncIterator in value;
+
+/**
+ * A reply's chunks (ai.ts run's `produce`), in a chat whose asks a quit left it with are all answered (Thread.asking): each call
+ * that asked gone on with its answer first (goOnWith); its coding agent told what they came to (`told`), the page's copy of the
+ * reply going on given their ends after its start.
+ */
+export async function goOnAnswered(produce: (told: string[]) => Promise<Produced>, { thread, ctx, store, entry }: { thread: Thread; ctx: ToolContext; store: Store; entry: Going }): Promise<Produced> {
+  const gone = await goOnWith(thread, ctx, store, entry);
+  const made = await produce(gone.told);
+  if (gone.chunks.length === 0) return made;
+  let started = false;
+  const chunks = made.chunks.pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      transform(chunk, controller) {
+        controller.enqueue(chunk);
+        if (started || chunk.type !== "start") return;
+        started = true;
+        for (const end of gone.chunks) controller.enqueue(end);
+      },
+    }),
+  );
+  return { ...made, chunks };
+}
+
+/**
+ * Each call that asked, run again with its answer (given at once: keptAnswer), its result in the reply that asked, as saved (and in
+ * `thread`), its asks gone. An agent's own, which can't run again, says it didn't, and what the user said (allowed, for the
+ * agent's call made again: Going.allowed). What its agent's told of each, for one starting afresh (the quit lost its own record's
+ * end), and the chunks that show the rest in the reply going on (none, one not going on from that reply).
+ */
+async function goOnWith(thread: Thread, ctx: ToolContext, store: Store, entry: Going): Promise<GoneOn> {
+  const asking = thread.asking ?? [];
+  if (asking.length === 0) return { told: [], chunks: [] };
+  delete thread.asking;
+  await store.update(thread.id, (t) => {
+    delete t.asking;
+  });
+  const at = thread.messages.map((m) => m.role).lastIndexOf("assistant");
+  const reply = thread.messages[at];
+  const calls = new Map((reply?.parts ?? []).filter(isCall).map((part) => [part.toolCallId, part]));
+  // Asked already, and answered (a skip's null): never "not shown" for a message sent since (agent/user.ts), the answer given at once.
+  const ask: ToolContext["ask"] = async (id, request) => {
+    const kept = keptAnswer(id);
+    return kept === undefined ? ctx.ask(id, request) : kept;
+  };
+  const tools = createTools({ ...ctx, unread: async () => false, ask }, store);
+  const told: string[] = [];
+  const ends = new Map<string, End>();
+  for (const { request } of asking) {
+    const call = calls.get(request.id);
+    const { end, said } = await goOnOne(request, call, { tools, signal: ctx.signal, entry });
+    told.push(said);
+    if (call?.state === "input-available") ends.set(call.toolCallId, end);
+  }
+  return { told, chunks: await saveEnds(thread, store, { at, ends }) };
+}
+
+/** One call that asked, gone on with its answer: run again (the app's tool's), or (an agent's own) to be made again. How it ends, and that in words for its agent. */
+async function goOnOne(request: UserRequest, call: Call | undefined, { tools, signal, entry }: { tools: ToolSet; signal: AbortSignal; entry: Going }): Promise<{ end: End; said: string }> {
+  const name = call?.type.startsWith("tool-") ? call.type.slice("tool-".length) : null;
+  const tool = name === null ? undefined : tools[name];
+  const what = name ?? (request.kind === "approval" ? `${request.tool}: ${request.summary}` : requestLabel(request));
+  const { end, said } = call?.state === "input-available" && tool?.execute ? await runAgain(tool, call, signal) : ownCall(request, entry);
+  return { end, said: `- ${what}${said}` };
+}
+
+const waiting = (part: Part): part is Extract<Call, { state: "input-available" }> => isCall(part) && part.state === "input-available";
+
+/** The calls gone on with, ended in the reply that asked, as saved and in `thread`: the page told. Going on in that reply (its last), their chunks. */
+async function saveEnds(thread: Thread, store: Store, { at, ends }: { at: number; ends: Map<string, End> }): Promise<UIMessageChunk[]> {
+  const reply = thread.messages[at];
+  if (!reply || ends.size === 0) return [];
+  const ended = (part: Part): Part => {
+    const end = waiting(part) ? ends.get(part.toolCallId) : undefined;
+    if (!end || !waiting(part)) return part;
+    return end.state === "output-available" ? { ...part, state: end.state, output: end.output } : { ...part, state: end.state, errorText: end.errorText };
+  };
+  thread.messages[at] = { ...reply, parts: (reply.parts ?? []).map(ended) };
+  await store.update(thread.id, (t) => {
+    const saved = t.messages.find((m) => m.id === reply.id);
+    if (saved?.parts) saved.parts = saved.parts.map(ended);
+  });
+  emit("chat:saved", thread.id);
+  if (at !== thread.messages.length - 1) return [];
+  const dynamic = new Set((reply.parts ?? []).filter(isCall).flatMap((part) => (part.type === "dynamic-tool" ? [part.toolCallId] : [])));
+  return [...ends].map(([toolCallId, end]): UIMessageChunk => {
+    const more = dynamic.has(toolCallId) ? { dynamic: true } : {};
+    return end.state === "output-available" ? { type: "tool-output-available", toolCallId, output: end.output, ...more } : { type: "tool-output-error", toolCallId, errorText: end.errorText, ...more };
+  });
+}
+
+/** One of the app's tools' calls, run again as it was made: its answer's given it at once. How it ends, and that in words. */
+async function runAgain(tool: ToolSet[string], call: Call, signal: AbortSignal): Promise<{ end: End; said: string }> {
+  const { toolCallId, input } = call;
+  try {
+    let output: unknown = await tool.execute?.(input, { toolCallId, messages: [], abortSignal: signal, context: {} });
+    if (isAsyncIterable(output)) for await (const piece of output) output = piece;
+    const content = await contentOf(tool, { toolCallId, input, output }).catch(() => []);
+    const words = content.map((c) => (c.type === "text" ? c.text : "[an image]")).join("\n");
+    return { end: { state: "output-available", output }, said: `: ${words.slice(0, TOLD)}${words.length > TOLD ? "…" : ""}` };
+  } catch (error) {
+    const errorText = messageOf(error);
+    return { end: { state: "output-error", errorText }, said: ` failed: ${errorText}` };
+  }
+}
+
+/** A call cut off by the app's quit that only its agent's own program could have gone on with. */
+const NOT_RUN = "Void restarted before this ran.";
+
+/**
+ * What a quit left asking that the app can't run again: a call of an agent's own tool to allow (only its program could run it),
+ * or one the reply had no record of. It ends saying it didn't run (or, not allowed, that it wasn't); its agent's told what the
+ * user said, and, allowed, that its call made again won't be asked again (Going.allowed).
+ */
+function ownCall(request: UserRequest, entry: Going): { end: End; said: string } {
+  const answer = keptAnswer(request.id);
+  if (request.kind !== "approval") {
+    const given = request.kind === "questions" && typeof answer === "object" && answer !== null && !("value" in answer) ? ` ${JSON.stringify(answer)}` : "";
+    return { end: { state: "output-error", errorText: NOT_RUN }, said: `: the user answered${given} after Void restarted, but the call didn't finish. Make it again if you still need it.` };
+  }
+  if (answer !== true && answer !== "always") return { end: { state: "output-error", errorText: SAID_NO.declined }, said: ": the user didn't allow it." };
+  (entry.allowed ??= []).push({ tool: request.tool, summary: request.summary, answer });
+  return { end: { state: "output-error", errorText: NOT_RUN }, said: ": the user allowed it, but it didn't run. Make the call again if you still need it: it won't be asked again." };
+}

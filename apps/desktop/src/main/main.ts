@@ -65,7 +65,7 @@ import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
-import { confirmUpdateOnQuit, disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
+import { disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
 import { chatImageScheme, serveChatImages } from "./chatImages";
 import { serveWidgets, widgetScheme } from "./widget";
 
@@ -451,7 +451,7 @@ let quitting = false;
 let quitNow = false;
 async function prepareQuit(): Promise<void> {
   // An update withdrawn that can't be taken back calls the quit off, the user told: it would go in as the app quits (updates.ts).
-  if (!(await confirmUpdateOnQuit()) || !(await disarmUpdatesOnQuit())) {
+  if (!(await disarmUpdatesOnQuit())) {
     quitting = false;
     return;
   }

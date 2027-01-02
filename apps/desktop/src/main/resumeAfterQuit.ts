@@ -41,11 +41,12 @@ export function hasItsModel(chat: Thread, ai: AiSettings): boolean {
 
 /**
  * Whether a chat cut off may go on by itself, this way or once the connection's back (backOnline.ts). Not an archived chat, one
- * from an earlier version that's never shown (isHiddenChat), one that was asking the user something (theirs to answer), nor one
- * whose own model isn't there now: another may be a cloud one, and only the user may send it there.
+ * from an earlier version that's never shown (isHiddenChat), one that was asking the user something (theirs to answer: it's
+ * left asking, keptAsks.ts), nor one whose own model isn't there now: another may be a cloud one, and only the user may send it
+ * there.
  */
 export async function mayGoOn(store: Store, chat: Thread, ai: AiSettings): Promise<boolean> {
-  if (!hasItsModel(chat, ai) || chat.archivedAt || isHiddenChat(chat)) return false;
+  if (!hasItsModel(chat, ai) || chat.archivedAt || isHiddenChat(chat) || chat.asking?.length) return false;
   return !waitingFor(savedLog(chat.messages)) && !(await store.worktreeArchived(chat.worktreePath));
 }
 
@@ -62,7 +63,8 @@ export async function resumeCutOff(store: Store): Promise<void> {
       // Gone on already: what was sent to it as it replied, sent as the app started (steering.ts sendLeftOver).
       if (isBusy(id)) continue;
       const chat = await store.thread(id);
-      if (!chat) continue;
+      // Asking the user what it asked before (answered since and about to go on, as the quit came): theirs, never cut off.
+      if (!chat || chat.asking?.length) continue;
       const last = chat.messages.at(-1);
       if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !(await mayGoOn(store, chat, ai))) {
         await notResumed(store, id);

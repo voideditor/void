@@ -69,6 +69,13 @@ For a few hours on December 26, 2026, Enter also worked in agents that can't tak
 
 The better way to make Enter work in Cursor is its SDK, `@cursor/sdk`, whose `run.steer()` puts a message into a running turn. That's what Conductor and T3 Code use. It would be a file of its own, like `claude-code.ts`, and it needs its own sign-in, because the SDK doesn't use the one from `cursor-agent login`.
 
+## A turn Void's quit cuts off
+
+Quitting Void, or restarting it for an update, ends every agent's program, so its own record of the turn ends wherever it was. The reply is saved as far as it got (`replyDrafts.ts`), and the agent's next turn starts a new conversation, told the chat so far. What was still going is handled so the user never sees Interrupted for it, and the agent never does anything twice:
+
+- **What the agent asked the user is still asked.** A question, a call to allow or a key it was waiting on is saved with the chat and asked again when Void starts (`keptAsks.ts`). Once the user has answered all of it, the turn goes on in the same reply. Each of Void's tools that asked runs again in Void with the answer, and the agent is told what each came to, in `<answered-after-restart>` before its prompt. A call of the agent's own to allow (an ACP agent's, or Codex's) can't run without its program, so the agent is told it didn't run, and when it makes the call again it's allowed as the user said, without asking again.
+- **Nothing under way is done twice.** A message it was sending is saved with what became of it, as Stop saves it: not sent, sent, or in doubt with its inboxId. Any other call left unfinished, like a command, is quoted to the agent as cut off, so it may or may not have done what it does, and the agent checks before doing it again. A model from an API key is told the same, as the call's result.
+
 ## Folders an agent has to trust
 
 Since December 2026, Cursor won't start in a folder it hasn't been told to trust. Every session in Void works in a new folder, so without help Cursor would never start.
@@ -111,6 +118,7 @@ None of these call a real model or use anyone's account.
 | `agent-sign-in` | Signing in from Settings, and the trust switch |
 | `steering`, `steering-delivery` | The two queues |
 | `message-chat`, `teammate-messages`, `agent-input`, `sent-once` | What became of a message whose turn was stopped as it was sent, and what its agent is told |
+| `reply-restart`, `agent-input` | A turn Void's quit cut off: what it asked is still asked and goes on once answered, and nothing it was doing is done twice |
 
 The first two run in GitHub Actions like every e2e check: `gh workflow run e2e.yml --ref <branch> -f checks="acp-turn send-now"`. On Windows, each pull request runs `agent-programs`, `codex-real`, `claude-code-steering` and `send-now`.
 

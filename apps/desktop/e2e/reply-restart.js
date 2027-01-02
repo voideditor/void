@@ -1,5 +1,6 @@
 // Quit a hidden desktop during a reply, then open the same profile and continue from the partial reply: by itself after a
-// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash. Lose the connection during one: by itself once
+// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash, never doing again what was under way. One asking the
+// user is left asking, and goes on once it's answered (main/keptAsks.ts). Lose the connection during one: by itself once
 // it's back (main/backOnline.ts). What's typed and pasted in the input boxes, not
 // sent, is there again too (main/composerDrafts.ts).
 const assert = require("node:assert/strict");
@@ -79,25 +80,25 @@ async function waitForDraft(file) {
   assert.fail("No partial reply saved during streaming");
 }
 
-// The actual quit path and dialog options, with no native dialog or installer in the hidden test app.
-async function cancelUpdate(app) {
+/**
+ * Update clicked, with an update ready (main/updates.ts), in the hidden test app: no native dialog or installer, but the app's own
+ * path to the restart, whatever's running. What it asked (nothing, ever: the user's call, Jan 1), and whether it got as far as
+ * the installer's restart, which the test's quit then stands in for.
+ */
+function clickUpdate(app) {
   return app.evaluate(async ({ app, dialog }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
-    const updates = load("./updates");
-    const ready = new updates.AppUpdates({}, null, () => {});
-    ready.found = { version: "42.0.0", downloaded: true };
-    const asked = Promise.withResolvers();
-    let choice = 0;
+    const asked = [];
     dialog.showMessageBox = async (_, options) => {
-      asked.resolve(options);
-      return { response: choice };
+      asked.push(options.message);
+      return { response: 0 };
     };
-    updates.confirmUpdateOnQuit = () => ready.confirmUpdate();
-    app.quit();
-    const options = await asked.promise;
-    await new Promise((resolve) => setImmediate(resolve));
-    choice = 1;
-    return { options, closing: load("./replies").isClosing() };
+    let restarted = false;
+    const updater = { checkForUpdates: async () => ({ isUpdateAvailable: true, updateInfo: { version: "42.0.0" } }), once() {}, removeListener() {}, quitAndInstall: () => void (restarted = true) };
+    const ready = new (load("./updates").AppUpdates)(updater, null, () => {});
+    ready.found = { version: "42.0.0", downloaded: true };
+    await ready.install();
+    return { asked, restarted };
   });
 }
 
@@ -195,13 +196,8 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
     child.kill("SIGKILL");
     await exited;
   } else {
-    if (scenario === "an update") {
-      const { options, closing } = await cancelUpdate(first.app);
-      assert.deepEqual(options.buttons, ["Cancel", "Interrupt and Update"]);
-      assert.equal(options.detail, "Your interrupted sessions will resume automatically after the update.");
-      assert.equal(closing, false);
-      assert.ok(await first.page.evaluate(async (id) => (await window.api.getState()).replying.includes(id), id));
-    }
+    // Update clicked as it replies: never asked about it (the user's call, Jan 1), its reply saved as the restart comes.
+    if (scenario === "an update") assert.deepEqual(await clickUpdate(first.app), { asked: [], restarted: true });
     // Quit as soon as more text is visible, before waiting for any further scheduled write.
     await live.evaluate((c, delta) => c.say(delta), latest);
     await first.page.getByText(partial + latest, { exact: true }).waitFor();
@@ -780,17 +776,174 @@ test("what's typed and pasted in a chat's box and the board's, not sent, is ther
   assert.deepEqual(errors, []);
 });
 
-test("a chat waiting on the user's answer as Void quits is theirs to go on with, not resumed by itself", async (t) => {
+const taxQuestion = { question: "Which tax rate should I use?", header: "Tax", options: [{ label: "8%" }, { label: "10%" }] };
+const asksBox = (page) => page.locator(".messages:not([hidden]) .asks");
+
+/** `answer` picked in the question shown, and Select. */
+async function pick(page, answer) {
+  await asksBox(page).getByRole("radio", { name: answer, exact: true }).click();
+  await asksBox(page).getByRole("button", { name: "Select", exact: true }).click();
+}
+
+/**
+ * Back after a quit: the chat's still asking, as it was (keptAsks.ts): its row's orange dot, its question, and no Interrupted or
+ * Resume anywhere; asking, not at work. What it's asking, saved with it.
+ */
+async function stillAsking(page, saved, question) {
+  const row = page.locator(".kanban .task-row");
+  await row.locator('.task-state .activity-dot[data-activity="asking"]').waitFor();
+  assert.equal(await page.locator(".interrupted-icon").count(), 0);
+  await row.click();
+  await asksBox(page).getByText(question, { exact: true }).waitFor();
+  assert.equal(await page.locator(".interrupted-icon").count(), 0);
+  assert.equal(await page.locator(resumeButton).count(), 0);
+  assert.equal(await page.locator(".messages:not([hidden])").getByText("Interrupted", { exact: true }).count(), 0);
+  assert.deepEqual((await page.evaluate(() => window.api.getState())).replying, [], "asking, not at work");
+  const chat = saved();
+  assert.equal(chat.stopped, undefined);
+  return chat.asking.map((ask) => ask.request.kind);
+}
+
+// The user's call, Jan 1: "if something has an orange dot meaning there is a question asked of the user, it should NEVER be
+// interruptable ... restarting or "interrupting" the program should leave it as-is asking for user input".
+test("a chat asking the user as Void quits, and as an update restarts it, is still asking once it's back, never Interrupted; answered, the same reply goes on", async (t) => {
   const first = await folderless(t);
   await mockModel(first.app);
   const input = first.page.locator(".new-chat [role=textbox]");
-  await input.fill('/tool ask_user_text {"question":"What tax rate should I use?"}');
+  await input.fill(`/tool ask_user_options ${JSON.stringify({ questions: [taxQuestion] })}`);
   await input.press("Enter");
-  await first.page.locator(".messages .asks .question-other").waitFor();
-  assert.equal((await first.page.evaluate(() => window.api.getState())).replying.length, 1);
+  await asksBox(first.page).getByText(taxQuestion.question, { exact: true }).waitFor();
+  const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const saved = () => savedChats(first.data).find((c) => c.id === id);
   await first.app.close();
-  assert.equal(fs.existsSync(path.join(first.data, "resume-after-quit.json")), false);
+  assert.equal(fs.existsSync(path.join(first.data, "resume-after-quit.json")), false, "never cut off, so never resumed");
   assert.deepEqual(first.errors, []);
+  let { app, page, errors } = await first.relaunch(mockModel);
+  assert.deepEqual(await stillAsking(page, saved, taxQuestion.question), ["questions"]);
+  // Update clicked: asked nothing, whatever's asking. Back, it's still asking.
+  assert.deepEqual(await clickUpdate(app), { asked: [], restarted: true });
+  await app.close();
+  assert.deepEqual(errors, []);
+  ({ app, page, errors } = await first.relaunch(mockModel));
+  assert.deepEqual(await stillAsking(page, saved, taxQuestion.question), ["questions"]);
+  // Answered: its call runs again with the answer, and the reply that asked goes on from it, as if no quit had come.
+  await pick(page, "8%");
+  await asksBox(page).waitFor({ state: "detached" });
+  const done = await finishedOnDisk(saved);
+  assert.deepEqual(done.messages.map((m) => m.role), ["user", "assistant"]);
+  const call = done.messages[1].parts.find((p) => p.type === "tool-ask_user_options");
+  assert.deepEqual([call.state, call.output], ["output-available", { answers: { [taxQuestion.question]: "8%" } }]);
+  assert.match(done.messages[1].text, /^Tool result: \{"answers"/);
+  assert.deepEqual([done.asking, done.stopped], [undefined, undefined]);
+  await page.locator(".messages:not([hidden])").getByText(/^Tool result:/).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test("a coding agent's asks a quit cut off, answered once Void's back, go on: its question run again with the answer, its own call allowed once it's made again, the agent told of each", async (t) => {
+  const first = await folderless(t);
+  // The stand-in Codex asks through the app's tools, as a real one does (action-questions.js), and to allow a call of its own,
+  // as ACP agents do (cli-agents/acp.ts), both at once.
+  await first.app.evaluate(({ app }, question) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      if (turn.ephemeral) return turn.emit({ type: "text", delta: "Review checkout totals" });
+      turn.emit({ type: "text", delta: "Two things first." });
+      const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "ask_user_options", arguments: { questions: [question] } } };
+      await Promise.all([fetch(turn.mcp.url, { method: "POST", headers: { authorization: "Bearer " + turn.mcp.token }, body: JSON.stringify(call) }), turn.approve({ id: "npm-1", tool: "Run command", summary: "npm test" })]).catch(() => {});
+    };
+  }, taxQuestion);
+  const input = first.page.locator(".new-chat [role=textbox]");
+  await input.fill(question);
+  await input.press("Enter");
+  await asksBox(first.page).getByText(taxQuestion.question, { exact: true }).waitFor();
+  const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const saved = () => savedChats(first.data).find((c) => c.id === id);
+  await first.app.close();
+  // Back, its own record gone with its program: each turn's prompt, and whether the call it makes again is allowed, kept.
+  const { page, errors, prepared: next } = await first.relaunch((app) => app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const control = { prompts: [], allowed: [] };
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      if (turn.ephemeral) return;
+      control.prompts.push(turn.prompt);
+      control.allowed.push(await turn.approve({ id: "npm-2", tool: "Run command", summary: "npm test" }));
+      turn.emit({ type: "text", delta: "The tests pass." });
+    };
+    return control;
+  }));
+  assert.deepEqual((await stillAsking(page, saved, taxQuestion.question)).sort(), ["approval", "questions"]);
+  await pick(page, "8%");
+  await asksBox(page).getByText("npm test", { exact: true }).waitFor();
+  assert.deepEqual(await next.evaluate((c) => c.prompts), [], "nothing goes on till all of it's answered");
+  await asksBox(page).getByRole("button", { name: "Allow", exact: true }).click();
+  const done = await finishedOnDisk(saved);
+  const { prompts, allowed } = await next.evaluate((c) => c);
+  assert.deepEqual(allowed, [true], "its call made again, allowed without asking again");
+  assert.equal(prompts.length, 1);
+  const [told] = /<answered-after-restart>[\s\S]*<\/answered-after-restart>/.exec(prompts[0]) ?? [""];
+  assert.match(told, /\n- ask_user_options: \{"answers":\{"Which tax rate should I use\?":"8%"\}\}\n/);
+  assert.match(told, /\n- Run command: npm test: the user allowed it, but it didn't run\. Make the call again if you still need it: it won't be asked again\.\n/);
+  const call = done.messages.at(-1).parts.find((p) => p.type === "tool-ask_user_options");
+  assert.deepEqual(call.output, { answers: { [taxQuestion.question]: "8%" } });
+  assert.deepEqual([done.asking, done.stopped], [undefined, undefined]);
+  assert.deepEqual(errors, []);
+});
+
+test("a reply a quit cuts off as it sends a message goes on by itself without sending it again: its model's told it went", async (t) => {
+  const first = await folderless(t);
+  await first.app.close();
+  const at = Date.now();
+  const task = { id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Review changes", createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false, messages: [] };
+  const tab = { ...task, id: randomUUID(), title: "Check refunds", parentId: task.id, createdAt: at + 1 };
+  fs.mkdirSync(path.join(first.data, "threads"), { recursive: true });
+  for (const chat of [task, tab]) fs.writeFileSync(path.join(first.data, "threads", chat.id + ".json"), JSON.stringify(chat));
+  // Its delivery held, as a slow one is, till the quit comes.
+  const { app, page } = await first.relaunch(async (app) => {
+    await mockModel(app);
+    await app.evaluate(({ app }) => {
+      const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+      globalThis.delivering = 0;
+      load("./agent/reports").deliver = () => {
+        globalThis.delivering++;
+        return new Promise(() => {});
+      };
+    });
+  });
+  await page.locator('.kanban .task-row[data-title="Review changes"]').click();
+  const input = page.locator(".thread-composer [role=textbox]");
+  await input.fill(`/tool send_message ${JSON.stringify({ to: "Check refunds", message: "Look at the refund totals" })}`);
+  await input.press("Enter");
+  for (const until = Date.now() + 15000; (await app.evaluate(() => globalThis.delivering)) === 0; await delay(50)) if (Date.now() > until) assert.fail("It never began to send");
+  await app.close();
+  // Its reply as the quit left it (its draft, taken in as the app starts again: replyDrafts.ts): the call ended as a Stop ends it.
+  const draft = JSON.parse(fs.readFileSync(path.join(first.data, "reply-drafts", task.id + ".json"), "utf8"));
+  const sent = draft.message.parts.find((p) => p.type === "tool-send_message");
+  assert.deepEqual([sent.state, sent.output.status], ["output-available", "queued"]);
+  const saved = () => savedChats(first.data).find((c) => c.id === task.id);
+  const { prepared: prompts } = await first.relaunch((app) => app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const { Providers } = load("./providers");
+    const { mockModel } = load("./providers/mock");
+    const seen = [];
+    Providers.prototype.agentFor = async () => null;
+    Providers.prototype.languageModel = async (option) => {
+      const model = await mockModel(option);
+      const stream = model.doStream.bind(model);
+      model.doStream = (call) => {
+        seen.push(call.prompt);
+        return stream(call);
+      };
+      return model;
+    };
+    return seen;
+  }));
+  const done = await finishedOnDisk(saved);
+  assert.deepEqual(done.messages.map((m) => [m.role, m.role === "user" ? m.text : undefined]), [["user", `/tool send_message ${JSON.stringify({ to: "Check refunds", message: "Look at the refund totals" })}`], ["assistant", undefined], ["user", resumeWords], ["assistant", undefined]]);
+  assert.equal(done.messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-send_message").length, 1, "never sent again");
+  const results = (await prompts.jsonValue()).flat().filter((m) => m.role === "tool").flatMap((m) => m.content).filter((p) => p.toolName === "send_message");
+  assert.ok(results.length > 0, "the model's told of it");
+  assert.deepEqual([...new Set(results.map((p) => p.output.value.status))], ["queued"], "and that it went");
+  assert.deepEqual(savedChats(first.data).find((c) => c.id === tab.id).messages, []);
 });
 
 test("Resume after the step limit continues the same reply with a pause icon, and never answers a question", async (t) => {

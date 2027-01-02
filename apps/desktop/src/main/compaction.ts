@@ -258,11 +258,26 @@ function sinceLatest(messages: UIMessage[]): { compaction: Compaction | null; af
   return { compaction: null, after: messages };
 }
 
+/** What a model or an agent is told of a call its reply was cut off in (by a quit or a crash) that never ended. */
+export const CUT_SHORT = "This was cut off before it finished, so it may or may not have done what it does. Check before you do it again.";
+
+type Part = UIMessage["parts"][number];
+const unfinished = (part: Part): part is Extract<Part, { toolCallId: string; state: "input-available" }> => "toolCallId" in part && part.state === "input-available";
+
+/**
+ * A reply as its model's told of it: a call it was cut off in, left unfinished, ends saying it may have done what it does, never
+ * left out as if it had never been made, which it could then make again (a message sent twice). Its chat keeps it as it was.
+ */
+function cutShort(m: UIMessage): UIMessage {
+  if (m.role !== "assistant" || !m.parts.some(unfinished)) return m;
+  return { ...m, parts: m.parts.map((part): Part => (unfinished(part) ? { ...part, state: "output-error", errorText: CUT_SHORT } : part)) };
+}
+
 /** The chat as the model's sent it: its latest compaction's summary in place of the chat before it. */
 export async function fromLatest(history: UIMessage[], tools: ToolSet) {
   const { convertToModelMessages } = await import("ai");
   const { compaction, after } = sinceLatest(history);
-  const converted = await convertToModelMessages(after, { tools, ignoreIncompleteToolCalls: true });
+  const converted = await convertToModelMessages(after.map(cutShort), { tools, ignoreIncompleteToolCalls: true });
   return { compaction, after, messages: compaction ? [checkpointMessage(compaction), ...converted] : converted };
 }
 

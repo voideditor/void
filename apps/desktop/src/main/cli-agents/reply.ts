@@ -59,7 +59,7 @@ function contentPart(part: OutputPart): McpContent {
 }
 
 /** A call's output, as the agent gets it: as the tool has the model get it (its images too), else as text. */
-async function contentOf(tool: AppTool, call: { toolCallId: string; input: unknown; output: unknown }): Promise<McpContent[]> {
+export async function contentOf(tool: AppTool, call: { toolCallId: string; input: unknown; output: unknown }): Promise<McpContent[]> {
   if (!tool.toModelOutput) return [{ type: "text", text: typeof call.output === "string" ? call.output : JSON.stringify(call.output ?? null) }];
   const shaped = await tool.toModelOutput(call);
   if (shaped.type === "text" || shaped.type === "error-text") return [{ type: "text", text: shaped.value }];
@@ -295,10 +295,11 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
  * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its background agents chats of
  * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), with which messages it has, and the next goes on
  * with it. After a reply that failed partway, it goes on in that one (`resumed`), as an API key's model does (agent/loop.ts).
- * `trusts`: whether projects are (projectTrust.ts). `failed` hears why one did.
+ * `trusts`: whether projects are (projectTrust.ts). `failed` hears why one did. `told`: what became of the calls a quit left
+ * asking the user, answered since and gone on with (main/keptAsks.ts), which its own record lost with its program.
  */
-export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; trusts: boolean; steers: Steered; learned: (levels: Levels) => void; keep: (session: string, has: string[]) => Promise<unknown>; failed: (why: string) => void }): Promise<Produced> {
-  const { thread, ctx, store, via, trusts, steers, learned, keep, failed } = turn;
+export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; trusts: boolean; steers: Steered; learned: (levels: Levels) => void; keep: (session: string, has: string[]) => Promise<unknown>; failed: (why: string) => void; told?: string[] }): Promise<Produced> {
+  const { thread, ctx, store, via, trusts, steers, learned, keep, failed, told = [] } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
   // The reply's own, not a call's (appTools).
   const { signal } = ctx;
@@ -319,7 +320,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         return agentReply({
           ...chat,
           session: from,
-          prompt: agentPrompt(thread, from !== null, { skills: ctx.skills?.list, forgets: via.agent.forgets }),
+          prompt: agentPrompt(thread, from !== null, { skills: ctx.skills?.list, forgets: via.agent.forgets, told }),
           asked: via.agent.forgets ? askedIn(thread) : null,
           system: systemPrompt(ctx),
           // A PR bot's isn't started in the pull request's files: it would take their instructions and settings for its own.

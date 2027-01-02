@@ -251,6 +251,9 @@ export type UserRequest = { id: string; threadId: string } &
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
 
+/** What a reply was asking the user as the app quit (Thread.asking): its request, and whether they've answered it since. */
+export type KeptAsk = { request: UserRequest; answered?: true };
+
 /**
  * What the user said to a request: whether they allow it (or, a plugin's tool, "always": from then on, without asking), their
  * answer to each question (by question), their reply in their own words (a string), or the secret. null: skipped.
@@ -451,6 +454,11 @@ export interface ThreadHead extends CutOff {
    * `has`: the messages its last turn said are in it, by ID, never sent it again; none from an agent that can't tell.
    */
   agentSession?: { agent: string; id: string; has?: string[] };
+  /**
+   * What its reply was asking the user as the app quit (a question, a call to allow, a key…), kept till they answer: asked again
+   * as it starts, as it was, never Interrupted (main/keptAsks.ts). `answered`: answered since, its reply to go on with it.
+   */
+  asking?: KeptAsk[];
   /**
    * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
    * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.

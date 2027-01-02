@@ -4,6 +4,7 @@ import { fieldsOf } from "../../shared/messages";
 import type { Message, ProjectSkill, Thread } from "../../shared/types";
 import { modelParts } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
+import { CUT_SHORT } from "../compaction";
 import type { AgentPrompt, PromptPart } from "./types";
 
 /** What a coding agent's told (reply.ts, delivery.ts): the user's messages, as a prompt of its own, and what it may not know before them. */
@@ -62,15 +63,23 @@ export function sendingAt(ends: { input: unknown; output: unknown }[]): UIMessag
   return text ? [{ type: "text", text: `<cut-off-as-you-sent>\n${text}\n</cut-off-as-you-sent>` }] : [];
 }
 
+/** How much of what a call was given its agent's told, for one it was cut off in. */
+const INPUT_SHOWN = 300;
+
 /**
  * A part of a reply, as its agent's told of it: its words, or its tool call's name; the chat's latest plan (`plan`) with its
  * steps, so a conversation started afresh still has it (the user's call, Dec 23: "ai in new turn can see prior plan checklist").
+ * A call it was cut off in (a quit, a crash), what it was given too, and that it may have done it: never made again blindly.
  */
 function replyWords(part: ReplyPart, plan?: ReplyPart): string[] {
   if (part.type === "text") return [part.text];
   if (!("toolCallId" in part)) return [];
   const sent = part.type === "tool-send_message" ? sentWords(part) : null;
   if (sent !== null) return [sent];
+  if (part.state === "input-available") {
+    const given = JSON.stringify(part.input ?? {});
+    return [`[${part.type === "dynamic-tool" ? part.toolName : part.type.replace(/^tool-/, "")} ${given.slice(0, INPUT_SHOWN)}${given.length > INPUT_SHOWN ? "…" : ""}: ${CUT_SHORT}]`];
+  }
   return [`[${part.type.replace(/^tool-/, "")}]${part === plan && "input" in part ? planSteps(part.input) : ""}`];
 }
 
@@ -103,6 +112,14 @@ export function cutOffAt(words: string, asked: string): UIMessage["parts"] {
   return about.length === 0 ? [] : [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. ${about.join("\n\n")}\n</your-reply-cut-off>` }];
 }
 
+/**
+ * Before what's sent now: what became of the calls its last reply waited on the user with as the app quit, once they'd answered
+ * (main/keptAsks.ts): each run again with the answer, or (its own tool's) to be made again. Its program went with the quit, and
+ * its record with it.
+ */
+export const answeredAt = (told: string[]): UIMessage["parts"] =>
+  told.length === 0 ? [] : [{ type: "text", text: `<answered-after-restart>\nYou were waiting on the user when Void restarted. They've answered since, and your calls went on with what they said:\n${told.join("\n")}\n</answered-after-restart>` }];
+
 /** Before what's sent now: what was sent as it worked, a message each, which it had but hadn't read (delivery.ts), and can lose as it's cut. */
 export const unreadAt = (messages: UIMessage["parts"][]): UIMessage["parts"] =>
   messages.length === 0 ? [] : [{ type: "text", text: "<sent-while-you-worked>\nThis came while you were working, and you may not have read it yet:" }, ...messages.flat(), { type: "text", text: "</sent-while-you-worked>" }];
@@ -122,14 +139,15 @@ export const hadOf = (thread: Thread) => sinceReply(thread).flatMap((m) => (thre
  * An agent's turn's prompt: the messages since its last reply; with a new conversation, the chat so far quoted before them. Going on
  * in one, never those it has already (hadOf): a turn stopped before its first words leaves no reply after them, and they'd go twice
  * (the user's report, Dec 26: "sometimes messages get double sent"). None left (Resume), it's told to go on.
- * `forgets`: its last reply cut off, it's told what that was answering too (types.ts).
+ * `forgets`: its last reply cut off, it's told what that was answering too (types.ts). `told`: what became of the calls a quit left
+ * asking, once they're answered (answeredAt).
  */
-export function agentPrompt(thread: Thread, goingOn: boolean, { skills, forgets }: { skills?: ProjectSkill[] | undefined; forgets?: true | undefined } = {}): AgentPrompt {
+export function agentPrompt(thread: Thread, goingOn: boolean, { skills, forgets, told = [] }: { skills?: ProjectSkill[] | undefined; forgets?: true | undefined; told?: string[] } = {}): AgentPrompt {
   const lastReply = lastReplyIn(thread);
   const had = goingOn ? hadOf(thread) : [];
   const fresh = sinceReply(thread).filter((m) => !had.includes(m.id));
   // A resumed turn can also start a new CLI session.
-  const now = fresh.length === 0 ? [{ type: "text" as const, text: "Go on from where you stopped." }] : fresh.flatMap((m) => modelParts(m, inlineImage, skills));
+  const now = [...answeredAt(told), ...(fresh.length === 0 ? [{ type: "text" as const, text: "Go on from where you stopped." }] : fresh.flatMap((m) => modelParts(m, inlineImage, skills)))];
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn) return promptOf([...cutOff(thread.messages[lastReply], forgets ? askedIn({ messages: thread.messages.slice(0, lastReply) }) : ""), ...now]);
   if (before.length === 0) return promptOf(now);

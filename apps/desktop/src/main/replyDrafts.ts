@@ -3,12 +3,13 @@ import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { savedPart } from "../shared/compacting";
 import { weave } from "../shared/messages";
-import type { Message, Thread } from "../shared/types";
+import type { Message, Thread, UserRequest } from "../shared/types";
 import { store } from "./data";
 import { anotherInstance } from "./instances";
 import { oneAtATime, serialized } from "./layout";
 import { migrateDraft } from "./migrateMessages";
 import { replies } from "./replies";
+import { askedBy, waitsOnUser } from "./requests";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
 import type { TurnEnd } from "./turnEdits";
 
@@ -28,6 +29,8 @@ interface Snapshot {
   createdAt: number;
   resumes: boolean;
   message: Pick<UIMessage, "id" | "parts"> | null;
+  /** What the reply waits on the user for (requests.ts askedBy): cut off, the chat's left asking it (Thread.asking). */
+  asks?: UserRequest[];
 }
 
 function snapshot(thread: Thread): Snapshot {
@@ -93,6 +96,8 @@ export class ReplyDraft {
   private timer: NodeJS.Timeout | undefined;
   private closed = false;
   private hasContent = false;
+  /** The calls ended as the app quit (endCalls), by ID, and what each ended with: kept so, whatever the reply says after. */
+  private ended = new Map<string, unknown>();
 
   constructor(private target: Store, private thread: Thread) {
     this.draft = snapshot(thread);
@@ -120,12 +125,29 @@ export class ReplyDraft {
     }
   }
 
+  /**
+   * As the app quits: each call under way that says what it ends with if it's stopped (ToolContext.ends: a message's, whether it
+   * had left), ended so in what's kept, as a Stop would end it (the user's report: a message sent twice, once Void was back); one
+   * waiting on the user left asking (keptAsks.ts).
+   */
+  endCalls(ends: ReadonlyMap<string, () => unknown> | undefined): void {
+    for (const [id, end] of ends ?? []) if (!waitsOnUser(id)) this.ended.set(id, end());
+  }
+
+  /** A part as it's kept: a call ended as the app quit, with what it ended with (endCalls). */
+  private kept(part: UIMessage["parts"][number]): UIMessage["parts"][number] {
+    if (!("toolCallId" in part) || part.state !== "input-available" || !this.ended.has(part.toolCallId)) return part;
+    return { ...part, state: "output-available", output: this.ended.get(part.toolCallId) };
+  }
+
+  /** Written as it is now, with what it waits on the user for. */
   flush(): Promise<void> {
     return this.write(async () => {
       if (this.closed) return;
       const { message } = this.draft;
-      const saved = message && { id: message.id, parts: message.parts.filter(savedPart) };
-      await writeJson(this.file, { ...this.draft, message: saved });
+      const saved = message && { id: message.id, parts: message.parts.filter(savedPart).map((part) => this.kept(part)) };
+      const asks = askedBy(this.thread.id);
+      await writeJson(this.file, { ...this.draft, message: saved, ...(asks.length > 0 && { asks }) });
     });
   }
 
@@ -162,8 +184,14 @@ export async function flushReplies(target: Store = store): Promise<void> {
   if (failed) throw new Error("Couldn’t save all replies in progress.", { cause: failed.reason });
 }
 
-/** Recover before cloud sync, agent reports and queued messages. A turn without words still gets
- * Resume on its original prompt. Never invent a result for a tool that was running when the app quit. */
+const isRequest = (value: unknown): value is UserRequest =>
+  typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "threadId" in value && typeof value.threadId === "string" && "kind" in value && typeof value.kind === "string";
+
+/**
+ * Recover before cloud sync, agent reports and queued messages. A turn without words still gets Resume on its original prompt.
+ * Never invent a result for a tool that was running when the app quit. One that was asking the user is left asking it, as it was
+ * (Thread.asking, keptAsks.ts): never cut off.
+ */
 async function recover(target: Store, id: string): Promise<void> {
   const file = fileOf(target, id);
   const draft = await readJson<Snapshot>(file);
@@ -172,7 +200,12 @@ async function recover(target: Store, id: string): Promise<void> {
   if (draft && thread && stillCurrent(thread, draft)) {
     if (!draft.format && draft.message) draft.message.parts = migrateDraft(draft.message.parts);
     applyReply(thread, draft);
-    if (!thread.archivedAt) thread.stopped = { at: Date.now(), by: "quit" };
+    const asks: unknown[] = Array.isArray(draft.asks) ? draft.asks : [];
+    const asking = asks.filter(isRequest);
+    if (thread.archivedAt) delete thread.asking;
+    else if (asking.length > 0) thread.asking = asking.map((request) => ({ request }));
+    // One still asking what an earlier quit left it asking (answered, it was about to go on): asked again, never cut off.
+    else if (!thread.asking?.length) thread.stopped = { at: Date.now(), by: "quit" };
     // The CLI may have persisted a different prefix of the turn. Rebuild from the recovered transcript.
     delete thread.agentSession;
     await target.saveThread(thread);

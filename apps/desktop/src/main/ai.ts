@@ -25,6 +25,7 @@ import { EnvVars } from "./envVars";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
+import { goOnAnswered, keepAsking, keptApproval, stillAsking, stopAsking } from "./keptAsks";
 import { notifyWaiting } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
@@ -70,6 +71,8 @@ export const isModel = (id: unknown): id is string => typeof id === "string" && 
  */
 export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
   const reply = replies.get(threadId);
+  // None going, it may be asking what a quit left it asking: that's stopped (keptAsks.ts).
+  if (!reply && (await stopAsking(app().store, threadId, { keepSteers, changed: app().onChange }))) return;
   // Stop as the reply ends for a message the user sent (interruptFor): the message stays, and nothing answers it.
   if (reply?.state === "going" && reply.interrupted && !keepSteers) reply.halted = true;
   if (reply?.state !== "asked") {
@@ -205,6 +208,8 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   await keepBefore(newInstall() && (await firstRun(store.dir)));
   // Which chats are busy, replying or asked to: how many of a chat's background agents are at work (backgroundChats.ts).
   onBusy(() => [...replies.keys()]);
+  // What the last quit left chats asking the user, asked again as it was, before the window asks for any (keptAsks.ts).
+  await keepAsking(store, { goOn: (id) => replyTo(id), changed: onChange }).catch((err: unknown) => console.error("Couldn't ask again what chats were asking as Void quit:", err));
   const andSettings = (change: Promise<unknown>) => change.then(() => settings());
   const connect = async (id: string, method: ConnectMethod, values: Record<string, string>) => {
     await providers.connect(id, method, values);
@@ -249,11 +254,15 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   } satisfies Partial<Handlers>;
 }
 
-/** The page can still answer a request sent just before the worktree was archived. */
+/**
+ * The page can still answer a request sent just before the worktree was archived. One still asking the user what a quit left it
+ * asking has no reply till they've answered all of it (keptAsks.ts): what's sent meanwhile waits for it, as it would have for
+ * the reply that asked.
+ */
 async function threadForReply(id: string): Promise<Thread | null> {
   await afterPendingWrites();
   const thread = await app().store.need(id);
-  if (thread.archivedAt || (await app().store.worktreeArchived(thread.worktreePath))) return null;
+  if (thread.archivedAt || stillAsking(thread) || (await app().store.worktreeArchived(thread.worktreePath))) return null;
   // A message to it, a reply that failed partway, or Resume after reaching the step limit.
   if (!awaitsReply(thread) && !thread.messages.at(-1)?.ranOut) throw new Error("There's no message to reply to.");
   if (thread.stopped || thread.failed) await update(id, (t) => {
@@ -352,18 +361,25 @@ async function requestDestination(thread: Thread) {
   return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, what) };
 }
 
-/** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */
+/**
+ * Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile
+ * (Going.asking). One a quit left asking, allowed or not since, goes as they said: run again by the app, or (an agent's own) made
+ * again by its agent (keptAsks.ts).
+ */
 const approval =
   (ctx: ToolContext, entry: Going, always: boolean) =>
   async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string } | { outside: OutsideUse }): Promise<boolean | "always"> => {
-    const chat = await app().store.info(ctx.requestTarget.threadId);
-    if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
+    const decided = keptApproval(entry, { id: toolCallId, tool, summary, always }) ?? (autoApprovedIn(await app().store.info(ctx.requestTarget.threadId), await saved().catch(() => ({}))) || undefined);
+    if (decided !== undefined) return decided;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return asking(entry, requestApproval({ ...ctx.requestTarget, id: toolCallId, tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange));
+    return asking(entry, requestApproval({ ...ctx.requestTarget, id: toolCallId, tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange, ctx.threadId));
   };
 
-/** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
-type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Going; produce: () => Promise<Produced> };
+/**
+ * A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks (`told`: what
+ * a coding agent's told of the calls a quit left asking, gone on with: keptAsks.ts).
+ */
+type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Going; produce: (told: string[]) => Promise<Produced> };
 
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
@@ -387,7 +403,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
       // Withdrawn as its call's cut too, for what the user sends now (cli-agents/reply.ts appTools).
-      return asking(entry, ask({ ...ctx.requestTarget, id: toolCallId, ...request }, ctx.signal, onChange));
+      return asking(entry, ask({ ...ctx.requestTarget, id: toolCallId, ...request }, ctx.signal, onChange, id));
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
@@ -403,7 +419,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   // Signed out, as its reply found: looked at now, so it's shown so (disabled, its Sign in in Settings), not minutes from now.
   const failed = (why: string) => void (signedOut(why) && providers.lookAgain(option.provider).catch(() => {}));
   const produce = chat
-    ? async () => agentChunks({ thread, ctx, store, via: chat, trusts: await projectTrustHandlers.getProjectTrust(), steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session, has) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session, ...(has.length > 0 && { has }) })), failed })
+    ? async (told: string[]) => agentChunks({ thread, ctx, store, via: chat, trusts: await projectTrustHandlers.getProjectTrust(), steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session, has) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session, ...(has.length > 0 && { has }) })), failed, told })
     : async () => apiChunks({ thread, option, window: await untilAborted(providers.windowOf(option), signal), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }
@@ -470,7 +486,8 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     plugins = await pluginTools(approval(ctx, entry, true), ctx.signal);
     checkPrompt(entry);
     [ctx.plugins, ctx.lookups] = [plugins.tools, plugins.lookups];
-    const { chunks, resumed, usage, carry, idle, tokens: count, cause } = await produce();
+    // What a quit left it asking, all answered since: each call that asked goes on with its answer first (keptAsks.ts).
+    const { chunks, resumed, usage, carry, idle, tokens: count, cause } = await goOnAnswered(produce, { thread, ctx, store: app().store, entry });
     tokens = count;
     // Stopped, the calls it had going end with it, saying so (each tool's own work stopped by `ctx.signal`: agent/index.ts).
     const [toPage, toMessage] = endedAsStopped(chunks, entry, thread.id).tee();

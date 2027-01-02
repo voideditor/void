@@ -141,6 +141,25 @@ async function run(page, app) {
     }, null, { timeout: 3000 })
     .then(() => true, () => false);
   check(boardAtEnd, "the board's box, a long draft in it, the board come back to: at its words' end", await wordsScroll(boardBox));
+  // Set again in the box it's in (another worktree picked in it, its draft going along): at their end, though scrolled up.
+  const worktree = page.locator('.kanban .new-chat button[aria-label="Worktree"]');
+  const pickWorktree = async (label) => {
+    await worktree.click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+    await page.waitForFunction((label) => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent === label, label);
+  };
+  const wasOn = await worktree.textContent();
+  await boardBox.evaluate((el) => (el.closest(".cm-scroller").scrollTop = 0));
+  await pickWorktree("fix-totals");
+  const setAtEnd = await page
+    .waitForFunction(() => {
+      const words = document.querySelector(".kanban .composer .cm-scroller");
+      return !!words && words.scrollHeight > words.clientHeight && words.scrollHeight - words.clientHeight - words.scrollTop <= 1;
+    }, null, { timeout: 3000 })
+    .then(() => true, () => false);
+  const carried = { words: await typedIn(boardBox), ...(await wordsScroll(boardBox)) };
+  check(setAtEnd && carried.words === long, "another worktree picked in the board's box, the long draft going along, scrolled up: at its end", carried);
+  await pickWorktree(wasOn);
   await boardBox.fill("");
   await openTask("Add the checkout flow");
 

@@ -5,9 +5,9 @@ import type { AppState, NotificationSetting, Thread } from "../shared/types";
 import { replyingThreads } from "./ai";
 import { showBadge } from "./badge";
 import { dataFile, store } from "./data";
-import { appWindow, emit, type Handlers } from "./ipc";
+import { appWindow, emit, onUnseenChange, type Handlers } from "./ipc";
 import type { ReplyOutcome } from "./replies";
-import { onStateRead, stateChanged } from "./state";
+import { loadState, onStateRead, stateChanged } from "./state";
 import { finished } from "./taskLife";
 
 /**
@@ -128,6 +128,8 @@ export async function notificationHandlers() {
     showBadge(sessionsForYou(state, isInSight));
     settlePopups(state);
   });
+  // Once there's been a window: as the app starts, its page reads the state anyway.
+  app.once("browser-window-created", () => onUnseenChange(() => void loadState().catch((err: unknown) => console.error("Couldn't read the state for the badge:", err))));
   app.on("browser-window-focus", looked);
   // What they'd open is in no app that hears their click.
   app.on("will-quit", () => takeBack(() => true));

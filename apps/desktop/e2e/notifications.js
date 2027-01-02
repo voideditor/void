@@ -2,8 +2,10 @@
 // for the user (asking, new to them, interrupted), each once. Popups: one as the AI needs the user, with its sound, taken back
 // once it's answered; none for the chat in sight with the window in front, but one for any other; one as a turn ends only once
 // Settings › Notifications' Finished is on, taken back as its chat's opened; silent with Sound off; none with Needs you off. A
-// turn ended in the chat shown while the window's behind another app's: new to the user till it's in front again. Replies come
-// from the mock model (--mock-ai); the system's popups are kept here, not shown.
+// turn ended in the chat shown while the window's behind another app's: new to the user till it's in front again. A turn that
+// failed says why, one stopped says nothing. With the window closed (a Mac), both still come, a popup's click opening it again.
+// On Windows, the badge's its picture over the taskbar button, which flashes as the AI needs the user. Replies come from the
+// mock model (--mock-ai); the system's popups, and Windows' taskbar button, are kept here, not shown.
 // Usage: node e2e/notifications.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -13,6 +15,9 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { sessionsForYou } = require("../dist/shared/sessionState");
+const { BADGES } = require("../dist/main/badgeImages");
+const WINDOWS = process.platform === "win32";
 const WORK = path.join(TMP, "notifications");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -62,16 +67,32 @@ const OPEN = chat(1, "Open one");
 const OTHER = chat(2, "Other one");
 chat(3, "Finished earlier", { finishedAt: long + 2, seenAt: long + 1 });
 chat(4, "Failed earlier", { failed: { at: long, why: "The model is overloaded." } });
+chat(8, "Side chat", { role: "side", sideOf: OTHER, finishedAt: long + 2, seenAt: long + 1 });
 chat(5, "Archived one", { finishedAt: long + 2, archivedAt: long + 3 });
 const AGENT = chat(6, "Its agent", { parentId: OPEN });
 const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "Which headline?", header: "Headline", options: [{ label: "Short" }, { label: "Long" }] }] })}`;
 
+// ---- what the badge counts, by the state alone: what no seeded chat here can be left as
+{
+  const count = (chats, { requests = [], team = null } = {}) =>
+    sessionsForYou({ projects: [{ id: "p" }], threads: chats.map((c, i) => ({ id: `c${i}`, projectId: "p", ...c })), requests: [], replying: [], stopping: [], subagents: {}, work: {}, reviewRuns: [], teammateRequests: requests, cloud: { currentTeam: team } }, () => false);
+  const failed = { at: 1, why: "No connection." };
+  check(count([{ failed }]) === 1 && count([{ failed: { ...failed, offline: true } }]) === 0, "one that failed is on the badge, one the connection cut off isn't: it goes on by itself");
+  check(count([{ finishedAt: 2, teamId: "other" }], { team: "mine" }) === 0, "a session of a team not shown isn't on it");
+  check(count([{ teamId: "other" }], { team: "mine", requests: [{ chatId: "c0" }] }) === 1, "unless a teammate's request is in it");
+  const labels = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "9+"];
+  check(labels.every((l) => Buffer.from(BADGES[l] ?? "", "base64").subarray(1, 4).toString() === "PNG"), "Windows has a picture for each number, and 9+", Object.keys(BADGES));
+}
+
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_NOTIFICATIONS: "1" } });
-  const page = await app.firstWindow();
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}${path.delimiter}${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_NOTIFICATIONS: "1" } });
+  let page = await app.firstWindow();
   const logs = [];
-  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
-  page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
+  const listen = () => {
+    page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+    page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
+  };
+  listen();
   await app.evaluate(({ BrowserWindow, Notification }) => {
     globalThis.popups = [];
     Notification.prototype.show = function () {
@@ -84,23 +105,33 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
     const win = BrowserWindow.getAllWindows()[0];
     win.isFocused = () => globalThis.front;
     win.show = win.focus = () => {};
+    globalThis.overlay = 0;
+    globalThis.flashes = [];
+    win.setOverlayIcon = (image, says) => (globalThis.overlay = image && !image.isEmpty() ? parseInt(says, 10) : 0);
+    win.flashFrame = (on) => globalThis.flashes.push(on);
+    // Its picture drawn before this was listening is drawn again, as when its window's shown again.
+    if (process.platform === "win32") win.emit("show");
   });
   await page.waitForSelector(".sidebar .row");
-  const badge = () => app.evaluate(({ app }) => app.getBadgeCount());
+  const badge = () => app.evaluate(({ app }) => (process.platform === "win32" ? globalThis.overlay : app.getBadgeCount()));
   const badgeIs = async (n, what) => check((await until(async () => (await badge()) === n)) === true, what, await badge());
   /** The popups up now, each "title · body", silent ones marked. */
   const up = () => app.evaluate(() => globalThis.popups.filter((p) => p.up).map(({ popup: n }) => `${n.title} · ${n.body}${n.silent ? " (silent)" : ""}`));
   const upAre = async (want, what) => check((await until(async () => same(await up(), want))) === true, what, await up());
-  /** The window in front, or behind another app's, as macOS says it. */
+  /** The window in front, or behind another app's, as the system says it. */
   const front = (is) =>
-    app.evaluate(({ app, BrowserWindow }, is) => {
+    app.evaluate(({ BrowserWindow }, is) => {
       globalThis.front = is;
-      const win = BrowserWindow.getAllWindows()[0];
-      win.webContents.send("window:focus", is);
-      if (is) app.emit("browser-window-focus", {}, win);
+      BrowserWindow.getAllWindows()[0].emit(is ? "focus" : "blur", {});
     }, is);
+  const forget = () => app.evaluate(() => void (globalThis.popups = []));
   const state = () => page.evaluate(() => window.api.getState());
-  const send = (id, text) => page.evaluate(([id, text]) => window.api.sendMessage(id, text), [id, text]);
+  /** Sent, and its reply begun, as the page does for the chat it shows. */
+  const send = (id, text) =>
+    page.evaluate(async ([id, text]) => {
+      await window.api.sendMessage(id, text);
+      await window.api.reply(id);
+    }, [id, text]);
   const asked = (id) => until(async () => (await state()).requests.find((r) => r.threadId === id));
   const idle = (id) => until(async () => !(await state()).replying.includes(id));
   const answer = async (id) => {
@@ -153,11 +184,14 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
   await asked(OPEN);
   await upAre(["Open one · Which headline?"], "a question: a popup, not silent, though its chat's the one shown");
   await badgeIs(3, "and its session's on the badge");
+  const flashes = () => app.evaluate(() => globalThis.flashes);
+  check(same(await flashes(), WINDOWS ? [true] : []), "the taskbar button flashes, on Windows alone", await flashes());
   await answer(OPEN);
   await upAre([], "answered: its popup taken back");
   await badgeIs(3, "its turn over behind another app's window: new to the user, still on the badge");
   await front(true);
   await badgeIs(2, "the window in front again: seen, off the badge");
+  check(same(await flashes(), WINDOWS ? [true, false] : []), "and its flash stops", await flashes());
 
   // ---- its window in front: none for the chat in sight, one for any other; each session once on the badge
   await send(OPEN, ASK);
@@ -193,26 +227,62 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
   check(true, "clicked: its chat opens");
   await openChat("Open one");
   await front(false);
+  await forget();
   await send(OTHER, "Say hello once more");
-  await until(async () => (await up()).length === 2);
+  check((await until(async () => (await up()).length === 1)) === true, "another turn ended there: its popup", await up());
   await front(true);
+  check((await up()).length === 1, "the window in front, another chat shown: its popup stays", await up());
   await openChat("Other one");
-  check((await until(async () => !(await up()).some((p) => p.includes("once more")))) === true, "its chat opened by hand: its popup taken back", await up());
+  await upAre([], "its chat opened by hand: its popup taken back");
+
+  // ---- a turn that failed, and one stopped
+  await openChat("Open one");
+  await front(false);
+  await forget();
+  await send(OTHER, ASK);
+  await asked(OTHER);
+  await page.evaluate((id) => window.api.stopReply(id), OTHER);
+  await idle(OTHER);
+  await send(OTHER, "fail");
+  await upAre(["Other one · Interrupted: The mock request failed."], "a turn that failed: a popup saying why");
+  const all = await app.evaluate(() => globalThis.popups.map((p) => p.popup.body));
+  check(same(all, ["Which headline?", "Interrupted: The mock request failed."]), "one stopped: none of its own", all);
 
   // ---- Sound off: silent; Needs you off: none
   await toggle("Sound");
   await front(false);
-  await app.evaluate(() => (globalThis.popups = []));
+  await forget();
   await send(OTHER, ASK);
   await asked(OTHER);
   await upAre(["Other one · Which headline? (silent)"], "Sound off: its popup's silent");
   await answer(OTHER);
   await toggle("Needs you");
-  await app.evaluate(() => (globalThis.popups = []));
+  await forget();
   await send(OPEN, ASK);
   await asked(OPEN);
   check(same(await up(), []), "Needs you off: no popup as it asks", await up());
   await answer(OPEN);
+
+  // ---- the window closed, the app still on (a Mac): the popup and the badge come, and the click opens the window on its chat
+  if (process.platform === "darwin") {
+    await toggle("Needs you");
+    await front(true);
+    await openChat("Other one");
+    await badgeIs(3, "its chat seen: on the badge are the one that's new, the one interrupted and the one whose agent's new");
+    await forget();
+    await send(OTHER, ASK.replace("/tool", "/tool@3000"));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+    await upAre(["Other one · Which headline? (silent)"], "the window closed: a popup all the same");
+    await badgeIs(4, "and its session's on the badge");
+    const opened = app.waitForEvent("window");
+    await app.evaluate(() => globalThis.popups.find((p) => p.up).popup.emit("click"));
+    page = await opened;
+    listen();
+    await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Other one");
+    await page.locator(".messages:not([hidden]) .asks-title", { hasText: "Which headline?" }).waitFor();
+    check(true, "clicked: the window opens on its chat, its question there");
+    await answer(OTHER);
+  }
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

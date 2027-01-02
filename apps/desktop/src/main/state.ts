@@ -17,7 +17,7 @@ import { projectRepo, repoOf } from "./cloudSync";
 import { store } from "./data";
 import { archivedFrom, shownWorktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
-import { appWindow, emit, stateAnswer } from "./ipc";
+import { emit, stateAnswer } from "./ipc";
 import { lastKnown } from "./lastKnown";
 import { arrange, inPlaces, serialized } from "./layout";
 import { appMessage } from "./messages";
@@ -318,8 +318,6 @@ export function stateChanged(): void {
   // A reply that just ended may have opened or merged a pull request.
   forgetPullRequests();
   emit("state:changed");
-  // With the window closed (the app stays on, on a Mac), no page asks for it: read for the icon's badge.
-  if (!appWindow()) void loadState().catch((err: unknown) => console.error("Couldn't read the state for the badge:", err));
 }
 
 /** A chat deleted or archived: its reply and what it had working in the background, stopped. */

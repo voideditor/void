@@ -123,6 +123,10 @@ async function alone() {
   const inSidebar = page.locator('.project-tasks .row[data-bot="Quality"] .interrupted-icon');
   push(feature.tree, "f4.md", "break the review\n");
   await popup.waitFor();
+  // Another fails while it's up: the fix is for that one too, so what's saved as it's picked doesn't bring it back.
+  fs.rmSync(path.join(feature.tree, "f4.md"));
+  const meanwhile = push(feature.tree, "f4a.md", "break the review\n");
+  await until(() => checksOf(meanwhile).length === 2);
   await page.evaluate(() => document.querySelector('.tree .row-expand[aria-expanded="false"]')?.click());
   await inSidebar.waitFor({ state: "attached" });
   await popup.getByRole("button", { name: "Change model" }).click();
@@ -131,8 +135,13 @@ async function alone() {
   // Its few words would open its onboarding over the picker.
   check((await page.locator("[role=dialog]").count()) === 0, "no onboarding opens over the picker");
   await popup.waitFor({ state: "detached" });
+  const { id: itself, rule: itsRule } = read("repo-reviewers").find((b) => b.name === "Quality");
+  await page.evaluate(([id, given]) => window.api.setRepoReviewerRule(id, { ...given, branches: ["feature"] }), [itself, itsRule]);
+  await page.evaluate(([id, given]) => window.api.setRepoReviewerRule(id, given), [itself, itsRule]);
+  await sleep(500);
+  check((await popup.count()) === 0, "the bot changed since, with nothing reviewed: it isn't said again");
   // A fix was tried, and it fails again: said again.
-  fs.rmSync(path.join(feature.tree, "f4.md"));
+  fs.rmSync(path.join(feature.tree, "f4a.md"));
   push(feature.tree, "f4b.md", "break the review\n");
   await popup.waitFor();
   fs.rmSync(path.join(feature.tree, "f4b.md"));
@@ -209,17 +218,15 @@ async function alone() {
   await rule({});
   check(before === "All PRs" && !!branches && words === "PRs into main" && (await page.locator(".kanban").isVisible()), "its board row has its trigger's icon, which changes it there", { before, branches, words });
   await row.click();
-  // Its page opens on its Instructions (the user's call, Dec 31), its onboarding over them, as they're next to nothing: shut.
-  await page.locator(".ro-onboard").waitFor();
-  await page.keyboard.press("Escape");
-  await page.locator(".ro-onboard").waitFor({ state: "detached" });
+  // Its page opens on its Instructions (the user's call, Dec 31): no onboarding over them, though they're next to nothing, since Change model.
+  await page.locator(".bot-instructions-box").waitFor();
   await page.locator(".bot-page .main-tab-item", { hasText: "Runs" }).click();
   await page.locator(".bot-page .running-row").first().waitFor();
   await page.locator(".bot-page .running-row").first().click();
   await page.locator(".bot-transcript .side-tab", { hasText: "#7" }).waitFor();
   check(true, "a run clicked opens its pull request beside it");
   const noVerdict = await page.locator(".bot-page .running-row", { hasText: "Error" }).locator(".running-result").allTextContents();
-  check(noVerdict.length === 4 && noVerdict.every((why) => why === WHY), "those that failed say Error and why on their rows", noVerdict);
+  check(noVerdict.length === 6 && noVerdict.every((why) => why === WHY), "those that failed say Error and why on their rows", noVerdict);
   await page.locator(".bot-page .main-tab-item", { hasText: "Learnings" }).click();
   await page.locator(".bot-learning", { hasText: "Notes are in Markdown" }).waitFor();
   // The same thing learned at each commit since is kept once.
@@ -440,13 +447,13 @@ function whenBroken() {
   // Each [its review, when it ended, whose computer's]; begun in turn.
   const broken = (...all) => botError(all.map(([review, ended, by], i) => ({ reviewerId: "b", review, at: i, ended, ...(by && { by }) })), "b")?.why ?? null;
   const got = {
-    none: broken(), reply: broken([passed, 1], [reply, 2]), works: broken([reply, 1], [passed, 2]), once: broken([passed, 1], [start, 2]), twice: broken([start, 1], [start, 2]),
+    none: broken(), reply: broken([passed, 1], [reply, 2]), works: broken([reply, 1], [passed, 2]), once: broken([passed, 1], [start, 2]), twice: broken([start, 1], [start, 2]), onceAfter: broken([reply, 1], [start, 2]),
     // The slower of two at once, begun first and ended last, says how it is now.
     slower: broken([passed, 9], [reply, 5]), slowerFails: broken([reply, 9], [passed, 5]),
     // Cut short or canceled, it says nothing either way; nor does a teammate's.
     cut: broken([reply, 1], [{ state: "none", why: "Connection lost" }, 2], [{ state: "canceled" }, 3]), theirs: broken([passed, 1], [reply, 2, "Ana"]),
   };
-  check(JSON.stringify(got) === JSON.stringify({ none: null, reply: "Expired", works: null, once: null, twice: "No git", slower: null, slowerFails: "Expired", cut: "Expired", theirs: null }), "a bot can't review when its last reply failed, or its last two never started", got);
+  check(JSON.stringify(got) === JSON.stringify({ none: null, reply: "Expired", works: null, once: null, twice: "No git", onceAfter: "Expired", slower: null, slowerFails: "Expired", cut: "Expired", theirs: null }), "a bot can't review when its last reply failed, or its last two never started", got);
 }
 
 (async () => {

@@ -30,15 +30,15 @@ export const COULD_NOT_RUN = "Couldn’t run.";
 
 /**
  * Why a PR bot can't review, by its last reviews to end on this computer, till one works: its last one's reply failed, or its last two never
- * started (one alone can be a push meanwhile, or the connection); `run`, that last one. Null, nothing's wrong; canceled and cut short ones say nothing either way.
+ * started (one alone can be a push meanwhile, or the connection); `run`, the one that says so. Null, nothing's wrong; canceled and cut short ones say nothing either way.
  */
 export function botError(runs: readonly ReviewRun[], botId: string): { why: string; error: "reply" | "start"; run: string } | null {
   const told = runs.filter((r) => r.reviewerId === botId && r.by === undefined && (gaveVerdict(r.review) || isError(r.review))).sort((a, b) => (b.ended ?? b.at) - (a.ended ?? a.at));
-  const [run, before] = told;
-  if (!run) return null;
-  const last = run.review;
-  if (last.state !== "none" || last.error === undefined || (last.error === "start" && !(before && isError(before.review)))) return null;
-  return { why: last.why ?? "", error: last.error, run: run.id };
+  const started = (run: ReviewRun | undefined) => !(run?.review.state === "none" && run.review.error === "start");
+  // One alone that never started is passed over: what the one before said still stands.
+  const run = !started(told[0]) && started(told[1]) ? told[1] : told[0];
+  const last = run?.review;
+  return run && last?.state === "none" && last.error ? { why: last.why ?? "", error: last.error, run: run.id } : null;
 }
 
 /**

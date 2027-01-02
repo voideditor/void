@@ -9,10 +9,10 @@ import { notOnboarded } from "./ReviewOnboard";
 import { lightOnceThere } from "./ui/light";
 
 /**
- * What's known of a bot: how it can't review, null where it can; the review that said so as one of its popup's fixes was pressed; and what
+ * What's known of a bot: how it can't review, null where it can; the last review that said so as one of its popup's fixes was pressed; and what
  * closes its popup, if it has one.
  */
-interface Known { error: "reply" | "start" | null; tried?: string; close?: () => void }
+interface Known { error: "reply" | "start" | null; tried?: string | undefined; close?: () => void }
 
 /**
  * A popup as a PR bot stops being able to review (docs/design.md, PR bots; Andrew's call, Jan 1: "how can we show that there was an
@@ -38,9 +38,14 @@ export function useBotErrors(shell: Shell, actions: ShellActions) {
       if (!error) was?.close?.();
       const now: Known = { error: kind };
       known.current.set(bot.id, now);
-      if (error && was) now.close = showErrorTill(`${bot.name} can’t review pull requests`, error.why, { id: `bot:${bot.id}`, actions: fixesOf(bot, error, () => acts.current, () => (now.tried = error.run)) });
+      if (error && was) now.close = showErrorTill(`${bot.name} can’t review pull requests`, error.why, { id: `bot:${bot.id}`, actions: fixesOf(bot, error, () => acts.current, () => (now.tried = botError(acts.current.shell.state.reviewRuns, bot.id)?.run)) });
     }
   }, [reviewRuns, repoReviewers]);
+  // Signed out: the page its buttons go to is gone.
+  useEffect(() => {
+    const all = known.current;
+    return () => closeGone(all, []);
+  }, []);
 }
 
 /** The popups of bots no longer there, closed. */
@@ -63,7 +68,19 @@ function fixesOf(bot: RepoReviewer, { why, error }: { why: string; error: "reply
     shell.setProjectSettingsFor(null);
   };
   const sent = settingsWordsIn(why)?.link;
-  const settings = { label: "Open Settings", run: () => (onTry(), followLink(sent ?? { to: "add-provider" })) };
+  // A coding agent that only works in folders it trusts (trustWanted, shared/settingsWords.ts).
+  const toToggles = why.includes("Settings › Toggles");
+  const settings = {
+    label: "Open Settings",
+    run: () => {
+      onTry();
+      const { shell } = acts();
+      shell.setProjectSettingsFor(null);
+      if (!toToggles) return followLink(sent ?? { to: "add-provider" });
+      shell.setSettingsSection("configurations");
+      shell.setSettingsOpen(true);
+    },
+  };
   const model = {
     label: "Change model",
     run: () => {
@@ -76,5 +93,5 @@ function fixesOf(bot: RepoReviewer, { why, error }: { why: string; error: "reply
   };
   const runs = { label: "See runs", run: () => (uncovered(), acts().shell.setView(botPage(bot, "runs"))) };
   if (error === "start") return [runs];
-  return sent ? [model, settings] : [settings, model];
+  return sent || toToggles ? [model, settings] : [settings, model];
 }

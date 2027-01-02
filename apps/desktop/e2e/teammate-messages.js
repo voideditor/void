@@ -353,8 +353,8 @@ async function caller(cloud, page, who) {
       assert.equal(await ask.locator(".chat-message-route").textContent(), (replaces ? "Replace the waiting message to" : "Send a message to") + " Sam Rivera’s agent Review totals");
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
-      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, Needs your permission
-      // and its orange dot; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
+      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, the orange dot and
+      // Needs your permission; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
       // "needs an answer should not be part of that box but floating above it freely", "the <n of N> should go in last row,
       // skip/select on right in that row").
       const shown = await ask.evaluate((el) => {
@@ -365,13 +365,12 @@ async function caller(cloud, page, who) {
         const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
         return {
           head: head?.textContent,
-          // Its words first, at the box's left edge, the dot right after them, 7 on (Mathew's call, Jan 1: "make orange dot goto
-          // immediate right of text, not to left"; first, before them, from Andrew's call of Dec 31).
+          // The dot first, at the box's left edge, its words 8 after it (Andrew's latest call, Jan 1).
           dot: (() => {
-            const [words, dot] = [head?.firstElementChild, head?.lastElementChild];
+            const [dot, words] = [head?.firstElementChild, head?.lastElementChild];
             if (!words || words === dot || !dot?.matches('.activity-dot[data-activity="asking"]')) return false;
             const [w, d] = [words.getBoundingClientRect(), dot.getBoundingClientRect()];
-            return Math.abs(w.left - box.left) < 1 && Math.abs(d.left - w.right - 7) < 1;
+            return Math.abs(d.left - box.left) < 1 && Math.abs(w.left - d.right - 8) < 1;
           })(),
           over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
           buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),

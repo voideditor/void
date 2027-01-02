@@ -72,7 +72,7 @@ test("ended, that same check says how it came out, mentioning no one, with a lin
     assert.equal(edit.route, paths.edit);
     assert.equal(edit.body.status, "completed");
     assert.equal(edit.body.conclusion, conclusion);
-    const page = { canceled: "The review was stopped before it ended.", none: "The review ended without a verdict." }[status];
+    const page = { canceled: "The review was stopped before it ended.", none: "The review couldn’t be finished." }[status];
     assert.deepEqual(edit.body.output, { title, summary: page ?? `[Full review](${link})` });
     t.mock.restoreAll();
   }

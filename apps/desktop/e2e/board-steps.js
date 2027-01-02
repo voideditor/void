@@ -175,9 +175,9 @@ const bots = () => {
   // Its group, and RowState's dot and icons.
   const statusOf = (title) =>
     row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
-  // Its history's button: its name, its words (how many, after its icon) and its icon.
+  // Its history's button: its name, its words (how many, after its icon), how many as a screen reader's told, and its icon.
   const prsOf = (title) =>
-    row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
+    row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, told: r.querySelector(".row-pr")?.getAttribute("aria-description") ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
   check(same(await headings(), ["PR bots", "Sessions"]), "its groups top to bottom: PR bots (none yet: its + makes the first), then Sessions, those not started too (no statuses: the user's call, Dec 21)", await headings());
   // Each row keeps its place as its task changes: newest first by when it was last written to, not by when it was made,
@@ -232,11 +232,21 @@ const bots = () => {
   // else the newest, a merge here (pushes after one, below, show with how many); by a PR's icon, how many PRs its menu lists.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "2" && /\bopen\b/.test(prs.totals.icon ?? "") &&
-      prs.login.label === "See history" && prs.login.words === "1" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows an open PR's icon and its 2 PRs though 2 pushes came after it, and a merge's and 1 where it's the newest",
+    prs.totals.label === "See history" && prs.totals.words === "2" && prs.totals.told === "2 pull requests" && /\bopen\b/.test(prs.totals.icon ?? "") &&
+      prs.login.label === "See history" && prs.login.words === "1" && prs.login.told === "1 pull request" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
+    "history shows an open PR's icon and its 2 PRs (\"2 pull requests\" to a screen reader) though 2 pushes came after it, and a merge's and 1 where it's the newest",
     prs,
   );
+  // A draft's icon (none here: drawn beside a row's count) is the count's gray, --muted, as the guide has it.
+  const draftGray = await row("Fix the totals").locator(".row-pr").evaluate((b) => {
+    const draft = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    draft.setAttribute("class", "pr-icon draft");
+    b.prepend(draft);
+    const [icon, count] = [getComputedStyle(draft).color, getComputedStyle(b.querySelector(".history-count")).color];
+    draft.remove();
+    return { icon, count };
+  });
+  check(draftGray.icon === draftGray.count, "a draft PR's icon is the same gray as the count beside it", draftGray);
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
     const box = (selector) => r.querySelector(selector)?.getBoundingClientRect();
     const marks = box(":scope > .task-marks");
@@ -457,7 +467,7 @@ const bots = () => {
   }
   const pushedAfter = await until(async () => {
     const got = await prsOf("Ship the login");
-    return got.words === "2" && got.icon?.includes("lucide-git-commit-horizontal") && got;
+    return got.words === "2" && got.told === "2 pushes" && got.icon?.includes("lucide-git-commit-horizontal") && got;
   }, 15000);
   await row("Ship the login").locator(".row-pr").click();
   const afterMerge = await page.locator(".menu .menu-item .label").allInnerTexts();

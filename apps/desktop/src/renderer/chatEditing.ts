@@ -37,21 +37,24 @@ function typed(m: Message): boolean {
 const putBack = new Map<string, { text: string; files: FileUIPart[]; previous: Message[] } & CutOff>();
 
 const withoutCutOff = ({ stopped: _, failed: _failed, ...info }: ThreadInfo): ThreadInfo => info;
-const withoutReset = ({ reset: _, ...info }: ThreadInfo): ThreadInfo => info;
+/** Without its last reset (a new one's in its place), nor what a quit left it asking, which a reset stops (main/edits.ts). */
+const withoutReset = ({ reset: _, asking: _asking, ...info }: ThreadInfo): ThreadInfo => info;
 
 /**
  * The page's state as a reset to the message `at` leaves the chat `id` (main/edits.ts resetChat): it and all after it taken out,
  * the user's own queued messages (`taken`) too, no longer stopped; its reply going (`going`: as the page shows it, as Stop's
- * is), ended so (AppState.stopping).
+ * is), ended so (AppState.stopping); what a quit left it asking, asked no more, its box gone with the turn (main/keptAsks.ts).
  */
 const resetShown = (id: string, at: number, taken: ReadonlySet<string>, { undoable, going }: { undoable: boolean; going: boolean }) => (s: AppState): AppState => {
   const held = heldMessages(s, id);
   if (!held) return s;
   const { steers: all = [], ...rest } = held;
   const steers = all.filter((x) => !taken.has(x.id));
+  const asked = new Set(s.threads.find((t) => t.id === id)?.asking?.map((a) => a.request.id));
   return {
     ...s,
     stopping: going && !s.stopping.includes(id) ? [...s.stopping, id] : s.stopping,
+    requests: asked.size > 0 ? s.requests.filter((r) => !asked.has(r.id)) : s.requests,
     threads: s.threads.map((t) => (t.id === id ? { ...withoutReset(withoutCutOff(t)), ...(undoable && { reset: { previous: t.reset?.at === at ? t.reset.previous : [], at } }), steering: steers.length > 0 } : t)),
     messages: { ...s.messages, [id]: { ...rest, messages: rest.messages.slice(0, at), ...(steers.length > 0 && { steers }) } },
   };
@@ -98,8 +101,9 @@ function useResetting(thread: Thread, readOnly: boolean, draft: ReturnType<typeo
     if (!message) throw new Error("That message is gone.");
     const queued = (thread.steers ?? []).filter(localInput);
     const { text, files } = putBackOf(message, queued);
-    // Going as the page shows it (its stream here, or the app's say), as Stop has it (chat.ts stopReply).
-    const going = replyGoing(thread.id) || !!queryClient.getQueryData<AppState>(stateKey)?.replying.includes(thread.id);
+    // Going as the page shows it (its stream here, or the app's say), as Stop has it (chat.ts stopReply); or still asking what a quit
+    // left it asking, which the reset stops as it would that reply, stopped by the user for its Undo reset (main/edits.ts).
+    const going = replyGoing(thread.id) || !!queryClient.getQueryData<AppState>(stateKey)?.replying.includes(thread.id) || !!thread.asking?.length;
     const stopped = thread.stopped ?? (going ? { at: Date.now(), by: "you" as const } : undefined);
     if (undoable) putBack.set(thread.id, { text, files, previous: asStopped(thread.messages.slice(at)), ...cutOffOf({ ...thread, ...(stopped && { stopped }) }) });
     else putBack.delete(thread.id);

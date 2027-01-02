@@ -1029,12 +1029,28 @@ test("a chat still asking what a quit left it asking, reset, asks no more; Undo 
   await first.app.close();
   const { page, errors } = await first.relaunch(mockModel);
   assert.deepEqual(await stillAsking(page, saved, taxQuestion.question), ["questions"]);
-  await page.evaluate(([chat, to]) => window.api.resetChat(chat, to), [id, saved().messages[0].id]);
+  // Reset to its message from the page, each frame from then watched: what it asked and its Stop go with the turn, at once.
+  const sent = page.locator(".thread .messages-inner > .user-message").first();
+  await sent.locator(".message").hover();
+  await sent.getByRole("button", { name: "Reset to here" }).waitFor();
+  await page.evaluate(() => {
+    const frames = (window.__frames = []);
+    const look = () => {
+      frames.push(!!document.querySelector('.messages:not([hidden]) .asks, .thread-composer .send[aria-label="Stop"]'));
+      if (frames.length < 2000) requestAnimationFrame(look);
+    };
+    document.querySelector('.thread .messages-inner > .user-message button[aria-label="Reset to here"]').click();
+    requestAnimationFrame(look);
+  });
   await asksBox(page).waitFor({ state: "detached" });
+  await polled(() => !saved().asking && saved().messages.length === 0, "Its reset was never saved");
+  await delay(300);
+  assert.equal((await page.evaluate(() => window.__frames)).filter(Boolean).length, 0, "what it asked gone from the reset's first frame");
   const reset = saved();
   assert.deepEqual([reset.asking, reset.stopped, reset.messages.length, reset.reset?.stopped?.by], [undefined, undefined, 0, "you"]);
   assert.deepEqual((await page.evaluate(() => window.api.getState())).requests, []);
-  await page.evaluate((chat) => window.api.undoReset(chat), id);
+  // Its Undo reset, at the chat's end: its words out of the box again.
+  await page.locator(".messages:not([hidden]) .reset-undo button").click();
   await polled(() => saved().messages.length === 2, "Undo reset never brought its turn back");
   const back = saved();
   assert.deepEqual([back.asking, back.stopped?.by], [undefined, "you"]);

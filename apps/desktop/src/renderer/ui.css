@@ -2686,11 +2686,14 @@ svg.group-icon {
   -webkit-app-region: no-drag;
 }
 
+/* Floating over a page's words as the chat's ↓ does, the ↓'s hairline of --edge-strong, seen on the page's color in dark too
+   (Mathew's call, Jan 2, for the ↓: "subtle outline that doesn't blend into bg so u can see it"). */
 .find-place > .find-bar {
   position: absolute;
   top: 6px;
   right: var(--inset);
   max-width: calc(100% - 2 * var(--inset));
+  border: var(--hairline) solid var(--edge-strong);
   box-shadow: var(--shadow-md);
 }
 

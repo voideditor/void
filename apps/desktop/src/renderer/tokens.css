@@ -352,10 +352,10 @@
 
 /*
  * The chat's (the user's chat style rules, Dec 22): links in --link ("blue links", calm, never too bright); a box's outline
- * --hairline of --edge, nothing filled ("suble thin outlines around collapsible boxes"); the chat's ↓ alone, over its messages
- * on the chat's own color, a --hairline of --edge-strong (22%, to --edge's 10, 11 in dark), so it's seen there (Mathew's call,
- * Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"), the input box, ⌘F's bar and menus keeping
- * their --border; a picked row --picked; a reply's prose stopping --prose-end short of its column's end, fluid ("--prose-end:
+ * --hairline of --edge, nothing filled ("suble thin outlines around collapsible boxes"); what floats over a page's words (the
+ * chat's ↓, ⌘F's bar), a --hairline of --edge-strong (22%, to --edge's 10, 11 in dark), so it's seen there (Mathew's call,
+ * Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"), the input box, a browser tab's find bar in
+ * its toolbar and menus keeping their --border; a picked row --picked; a reply's prose stopping --prose-end short of its column's end, fluid ("--prose-end:
  * clamp(0rem, (100% - 20rem) * 0.16, 3.5rem)").
  */
 :root {

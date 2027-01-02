@@ -1176,11 +1176,11 @@ async function teamScreens() {
     await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   }
 
-  // New project's menu, then Existing GitHub Repo's repositories in its place: only when some are suggested, as with none it opens
+  // New project's menu, then Existing GitHub repo's repositories in its place: only when some are suggested, as with none it opens
   // the system's folder picker.
   if ((await page.evaluate(() => window.api.suggestProjects())).length > 0) {
     await page.locator('.sidebar button[aria-label="New project"]').click();
-    await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
+    await page.getByRole("menuitem", { name: "Existing GitHub repo" }).click();
     await page.getByRole("menuitem", { name: "Choose folder…" }).waitFor();
     await sleep(200);
     await shot("existing-repo");

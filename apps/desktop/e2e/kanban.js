@@ -641,7 +641,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
   const how = await page.locator(".menu .menu-item .label").allInnerTexts();
-  check(JSON.stringify(how) === JSON.stringify(["Existing GitHub Repo", "New private repo", "Existing folder", "New folder"]), "New project asks how first: Existing GitHub Repo, New private repo, Existing folder, New folder", how);
+  check(JSON.stringify(how) === JSON.stringify(["Existing GitHub repo", "New private repo", "Existing folder", "New folder"]), "New project asks how first: Existing GitHub repo, New private repo, Existing folder, New folder", how);
   await page.locator(".menu .menu-item", { hasText: "New folder" }).click();
   await page.locator('.sidebar input[placeholder="Project name"]').fill("Notes");
   await page.locator('.sidebar input[placeholder="Project name"]').press("Enter");

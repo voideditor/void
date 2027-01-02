@@ -516,7 +516,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.keyboard.press("Escape");
   if (await page.locator(".menu").count()) await page.keyboard.press("Escape");
   check(
-    beside.menus === 2 && beside.gap >= 0 && beside.gap <= 8 && JSON.stringify(beside.entries) === JSON.stringify(["Existing GitHub Repo", "New private repo", "Existing folder", "New folder"]),
+    beside.menus === 2 && beside.gap >= 0 && beside.gap <= 8 && JSON.stringify(beside.entries) === JSON.stringify(["Existing GitHub repo", "New private repo", "Existing folder", "New folder"]),
     "57. New project, there, opens New project's menu (Projects' +'s) beside it, not at the +",
     beside,
   );

@@ -154,7 +154,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
       const plus = document.querySelector('.sidebar-head button[aria-label="New project"]').getAttribute("data-state");
       return { menus: document.querySelectorAll(".menu").length, gap: Math.round(sub.left - trigger.right), top: Math.round(sub.top - trigger.top), plus, sub: items.filter((i) => i.closest(".menu").getBoundingClientRect().left === sub.left).map((i) => i.textContent.replace(/[A-Z]$/, "").trim()) };
     });
-    check(placed.menus === 2 && placed.gap >= 0 && placed.gap <= 8 && placed.top <= 0 && placed.top > -120 && placed.plus !== "open" && JSON.stringify(placed.sub) === JSON.stringify(["Existing GitHub Repo", "New private repo", "Existing folder", "New folder"]), "the task box's New project opens its menu (Projects' +'s) beside it, not at the +", placed);
+    check(placed.menus === 2 && placed.gap >= 0 && placed.gap <= 8 && placed.top <= 0 && placed.top > -120 && placed.plus !== "open" && JSON.stringify(placed.sub) === JSON.stringify(["Existing GitHub repo", "New private repo", "Existing folder", "New folder"]), "the task box's New project opens its menu (Projects' +'s) beside it, not at the +", placed);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await sleep(200);

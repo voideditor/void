@@ -1202,7 +1202,8 @@ test("a message a quit left asking to be allowed, approved while what else it as
   const line = page.locator(".messages:not([hidden]) .chat-message.outgoing:not(.asks .chat-message)");
   await line.getByText("Send a message to", { exact: false }).waitFor();
   const words = await line.innerText();
-  assert.ok(!/Sending|Waiting for you/.test(words), words);
+  // Whose chat it's to, as its card had it, though it has no result yet.
+  assert.ok(words.includes("Send a message to Billing") && !/Sending|Waiting for you/.test(words), words);
   assert.deepEqual(savedChats(first.data).find((c) => c.id === id).asking.map((a) => [a.request.id, !!a.answered]), [["msg", true], ["npm-1", false]]);
   assert.deepEqual(errors, []);
 });

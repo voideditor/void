@@ -325,11 +325,11 @@ export const PendingRequests = createContext<readonly UserRequest[]>([]);
  * What a quit left the chat asking that's answered, by its call, its reply to go on once the rest is (main/keptAsks.ts): an
  * allowed call, a key, a message, which run as it does. Its line waits with the rest, never reads as running or sending.
  */
-export const AnsweredAsks = createContext<ReadonlySet<string>>(new Set());
-const NONE_ANSWERED: ReadonlySet<string> = new Set();
+export const AnsweredAsks = createContext<ReadonlyMap<string, UserRequest>>(new Map());
+const NONE_ANSWERED: ReadonlyMap<string, UserRequest> = new Map();
 // connect_plugin checks the registry first and may never ask. Wait only once its card arrives.
 const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wait_for_user", "ask_user_env_var", "request_env_var"]);
-const needsInput = (part: Part, requests: readonly UserRequest[], answered: ReadonlySet<string>) =>
+const needsInput = (part: Part, requests: readonly UserRequest[], answered: ReadonlyMap<string, UserRequest>) =>
   running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId) || answered.has(part.toolCallId));
 
 /** A line in an opened run: a call's, or a compaction's. */

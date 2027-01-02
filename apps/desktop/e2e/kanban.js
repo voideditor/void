@@ -129,8 +129,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);
   const mod = process.platform === "darwin" ? "Meta" : "Control";
 
-  // ---- the board, the project's home: its name and ⋯, no tabs, no column, the box at the bottom with its keys under it, no
-  // place to switch (tasks are shared unless made in Just me)
+  // ---- the board, the project's page: its name and ⋯, its two tabs (New session, Sessions: the checks open it on Sessions), no
+  // column, the box at the bottom with its keys under it, no place to switch (tasks are shared unless made in Just me)
   await page.locator(".kanban").waitFor({ timeout: 15000 });
   const home = await page.evaluate(() => {
     const kanban = document.querySelector(".kanban");
@@ -138,7 +138,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     return {
       title: kanban?.querySelector(".board-title")?.textContent,
       more: kanban?.querySelectorAll(".board-more").length,
-      tabs: document.querySelectorAll(".main-tab").length,
+      tabs: [...document.querySelectorAll(".main-tab-item")].map((el) => `${el.textContent.trim()}${el.classList.contains("selected") ? " (shown)" : ""}`).join(", "),
       toggles: document.querySelectorAll(".panel-toggles").length,
       boxAtBottom: !!composer && window.innerHeight - composer.bottom < 80,
       under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label") ?? el.textContent),
@@ -147,8 +147,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.trigger === 0 && home.eye === 0,
-    "the board shows the project name and ⋯ without tabs or a side column, with Worktree below the box and Trigger at its right, no group picker (the user's call, Dec 22)",
+    home.title === "demo" && home.more === 1 && home.tabs === "New session, Sessions (shown)" && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Worktree"]) && home.trigger === 0 && home.eye === 0,
+    "the board shows the project name and ⋯, its page's tabs (New session, Sessions: Mathew's, Jan 1) and no side column, with Worktree below the box and Trigger at its right, no group picker (the user's call, Dec 22)",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
@@ -489,7 +489,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ---- Its project crumb opens the Kanban again
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor({ timeout: 5000 });
-  check((await page.locator(".kanban").count()) === 1 && (await page.locator(".main-header").count()) === 0, "its project crumb goes to the Kanban");
+  const crumbed = await page.evaluate(() => ({ boards: document.querySelectorAll(".kanban").length, tab: document.querySelector(".kanban")?.dataset.tab, headers: document.querySelectorAll(".main-header").length, boardHeaders: document.querySelectorAll(".kanban > .main-header").length }));
+  check(crumbed.boards === 1 && crumbed.tab === "sessions" && crumbed.headers === 1 && crumbed.boardHeaders === 1, "its project crumb goes to the Kanban, on its Sessions tab (the only tab bar there its page's)", crumbed);
 
   // ---- ⌘← in a task's box: the box's while anything's in it; with nothing in it, back, as Back
   const boardShown = (name) => until(async () => (await page.locator(".kanban .board-title").count()) === 1 && (await page.locator(".kanban .board-title").innerText()) === name, 5000);

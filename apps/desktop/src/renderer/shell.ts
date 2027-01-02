@@ -459,7 +459,7 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     if (page.kind === "remote") return s.openRemote(page.taskId, page.chatId, () => show(page));
     if (page.kind !== "new" && page.kind !== "all") return show(page);
     // A project's page on the tab it was left on; the row of the page left lit where it's drawn (All projects', Sessions).
-    const onIt = page.kind === "all" || (page.target.projectId === s.back?.id && page.tab === "sessions");
+    const onIt = page.kind === "all" || (page.target.projectId === s.back?.id && (page.tab ?? FIRST_TAB) === "sessions");
     returnToBoard(onIt ? s.row : null, () => (page.kind === "all" ? show(page) : showBoard(boardTarget(s.state.projects, page.target.projectId), show, page.tab)));
   };
   /** A title bar's crumb: its project's board, on its Sessions tab, or All projects', the page's row lit on it. */
@@ -496,7 +496,7 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
      */
     openNeighbor: (step: 1 | -1) => {
       const view = s.viewNow.current;
-      if (view.kind === "new" && s.board?.kind === "project") return s.setView({ ...view, tab: view.tab === "sessions" ? "home" : "sessions" });
+      if (view.kind === "new" && s.board?.kind === "project") return s.setView({ ...view, tab: (view.tab ?? FIRST_TAB) === "sessions" ? "home" : "sessions" });
       if (!s.page || !s.agentChats) return;
       const chats = [s.page, ...s.agentChats.map((a) => a.chat)];
       const next = chats.at((Math.max(0, chats.findIndex((c) => c.id === s.shownKey)) + step) % chats.length);

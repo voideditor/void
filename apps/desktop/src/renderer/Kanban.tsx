@@ -18,7 +18,7 @@ import { labelOf } from "./labels";
 import { useBoardScroll } from "./moved";
 import { NameInput } from "./NameInput";
 import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
-import { chatState, goingOf, isNew, type Going } from "./sessionState";
+import { chatState, goingOf, isNew, type Going } from "../shared/sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";

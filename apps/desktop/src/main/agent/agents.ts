@@ -59,8 +59,8 @@ function statusLine(m: Message): boolean {
   return isMove(heading) || Object.values(CUT).some((ending) => heading.endsWith(` ${ending}`));
 }
 
-/** Saved message text also contains progress before tool calls. Only the final answer goes to the parent. */
-function finalAnswer(last: Message | undefined, state: AgentState): string {
+/** Saved message text also contains progress before tool calls. Only the final answer goes to the parent, and in its popup (notify.ts). */
+export function finalAnswer(last: Message | undefined, state: AgentState): string {
   if (state !== "done" || last?.role !== "assistant") return "";
   const answer: string[] = [];
   for (const part of last.parts ?? []) {

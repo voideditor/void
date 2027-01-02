@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MessageDirection } from "../../shared/teams";
-import type { SearchEngine, TeammateMessages, Theme } from "../../shared/types";
+import type { NotificationSetting, SearchEngine, TeammateMessages, Theme } from "../../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
 import { api, platform } from "../api";
 import { Picker } from "../Picker";
@@ -184,6 +184,20 @@ export function ProjectTrustSetting() {
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */
 export const CaffeinateSettings = () => (
   <ChoiceSetting label="While agents are running" query="caffeinate" choices={[{ label: "Caffeinate", value: true }, { label: "Don’t caffeinate", value: false }]} get={api.getCaffeinate} set={api.setCaffeinate} />
+);
+
+/** One of Notifications' switches (main/notify.ts). */
+const NotificationSwitch = ({ label, tip, kind }: { label: string; tip: string; kind: NotificationSetting }) => (
+  <SwitchSetting label={label} tip={tip} query={`notify-${kind}`} get={() => api.getNotification(kind)} set={(on) => api.setNotification(kind, on)} />
+);
+
+/** Popups as the AI needs the user and as its turn ends (off at first), and their sound. The icon's badge is always on. */
+export const NotificationSettings = () => (
+  <>
+    <NotificationSwitch label="Needs you" tip="Show a popup when the AI needs your permission or asked you for something." kind="asks" />
+    <NotificationSwitch label="Finished" tip="Show a popup when the AI’s turn ends." kind="finished" />
+    <NotificationSwitch label="Sound" tip="Play a notification sound." kind="sound" />
+  </>
 );
 
 export function UpdateSettings() {

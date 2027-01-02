@@ -36,7 +36,7 @@ function show(items: Pending[]): void {
   emit("state:changed");
   // One edited as it waits here isn't a new one.
   const fresh = items.find((p) => !before.some(({ request }) => placeOf(request) === placeOf(p.request)))?.request;
-  if (fresh) notifyWaiting(appWindow(), { requestId: placeOf(fresh) }, fresh.chatTitle,
+  if (fresh) notifyWaiting({ chatId: fresh.chatId, requestId: placeOf(fresh) }, fresh.chatTitle,
     fresh.viaChat ? `${fresh.senderName} sent a message via another chat` : `${fresh.senderName} sent a chat request`);
 }
 

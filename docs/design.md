@@ -424,7 +424,8 @@ In Settings, something on or off whose row's name says what's on is a switch (`S
 20: "the toggle buttons should look like how cursor does them", "make it black and white toggle bg instead of blue"):
 Cursor's, 32 by 18, its knob 14 sliding in 120ms; off, its track `--text` at 20% and its knob white; on, its track
 `--accent` (black, or white in dark) and its knob `--on-accent`. No hover; never dimmed: till it's read it's there but
-unseen. Interrupt PR bots, Credit Void on commits, Trust projects in Cursor and Analytics are switches, all on by default.
+unseen. Interrupt PR bots, Credit Void on commits, Trust projects in Cursor and Analytics are switches, all on by default; so are
+Notifications' three, Finished alone off.
 While agents are running offers Caffeinate or Don’t caffeinate in a dropdown (`Picker`, a pill). The pill shows the
 current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default).
 Settings' dropdowns are words alone, no icon in the pill or its list, outlined on `--input` at the row's right,
@@ -613,7 +614,7 @@ account's is on it already. Till then: nothing of it goes up
 (no session, project, memory or skill), its projects' memories and skills are kept on this computer (Only you after their
 names), and it has no invite link: its Invite link row has Create link… instead. Inviting anyone asks first: Create link…,
 Add a member, or Invite people… (Share your work with <team>?: Void will securely store your sessions, memories and skills
-so everyone in <team> can see them. Other teams and workspaces are not affected. Preview shared files ↗, a link out of the app
+so everyone in <team> can see them. Other teams and workspaces are not affected. Preview shared files ↗ (`LinkArrow`), a link out of the app
 (its arrow after it): Cancel or Share; the user's words, Dec 20, the link's Dec 31). Preview shared files opens in Finder one
 folder of the team's, `sharedFiles.ts`, made afresh from this computer's files each time: its README, Sessions (each as Share
 sends its chats), Memories and Skills (each file named for its project too). Void keeps them in files of every team's
@@ -988,8 +989,7 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing what's still open: an open PR's icon (a draft's too; the newest, if more) while there is one, as pushes
-to its branch are its own; but where the menu's first line is pushes and one of them went where no open PR has it (after a merge; an agent's, on a
-folded row, whose history is its agents' too), those, as work no PR has yet; with no open PR, the menu's first line: a merged or closed PR's icon, or
+to its branch are its own; but where the menu's first line is pushes and one of them went where no open PR has it (after a merge), those, as work no PR has yet; with no open PR, the menu's first line: a merged or closed PR's icon, or
 the pushes since it (or with none yet). Pushes show how many right after their icon, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. The user's call,
 Jan 1, picking "what's still open" of four shown side by side ("should we show pushes if there are prior merges/prs?"): pushes to an open PR hid it, and
@@ -1568,7 +1568,9 @@ just the tabs though but the counts in the right sidebar and any other places"; 
 Nor its agents': a session has the same count everywhere, on its tab, its row in the sidebar and its row on the board
 (`linesOf`, renderer/taskTabs.ts), its own chat's worktree's alone, however much more its agents did, as its dot is its own
 chat's (the user's call, Dec 25: "the changes appear on the session parent even tho they should appear on the child ... it
-should all be consistent"; from Dec 15, its row had its agents' added up when that was more). An agent working where the
+should all be consistent"; from Dec 15, its row had its agents' added up when that was more). Its history and its dot are its own too,
+with its agents' rows folded away under it or not (the user's call, Jan 2: "i want the state of each session and
+item to be completely independent"; from Dec 26, a folded row's had its agents' too). An agent working where the
 chat over it does has none: they're that one's.
 Uncommitted, in Changes' picker, still shows only what isn't committed.
 
@@ -1594,7 +1596,8 @@ picture, a recording or a PDF, a link to it or a call's line about it opens in t
 shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
 read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
 place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
-a Main agent links its agents), `ArrowUpRight` (12, its words' color, 2 after them) ending it, as every
+a Main agent links its agents), `ArrowUpRight` (12, its words' color, 2 after them, their underline
+running on under it: the user's call, Jan 2, "arrow needs to be underlined in general"; `ui/LinkArrow.tsx`) ending it, as every
 link to a session or an agent has, as the web's do (the user's calls, Dec 22: "links to other sessions/agents should be cursor
 and have link indicator icon simple arrow thing"; Dec 26, after a day starting with it: "revoke nonstandard ui changes like
 adding the link icon to the left of the link instead fo the right"): one of a task's agents named as its tab is, whatever its words (Agent 1,
@@ -2147,7 +2150,7 @@ there with none in it too, each row's kind's icon saying what it is; its heading
 bubble), then its caret, as a board's heading has them (Caret), no icon ("just dropdown")), all of it folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
 visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, over its rows' states: its own
-filter, as a board heading's + is, there while its heading's pointed at, and always while anything's picked in it (Andrew's call, Dec 29: "make Running and
+filter, as a board heading's + is, there while its heading's pointed at, gone at once with the pointer (Jan 2), and always while anything's picked in it (Andrew's call, Dec 29: "make Running and
 Past styled the same as the headers on the board"; always there till then) (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
 icon on the right", over a row of icons atop the groups till then): Agents (`Sparkles`, as their rows; "Background agents" till Dec 29, Andrew's call, with a "Type" heading over them), Commands (`SquareTerminal`) and
 PR bots (their robot), any number on, their icons in its button; its group and its count show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
@@ -3414,7 +3417,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Info` (i) beside its name till then).
 - **Settings** uses sentence case for section titles and their matching navigation labels, keeping proper names and acronyms
   as written. Account comes first and About last. In the nav each section has its icon (14, as a
-  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Archived sessions
+  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts (Notifications right after Toggles); Archived sessions
   and Archived sidebar items; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
   About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
@@ -3981,6 +3984,23 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.
+- **Notifications** (Andrew's, Jan 1; `main/notify.ts`, `main/badge.ts`), outside the window, the system's own:
+  - **The icon's badge**, always on, no setting: how many sessions have something for the user, each once, by its dots, its
+    own chat's and its agents': asking (orange), new (blue) or Interrupted (the yellow triangle), but one the connection cut off, which
+    goes on by itself. Only those the user can see: the team shown's, and any a teammate's request is in; none signed out. On the Dock,
+    and on Linux's docks that have badges (Ubuntu's, KDE's). Windows has none for an app like this: a picture over the taskbar
+    button's corner, the same red and white (not the dot's orange: "just do the same thing for Windows that you do for Mac
+    and Linux"), 9+ past 9 (`scripts/badges.mjs` draws them).
+  - **A popup** as the AI needs the user (a question, a permission, a teammate's request; on Windows the taskbar button flashes too, till
+    the window's in front), titled by its chat (a side chat's, after the chat it's beside: “Plan the API › Side Chat 1”), its words what it asks; and as a turn ends, once Finished is on: "Finished: " and
+    the first line of its answer (not of what it said on the way), "Ran out of steps: " and the same, or "Interrupted: " and why. None for the chat in sight with the window in front; any other's comes, the
+    window in front or not. Clicked, it opens its chat (the window made again, if it's closed; its team's shown; Settings, ⌘K and Invite people… shut); the chat it takes the place of isn't
+    seen by that. It's taken back once it's
+    answered, or its chat's looked at. None for a turn an agent owes the agent over it, one stopped, or a background agent's.
+  - **Settings › Notifications**, three switches, in the user's words: Needs you (“Show a popup when the AI needs your permission or asked you
+    for something.”), Finished (“Show a popup when the AI’s turn ends.”), off at first, and Sound (“Play a notification sound.”), every popup's.
+  - The chat shown is seen only with the window in front and Settings not over it (`looking.ts`): a turn ended there behind another app's window stays on the badge till then.
+  - Windows' app icon is the cube alone with its shadow (`build/icon-win.png`), no white square: the Mac's and Linux's are on theirs.
 - **An update, ready**: a notification over everything else at the sidebar's bottom, above Chat requests and Settings, 8 over
   them (the user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on
   the bottom left"), an error popup's card (1px `--border`, `--input`, `--shadow-md`, `--radius-md`): "Download latest

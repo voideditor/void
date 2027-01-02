@@ -389,13 +389,14 @@ const bots = () => {
         const [name, arrow] = [own.querySelector(words), own.querySelector(".row-expand")].map((el) => el.getBoundingClientRect());
         return {
           open: own.querySelector(".row-expand").getAttribute("aria-expanded"),
+          counts: own.querySelector(".line-counts")?.textContent ?? null,
           arrow: Math.round(arrow.left - name.right),
           agent: agent && { in: Math.round(agent.querySelector(words).getBoundingClientRect().left - name.left), counts: agent.querySelector(".line-counts")?.textContent ?? null, dot: !!agent.querySelector(".activity-dot"), arrow: !!agent.querySelector(".row-expand") },
         };
       };
       return { sidebar: look(".project-tasks .row", ".row-main > .label"), board: look(".kanban .task-row", ".task-title > .label") };
     });
-  const [openLook, foldedLook] = [{ open: "true", arrow: 2, agent: { in: 22, counts: "+7", dot: false, arrow: false } }, { open: "false", arrow: 2, agent: null }];
+  const [openLook, foldedLook] = [{ open: "true", counts: inPrWork.text, arrow: 2, agent: { in: 22, counts: "+7", dot: false, arrow: false } }, { open: "false", counts: inPrWork.text, arrow: 2, agent: null }];
   const nestedLook = await nesting();
   check(same(nestedLook, { sidebar: openLook, board: openLook }), "on the board, a session's agent is under it just as in the sidebar", nestedLook);
   await row("Fix the totals").locator(".row-expand").click();
@@ -406,7 +407,7 @@ const bots = () => {
   const openedInSidebar = await nesting();
   check(
     same(foldedOnBoard, { sidebar: openLook, board: foldedLook }) && same(foldedInBoth, { sidebar: foldedLook, board: foldedLook }) && same(openedInSidebar, foldedOnBoard) && (await page.locator(".kanban").count()) === 1,
-    "its arrow on the board folds it away there alone, the sidebar's in the sidebar alone (Andrew's call, Dec 29); neither opens the session",
+    "its arrow on the board folds it away there alone, the sidebar's in the sidebar alone (Andrew's call, Dec 29), its lines its own as ever, not its agent's too (Jan 2); neither opens the session",
     { foldedOnBoard, foldedInBoth, openedInSidebar },
   );
   // View on board, on the agent's row in the sidebar, its session folded on the board: opened out there, its own row lit, not its session's.
@@ -766,13 +767,13 @@ const bots = () => {
   await until(async () => !(await totalsReplying()), 10000);
   check(!!merging && beforeMerge === 1 && !!mergedIcon && goingOn, "a pull request its agent merges: Merged in the sidebar in seconds, its reply still going", { merging, beforeMerge, mergedIcon, goingOn });
 
-  // ---- folded on the board, its history its agent's too: its branch pushed after its merge, the push's icon and 1, though its
-  // agent's pull request is open, as that one hasn't this work (docs/design.md, History)
+  // ---- folded on the board, its history its own still, its agent's open pull request no part of it (the user's call, Jan 2:
+  // "completely independent"): merged, as it was; then, its branch pushed after its merge, the push's icon and 1
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const totalsFold = row("Fix the totals").locator(".row-expand");
   if ((await totalsFold.getAttribute("aria-expanded")) === "true") await totalsFold.click();
-  const foldedOpen = await prsOf("Fix the totals");
+  const foldedMerged = await prsOf("Fix the totals");
   const pushed = git(REPO, "commit-tree", "in-pr^{tree}", "-p", "in-pr", "-m", "more");
   execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/in-pr", pushed], {
     cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt + 300} +0000` },
@@ -781,7 +782,7 @@ const bots = () => {
     const got = await prsOf("Fix the totals");
     return got.words === "1" && got.icon?.includes("lucide-git-commit-horizontal") && got;
   }, 15000);
-  check(/\bopen\b/.test(foldedOpen.icon ?? "") && !!foldedPushed, "folded, its agent's pull request open: its agent's icon, then, pushed after its own merged, the push's icon and 1", { foldedOpen, foldedPushed, was: await prsOf("Fix the totals") });
+  check(/\bmerged\b/.test(foldedMerged.icon ?? "") && !!foldedPushed, "folded, its agent's pull request open: its own icon still, merged; then, pushed after that, the push's icon and 1", { foldedMerged, foldedPushed, was: await prsOf("Fix the totals") });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

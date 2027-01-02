@@ -139,7 +139,7 @@ jobs:
   windows:
     # The coding agents on Windows: found and started as they're installed there, sent messages as they work, and stopped, the real
     # Claude Code and Codex the app comes with among them; and text's menus and undo, which Chromium and Electron do differently
-    # on each system. The rest of the app is checked on the Macs.
+    # on each system; and notifications, whose badge is a picture of ours there. The rest of the app is checked on the Macs.
     name: e2e on Windows
     runs-on: windows-latest
     timeout-minutes: 30
@@ -172,7 +172,7 @@ jobs:
           VOID_E2E_TMP: ${{ runner.temp }}\e2e
         run: |
           failed=()
-          for check in agent-programs codex-real claude-code-steering send-now text-menu undo; do
+          for check in agent-programs codex-real claude-code-steering send-now text-menu undo notifications; do
             echo "== $check"
             node "e2e/$check.js" || failed+=("$check")
           done

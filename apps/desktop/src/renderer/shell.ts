@@ -16,7 +16,7 @@ import { sidebarProjects } from "./openProjects";
 import { usePageHistory, type Way } from "./pageHistory";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, editThread, putState, queryClient, statusQuery, useAgentThreads, useAiSettings } from "./queries";
-import { waitsOnYou } from "./sessionState";
+import { waitsOnYou } from "../shared/sessionState";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
 import { useReadFirst } from "./readFirst";
@@ -325,9 +325,11 @@ function useShellState(state: AppState) {
   const sideFull = sideShown && side.full === true;
   // Behind its column, full screen, the chat's out of sight: put away as any kept one is, and not seen (what it says is new).
   const chatInSight = sideFull ? undefined : located.thread;
+  /** Settings, or a project's, over the page: no chat's looked at. */
+  const covered = settingsOpen || projectSettingsFor !== null;
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newReviewFor, setNewReviewFor };
   const shown = { view, viewNow, ...pageHistory, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown, sideFull, chatInSight };
+  return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown, sideFull, chatInSight, covered };
 }
 
 type ShellState = ReturnType<typeof useShellState>;
@@ -420,10 +422,10 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     userInChat();
     steppedOff();
     alongside?.();
-    const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
+    const beside = s.stateNow.current.threads.find((t) => t.id === threadId)?.sideOf;
     // Its chat's page shown already, only its tab says where the user went: lit, as any gone back to.
     if (beside) (s.shownKey === beside ? openBeside : showBeside)((p) => openChat(p, threadId), beside);
-    else if (threadId === s.shownKey || waitsOnYou(s.state, threadId)) fillSide(false, threadId);
+    else if (threadId === s.shownKey || waitsOnYou(s.stateNow.current, threadId)) fillSide(false, threadId);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
   /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place). */

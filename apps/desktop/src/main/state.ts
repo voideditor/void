@@ -96,6 +96,10 @@ function checkoutOf({ there, worktrees }: Folder) {
   return { branch: own?.label ?? null, checkoutBranch: own?.branch ?? null };
 }
 
+let heard: (state: AppState) => void = () => {};
+/** `listener`, told each state as it's read: what shows outside the window (the icon's badge, popups) goes by what the page shows. */
+export const onStateRead = (listener: (state: AppState) => void): void => void (heard = listener);
+
 let readingThreads: Promise<ThreadInfo[]> | undefined;
 
 /** All projects requests every project's status at once. Share the thread scan only while it's in flight. */
@@ -238,7 +242,7 @@ const readState = shareNext((): Promise<AppState> =>
     ]);
     const cloud = cloudState();
     const accountId = cloud.me?.id ?? localAccount?.id;
-    return stateAnswer({
+    const state = stateAnswer({
       projects,
       threads,
       // The team shown's alone, as the page has its chats (renderer/queries.ts ofTeam).
@@ -260,6 +264,8 @@ const readState = shareNext((): Promise<AppState> =>
       reviewRuns: inShown([...runs, ...teamRuns].sort((a, b) => a.at - b.at)),
       labels,
     });
+    heard(state);
+    return state;
   }),
 );
 

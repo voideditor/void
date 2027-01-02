@@ -1,4 +1,4 @@
-import { Archive, Blocks, BookOpen, Brain, FolderPlus, Info, KeyRound, PanelRight, ScrollText, Settings2, SlidersHorizontal, Trash2, UserRound, UsersRound, Variable } from "lucide-react";
+import { Archive, Bell, Blocks, BookOpen, Brain, FolderPlus, Info, KeyRound, PanelRight, ScrollText, Settings2, SlidersHorizontal, Trash2, UserRound, UsersRound, Variable } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -10,7 +10,7 @@ import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
 import { archiveLists, type ArchiveActions } from "./settings/Archives";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
-import { AppearanceSettings, BrowserSettings, CaffeinateSettings, CommitCreditSetting, PrivacySettings, ProjectTrustSetting, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
+import { AppearanceSettings, BrowserSettings, CaffeinateSettings, CommitCreditSetting, NotificationSettings, PrivacySettings, ProjectTrustSetting, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
 import { DeleteProject, knowledgeScope, MemorySetting, noMemoriesWhy, ProjectGeneralSettings, SettingScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectSkills } from "./settings/ProjectSkills";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
@@ -66,7 +66,7 @@ export function whenSettingsRead(open: () => void, also?: Promise<unknown>): voi
 }
 
 /** Settings' sections (sectionsOf). */
-export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "internal-prompts" | "archived" | "sessions" | "about";
+export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "notifications" | "internal-prompts" | "archived" | "sessions" | "about";
 type ProjectSection = "general" | "env-vars" | "memories" | "skills" | "delete";
 
 /**
@@ -241,6 +241,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "projects", label: "New projects", icon: FolderPlus, apart: true, content: <ProjectsSettings /> },
     { id: "providers", label: "Providers", icon: KeyRound, content: providers },
     { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><AppearanceSettings /><ChatSettings /><WorktreeModeSetting /><ReviewSettings /><CommitCreditSetting /><ProjectTrustSetting /><CaffeinateSettings /><BrowserSettings /><PrivacySettings /></> },
+    { id: "notifications", label: "Notifications", icon: Bell, content: <NotificationSettings /> },
     { id: "internal-prompts", label: "Internal prompts", icon: ScrollText, content: <InternalPromptsSettings /> },
     { id: "sessions", label: "Archived sessions", icon: Archive, apart: true, ...sessions },
     { id: "archived", label: "Archived sidebar items", icon: PanelRight, ...chats },

@@ -65,7 +65,7 @@ interface AddPlan {
 /**
  * Each maker's own server, picked by hand: one on the web whose sign-in the app can do (auth.ts), that takes a key, or needs
  * none; or one that runs on the user's computer ("npm:", its package, run with npx, and its arguments). Its bundled logo's
- * slug (Simple Icons', or its own: Exa's), or its icon's address; the headers it takes.
+ * slug (Simple Icons', or its own, like Exa's), or its icon's address; the headers it takes.
  */
 const CURATED = (
   [
@@ -94,6 +94,7 @@ const CURATED = (
     ["io.github.planetscale/mcp-server", "PlanetScale", "Databases, branches and queries", "https://mcp.pscale.dev/mcp/planetscale", "planetscale"],
     ["com.clerk/mcp", "Clerk", "Users, organizations and sign-in", "https://mcp.clerk.com/mcp", "clerk"],
     ["com.resend/mcp", "Resend", "Emails, contacts and domains", "https://mcp.resend.com/mcp", "resend"],
+    ["io.github.Atomic-Mail/mcp", "Atomic Mail", "Search email in your inbox, read threads and reply", "https://mcp.atomicmail.ai/mcp", "atomicmail"],
     ["io.github.upstash/upstash-mcp-server", "Upstash", "Redis, QStash and Vector", "https://mcp.upstash.com/mcp", "upstash"],
     ["com.postman/postman-mcp-server", "Postman", "APIs, collections and tests", "https://mcp.postman.com/mcp", "postman"],
     ["com.railway/mcp", "Railway", "Projects, services and deployments", "https://mcp.railway.com/", "railway"],

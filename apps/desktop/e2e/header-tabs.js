@@ -226,6 +226,21 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     "the column's + is the task tabs' own: as big, its icon as big, the same gray behind it pointed at",
     { rest, sideHover, mainHover },
   );
+  // Its first tab as far in from the column's left as the chat's first is from its bar's, 2 (Mathew's call, Jan 2: "horizontal
+  // space between tab and wall is too big in right sidebar compared to main session tabs"; 4 till then), and all of it its own:
+  // none of it the split line's room to grab, which reaches 4 into the column.
+  const insets = await page.evaluate(() => {
+    const from = (bar, tab) => tab.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    const sideBar = document.querySelector('.side-tabs[data-place="top"]');
+    const first = sideBar.querySelector(".side-tab");
+    const at = first.getBoundingClientRect();
+    return {
+      side: from(sideBar, first),
+      main: from(document.querySelector(".main-header"), document.querySelector(".main-header .main-tab-item")),
+      own: [0.5, 1.5, 3.5].every((d) => document.elementFromPoint(at.left + d, at.top + at.height / 2)?.closest(".side-tab") === first),
+    };
+  });
+  check(insets.side === 2 && insets.main === 2 && insets.own, "the column's first tab as far in from its left as the chat's is from its bar's, 2, all of it its own (none of it the split line's to grab)", insets);
   const sideTabs = () => page.evaluate(() => [...document.querySelectorAll('.side-tabs[data-place="top"] .side-tab')].map((t) => t.textContent + (t.classList.contains("selected") ? "*" : "")));
   const before = (await sideTabs()).length;
   const box = await plus.boundingBox();

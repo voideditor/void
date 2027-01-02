@@ -50,7 +50,7 @@ export function useSessionRows({ state, projects, statuses, actions, scope }: { 
           if (e && selection.pick(rows.map((r) => r.key), row.key, e)) return;
           openRow(row, context);
         }}
-        {...rowDetails(row, context, level.open)}
+        {...rowDetails(row, context)}
         canRetrigger={mine(row)}
         relabel={mine(row) ? { labels: context.labels, onChange: (id) => setLabel(relabelled(row), id) } : undefined}
         drag={mine(row) ? dragFrom(dragOf(row, "board", <RowState row={row} className="row-mark" />)) : undefined}

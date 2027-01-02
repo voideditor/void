@@ -989,8 +989,7 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing what's still open: an open PR's icon (a draft's too; the newest, if more) while there is one, as pushes
-to its branch are its own; but where the menu's first line is pushes and one of them went where no open PR has it (after a merge; an agent's, on a
-folded row, whose history is its agents' too), those, as work no PR has yet; with no open PR, the menu's first line: a merged or closed PR's icon, or
+to its branch are its own; but where the menu's first line is pushes and one of them went where no open PR has it (after a merge), those, as work no PR has yet; with no open PR, the menu's first line: a merged or closed PR's icon, or
 the pushes since it (or with none yet). Pushes show how many right after their icon, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. The user's call,
 Jan 1, picking "what's still open" of four shown side by side ("should we show pushes if there are prior merges/prs?"): pushes to an open PR hid it, and
@@ -1569,7 +1568,9 @@ just the tabs though but the counts in the right sidebar and any other places"; 
 Nor its agents': a session has the same count everywhere, on its tab, its row in the sidebar and its row on the board
 (`linesOf`, renderer/taskTabs.ts), its own chat's worktree's alone, however much more its agents did, as its dot is its own
 chat's (the user's call, Dec 25: "the changes appear on the session parent even tho they should appear on the child ... it
-should all be consistent"; from Dec 15, its row had its agents' added up when that was more). An agent working where the
+should all be consistent"; from Dec 15, its row had its agents' added up when that was more). Its history and its dot are its own too,
+with its agents' rows folded away under it or not (the user's call, Jan 2: "i want the state of each session and
+item to be completely independent"; from Dec 26, a folded row's had its agents' too). An agent working where the
 chat over it does has none: they're that one's.
 Uncommitted, in Changes' picker, still shows only what isn't committed.
 

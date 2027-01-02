@@ -2378,12 +2378,11 @@ svg.interrupted-icon {
   grid-area: message;
 }
 
+/* Another chat's message waiting to be taken in: as the send-now queue's messages are, a little dimmed, no outline round it, where
+   it'll be once it's taken in (Mathew's call, Jan 1: "this thing should look like a sendnow queue message not with a dotted
+   line"; dimmed and dashed from Dec 15, Andrew's). */
 .steer > .chat-message {
-  padding: 2px var(--inset-row);
-  border-radius: var(--radius-sm);
-  opacity: var(--dimmed);
-  outline: 1px dashed var(--muted);
-  outline-offset: -1px;
+  opacity: var(--dimmed-less);
 }
 
 /* Pending words use secondary text (its message's, however deep in it): a message of yours a teammate's yet to take in. Keep

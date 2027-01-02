@@ -1653,7 +1653,7 @@ while it's pointed at, all of the item pointed at for it (Picker's `tip`, `.menu
 menu, 6 from its edge, at its right where there's room, else at its left, level with the item; Escape shuts the menu
 with one showing as without, and so with any tooltip in a menu (Fields in a menu). A menu can hold a thing's fields, entries of its
 own among them (`PanelItem`: More options), which leave it open. An item can lead to more in the menu's own place (its entries
-change, it stays open), as Existing GitHub Repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
+change, it stays open), as Existing GitHub repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
 till it shuts),, or beside it (a submenu, a `ChevronRight` right after its words), as New
 project does in a menu of other things. A submenu can be a picker of its own instead of entries (Group ›: the group picker). A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
@@ -3955,12 +3955,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   or stop. For related work it shows a line and continues. Otherwise it continues without a message.
 - **The sidebar's top and bottom** have the team switcher and New (`Plus`, ⌘N) at the top and Settings and any
   available update at the bottom. Open New project with the + by Projects or by right-clicking under the projects.
-  Double-clicking empty space does nothing. The menu lists Existing GitHub Repo (E)
-  and New GitHub Repo (N), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
-  projects' folder, no repository on GitHub). Existing GitHub Repo lists Choose folder… (`FolderPlus`) first,
+  Double-clicking empty space does nothing. The menu lists Existing GitHub repo (E)
+  and New private repo (N: Mathew's call, Jan 1, "new github repo should say New private repo instead"; New GitHub Repo till then; Existing GitHub repo in its case too), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
+  projects' folder, no repository on GitHub). Existing GitHub repo lists Choose folder… (`FolderPlus`) first,
   then the suggested repositories (`Folder`). With no suggestions it opens the system folder picker immediately.
   Selecting a suggestion asks for confirmation,
-  naming the folder and current team. Cancel keeps the board and draft as they were. New GitHub Repo and New folder then name it, in a row under the projects; named, its row
+  naming the folder and current team. Cancel keeps the board and draft as they were. New private repo and New folder then name it, in a row under the projects; named, its row
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.

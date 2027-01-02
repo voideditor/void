@@ -241,7 +241,7 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 /**
  * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one),
  * or New project, whose menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under
- * Suggested, the repositories other agents were used in (Existing GitHub Repo's). Each opens its board with the draft.
+ * Suggested, the repositories other agents were used in (Existing GitHub repo's). Each opens its board with the draft.
  */
 function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[]; target: Target; onPick: (id: string) => void; onAsk: (what: NewProjectAsk) => void }) {
   // After this menu has closed and let the focus go, so a name's field the sidebar shows keeps it.

@@ -34,6 +34,7 @@ import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { useShareAsk } from "./ShareTeamDialog";
 import { useShell, type Box, type ProjectTab, type Shell as ShellModel, type View } from "./shell";
+import { useBotErrors } from "./useBotErrors";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, type KeptTabs } from "./SideChats";
 import { KeptPlace } from "./kept";
@@ -93,6 +94,7 @@ const popupBoundaryOf = ({ sideShown, panes }: ShellModel, chatPane: HTMLDivElem
 function Shell({ state }: { state: AppState }) {
   const shell = useShell(state);
   const { actions, sideActions } = useShellActions(shell);
+  useBotErrors(shell, actions);
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
   const [chatPane, onChatPane] = useState<HTMLDivElement | null>(null);
   const { view } = shell;

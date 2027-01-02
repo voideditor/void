@@ -3,7 +3,7 @@ import type { UIMessage } from "ai";
 import { Collapsible } from "radix-ui";
 import { useMemo } from "react";
 import { asTyped } from "../shared/instructions";
-import { reviewSaid } from "../shared/reviewRuns";
+import { isError, reviewSaid } from "../shared/reviewRuns";
 import type { Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./reviewIcons";
@@ -121,7 +121,7 @@ const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", wa
  * canceled, or failed before it gave one, why. Still reviewing, or ended with nothing to say, nothing.
  */
 function Verdict({ review }: { review: Review }) {
-  const outcome = OUTCOME[review.state];
+  const outcome = isError(review) ? "Error" : OUTCOME[review.state];
   if (!outcome || (review.state === "none" && !review.why)) return null;
   const canceled = review.state === "canceled" && review.by === "you" ? "Canceled by you" : "Canceled due to a newer commit";
   const said = review.state === "canceled" ? canceled : reviewSaid(review);

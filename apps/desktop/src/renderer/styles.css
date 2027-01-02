@@ -2421,7 +2421,7 @@ svg.interrupted-icon {
 /*
  * Each teammate request its own decision, always visible (RequestRow; the user's calls, Dec 23: "the dot chat request thing
  * should go above the prospective message", "should go left aligned ... sgould look lie all other orange dot indicators look"):
- * over it at the column's left, "Chat request" and its dot right after it, as everything waiting on the user has (.asks-head,
+ * over it at the column's left, its dot and "Chat request", as everything waiting on the user has (.asks-head,
  * 6 over what it's for), with as much room over it as between messages; its message where it'll be once it's accepted, theirs
  * at the column's right, their agent's line and its words at its left; Decline and Accept under it, 8 down, the ask boxes'
  * buttons (Decline words alone, Accept filled), 4 apart, lined up with its right edge, the main one last, as an ask's are at

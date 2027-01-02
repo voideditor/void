@@ -263,7 +263,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
   // Nothing on it says where it runs (it always runs here): nothing between its name and its ⋯.
   const botColumns = await botRow("Tests").evaluate((r) => [...r.children].map((c) => c.className));
-  check(same(botColumns, ["task-lead", "task-title", "task-time", "row-buttons task-more"]), "nothing on a bot's row says where it runs: nothing between its name and its ⋯", botColumns);
+  const marksSay = await botRow("Tests").locator(".task-marks").innerText();
+  check(same(botColumns, ["task-lead", "task-title", "task-marks", "task-time", "row-buttons task-more"]) && marksSay === "" && (await botRow("Tests").locator(".task-marks svg").count()) === 0, "nothing on a bot's row says where it runs: nothing between its name and its ⋯, but ⚠'s place, blank while it can review", { botColumns, marksSay });
   await openBot("Tests");
   const opened = await page.evaluate(() => {
     const bot = document.querySelector(".bot-page");

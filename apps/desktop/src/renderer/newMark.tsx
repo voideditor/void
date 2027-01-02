@@ -4,9 +4,9 @@ import { savedPart } from "../shared/compacting";
 import type { SeenUpTo, ThreadHead } from "../shared/types";
 import { api } from "./api";
 import { useShown } from "./kept";
-import { isLooking, isWindowFocused, onLooking } from "./looking";
+import { isLooking, onLooking } from "./looking";
 
-// A chat's New line (docs/design.md, Divider: `.divider.new`): a chat left (put away, or the window left for another app's) is
+// A chat's New line (docs/design.md, Divider: `.divider.new`): a chat left (put away, the window left for another app's, or Settings opened over it) is
 // read as far as it showed then (Thread.seenUpTo); back to it, what's come since has a line over it, New, till it's left
 // and come back to again (sending something keeps it).
 
@@ -98,8 +98,8 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
     };
     let present = false;
     const look = () => {
-      if (present === isWindowFocused()) return;
-      present = isWindowFocused();
+      if (present === isLooking()) return;
+      present = isLooking();
       if (present) back();
       else save();
     };

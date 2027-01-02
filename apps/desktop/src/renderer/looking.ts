@@ -21,12 +21,10 @@ on("window:focus", (now) => {
   tell();
 });
 
-/** The window's in front, and not on its way to another chat than it shows. */
-export const isWindowFocused = (): boolean => focused && going === null;
-/** And nothing's over the chat it shows. */
-export const isLooking = (): boolean => isWindowFocused() && !covered;
+/** The window's in front, nothing's over the chat it shows, and it's not on its way to another. */
+export const isLooking = (): boolean => focused && !covered && going === null;
 
-/** `listener`, told as either may have changed; what stops it. */
+/** `listener`, told as that may have changed; what stops it. */
 export function onLooking(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);

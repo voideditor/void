@@ -31,6 +31,8 @@ export async function openChatRequest(shell: Shell, id?: string) {
  */
 export const openFromPopup = (shell: Shell, chatId: string, teamId: string | null, alongside?: () => void) =>
   onTheWay(chatId, async () => {
+    // What's typed in a field of Settings' is saved as it's left, in the team it's of.
+    if (shell.covered && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (teamId && teamId !== shell.state.cloud.currentTeam) {
       await api.switchTeam(teamId);
       await queryClient.invalidateQueries({ queryKey: stateKey });

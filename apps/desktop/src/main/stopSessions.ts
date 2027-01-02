@@ -1,7 +1,6 @@
 import { stoppedEarly } from "./agent/agents";
 import { interrupt } from "./ai";
 import { store } from "./data";
-import { clearNotifications } from "./notify";
 import { dropQueuedReviews } from "./prBotRuns";
 import { going, holdReplies, replies } from "./replies";
 import { stopAllTasks } from "./tasks";
@@ -23,7 +22,6 @@ async function stop(id: string): Promise<void> {
  */
 export function stopSessions(): void {
   holdReplies(true);
-  clearNotifications();
   dropQueuedReviews();
   stopAllTasks(true);
   for (const id of replies.keys()) void stop(id).catch((err: unknown) => console.error("Couldn't stop a session as you signed out:", err));

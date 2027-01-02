@@ -199,6 +199,11 @@ async function otherTeam() {
   const up = () => popupsUp(app);
   const upAre = async (want, what) => check((await until(async () => same(await up(), want))) === true, what, await up());
   const front = (is) => inFront(app, is);
+  /** The window's coming to the front heard by its page (a moment on, with popups up: notify.ts cameToFront), and what it says of it saved. */
+  const looked = async () => {
+    await sleep(300);
+    await state();
+  };
   const forget = () => app.evaluate(() => void (globalThis.popups = []));
   const state = () => page.evaluate(() => window.api.getState());
   /** Sent, and its reply begun, as the page does for the chat it shows. */
@@ -325,6 +330,10 @@ async function otherTeam() {
   await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
   await state();
   check((await up()).length === 1 && (await badge()) === 4, "neither goes while Settings is open", { up: await up(), badge: await badge() });
+  await front(false);
+  await front(true);
+  await looked();
+  check((await up()).length === 1 && (await badge()) === 4, "nor as the window's left and come back to, Settings open still", { up: await up(), badge: await badge() });
   await closeSettings();
   await upAre([], "Settings shut: seen, its popup taken back");
   await badgeIs(3, "and off the badge");
@@ -367,6 +376,7 @@ async function otherTeam() {
   await send(OTHER, "Say hello once more");
   check((await until(async () => (await up()).length === 1)) === true, "another turn ended there: its popup", await up());
   await front(true);
+  await looked();
   check((await up()).length === 1, "the window in front, another chat shown: its popup stays", await up());
   await openChat("Other one");
   await upAre([], "its chat opened by hand: its popup taken back");

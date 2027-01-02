@@ -3,12 +3,13 @@ import { plainLine } from "../shared/plainLine";
 import { isNew, sessionsForYou } from "../shared/sessionState";
 import { placeOf } from "../shared/teams";
 import type { AppState, NotificationSetting, Thread } from "../shared/types";
+import { onAccountChange } from "./account";
 import { finalAnswer } from "./agent/agents";
 import { replyingThreads } from "./ai";
 import { showBadge } from "./badge";
 import { dataFile, store } from "./data";
 import { appWindow, emit, onUnseenChange, type Handlers } from "./ipc";
-import { repliesHeld, type ReplyOutcome } from "./replies";
+import type { ReplyOutcome } from "./replies";
 import { loadState, onStateRead } from "./state";
 
 /**
@@ -85,14 +86,17 @@ export function cameToFront(win: BrowserWindow): void {
   telling = setTimeout(() => !win.isDestroyed() && win.isFocused() && say(), 150);
 }
 
-/** Signed out: nothing's the user's till someone's in again (replies.ts repliesHeld). */
-export function clearNotifications(): void {
+let signedIn = true;
+/** Who's signed in, as it changes. Signed out, by Sign out or by the server, nothing's theirs to come for till someone's in again. */
+function notificationsFor(account: string | null): void {
+  signedIn = account !== null;
+  if (signedIn) return;
   showBadge(0);
   takeBack(() => true);
 }
 
 function popUp(kind: Popup["kind"], target: Target, title: string, body: string): void {
-  if (quiet || repliesHeld() || !on[kind] || isInSight(target.chatId) || !Notification.isSupported()) return;
+  if (quiet || !signedIn || !on[kind] || isInSight(target.chatId) || !Notification.isSupported()) return;
   // One at a time for each thing to come for: a chat's latest question in the last one's place.
   takeBack((popup) => popup.kind === kind && popup.chatId === target.chatId && popup.requestId === target.requestId);
   const notification = new Notification({ title, body, silent: !on.sound });
@@ -160,8 +164,9 @@ function settlePopups(state: AppState): void {
 
 /** Settings' switches, and what's in sight; from here on, the icon's badge and the popups go by each state read. */
 export async function notificationHandlers() {
+  onAccountChange(notificationsFor);
   onStateRead((state) => {
-    if (repliesHeld()) return;
+    if (!signedIn) return;
     showBadge(sessionsForYou(state, isInSight));
     settlePopups(state);
   });

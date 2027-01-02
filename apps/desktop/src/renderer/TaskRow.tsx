@@ -17,7 +17,7 @@ import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { dragFrom } from "./sessionDrag";
-import type { ChatState } from "./sessionState";
+import type { ChatState } from "../shared/sessionState";
 import { TriggerMark } from "./Triggers";
 import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
@@ -38,7 +38,7 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
 export type RowEvent = { kind: "push"; at: number; branch: string } | { kind: "pr"; at: number | null; pr: RowPr };
 
 /** A history's order, newest first; a pull request with no date (a teammate's GitHub hasn't listed: remoteHistory), last. */
-export const newestFirst = (a: RowEvent, b: RowEvent) => (b.at ?? 0) - (a.at ?? 0);
+const newestFirst = (a: RowEvent, b: RowEvent) => (b.at ?? 0) - (a.at ?? 0);
 
 /** When a pull request was last moved on: merged, closed, else opened. */
 const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | "closedAt">) => pr.mergedAt || (pr.state === "CLOSED" ? pr.closedAt : 0) || pr.createdAt;
@@ -141,7 +141,7 @@ interface TaskRowProps extends Nested {
   onOpen: (e?: MouseEvent) => void;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
-  /** Its lines (+N −M: rowMenus.tsx rowDetails): its own; folded, its agents' too. */
+  /** Its lines (+N −M: rowMenus.tsx rowDetails): its own alone. */
   lines: ReactNode;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;
@@ -278,8 +278,8 @@ type PrEvent = Extract<RowEvent, { kind: "pr" }>;
  * A history as its menu lists it: but the pushes a pull request has, to its branch while it took them (an open one's, all; a
  * merged or closed one's, till then: its `at`, prAt), seen in it (the user's call, Jan 1: "no point in showing the pushes/commits
  * that came immediately before a PR/merge, because one can see that inside of the PR itself"; every push, Andrew's of Dec 20, till
- * then), a folded row's agents' too (rowMenus.tsx rowDetails). Those none has stay: after it merged or closed (on a new branch, or
- * its own), to a branch while none's been opened from it yet.
+ * then). Those none has stay: after it merged or closed (on a new branch, or its own), to a branch while none's been opened from
+ * it yet.
  */
 function listedOf(history: RowEvent[]): RowEvent[] {
   const prs = history.filter((event): event is PrEvent => event.kind === "pr");

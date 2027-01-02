@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { flushSync } from "react-dom";
 import { placeOf } from "../shared/teams";
 import type { TeammateRequest, Thread } from "../shared/types";
 import { api } from "./api";
@@ -7,6 +8,7 @@ import { AskHead } from "./AskPager";
 import { IncomingMessage } from "./ChatMessage";
 import { Edited } from "./Edited";
 import { DeclinedMessage } from "./DeclinedMessage";
+import { onTheWay } from "./looking";
 import { MessageText } from "./MessageText";
 import { queryClient, stateKey } from "./queries";
 import type { Shell } from "./shell";
@@ -14,21 +16,38 @@ import { showErrorTill } from "./ui/ErrorPopups";
 
 /** Notifications point to one request. The sidebar shortcut cycles between chats, including other teams. */
 export async function openChatRequest(shell: Shell, id?: string) {
-  const { teammateRequests, cloud } = shell.state;
+  const { teammateRequests } = shell.state;
   const chats = [...new Set(teammateRequests.map((r) => r.chatId))];
   const here = chats.findIndex((chat) => chat === shell.thread?.id);
   const next = chats[here + 1] ?? chats.at(0);
   const request = teammateRequests.find((r) => id ? placeOf(r) === id : r.chatId === next);
   if (!request) return;
-  if (request.teamId !== cloud.currentTeam) {
-    await api.switchTeam(request.teamId);
-    await queryClient.invalidateQueries({ queryKey: stateKey });
-  }
-  shell.setSettingsOpen(false);
-  shell.setProjectSettingsFor(null);
-  shell.setRequestToShow({ id: placeOf(request) });
-  shell.openThread(request.chatId, () => shell.fillSide(false, request.chatId));
+  await openFromPopup(shell, request.chatId, request.teamId, () => shell.setRequestToShow({ id: placeOf(request) }));
 }
+
+/**
+ * A chat opened from outside the page, a popup clicked (main/notify.ts): its team's shown first, out from under Settings and what
+ * else is over the page, never behind its column. The chat it takes the place of isn't seen by that (looking.ts).
+ */
+export const openFromPopup = (shell: Shell, chatId: string, teamId: string | null, alongside?: () => void) =>
+  onTheWay(chatId, async () => {
+    // What's typed in a field of Settings' is saved as it's left, in the team it's of.
+    if (shell.covered && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (teamId && teamId !== shell.state.cloud.currentTeam) {
+      await api.switchTeam(teamId);
+      await queryClient.invalidateQueries({ queryKey: stateKey });
+      // Drawn with that team's chats, which say what the chat's beside, if it's a side chat (shell.ts openThread).
+      for (let waited = 0; shell.stateNow.current.cloud.currentTeam !== teamId && waited < 1000; waited += 10) await new Promise((r) => setTimeout(r, 10));
+    }
+    flushSync(() => {
+      shell.setSettingsOpen(false);
+      shell.setProjectSettingsFor(null);
+      shell.setSearching(false);
+      shell.setInviting(false);
+      alongside?.();
+      shell.openThread(chatId, () => shell.fillSide(false, chatId));
+    });
+  });
 
 /** Declined messages stay above outstanding requests. Only accepted messages enter the agent's transcript. */
 export function ChatRequests({ chat, requests, shell }: { chat: Thread; requests: TeammateRequest[]; shell: Shell }) {

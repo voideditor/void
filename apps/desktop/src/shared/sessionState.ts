@@ -1,5 +1,6 @@
-import { wasCutOff } from "../shared/cutOff";
-import type { AppState, ThreadInfo } from "../shared/types";
+import { wasCutOff } from "./cutOff";
+import { lookup, sessionIdOf } from "./sessions";
+import { isSideChat, type AppState, type ThreadInfo } from "./types";
 
 /**
  * What a chat's agent is doing, by its tab's icon (ChatTabs) and its row's in the sidebar (TaskRow RowState), a session's
@@ -21,7 +22,7 @@ export function goingOf(state: AppState): Going {
 }
 
 /** A reply for you ended since it was last shown (one its agent owed the agent that asked it isn't: main/taskLife.ts finished). */
-export const isNew = (chat: ThreadInfo) => (chat.finishedAt ?? 0) > (chat.seenAt ?? 0);
+export const isNew = (chat: Pick<ThreadInfo, "finishedAt" | "seenAt">) => (chat.finishedAt ?? 0) > (chat.seenAt ?? 0);
 
 /** Asking you: a question or an approval its reply waits on, or a teammate's request. */
 const asking = (chat: ThreadInfo, going: Going) => going.requests.some((r) => r.threadId === chat.id) || going.teammateRequests.some((r) => r.chatId === chat.id) || (!chat.archivedAt && chat.awaiting);
@@ -53,6 +54,29 @@ export function runningSessions(state: AppState): number {
   const going = goingOf(state);
   const running = state.threads.filter((t) => !t.archivedAt && (going.replying.has(t.id) || besides(t, going)));
   return new Set(running.map((t) => t.sideOf ?? t.id)).size;
+}
+
+/**
+ * How many sessions have something for the user, the app icon's badge (docs/design.md, Notifications): each once, if its own
+ * chat or an agent's under it is asking, interrupted or new to them, as its dot says. Those the user can see: on a board of the
+ * team shown, or asked for by a teammate, whichever team's. Not one the connection cut off, which goes on by itself; a side
+ * chat's only while it asks, as its being new shows on no row; nor a reply ending in front of them (`watched`), seen a moment on.
+ */
+export function sessionsForYou(state: AppState, watched: (chatId: string) => boolean): number {
+  const going = goingOf(state);
+  const byId = lookup(state.threads);
+  const boards = new Set(state.projects.map((p) => p.id));
+  const requested = new Set(state.teammateRequests.map((r) => r.chatId));
+  const onBoard = (chat: ThreadInfo) => !chat.archivedAt && chat.projectId !== null && boards.has(chat.projectId) && (chat.teamId ?? null) === state.cloud.currentTeam;
+  const waits = (chat: ThreadInfo) => {
+    if (requested.has(chat.id)) return true;
+    if (!onBoard(chat)) return false;
+    const session = byId(sessionIdOf(chat, byId));
+    const doing = chatState(chat, going, session?.doneAt !== undefined || !!session?.canceledAt);
+    if (doing === "asking" || isSideChat(chat)) return doing === "asking";
+    return doing === "interrupted" ? !chat.failed?.offline : doing === "new" && !watched(chat.id);
+  };
+  return new Set(state.threads.filter(waits).map((t) => sessionIdOf(t, byId))).size;
 }
 
 const PRESSING: ChatState[] = ["asking", "interrupted", "new", "running"];

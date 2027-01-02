@@ -1266,6 +1266,10 @@ async function teamScreens() {
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
   await shotFind(page.locator(".page.settings"), "settings-find", "worktree");
+  await page.locator(".settings-nav").getByRole("button", { name: "Notifications", exact: true }).click();
+  await page.locator('.page.settings [data-section="notifications"][data-state="active"] [role="switch"][aria-label="Sound"]').waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-notifications");
   // Internal prompts, each read-only: Chat title (what titles a new chat) opened, the System prompt under it.
   await page.locator(".settings-nav").getByRole("button", { name: "Internal prompts", exact: true }).click();
   const titlePrompt = page.locator('.page.settings [data-section="internal-prompts"] [data-prompt="chat-title"]');

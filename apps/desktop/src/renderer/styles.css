@@ -816,9 +816,9 @@ svg {
 }
 
 /*
- * A history's button: its icon, then how many pushes, 3 after it, all of it the button; pointed at, its own fill, as a row's ⋯ has,
- * and pressed while its menu's open (Andrew's call, Dec 26, back: the user's call, Jan 1, "i take it back, things like this should get
- * bg hover effect"; none from Dec 31).
+ * A history's button: its icon, then how many (pushes, or pull requests), 3 after it, all of it the button; pointed at, its own fill,
+ * as a row's ⋯ has, and pressed while its menu's open (Andrew's call, Dec 26, back: the user's call, Jan 1, "i take it back, things
+ * like this should get bg hover effect"; none from Dec 31).
  */
 .row-button.row-pr {
   display: flex;
@@ -829,7 +829,7 @@ svg {
   padding: 0 5px;
 }
 
-.row-pushes {
+.history-count {
   position: relative;
   top: -1px;
   font-size: var(--text-sm);
@@ -897,8 +897,9 @@ svg {
   color: var(--pr-open);
 }
 
+/* A draft's in --muted, as the guide has it (Task row › History), so its icon and the count after it on a row's history are one gray. */
 .pr-icon.draft {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .pr-icon.merged {

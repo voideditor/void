@@ -166,8 +166,9 @@ for a bar's title, a primary or danger button; `--weight-bold`
 
 Icons are lucide's, their lines 1.75 wide (`LucideProvider`, in `main.tsx`): 16 in bars and icon buttons, 14 in rows,
 menus and buttons with words, 12 for a × or a chevron. Ours where lucide has none that's right (`ui/GroupIcon.tsx`: a group's
-tag and status symbols; the robot, a push), drawn for 14, their corners soft; an input box's + and microphone, and the
-arrow back down over it (`ui/ComposerIcons.tsx`: An input box's marks), drawn for 16 (the microphone for 20), their lines 2. A setting's row is 36.
+tag and status symbols; the robot, a push), drawn for 14, their corners soft; an input box's Send arrow, +, microphone and Stop
+square, and the arrow back down over it (`ui/ComposerIcons.tsx`: An input box's marks), drawn for 16 (the microphone for 20), their
+lines 2, the two arrows' 1.75. A setting's row is 36.
 
 ### Space
 
@@ -748,7 +749,7 @@ conversation, that's kept with the chat (`Thread.agentSession`'s `has`), and the
 it to go on. One not known to be there goes again, never lost: an ACP agent's, which can't say, or a reply's that failed. A
 conversation its agent no longer has starts anew, told the whole chat.
 When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
-the empty input box offers Resume in Send’s place (`Play`, 16px, filled, nothing behind it: Send; tooltip “Resume”; the user's
+the empty input box offers Resume in Send’s place (`Play`, 12px, filled, on a faint circle, `--selected`: Send; tooltip “Resume”; the user's
 call, Dec 23, "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line

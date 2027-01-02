@@ -176,7 +176,9 @@
 
 /*
  * The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. Its
- * tabs 4 in from its left, inside their list: scrolled, they go right to the column's edge.
+ * tabs 2 in from its left, as the chat's are from its bar's (Mathew's call, Jan 2: "horizontal space between tab and wall is
+ * too big in right sidebar compared to main session tabs"; 4 till then), inside their list: scrolled, they go right to the
+ * column's edge. Its first tab's over the split line's room to grab (the column's after the line), so all of it's its own.
  */
 .side-tabs {
   position: relative;
@@ -190,7 +192,7 @@
    tab's strip's room. */
 .side-tabs > .side-tab-list {
   padding-right: 1px;
-  padding-left: 4px;
+  padding-left: 2px;
 }
 
 .side-tab {

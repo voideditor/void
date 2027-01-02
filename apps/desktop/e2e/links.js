@@ -71,6 +71,10 @@ const REPLY = [
   "```ts",
   'const file = "src/app.ts";',
   "```",
+  "",
+  "```html",
+  '<img src="assets/logo.png">',
+  "```",
 ].join("\n");
 const at = Date.now() - 10 * 60_000;
 const A = {
@@ -198,6 +202,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const plainCode = await reply.locator("code:not(.file-link code)").evaluateAll((els) => els.map((el) => el.textContent));
   check(["missing/file.ts", "npm test", "true"].every((c) => plainCode.includes(c)), "but not a path that isn't there, or other code", plainCode);
   check((await reply.locator('a[href="https://example.com"]').count()) === 1, "and a web link stays a web link");
+  // Two copies of @lezer/common broke HTML's mixed parser when opening a saved chat. Check the colors too: plain text would hide a regression.
+  const html = reply.locator("pre code.language-html");
+  await html.locator(".tok-string").waitFor();
+  check((await html.textContent()) === '<img src="assets/logo.png">\n', "a saved HTML block opens highlighted, its image tag shown as code");
   check((await reply.locator("pre .file-link").count()) === 0, "nor anything in a code block");
   // A path on another computer isn't looked at for one (Windows would send it the user's login, a Mac would mount it); an
   // image isn't loaded (from the app's file: page, //host is a file there): it's a link to it, by its words.

@@ -16,12 +16,16 @@ const describe = (name: string): LanguageDescription | null =>
 const COMMON = ["ts", "tsx", "js", "bash", "python", "json"];
 void Promise.all(COMMON.map((name) => load(name)));
 
-/** Loads a language's parser; false for one CodeMirror doesn't know. */
+/** False for an unknown language or a parser that couldn't load: the block stays plain. */
 export async function load(name: string): Promise<boolean> {
   const description = describe(name);
   if (!description) return false;
-  await description.load();
-  return true;
+  try {
+    await description.load();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Blocks colored already, the newest last: a reply drawn again isn't parsed again. */
@@ -34,9 +38,14 @@ export function colored(name: string, code: string): ReactNode[] | null {
   const key = `${name}\n${code}`;
   const kept = done.get(key);
   if (kept) return kept;
-  const out: ReactNode[] = [];
+  let out: ReactNode[] = [];
   const put = (text: string, classes: string) => out.push(classes ? createElement("span", { key: out.length, className: classes }, text) : text);
-  highlightCode(code, parser.parse(code), classHighlighter, put, () => out.push("\n"));
+  try {
+    highlightCode(code, parser.parse(code), classHighlighter, put, () => out.push("\n"));
+  } catch {
+    // Never lose the chat to one parser. Discard any partial output and cache the plain block, not a request to load it again.
+    out = [code];
+  }
   done.set(key, out);
   if (done.size > 500) done.delete(done.keys().next().value ?? "");
   return out;

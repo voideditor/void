@@ -2,7 +2,7 @@ import { agentTurnEnded } from "./agent/agents";
 import { aiSettings, isBusy, lookAgainFor, replyTo } from "./ai";
 import { online, onNetwork } from "./connection";
 import { repliesHeld } from "./replies";
-import { hasItsModel, mayComeBack, mayGoOn, waitSaid } from "./resumeAfterQuit";
+import { goOnAsResume, hasItsModel, mayComeBack, mayGoOn, waitSaid } from "./resumeAfterQuit";
 import { stateChanged } from "./state";
 import type { Store } from "./store";
 
@@ -60,8 +60,11 @@ async function goOn(store: Store, id: string): Promise<void> {
   // Still not there: it says what it waits for now (signed in, its model not listed yet, say); its provider removed meanwhile, it
   // can't come back by itself, so it waits no more.
   if (chat.failed.model && !hasItsModel(chat, ai)) return mayComeBack(chat.model ?? "", ai) ? waitSaid(store, chat, ai) : leave(store, id);
-  if (await mayGoOn(store, chat, ai)) replyTo(id, chat.model);
-  else await leave(store, id);
+  // One the connection cut off goes on in the reply it had begun, as a failed one's Resume has it; one a quit cut off that waited
+  // for its model, as any the quit cut off goes on (resumeAfterQuit.ts).
+  if (!(await mayGoOn(store, chat, ai))) await leave(store, id);
+  else if (chat.failed.model) await goOnAsResume(store, chat);
+  else replyTo(id, chat.model);
 }
 
 /** Looks so far: one whose model it waits for is looked for every so many (ASK_LOOKS), whatever the connection. */
@@ -97,7 +100,10 @@ export function goOnOnceOnline(store: Store): void {
       .catch((err: unknown) => console.error("Couldn't look for the connection:", err))
       .finally(() => (looking = false));
   };
-  timer ??= setInterval(() => lookNow(), LOOK_MS);
+  if (timer) return;
+  timer = setInterval(() => lookNow(), LOOK_MS);
+  // The first look at once: a model that wasn't there as its providers were last listed may be now (resumeAfterQuit.ts takeCutOff).
+  lookNow();
 }
 
 /** A provider connected, or looked for again (signed in to, say: ai.ts): those waiting for their model looked for now, not up to 30 s on. */

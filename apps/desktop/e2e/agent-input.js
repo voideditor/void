@@ -934,8 +934,12 @@ test("a chat the quit cut off whose model wasn't there as its providers were las
     "claude-code": { status: { id: "claude-code", name: "Claude Code", how: "", agent: true, off: "signed-out" }, models: [{ id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true }] },
   }));
   await writeFile(path.join(dir, "resume-after-quit.json"), JSON.stringify({ threads: chats.map((chat) => chat.id) }));
-  await takeCutOff(store, { cut: [], again: [] });
+  const resuming = await takeCutOff(store, { cut: [], again: [] });
   assert.deepEqual(chats.map((chat) => goingOnSoon.has(chat.id)), [true, false, false, true]);
+  // Those two wait for their models from that frame, saying why as their providers were last listed, never a bare Interrupted.
+  const [, lost, gone] = await Promise.all(chats.map((chat) => store.need(chat.id)));
+  assert.deepEqual([lost, gone].map((c) => [c.stopped, c.failed?.model, c.failed?.why]), [[undefined, true, "Claude Code isn't signed in. Sign in again in Settings › Providers."], [undefined, true, "waiting for qwen (Ollama)"]]);
+  assert.deepEqual([...resuming].sort(), [chats[0].id, chats[3].id].sort());
 });
 
 test("a provider connected, removed or looked for again has what waits for its model looked for at once, not at the next of its looks", async () => {
@@ -943,13 +947,16 @@ test("a provider connected, removed or looked for again has what waits for its m
   let reads = 0;
   let waits = true;
   const store = { threads: async () => (reads++, waits ? [{ id: "c", failed: { at: 1, why: "waiting for test (Codex)", offline: true, model: true } }] : []), thread: async () => null };
-  // Nothing waits, nothing's looked for: nothing done.
+  // Nothing waits, nothing's looked for: nothing done. Its looks begin with one at once.
   lookForModels();
   assert.equal(reads, 0);
   goOnOnceOnline(store);
-  lookForModels();
   for (let i = 0; reads === 0 && i < 200; i++) await new Promise((r) => setTimeout(r, 5));
-  assert.ok(reads > 0, "looked for at once, not 5 s on");
+  assert.ok(reads > 0, "its first look at once");
+  const first = reads;
+  const from = Date.now();
+  for (; reads === first; await new Promise((r) => setTimeout(r, 5))) lookForModels();
+  assert.ok(Date.now() - from < 1000, "looked for at once, not 5 s on");
   // None waiting any more: its looks end (the timer's cleared), nothing left to keep the process up.
   waits = false;
   for (const at = reads; reads === at; await new Promise((r) => setTimeout(r, 5))) lookForModels();

@@ -35,7 +35,8 @@ interface ResumeOptions {
 export function useResume(thread: Thread, { replying, draft, reply, scroll }: ResumeOptions) {
   const last = thread.messages.at(-1);
   const busy = replying || draft.busy;
-  const stopped = thread.stopped?.by === "quit" || thread.stopped?.by === "you";
+  // One a quit cut off that waits for its model (main/resumeAfterQuit.ts), as the quit's others: it isn't one that failed.
+  const stopped = thread.stopped?.by === "quit" || thread.stopped?.by === "you" || !!thread.failed?.model;
   const cutOff = stopped || !!thread.failed;
   const resumable = useMemo(() => {
     if (busy || !last || (!cutOff && !last.ranOut)) return false;

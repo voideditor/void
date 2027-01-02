@@ -49,21 +49,28 @@ export async function takeCutOff(store: Store, recovered: { cut: string[]; again
   }
   // Shown at work from the window's first frame, never Interrupted till each is gone on with (resumeOne); stopped meanwhile, it
   // never goes on (ai.ts interrupt). One that can't go on by itself, whatever its model's doing, is Interrupted from that frame;
-  // so is one whose model wasn't there as its providers were last listed, which waits for it (waitForModels): told so before
-  // they're read now, which can take a while.
-  const known = await new KnownProviders(path.join(store.dir, "known-providers.json")).read().catch(() => ({}));
-  for (const id of waiting) if (await mayGoOnSoon(store, id, known)) goingOnSoon.add(id);
+  // one whose model wasn't there as its providers were last listed waits for it from then, saying so as they were
+  // (waitForModel), for reading them now can take a while (waitForModels); looked for again at once (backOnline.ts).
+  const listing = lastListing(await new KnownProviders(path.join(store.dir, "known-providers.json")).read().catch(() => ({})));
+  for (const id of waiting) {
+    const shown = await soonOf(store, id, listing);
+    if (shown === "goes") goingOnSoon.add(id);
+    if (shown === "waits") waiting.delete(id);
+  }
   soon = new Set(goingOnSoon);
   return waiting;
 }
 
-/**
- * Whether a model was there as its providers were last listed (known-providers.json): listed then, and not lost; or its provider
- * wasn't listed at all, so nothing says it's missing.
- */
-function lastThere(model: string, known: Record<string, Listed>): boolean {
-  const listed = Object.values(known).flatMap((l) => l.models).find((m) => m.id === model);
-  return listed ? !listed.off : !Object.hasOwn(known, model.split("/")[0] ?? "");
+/** Providers and their models, as the AI settings have them (waitWords). */
+type Listing = Pick<AiSettings, "models" | "providers">;
+
+/** The providers and their models as last listed (known-providers.json). */
+const lastListing = (known: Record<string, Listed>): Listing => ({ models: Object.values(known).flatMap((l) => l.models), providers: Object.values(known).map((l) => l.status) });
+
+/** Whether a model was there as its providers were last listed: listed then, and not lost; or its provider wasn't, so nothing says it's missing. */
+function lastThere(model: string, listing: Listing): boolean {
+  const listed = listing.models.find((m) => m.id === model);
+  return listed ? !listed.off : !listing.providers.some((p) => p.id === model.split("/")[0]);
 }
 
 /** Those shown at work as the app started (takeCutOff), to go on by themselves: whether one's been stopped since (ai.ts interrupt). */
@@ -71,14 +78,19 @@ let soon = new Set<string>();
 const stoppedSoon = (id: string) => soon.has(id) && !goingOnSoon.has(id);
 
 /**
- * Whether a chat the last quit cut off may go on by itself, as far as can be told before its model's looked for (mayGoOn). One
- * whose asks all ended as they were answered, the quit coming as it was to go on, does (keptAsks.ts keepAsking).
+ * How a chat the last quit cut off shows from the window's first frame (takeCutOff): at work, to go on by itself, as far as can be
+ * told before its model's looked for (mayGoOn: "goes"); waiting for its model, which wasn't there as its providers were last
+ * listed ("waits"); or Interrupted, one that can't go on by itself. One whose asks all ended as they were answered, the quit coming
+ * as it was to go on, goes on (keptAsks.ts keepAsking).
  */
-async function mayGoOnSoon(store: Store, id: string, known: Record<string, Listed>): Promise<boolean> {
+async function soonOf(store: Store, id: string, listing: Listing): Promise<"goes" | "waits" | null> {
   const chat = await store.thread(id).catch(() => null);
-  if (!chat?.model || (chat.stopped?.by ?? "quit") !== "quit" || !lastThere(chat.model, known)) return false;
+  if (!chat?.model || (chat.stopped?.by ?? "quit") !== "quit") return null;
   const { asking: _, ...answered } = chat;
-  return goesOnBySelf(store, asksOpen(chat) ? chat : answered).catch(() => false);
+  if (!(await goesOnBySelf(store, asksOpen(chat) ? chat : answered).catch(() => false))) return null;
+  if (lastThere(chat.model, listing)) return "goes";
+  await waitForModel(store, chat, listing);
+  return "waits";
 }
 
 /** Whether its own model's there now, to reply: not one a removed provider's, nor one whose provider's lost (a local one not up yet). */
@@ -108,7 +120,7 @@ async function goesOnBySelf(store: Store, chat: Thread): Promise<boolean> {
  * it, looked for again, and goes on once it's back (backOnline.ts), never on another (Mathew's call, Jan 2, over Andrew's of Dec
  * 22: Interrupted, for Resume).
  */
-async function waitForModel(store: Store, chat: Thread, ai: AiSettings): Promise<void> {
+async function waitForModel(store: Store, chat: Thread, ai: Listing): Promise<void> {
   await store.update(chat.id, (t) => {
     delete t.stopped;
     t.failed = { at: Date.now(), why: waitWords(chat.model ?? "", ai), offline: true, model: true };
@@ -211,9 +223,17 @@ async function resumeOne(store: Store, id: string, ai: AiSettings | null): Promi
   const last = chat.messages.at(-1);
   if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !goes) return notResumed(store, id);
   if (!hasItsModel(chat, ai)) return waitOrLeave(store, chat, ai);
-  // Its model checked again as its reply picks one, however long that waits: it may have gone since (replies.ts onItsModel).
-  // Resume's words, the app's, its reply asked for on its model alone, after what waited in its queue, as Resume has them
-  // (steering.ts addSteer), what was sent as it was about to go on too (waitsToGoOn), never waiting with them.
-  if (last.role === "assistant") await store.update(id, (t) => void appendSteers(t, [...(t.steers ?? []), { ...steerOf(RESUME_WORDS, []), app: true }]));
-  replyTo(id, chat.model);
+  await goOnAsResume(store, chat);
+}
+
+/**
+ * A chat a quit cut off gone on with as Resume would (renderer/Resume.tsx): Resume's words, the app's, after what waited in its
+ * queue, as Resume has them (steering.ts addSteer), what was sent as it was about to go on too (waitsToGoOn), for a reply cut off
+ * partway; for one cut off before its first words, that reply asked for again. Its reply on its model alone, checked again as it
+ * picks one, however long that waits: it may have gone since (replies.ts onItsModel). One that waited for its model, once it's
+ * back, the same (backOnline.ts).
+ */
+export async function goOnAsResume(store: Store, chat: Thread): Promise<void> {
+  if (chat.messages.at(-1)?.role === "assistant") await store.update(chat.id, (t) => void appendSteers(t, [...(t.steers ?? []), { ...steerOf(RESUME_WORDS, []), app: true }]));
+  replyTo(chat.id, chat.model);
 }

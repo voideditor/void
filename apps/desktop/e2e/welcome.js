@@ -343,22 +343,25 @@ const pastConnections = async (page) => {
     check(opened === true, "the code right: the app opens", await shown(page));
     // Nothing on its board yet: in its middle, over the box that makes the first, Void's logo (its cube as its site has it, and
     // its brand's own for dark: the theme's one of its two pictures shown, drawn, 72 wide and as tall as the cube is for that)
-    // over a question; the box says what to do in it.
+    // over a question; the box says what to do in it, as wide as the empty board's column (Mathew's call, Jan 1: a board's 760
+    // was "way wider than everything else"), its middle under the question's.
     const empty = await page.locator(".kanban-welcome").evaluate((el) => {
       const [words, board, box] = [el, document.querySelector(".kanban-scroll"), document.querySelector(".kanban .composer")].map((part) => part.getBoundingClientRect());
       const theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       const shown = [...el.querySelectorAll(".kanban-welcome-logo > img")].filter((img) => getComputedStyle(img).display !== "none");
       const [logo, heading] = [shown[0], el.querySelector("h1")].map((part) => part?.getBoundingClientRect());
+      const column = parseFloat(getComputedStyle(el).getPropertyValue("--empty-board-width"));
       return {
         text: el.innerText.replace(/\s+/g, " "),
         logo: shown.map((img) => `${img.className === `logo-${theme}` ? "the theme's" : img.className} ${img.complete && img.naturalWidth > 0 ? "drawn" : "not drawn"} ${logo.width}x${logo.height}`),
         above: !!logo && logo.bottom <= heading.top, middle: Math.abs(words.left + words.width / 2 - (board.left + board.width / 2)) <= 8, over: words.bottom <= box.top,
+        narrow: column < 760 && Math.abs(box.width - column) < 0.5 && Math.abs(box.left + box.width / 2 - (heading.left + heading.width / 2)) < 0.5,
         hint: document.querySelector(".kanban .composer [role=textbox]").ariaPlaceholder,
       };
     });
     check(
-      JSON.stringify(empty) === JSON.stringify({ text: "What should we work on?", logo: ["the theme's drawn 72x83"], above: true, middle: true, over: true, hint: "Ask or build anything" }),
-      "a board with nothing on it: Void's logo, the theme's one of its site's cube, over What should we work on?, the box under them saying Ask or build anything",
+      JSON.stringify(empty) === JSON.stringify({ text: "What should we work on?", logo: ["the theme's drawn 72x83"], above: true, middle: true, over: true, narrow: true, hint: "Ask or build anything" }),
+      "a board with nothing on it: Void's logo, the theme's one of its site's cube, over What should we work on?, the box under them, 520 wide and centered on it (not a board's 760), saying Ask or build anything",
       empty,
     );
     const after = await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);

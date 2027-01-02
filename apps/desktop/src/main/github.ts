@@ -4,7 +4,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { GitHubAccount, PendingComment, PullRequestComment, PullRequestDetails, PullRequestSummary, ReviewComment } from "../shared/types";
-import { adopt, exec, release } from "./children";
+import { adopt, exec, execError, release } from "./children";
 import { CO_AUTHOR, commitCreditHandlers } from "./commitCredit";
 import { dataFile } from "./data";
 import { emit, type Handlers } from "./ipc";
@@ -40,7 +40,7 @@ async function gh(args: string[], { cwd, input, timeout = 30_000, partly = false
       release(child.pid);
       if (!err || (partly && stdout.startsWith('{"data":{'))) resolve(stdout);
       else if (SPENT.test(stderr)) reject(new Error(LIMIT_SPENT));
-      else reject(new Error(missing(err) ? NOT_INSTALLED : stderr.trim() || err.message));
+      else reject(missing(err) && (cwd === undefined || existsSync(cwd)) ? new Error(NOT_INSTALLED) : execError({ file: "gh", args, cwd, timeout }, err, stdout, stderr));
     });
     adopt(child.pid, false);
     child.stdin?.end(input);
@@ -148,10 +148,7 @@ export function repoName(name: string): string {
  */
 export async function createProjectRepo(name: string, folder: string, github: boolean): Promise<{ pushError: string | null }> {
   if (existsSync(folder)) throw new Error(`There’s already a folder at ${folder}.`);
-  const git = (...args: string[]) =>
-    exec("git", args, { cwd: folder }).catch((err: unknown) => {
-      throw new Error((err instanceof Error && "stderr" in err && String(err.stderr).trim()) || message(err));
-    });
+  const git = (...args: string[]) => exec("git", args, { cwd: folder });
   await mkdir(folder, { recursive: true });
   try {
     await git("init", "--initial-branch", "main");

@@ -917,6 +917,27 @@ test("a chat the quit cut off as it was to go on, all it asked ended as it was a
   assert.deepEqual([goingOnSoon.has(ended), goingOnSoon.has(open)], [true, false]);
 });
 
+test("a chat the quit cut off whose model wasn't there as its providers were last listed is Interrupted from the first frame, never at work first", async (t) => {
+  const { takeCutOff } = require("../dist/main/resumeAfterQuit");
+  const { goingOnSoon } = require("../dist/main/replies");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-known-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const cut = (model) => ({ id: randomUUID(), projectId: null, worktreePath: null, worktreeLabel: "", title: "Go on", createdAt: 1, updatedAt: 1, model, stopped: { at: 1, by: "quit" }, messages: [user("Go on")] });
+  // There last time; its provider signed out; its provider there but not it; a provider never listed, so nothing says it's missing.
+  const chats = [cut("ollama/llama3"), cut("claude-code/opus"), cut("ollama/qwen"), cut("lmstudio/phi")];
+  for (const chat of chats) await store.saveThread(chat);
+  t.after(() => chats.forEach((chat) => goingOnSoon.delete(chat.id)));
+  await writeFile(path.join(dir, "known-providers.json"), JSON.stringify({
+    ollama: { status: { id: "ollama", name: "Ollama", how: "" }, models: [{ id: "ollama/llama3", provider: "ollama", label: "Llama 3", efforts: [] }] },
+    "claude-code": { status: { id: "claude-code", name: "Claude Code", how: "", agent: true, off: "signed-out" }, models: [{ id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true }] },
+  }));
+  await writeFile(path.join(dir, "resume-after-quit.json"), JSON.stringify({ threads: chats.map((chat) => chat.id) }));
+  await takeCutOff(store, { cut: [], again: [] });
+  assert.deepEqual(chats.map((chat) => goingOnSoon.has(chat.id)), [true, false, false, true]);
+});
+
 test("what a quit left asking that the app can't run again goes on told what the user said: an agent's own call not allowed, an answer with no call", async (t) => {
   const { goOnAnswered, keepAsking } = require("../dist/main/keptAsks");
   const { SAID_NO } = require("../dist/shared/saidNo");

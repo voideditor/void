@@ -6,6 +6,7 @@ import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
 import { asksOpen } from "./keptAsks";
+import { KnownProviders, type Listed } from "./providers/known";
 import { goingOnSoon } from "./replies";
 import { afterCrash } from "./replyDrafts";
 import { stateChanged } from "./state";
@@ -47,10 +48,22 @@ export async function takeCutOff(store: Store, recovered: { cut: string[]; again
     waiting = new Set(ids.filter((id): id is string => typeof id === "string" && isThreadId(id)));
   }
   // Shown at work from the window's first frame, never Interrupted till each is gone on with (resumeOne); stopped meanwhile, it
-  // never goes on (ai.ts interrupt). One that can't go on by itself, whatever its model's doing, is Interrupted from that frame.
-  for (const id of waiting) if (await mayGoOnSoon(store, id)) goingOnSoon.add(id);
+  // never goes on (ai.ts interrupt). One that can't go on by itself, whatever its model's doing, is Interrupted from that frame;
+  // so is one whose model wasn't there as its providers were last listed, which waits for it (waitForModels): told so before
+  // they're read now, which can take a while.
+  const known = await new KnownProviders(path.join(store.dir, "known-providers.json")).read().catch(() => ({}));
+  for (const id of waiting) if (await mayGoOnSoon(store, id, known)) goingOnSoon.add(id);
   soon = new Set(goingOnSoon);
   return waiting;
+}
+
+/**
+ * Whether a model was there as its providers were last listed (known-providers.json): listed then, and not lost; or its provider
+ * wasn't listed at all, so nothing says it's missing.
+ */
+function lastThere(model: string, known: Record<string, Listed>): boolean {
+  const listed = Object.values(known).flatMap((l) => l.models).find((m) => m.id === model);
+  return listed ? !listed.off : !Object.hasOwn(known, model.split("/")[0] ?? "");
 }
 
 /** Those shown at work as the app started (takeCutOff), to go on by themselves: whether one's been stopped since (ai.ts interrupt). */
@@ -61,9 +74,9 @@ const stoppedSoon = (id: string) => soon.has(id) && !goingOnSoon.has(id);
  * Whether a chat the last quit cut off may go on by itself, as far as can be told before its model's looked for (mayGoOn). One
  * whose asks all ended as they were answered, the quit coming as it was to go on, does (keptAsks.ts keepAsking).
  */
-async function mayGoOnSoon(store: Store, id: string): Promise<boolean> {
+async function mayGoOnSoon(store: Store, id: string, known: Record<string, Listed>): Promise<boolean> {
   const chat = await store.thread(id).catch(() => null);
-  if (!chat?.model || (chat.stopped?.by ?? "quit") !== "quit") return false;
+  if (!chat?.model || (chat.stopped?.by ?? "quit") !== "quit" || !lastThere(chat.model, known)) return false;
   const { asking: _, ...answered } = chat;
   return goesOnBySelf(store, asksOpen(chat) ? chat : answered).catch(() => false);
 }
@@ -153,7 +166,10 @@ function modelName(model: string, ai: Pick<AiSettings, "models" | "providers">):
   return rest.length > 0 ? `${rest.join("/")} (${by})` : model;
 }
 
-/** As the app starts, before its window's drawn: those the last quit cut off whose own model isn't there say they wait for it (waitForModel). */
+/**
+ * As the app starts, as its window's made (never holding it up: main.ts): those the last quit cut off whose own model isn't there
+ * say they wait for it (waitForModel), or, one that can't come back, are left Interrupted.
+ */
 export async function waitForModels(store: Store): Promise<void> {
   const ai = waiting.size > 0 ? await aiSettings().catch(() => null) : null;
   if (!ai) return;

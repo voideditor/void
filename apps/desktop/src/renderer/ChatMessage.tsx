@@ -116,9 +116,10 @@ export function OutgoingMessage({ part }: { part: Part }) {
   const output = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   const request = running(part) && use(PendingRequests).find((r) => r.id === part.toolCallId);
   if (request && request.kind === "message") return null;
-  // Allowed after a quit, its reply to go on once the rest it asked is answered: waiting with that, not sent yet (AnsweredAsks).
+  // Allowed after a quit, its reply to go on once the rest it asked is answered: to be sent then, its recipient named, as a call
+  // allowed reads what it'll do (AnsweredAsks).
   const answered = running(part) && use(AnsweredAsks).has(part.toolCallId);
-  const status = statusOf(part, output.status, !!request || answered);
+  const status = answered ? "confirm" : statusOf(part, output.status, !!request);
   const id = recipient(part, input, output);
   const title = str(output.title);
   const by = str(output.by);

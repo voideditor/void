@@ -237,6 +237,8 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     readUsage: async () => void providers.readUsage().catch(() => {}),
     disconnectProvider: async (id) => {
       await providers.disconnect(id);
+      // A chat waiting for one of its models waits no more, at once (backOnline.ts).
+      lookForModels();
       return settings();
     },
     setModel: async (model) => {

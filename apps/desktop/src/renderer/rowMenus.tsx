@@ -13,7 +13,7 @@ import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
-import { agentsOf, holds, newestFirst, RowHistory, type Row, type RowEvent } from "./TaskRow";
+import { agentsOf, holds, RowHistory, type Row } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
@@ -60,31 +60,15 @@ export function openRow(row: Row, { accountId, actions }: MenuContext) {
   actions.openRemote(row.task.id);
 }
 
-/** The board and sidebar share counts, history and where a history entry opens. */
-/** A row and the rows of the agents under it, at any depth. */
-const withUnder = (row: Row): Row[] => [row, ...agentsOf(row).flatMap(withUnder)];
-
-/** The pushes and pull requests of `rows`, each pull request once, newest first. */
-function historyOf(rows: readonly Row[]): RowEvent[] {
-  const seen = new Set<string>();
-  const once = (e: RowEvent) => e.kind !== "pr" || (!seen.has(e.pr.url) && !!seen.add(e.pr.url));
-  return rows.flatMap((r) => r.history).filter(once).sort(newestFirst);
-}
-
 /**
- * A row's lines and pull requests, as it's drawn: its own; or, with the agents under it hidden (`open` false: folded), its own and every one's under it, at any depth, added up, so a folded session never
- * hides what its agents did (the user's call, Dec 26: it did, a bug). Open, each row says its own (taskTabs.ts linesOf).
+ * A row's lines and pull requests, as it's drawn, on the board and in the sidebar alike: its own alone, the agents under it folded
+ * away or not, as its dot is (the user's call, Jan 2: "i want the state of each session and item to be completely independent";
+ * from Dec 26, a folded one's had its agents' added up).
  */
-export function rowDetails(row: Row, { statuses, actions, projects }: Pick<MenuContext, "statuses" | "actions" | "projects">, open: boolean | null = null) {
-  const rows = open === false ? withUnder(row) : [row];
-  const lines = rows.reduce((all, r) => {
-    const own = r.kind === "local" ? linesOf(statuses, r.worktreePath, r.overPath) : { added: 0, removed: 0 };
-    return { added: all.added + own.added, removed: all.removed + own.removed };
-  }, { added: 0, removed: 0 });
-  const shown = rows.length > 1 ? { ...row, history: historyOf(rows) } : row;
+export function rowDetails(row: Row, { statuses, actions, projects }: Pick<MenuContext, "statuses" | "actions" | "projects">) {
   return {
-    lines: row.kind === "local" ? <LineCounts lines={lines} /> : null,
-    history: shown.history.length > 0 && <RowHistory row={shown} repo={projects.find((p) => p.id === projectOf(row))?.repo ?? null} onOpen={(url) => openPr(row, url, actions)} />,
+    lines: row.kind === "local" ? <LineCounts lines={linesOf(statuses, row.worktreePath, row.overPath)} /> : null,
+    history: row.history.length > 0 && <RowHistory row={row} repo={projects.find((p) => p.id === projectOf(row))?.repo ?? null} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }
 

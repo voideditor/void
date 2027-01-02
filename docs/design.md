@@ -1823,7 +1823,7 @@ Claude's does (the user's call, Dec 19: "make it so theres a + button to the lef
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 12 after its +, about its +'s room to the box's edge (Dec 20). As big as the mic and
 Send (28, `--control-round`), but an icon button's rounded square (`--radius-sm`), as every icon button is, the circles Send's and
-the mic's alone (Mathew's call, Jan 2: "the + button bg hover should be rounded sqaure bg like before not cirlce; rounded square
+the mic's, and the ↓ floating over the chat as Send's pair (Mathew's call, Jan 2: "the + button bg hover should be rounded sqaure bg like before not cirlce; rounded square
 default pretty much everywher just send/dictate circles"; a circle from Jan 1): 8 from the box's edge as Send is from the other,
 its square 6 short of the words (the user's call, Jan 1: "need these buttons to be very perfectly aligned nothing weird, pixel
 perfect"), its + drawn as the mic is (An input box's marks). Its menu opens 10 over it, 2 over the box, at its left edge.
@@ -3850,7 +3850,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`PlusIcon` 16, its lines 2, `--muted`, on an
-  icon button, a circle as the mic and Send are: Add files) opens Add file or folder (`Paperclip` 14, ⌘U), and
+  icon button's rounded square, as big as the mic and Send: Add files) opens Add file or folder (`Paperclip` 14, ⌘U), and
   Schedule and Triggers under it (Add files). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.
   The picker leaves the draft in place. Pasting files or a screenshot into the field or a message edit adds their cards.

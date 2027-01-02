@@ -486,7 +486,7 @@ function launch() {
 
   // ---- a chat's + (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude
   // does it too"): before its words, Add files or photos (its name and its tooltip), its middle as far in from the box's left
-  // edge as Send's is from its right (22), level with Send's, the words 7 after it. Both binary and text files
+  // edge as Send's is from its right (22), level with Send's, the words 6 after its square. Both binary and text files
   // picked with it have cards and are sent with the message.
   /**
    * The + in the box under `root`: its name and icon, before the words; its middle from the box's left, Send's from its right,
@@ -525,7 +525,7 @@ function launch() {
   const placed = await plusIn(".thread");
   check(
     placed.placeholder === "Send a message" && placedWell(placed),
-    "chat: its box (Send a message) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 7 after it",
+    "chat: its box (Send a message) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after its square",
     placed,
   );
   // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
@@ -595,7 +595,7 @@ function launch() {
 
   // ---- the board's task box has one too (the user's call, Dec 19: "plus button should be on all chat bars ... also
   // projectboard"): folded, before its words on their line, placed as a chat's is (its middle 22 in, Send's 22 in from the
-  // right, level with it, the hint and words 7 after it); a text file picked with it, its card in the task box.
+  // right, level with it, the hint and words 6 after its square); a text file picked with it, its card in the task box.
   await page.locator(".page-title .crumb").first().click();
   const boardPlus = page.locator(".kanban .new-chat .composer .composer-add");
   await boardPlus.waitFor({ timeout: 5000 });
@@ -603,7 +603,7 @@ function launch() {
   const folded = await page.evaluate(() => !document.querySelector(".kanban .new-chat .composer-box.opened") && !document.querySelector(".kanban .new-chat-box.stacked"));
   check(
     folded && placedWell(boardPlaced) && boardPlaced.onLine,
-    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 7 after it",
+    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 6 after its square",
     { folded, boardPlaced },
   );
   await pickWith(boardPlus, LIST);

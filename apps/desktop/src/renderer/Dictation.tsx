@@ -63,7 +63,7 @@ const prepare = () => {
 };
 
 /**
- * Four rounded bars, 2 wide and 4 apart (14 in all, 6 clear of the mic's 26 each side): each one's height at full volume, and
+ * Four rounded bars, 2 wide and 4 apart (14 in all, 7 clear of the mic's 28 each side): each one's height at full volume, and
  * how fast it sways. Even, as their halves (the still wave) are: both ends of each, about the button's middle, on whole pixels.
  */
 const BARS = [

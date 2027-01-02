@@ -2,7 +2,7 @@ import { deleteCharBackwardStrict, history, insertNewline, redo, standardKeymap,
 import { Annotation, Compartment, EditorState, StateField, Text, type Extension, type StateEffect, type Transaction } from "@codemirror/state";
 import { EditorView, keymap, type Command, type KeyBinding, type ViewUpdate } from "@codemirror/view";
 import { useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, type ClipboardEvent, type HTMLAttributes, type Ref } from "react";
-import { scrolledThere } from "./scroll";
+import { scrollComing } from "./scroll";
 
 /** The field an input box's words are typed in, for what finds one in the page. */
 export const WORDS = '.composer [role="textbox"]';
@@ -120,12 +120,12 @@ const toEnd = (state: EditorState) => EditorView.scrollIntoView(state.doc.length
 /**
  * A box's words scrolled by CodeMirror's own scroll (`to`), in its editor's next measure: the lines there drawn first and their
  * end kept as they're laid out, in the frame it's shown in, nothing of the page read before then. Quietly, as the app's own
- * scrolls are (no thumb: scroll.ts): where that measure leaves it, as it's done (the frame's next callback). Out of the page,
- * it waits till it's back.
+ * scrolls are (no thumb: scroll.ts), whenever that measure is (as the task ends, one of the page's asking where the words are;
+ * or in the frame). Out of the page, it waits till it's back.
  */
 function scrollWords(view: EditorView, to: StateEffect<unknown>) {
+  scrollComing(view.scrollDOM);
   view.dispatch({ effects: to });
-  requestAnimationFrame(() => scrolledThere(view.scrollDOM));
 }
 
 /** Where an input box's words are scrolled, as its chat goes out of the page, which forgets it (and CodeMirror's own record). */

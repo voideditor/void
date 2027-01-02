@@ -145,28 +145,34 @@ async function run(page, app) {
   await toAgent();
   await back("scrolled up to its start, then the agent's tab and back: there still, quietly", mainTab("Main agent"), () => wordsScroll(taskBox), { scrolls: true, top: 0, end: false, quiet: true });
   await taskBox.fill("");
-  await showBoard();
   const boardBox = page.locator(".kanban .composer [role=textbox]");
-  await boardBox.fill(long);
-  const boardWas = { ...(await wordsScroll(boardBox)), quiet: true };
-  await thumbGone(boardBox);
-  await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
-  await page.waitForFunction(() => !document.querySelector(".kanban"));
-  await back("the board's box, a long draft in it, the board come back to: at its words' end, quietly", shop, () => wordsScroll(boardBox), boardWas);
-  // Set again in the box it's in (another worktree picked in it, its draft going along): at their end, though scrolled up.
   const worktree = page.locator('.kanban .new-chat button[aria-label="Worktree"]');
+  const option = (label) => page.getByRole("option", { name: label, exact: true });
   // Its words' last line shown, at their end (CodeMirror draws only those in sight and a little more, so not all are there to read).
   const onBoard = async () => ({ on: await worktree.textContent(), last: await boardBox.locator(".cm-line").last().textContent(), ...(await wordsScroll(boardBox)) });
-  const wasOn = await worktree.textContent();
-  await boardBox.evaluate((el) => (el.closest(".cm-scroller").scrollTop = 0));
-  await thumbGone(boardBox);
-  await worktree.click();
-  const option = (label) => page.getByRole("option", { name: label, exact: true });
-  await back("another worktree picked in the board's box, scrolled up, its long draft going along: at its end, quietly", option("fix-totals"), onBoard, { on: "fix-totals", last: "Line 60 of a long draft", ...boardWas });
-  await worktree.click();
-  await option(wasOn).click();
-  await page.waitForFunction((label) => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent === label, wasOn);
-  await boardBox.fill("");
+  // Sixty lines; and one paragraph as tall, no line in it ended (the box asks where such words end as they're set: boxStack.ts,
+  // which has CodeMirror lay them out then, in the task, not in the frame).
+  const paragraph = Array.from({ length: 200 }, (_, i) => `word${i + 1}`).join(" ");
+  for (const [kind, draft, last] of [["sixty lines", long, "Line 60 of a long draft"], ["one long paragraph", paragraph, paragraph]]) {
+    await showBoard();
+    await boardBox.fill(draft);
+    const boardWas = { ...(await wordsScroll(boardBox)), quiet: true };
+    check(boardWas.scrolls && boardWas.end, `the board's box, ${kind} in it: they scroll, at their end as they're typed`, boardWas);
+    await thumbGone(boardBox);
+    await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
+    await page.waitForFunction(() => !document.querySelector(".kanban"));
+    await back(`the board's box, ${kind} in it, the board come back to: at their end, quietly`, shop, () => wordsScroll(boardBox), boardWas);
+    // Set again in the box it's in (another worktree picked in it, its draft going along): at their end, though scrolled up.
+    const wasOn = await worktree.textContent();
+    await boardBox.evaluate((el) => (el.closest(".cm-scroller").scrollTop = 0));
+    await thumbGone(boardBox);
+    await worktree.click();
+    await back(`another worktree picked in the board's box, scrolled up, ${kind} going along: at their end, quietly`, option("fix-totals"), onBoard, { on: "fix-totals", last, ...boardWas });
+    await worktree.click();
+    await option(wasOn).click();
+    await page.waitForFunction((label) => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent === label, wasOn);
+    await boardBox.fill("");
+  }
   await openTask("Add the checkout flow");
 
   // ---- a background command run and ended first, for the Background tab's Past; then a task's column: Changes (its button,

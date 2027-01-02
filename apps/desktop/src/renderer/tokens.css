@@ -282,6 +282,8 @@
   font-style: italic;
 }
 
+/* A closing tag's opener may be outside the snippet or hunk. Keep its tag color even when the parser marks it invalid. */
+:is(.changes, .code-block) .tok-typeName.tok-invalid,
 :is(.code-editor, .changes, .code-block) .tok-typeName,
 :is(.code-editor, .changes, .code-block) .tok-className,
 :is(.code-editor, .changes, .code-block) .tok-namespace {

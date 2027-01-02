@@ -170,7 +170,7 @@ const ROUND = ([boxes, chat]) => {
     const box = q(selector);
     const buttons = [".composer-add", ".dictation", ".send"].map((s) => q(s, box));
     const line = [...buttons, q(".composer-actions > .pill", box)].filter(Boolean);
-    round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), marks: buttons.map((b) => rect(q("svg", b)).width), fromBottom: line.map((b) => rect(box).bottom - (rect(b).top + rect(b).bottom) / 2) };
+    round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), corners: buttons.map((b) => getComputedStyle(b).borderTopLeftRadius), marks: buttons.map((b) => rect(q("svg", b)).width), fromBottom: line.map((b) => rect(box).bottom - (rect(b).top + rect(b).bottom) / 2) };
     drawn[name] = [box, ...buttons, ...buttons.map((b) => q("svg", b))];
   }
   const got = { round };
@@ -230,7 +230,9 @@ async function downOutline(page, scale) {
  * The input boxes' buttons (docs/design.md, Aligned to the pixel; the user's call, Jan 1: "need these buttons to be very
  * perfectly aligned nothing weird, pixel perfect"), drawn at `scale`: with a side chat in the column beside the chat, at widths
  * the split's percents come to fractions of a pixel at; with no column, the room round the box odd and even; then the board's
- * box. The +, the mic and Send 26 circles, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 26 too;
+ * box. The +, the mic and Send 28 (Mathew's call, Jan 2: "send and dictate butons should be 28 not 26 i think"), the mic and Send
+ * circles, the + an icon button's rounded square ("the + button bg hover should be rounded sqaure bg like before not cirlce"),
+ * their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 28 too;
  * the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels (at 2x a half
  * pixel is a whole one: hence 1x too), the column --bar-past (20) in from the box at both sides. In Short messages, long
  * enough to scroll up from its end, so it shows its ↓, its outline checked in light and dark there (downOutline).
@@ -255,7 +257,8 @@ async function boxButtons(app, page, scale) {
   };
   const checked = (where, got, count) => {
     const sizes = Object.values(got.round).flatMap((b) => b.sizes);
-    check(sizes.length === count && sizes.every(([w, h]) => w === 26 && h === 26) && (!got.down || got.down.every((n) => n === 26)), `${where}: the +, the mic and Send 26 circles in each box${got.down ? ", the ↓ 26 too" : ""}`, got);
+    check(sizes.length === count && sizes.every(([w, h]) => w === 28 && h === 28) && (!got.down || got.down.every((n) => n === 28)), `${where}: the +, the mic and Send 28 in each box${got.down ? ", the ↓ 28 too" : ""}`, got);
+    check(Object.values(got.round).every((b) => b.corners.join() === "6px,50%,50%"), `${where}: the + a rounded square (6), the mic and Send circles`, got.round);
     check(Object.values(got.round).every((b) => b.marks.join() === "16,20,16"), `${where}: their marks 16, 20 and 16`, got.round);
     check(Object.values(got.round).every((b) => b.fromBottom.every((d) => d === 22)), `${where}: their middles${count === 3 && !got.down ? " and Just me's" : ""} on one line, 22 from the box's bottom`, got.round);
     check(got.off.length === 0, `${where}: ${got.down ? "the split's panes, each box, their buttons and marks, the ↓ and the messages' column" : "the box, its buttons and their marks"} on whole device pixels`, got.off);

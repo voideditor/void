@@ -799,7 +799,7 @@ function checkNewChat(theme, nc) {
           ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),
           ...offBy([
             ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
-            ["gap after the attachment button − 7px", nc.textLeft - nc.plus.r, 7],
+            ["gap after the attachment button − 6px (its 28 square: the words where they've always been)", nc.textLeft - nc.plus.r, 6],
           ]),
           ...offBy(nc.items.map((i) => [`"${i.label.text}" logo's middle − the +'s icon's`, i.icon.cx, nc.plusIcon.cx]), 1),
         ];

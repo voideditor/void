@@ -504,7 +504,7 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   check((await whyFailed(page, "The mock")) === "The mock request failed.", "failed request: the chat's Interrupted, and says why", await whyFailed(page));
   await page.locator(resumeButton).waitFor({ timeout: 5000 });
   check((await popups(page)).length === 0 && (await page.locator(".project-tasks .interrupted-icon").count()) === 1, "failed request: Resume offered, the ⚠ on its row too, no popup", await popups(page));
-  // Resume in Send's place: its 26 circle, its triangle 12 in the middle of it, at 1x too.
+  // Resume in Send's place: its 28 circle, its triangle 12 in the middle of it, at 1x too.
   const resumeLook = await page.locator(resumeButton).evaluate((button) => {
     const [b, icon] = [button.getBoundingClientRect(), button.querySelector("svg").getBoundingClientRect()];
     const tenth = (n) => Math.round(n * 10) / 10;
@@ -516,8 +516,8 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
     const style = getComputedStyle(button);
     return { button: [tenth(b.width), tenth(b.height)], icon: [tenth(icon.width), tenth(icon.height)], off: [tenth(icon.left + icon.width / 2 - (b.left + b.width / 2)), tenth(icon.top + icon.height / 2 - (b.top + b.height / 2))], faint: style.backgroundColor === selected && style.color === text && style.borderRadius === "50%" };
   });
-  const resumeWell = resumeLook.button.join() === "26,26" && resumeLook.icon.join() === "12,12" && resumeLook.off.every((d) => Math.abs(d) <= 0.5) && resumeLook.faint;
-  check(resumeWell, "Resume: a faint 26 circle, its triangle 12, in its middle, in the text's color");
+  const resumeWell = resumeLook.button.join() === "28,28" && resumeLook.icon.join() === "12,12" && resumeLook.off.every((d) => Math.abs(d) <= 0.5) && resumeLook.faint;
+  check(resumeWell, "Resume: a faint 28 circle, its triangle 12, in its middle, in the text's color");
   if (!resumeWell) console.log(`       got: ${JSON.stringify(resumeLook)}`);
   check(threads()[0].failed?.why === "The mock request failed." && !threads()[0].failed.offline, "failed request: why kept with the chat", threads()[0].failed);
   await shot(app, "5-error.png");

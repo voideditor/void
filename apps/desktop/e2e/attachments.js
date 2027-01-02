@@ -518,8 +518,8 @@ function launch() {
         onLine: middle >= w.top && middle <= w.bottom,
       };
     }, root);
-  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 7 after its 26 circle, where they've always been (its +'s room to them about as to the box's edge: the user's call, Dec 20). */
-  const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 7, 0.5) && (p.hintAfter === null || near(p.hintAfter, 7, 0.5));
+  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 6 after its 28 square, where they've always been (its +'s room to them about as to the box's edge: the user's call, Dec 20). */
+  const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
   const plus = page.locator(".thread .composer .composer-add");
   await plus.waitFor({ timeout: 5000 });
   const placed = await plusIn(".thread");
@@ -534,7 +534,7 @@ function launch() {
   await page.getByRole("menu").waitFor();
   // Each item's words, not its keys (⌘U, drawn beside them).
   const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
-  // Over the box, 2 clear of its top, 11 over the +'s 26 circle (AttachMenu).
+  // Over the box, 2 clear of its top, 10 over the +'s 28 square (AttachMenu).
   const menuOver = await page.evaluate(() => {
     const [menu, box] = [document.querySelector('[role="menu"]'), document.querySelector(".thread .composer-box")].map((el) => el.getBoundingClientRect());
     return Math.round((box.top - menu.bottom) * 10) / 10;

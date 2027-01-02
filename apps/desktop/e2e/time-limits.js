@@ -36,7 +36,7 @@ const page = new EventEmitter(); // what it's told
 let projects = [{ path: dir }];
 mock("electron", { app: { isPackaged: false } });
 mock("ipc", { emit: (event) => page.emit(event), stateAnswer: (state) => state });
-mock("ai", { replyingThreads: () => [], stoppingThreads: () => [], steeringThreads: () => [], replyStarts: () => ({}) });
+mock("ai", { replyingThreads: () => [], shownReplying: () => [], stoppingThreads: () => [], steeringThreads: () => [], replyStarts: () => ({}) });
 mock("agent/reports", {});
 mock("cloud", { cloudSession: () => null, cloudState: () => ({ currentTeam: "team", teams: [] }), projectByRepo: new Map(), remoteTasks: () => [] });
 mock("data", {

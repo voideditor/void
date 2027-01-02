@@ -1,4 +1,5 @@
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { settingsOf } from "../shared/chatSettings";
 import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
 import { lostWords, reconnect } from "../shared/settingsWords";
@@ -177,9 +178,19 @@ function modelName(model: string, ai: Pick<AiSettings, "models" | "providers">):
   return rest.length > 0 ? `${rest.join("/")} (${by})` : model;
 }
 
+/** How long the window's made waiting for waitForModels at most: most are told by then, a slow agent never holds it up for long. */
+const MODELS_MS = 500;
+
 /**
- * As the app starts, as its window's made (never holding it up: main.ts): those the last quit cut off whose own model isn't there
- * say they wait for it (waitForModel), or, one that can't come back, are left Interrupted.
+ * waitForModels, before the window's made, for a while at most (MODELS_MS): what's told by then is there from its first frame, never
+ * at work then Interrupted; what's told after, once that's known. Nothing waited for with none the last quit cut off.
+ */
+export const waitForModelsAWhile = (store: Store): Promise<void> =>
+  Promise.race([waitForModels(store).catch((err: unknown) => console.error("Couldn't say which chats wait for their model:", err)), delay(MODELS_MS)]);
+
+/**
+ * As the app starts, as its window's made: those the last quit cut off whose own model isn't there say they wait for it
+ * (waitForModel), or, one that can't come back, are left Interrupted.
  */
 export async function waitForModels(store: Store): Promise<void> {
   const ai = waiting.size > 0 ? await aiSettings().catch(() => null) : null;

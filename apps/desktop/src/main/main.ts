@@ -43,7 +43,7 @@ import { archiveIfAsked } from "./selfArchive";
 import { flushReplies, recoverReplies } from "./replyDrafts";
 import { holdReplies, resumableOnQuit, stopRepliesOnQuit } from "./replies";
 import { goOnOnceOnline } from "./backOnline";
-import { rememberCutOff, resumeCutOff, takeCutOff, waitForModels } from "./resumeAfterQuit";
+import { rememberCutOff, resumeCutOff, takeCutOff, waitForModelsAWhile } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import { dropOldDefaults } from "./repoReviewers";
 import { reviewHandlers } from "./reviews";
@@ -180,8 +180,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   const ai = await registerAiIpc(store, changed);
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
   await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
-  // Those whose model isn't there, saying they wait for it as the window's made, never holding it up (resumeAfterQuit.ts).
-  void waitForModels(store).catch((err: unknown) => console.error("Couldn't say which chats wait for their model:", err));
+  // Those whose model isn't there, saying they wait for it before the window's made, never holding it up for long (resumeAfterQuit.ts).
+  await waitForModelsAWhile(store);
   onReplyEnded(replyEnded);
   startPrBots();
   startPrWatch(askReview);

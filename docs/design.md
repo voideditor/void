@@ -781,10 +781,10 @@ words. Agents too, each still owing its parent its report. Till each goes on, it
 an agent on its card in Background too, never Interrupted on the way: its reply's plan at the chat's end, Thinking after what
 the quit cut off, as once it's begun; what's sent meanwhile waits in its queue for it, then goes in before its Resume words, as
 Resume has what's queued; its Stop stops it, as a Stop stops a reply, and it never goes on. One that can't go on by itself (with no model of its own, archived, hidden) is Interrupted from that
-frame, never at work; one whose model isn't there (below) waits for it from that frame too where it wasn't as its providers were
-last listed (`known-providers.json`), saying why as they were, and is looked for again at once; else once that's known, as
-reading them again can't hold the window up. Its model back, or its Resume, it goes on as the quit's others do, with Resume's
-words. One waiting on the user (an approval, an answer, a
+frame, never at work; one whose model isn't there (below) waits for it from that frame too, saying so: where its provider last
+listed it no more (`known-providers.json`, live providers' lists alone), or as Void reads its providers again before its window's
+made, for half a second at most; else once that's known, reading them never holding the window up for long. It's looked for
+again at once. Its model back, or its Resume, it goes on as the quit's others do, with Resume's words. One waiting on the user (an approval, an answer, a
 key) isn't cut off at all: it's still asking (Asks). One whose own model isn't there as Void starts (a local one not up yet: its
 reply would fall back to another, maybe a cloud one, which only the user may choose) says “Interrupted: waiting for” its model,
 or, its provider lost (signed out, not on this computer, its key gone), the provider named and what to do about it, one form

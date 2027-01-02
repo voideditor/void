@@ -427,11 +427,16 @@ export const save = (request: () => Promise<AppState>, optimistic?: (state: AppS
  * asking put away with it (main/keptAsks.ts stopAsking), its box gone from that frame; then as a read after it has it (calls are
  * answered in turn), not one begun before.
  */
-export const showStopping = (id: string) => save(() => api.getState(), (s) => {
+export const showStopping = (id: string) => save(() => api.getState(), (s) => keptPutAway({ ...s, stopping: s.stopping.includes(id) ? s.stopping : [...s.stopping, id] }, id));
+
+/**
+ * The state as what a quit left the chat `id` asking is put away, by its Stop or by what's sent now (main/keptAsks.ts
+ * stopAsking): its box gone from that frame, not once the main process has it.
+ */
+export function keptPutAway(s: AppState, id: string): AppState {
   const asked = new Set(s.threads.find((t) => t.id === id)?.asking?.map((a) => a.request.id));
-  const stopping = s.stopping.includes(id) ? s.stopping : [...s.stopping, id];
-  return { ...s, stopping, ...(asked.size > 0 && { requests: s.requests.filter((r) => !asked.has(r.id)) }) };
-});
+  return asked.size > 0 ? { ...s, requests: s.requests.filter((r) => !asked.has(r.id)) } : s;
+}
 
 /** A message sent as the chat `id`'s stopped reply ends: its turn's next, shown going on at once (main/threads.ts send). */
 export const goingOn = (id: string) => (s: AppState): AppState => (s.stopping.includes(id) ? { ...s, stopping: s.stopping.filter((x) => x !== id) } : s);

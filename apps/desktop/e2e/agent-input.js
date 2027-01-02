@@ -917,7 +917,7 @@ test("a chat the quit cut off as it was to go on, all it asked ended as it was a
   assert.deepEqual([goingOnSoon.has(ended), goingOnSoon.has(open)], [true, false]);
 });
 
-test("a chat the quit cut off whose model wasn't there as its providers were last listed is Interrupted from the first frame, never at work first", async (t) => {
+test("a chat the quit cut off whose model wasn't there as its providers were last listed waits for it from the first frame, never at work first", async (t) => {
   const { takeCutOff } = require("../dist/main/resumeAfterQuit");
   const { goingOnSoon } = require("../dist/main/replies");
   const dir = await mkdtemp(path.join(tmpdir(), "kept-known-"));
@@ -925,21 +925,21 @@ test("a chat the quit cut off whose model wasn't there as its providers were las
   const store = new Store(dir);
   await mkdir(path.join(dir, "threads"));
   const cut = (model) => ({ id: randomUUID(), projectId: null, worktreePath: null, worktreeLabel: "", title: "Go on", createdAt: 1, updatedAt: 1, model, stopped: { at: 1, by: "quit" }, messages: [user("Go on")] });
-  // There last time; its provider signed out; its provider there but not it; a provider never listed, so nothing says it's missing.
-  const chats = [cut("ollama/llama3"), cut("claude-code/opus"), cut("ollama/qwen"), cut("lmstudio/phi")];
+  // There last time; its provider there but not it; a provider never listed, so nothing says it's missing.
+  const chats = [cut("ollama/llama3"), cut("ollama/qwen"), cut("lmstudio/phi")];
   for (const chat of chats) await store.saveThread(chat);
   t.after(() => chats.forEach((chat) => goingOnSoon.delete(chat.id)));
+  // As the app writes it (providers/known.ts keep): those live as they were listed, never one lost.
   await writeFile(path.join(dir, "known-providers.json"), JSON.stringify({
-    ollama: { status: { id: "ollama", name: "Ollama", how: "" }, models: [{ id: "ollama/llama3", provider: "ollama", label: "Llama 3", efforts: [] }] },
-    "claude-code": { status: { id: "claude-code", name: "Claude Code", how: "", agent: true, off: "signed-out" }, models: [{ id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true }] },
+    ollama: { status: { id: "ollama", name: "Ollama", how: "Running on this computer" }, models: [{ id: "ollama/llama3", provider: "ollama", label: "Llama 3", efforts: [] }] },
   }));
   await writeFile(path.join(dir, "resume-after-quit.json"), JSON.stringify({ threads: chats.map((chat) => chat.id) }));
   const resuming = await takeCutOff(store, { cut: [], again: [] });
-  assert.deepEqual(chats.map((chat) => goingOnSoon.has(chat.id)), [true, false, false, true]);
-  // Those two wait for their models from that frame, saying why as their providers were last listed, never a bare Interrupted.
-  const [, lost, gone] = await Promise.all(chats.map((chat) => store.need(chat.id)));
-  assert.deepEqual([lost, gone].map((c) => [c.stopped, c.failed?.model, c.failed?.why]), [[undefined, true, "Claude Code isn't signed in. Sign in again in Settings › Providers."], [undefined, true, "waiting for qwen (Ollama)"]]);
-  assert.deepEqual([...resuming].sort(), [chats[0].id, chats[3].id].sort());
+  assert.deepEqual(chats.map((chat) => goingOnSoon.has(chat.id)), [true, false, true]);
+  // That one waits for its model from that frame, saying so, never a bare Interrupted first.
+  const gone = await store.need(chats[1].id);
+  assert.deepEqual([gone.stopped, gone.failed?.model, gone.failed?.why], [undefined, true, "waiting for qwen (Ollama)"]);
+  assert.deepEqual([...resuming].sort(), [chats[0].id, chats[2].id].sort());
 });
 
 test("a provider connected, removed or looked for again has what waits for its model looked for at once, not at the next of its looks", async () => {

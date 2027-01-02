@@ -221,8 +221,9 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 `--dimmed` (50%) marks what an edit will take away (Editing a message). Of the queued messages, the later queue's alone are
 grayed, `--dimmed-more` (40%), so they read as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's
 clear they're really sent later"), still readable; the send-now queue's aren't, nor is another chat's message waiting to be taken
-in, which looks as they do (Mathew's calls, Jan 2: "messages in send now queue shouldn't be grayed out"; Jan 1; both
-`--dimmed-less`, 65%, from Dec 23 till then). Disabled is 40% (Button).
+in, which looks as they do (Mathew's calls, Jan 2: "messages in send now queue shouldn't be grayed out"; Jan 1, another chat's as
+the send-now queue's; the send-now queue's `--dimmed-less`, 65%, from Dec 23 till then, another chat's dimmed and dashed from Dec
+15, Andrew's, then `--dimmed-less` from Jan 1). Disabled is 40% (Button).
 
 ## Components
 
@@ -2138,10 +2139,10 @@ its messages' end where it has none), in the middle, on a whole pixel (an odd wi
 blurs its mark at 1x): `ScrollDownIcon` 16 (An input box's marks) in `--text`, 26 across as Send is (`--control-round`), in the box's color
 (`--input`) with a hairline (`--hairline`, 0.5) of `--edge-strong` round it, so it's seen on the chat's own color in dark too
 (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"; a 1px `--border` line till
-then, as a file card's × still has), and `--shadow-sm`. The box 8 under it keeps its `--border` line, as a file card's × does,
+then, as a file card's × still has), and `--shadow-sm`; pointed at, `--hover` over its color, so it stays solid. The box 8 under it keeps its `--border` line, as a file card's × does,
 and a Notice in the box's place its hairline of `--edge`: each sits on its own fill or the box's, where its line shows, and the ↓
 alone sits on the chat's words, where only a stronger one does. ⌘F's bar, menus and error popups float over them too but keep
-their `--border` (Colors: what's placed in them sits on its whole pixel); pointed at, `--hover` over its color, so it stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
+their `--border` (Colors: what's placed in them sits on its whole pixel). Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
 "when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button fades out;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
 streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is

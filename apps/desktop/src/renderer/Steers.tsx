@@ -66,7 +66,8 @@ const mine = (s: Steer) => !s.inboxId && !s.viaChat && !s.fromAgent;
 /**
  * The chat's messages waiting to be sent, at its end, each a message of its own (docs/design.md, Steering a reply; the user's
  * calls, Dec 23): the send-now queue's (Enter: they go 10 s after the newest, never counted down here), then the later one's
- * (⌘↩: once the turn's ended), grayed a little, each queue in the order they came; then one Edit and one Send for all of them (Queues).
+ * (⌘↩: once the turn's ended), the later queue's alone grayed (docs/design.md, Dimmed), each queue in the order they came; then one
+ * Edit and one Send for all of them (Queues).
  * Back in the box, above what's typed there, never over it (`restore`). A teammate's or an agent's, waiting too, as it was:
  * nothing to take back.
  */

@@ -314,8 +314,9 @@ function createWindow(): BrowserWindow {
     enableLargerThanScreen: hidden,
     backgroundColor: windowBackground(),
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
-    // Developer tools open on the app's own page only when it's run from source.
-    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
+    // Developer tools open on the app's own page only when it's run from source. The checks (--mock-ai) open a project's board
+    // where its page would be with VOID_PROJECT_PAGE=board (e2e/run.js): the page View on board opens, as they were written for.
+    webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: [...dictationWindow.args(), ...(process.argv.includes("--mock-ai") && process.env.VOID_PROJECT_PAGE === "board" ? ["--void-project-page=board"] : [])] },
   });
   // Closing the last window quits on Windows and Linux. Keep it open until the user decides.
   if (process.platform !== "darwin") win.on("close", (event) => {

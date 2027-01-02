@@ -161,7 +161,7 @@ function ProjectsHead({ all, onAll, menu }: { all: boolean; onAll: () => void; m
 const ProjectRow = memo(function ProjectRow(props: { project: Project; selected: boolean; renaming: boolean; setRenaming: (id: string | null) => void; open: boolean; onToggle: () => void; actions: SidebarActions; children: ReactNode }) {
   const { project, selected, renaming, setRenaming, open, onToggle, actions, children } = props;
   const sortable = useSortable({ id: project.id });
-  // New session first: its board, its box making a Session, its description focused (the user's calls, Dec 17).
+  // New session first: its page, its box making a Session, its description focused (the user's calls, Dec 17).
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
     ...(takesReviews(project) ? [{ label: "New PR bot", key: "p", run: () => actions.newReview(project.id) }] : []),

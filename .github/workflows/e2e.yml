@@ -30,6 +30,11 @@ concurrency:
   group: e2e-${{ github.ref }}-${{ inputs.checks }}
   cancel-in-progress: true
 
+# The checks open a project's board where its page would be, the page View on board opens, as they were written for (main.ts;
+# e2e/run.js sets it for its own); those of the page itself (its cube, question and box) launch without it.
+env:
+  VOID_PROJECT_PAGE: board
+
 jobs:
   checks:
     name: lint and types

@@ -16,9 +16,11 @@ for (const src of [cube, cubeDark]) {
 }
 
 /**
- * A board with nothing on it yet, no session of anyone's and no PR bot: in its middle, over the box that makes its first, Void's
- * logo over a question (Andrew's call, Dec 29, "Welcome to Void [void icon] Start your first session below"; Mathew's, Dec 31:
- * "should say What should we work on? ... the logo ... should be the standard logo"). The box says what to do in it.
+ * A project's page, over its box, all of it but its title bar (Mathew's call, Jan 2: "a plain logo+What should we get started
+ * with ... and the chatbar, nothing fucking else"); and a board with nothing on it yet, no session of anyone's and no PR bot, in
+ * its middle, over the box that makes its first: Void's logo over a question (Andrew's call, Dec 29, "Welcome to Void [void icon]
+ * Start your first session below"; Mathew's, Dec 31: "should say What should we work on? ... the logo ... should be the standard
+ * logo"). The box says what to do in it.
  */
 export function BoardWelcome() {
   return (

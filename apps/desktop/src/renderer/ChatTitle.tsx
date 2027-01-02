@@ -6,9 +6,9 @@ import { renameThread } from "./queries";
 import type { Shell } from "./shell";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 
-/* A page's title bar's crumbs and title (App.tsx): its project's board, then its session's title. */
+/* A page's title bar's crumbs and title (App.tsx): its project's page, then its session's title. */
 
-/** A page's crumbs, before its title: its project's board, and first, for one opened from there, All projects'. */
+/** A page's crumbs, before its title: its project's page, and first, for one opened from there, All projects' board. */
 export function Crumb({ shell: { back, allBoard, openCrumb } }: { shell: Shell }) {
   return (
     back && (

@@ -36,7 +36,9 @@ fs.writeFileSync(path.join(WORK, "prs.json"), JSON.stringify([
   { number: 9, title: "Fix totals", url: "https://github.com/acme/shop/pull/9", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", createdAt: new Date(Date.now() + 60_000).toISOString(), isCrossRepository: false },
 ]));
 fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\nif [ "$1 $2" = "pr list" ]; then cat "${path.join(WORK, "prs.json")}"; else echo '[]'; fi\n`, { mode: 0o755 });
-const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+// A project's board where its page would be (VOID_PROJECT_PAGE: main.ts), as its screens were taken; its page alone, the cube, its
+// question and its box, is shot on its own (projectPageScreens).
+const env = { ...process.env, VOID_PROJECT_PAGE: "board", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
 const write = (root, file, text) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -210,6 +212,44 @@ const shooter = (app, page) => async (name) => {
 };
 
 /**
+ * A project's page, as a person's app opens on it (no VOID_PROJECT_PAGE), on the demo's sample data: Void's cube, its question
+ * and its box alone (project-page); a project whose folder's to be set up, its notice in the box's place (project-page-set-up);
+ * and at the window's least height with a long draft, the box's controls all in it, the cube cut under the title bar
+ * (project-page-short).
+ */
+async function projectPageScreens() {
+  const demo = require("./demo");
+  const world = await demo.seed(path.join(WORK, "page"));
+  delete world.env.VOID_PROJECT_PAGE;
+  const { app, page } = await demo.launch(world, { hidden: true });
+  const shot = shooter(app, page);
+  const open = async (name) => {
+    await page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) }).click();
+    await page.waitForFunction((n) => document.querySelector(".kanban .board-title")?.textContent === n && document.querySelector(".kanban")?.dataset.page === "home", name);
+  };
+  await page.mouse.move(0, 400);
+  await open("shop");
+  await sleep(500);
+  await shot("project-page");
+  await open("mobile");
+  await sleep(300);
+  await shot("project-page-set-up");
+  await open("shop");
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 480));
+  await page.waitForFunction(() => innerHeight <= 480);
+  await page.locator(".kanban > .new-chat [role=textbox]").click();
+  for (let i = 1; i <= 15; i++) {
+    await page.keyboard.type(`Step ${i} of the plan`);
+    if (i < 15) await page.keyboard.press("Shift+Enter");
+  }
+  await page.mouse.move(0, 400);
+  await shot("project-page-short");
+  await page.locator(".kanban > .new-chat [role=textbox]").fill("");
+  await app.close();
+  world.cloud.close();
+}
+
+/**
  * A team's board and what's opened from it, on the demo's sample data (demo.js): the board, its PR bots, your sessions and your
  * team's (board-lists); its filter open, two people picked (board-filter), then two statuses instead, shut (board-filtered);
  * every project's (board-all); a session's schedule from its mark, its fields right there (schedule; how often, its choices:
@@ -226,6 +266,7 @@ const shooter = (app, page) => async (name) => {
 async function boardScreens() {
   const demo = require("./demo");
   const world = await demo.seed(path.join(WORK, "board"));
+  world.env.VOID_PROJECT_PAGE = "board";
   const { app, page } = await demo.launch(world, { hidden: true });
   const shot = shooter(app, page);
   const rest = () => page.mouse.move(0, 400);
@@ -1452,6 +1493,7 @@ async function teamScreens() {
 
   if (!ONLY.length || ONLY.some((name) => name.startsWith("settings-team") || name === "invite-people")) await teamScreens();
   if (!ONLY.length || ONLY.some((name) => /^(board-(lists|filter|all)|schedule|box-schedule|pr-bot|new-pr-bot)/.test(name))) await boardScreens();
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("project-page"))) await projectPageScreens();
 
   // The first run, with nothing set up: the Welcome screen. It's dark whatever the theme (the app asks for the dark one while
   // it shows), so it's captured once, as the app's theme draws it (Playwright pins a page to light otherwise).

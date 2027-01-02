@@ -14,6 +14,7 @@ import { ownsRow } from "./openProjects";
 import { renameThread, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { menuOf, openRow, rowDetails, viewOnBoard, viewOnBoardAt } from "./rowMenus";
+import { useShownInSidebar } from "./sidebarReveal";
 import { seenBeside } from "./seen";
 import { dragFrom } from "./sessionDrag";
 import { dragOf, SessionDrop } from "./SessionDrop";
@@ -73,7 +74,9 @@ type Tree = { context: MenuContext; folded: ReadonlySet<string>; marked: string 
  */
 export function ProjectTasks({ board, project, rows, statuses, current, page, actions }: { board: AppState; project: Project; rows: TaskRowData[]; statuses: Statuses; current: string | null; page: string | null; actions: BoardActions }) {
   const [pages, setPages] = useState(1);
-  const at = rows.findIndex((row) => row.key === current);
+  // As far as the chat shown, and one just made on a project's page, its row the one sign of it (sidebarReveal.ts).
+  const told = useShownInSidebar();
+  const at = Math.max(rows.findIndex((row) => row.key === current), told === null ? -1 : rows.findIndex((row) => holds([row], told)));
   if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
   const [renaming, setRenaming] = useState<string | null>(null);
   const { accountId } = board;
@@ -223,6 +226,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
     <RightClickMenu entries={menu}>
       <Row
         {...level}
+        data-key={row.key}
         icon={icon}
         lead={lead}
         label={row.title}

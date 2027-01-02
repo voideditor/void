@@ -304,7 +304,8 @@ async function launch(world, { hidden = false } = {}) {
     // Its pull requests aren't on GitHub.
     shell.openExternal = async () => {};
   });
-  await page.locator(".kanban .task-row").first().waitFor({ timeout: 20_000 });
+  // Its first project's page: its cube, its question and its box (its sessions are on its board, View on board's).
+  await page.locator(".kanban .new-chat").first().waitFor({ timeout: 20_000 });
   const working = ["Add gift cards", "Checkout spins on Safari"].map((title) => world.threads[title]);
   await page.evaluate((chats) => Promise.all(chats.map((chat) => window.api.sendSteer(chat, '/tool bash {"command":"sleep 900"}', [], {}))), working);
   return { app, page };

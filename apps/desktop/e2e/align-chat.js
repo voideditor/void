@@ -187,7 +187,7 @@ const ROUND = ([boxes, chat]) => {
  * The input boxes' buttons (docs/design.md, Aligned to the pixel; the user's call, Jan 1: "need these buttons to be very
  * perfectly aligned nothing weird, pixel perfect"), drawn at `scale`: with a side chat in the column beside the chat, at widths
  * the split's percents come to fractions of a pixel at; with no column, the room round the box odd and even; then the board's
- * box. The +, the mic and Send 28 square, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 24;
+ * box. The +, the mic and Send 26 circles, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 26 too;
  * the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels (at 2x a half
  * pixel is a whole one: hence 1x too), the column --bar-past (20) in from the box at both sides. In Short messages, long
  * enough to scroll up from its end, so it shows its ↓.
@@ -212,8 +212,8 @@ async function boxButtons(app, page, scale) {
   };
   const checked = (where, got, count) => {
     const sizes = Object.values(got.round).flatMap((b) => b.sizes);
-    check(sizes.length === count && sizes.every(([w, h]) => w === 28 && h === 28) && (!got.down || got.down.every((n) => n === 24)), `${where}: the +, the mic and Send 28 square in each box${got.down ? ", the ↓ 24" : ""}`, got);
-    check(Object.values(got.round).every((b) => b.marks.join() === "16,20,20"), `${where}: their marks 16, 20 and 20`, got.round);
+    check(sizes.length === count && sizes.every(([w, h]) => w === 26 && h === 26) && (!got.down || got.down.every((n) => n === 26)), `${where}: the +, the mic and Send 26 circles in each box${got.down ? ", the ↓ 26 too" : ""}`, got);
+    check(Object.values(got.round).every((b) => b.marks.join() === "16,20,16"), `${where}: their marks 16, 20 and 16`, got.round);
     check(Object.values(got.round).every((b) => b.fromBottom.every((d) => d === 22)), `${where}: their middles${count === 3 && !got.down ? " and Just me's" : ""} on one line, 22 from the box's bottom`, got.round);
     check(got.off.length === 0, `${where}: ${got.down ? "the split's panes, each box, their buttons and marks, the ↓ and the messages' column" : "the box, its buttons and their marks"} on whole device pixels`, got.off);
     if (got.column) check(got.column.every((inset) => inset === 20), `${where}: the messages' column 20 in from the box at both sides`, got.column);
@@ -388,7 +388,11 @@ async function boxButtons(app, page, scale) {
       // its box: no padding, no border).
       const own = q(".question-option-other", shown);
       const place = (row) => a.box(q(".question-place", row));
+      // Over the box, what it waits for, then its orange dot right after the words (Mathew's call, Jan 1: "make orange dot goto
+      // immediate right of text, not to left"; before them from Andrew's call of Dec 31).
+      const head = q(".asks-head", shown), dot = q(":scope > .activity-dot", head), waits = q(":scope > span:not(.activity-dot)", head);
       return {
+        head: { last: head.lastElementChild === dot, at: [a.round(a.box(dot).left - a.box(waits).right - 7), a.off(dot, waits)] },
         middles: rows.map((row) => a.centered(row, q(".question-place", row))),
         columns: [
           ...rows.map((row) => a.round(place(row).left - title.left)),
@@ -402,6 +406,7 @@ async function boxButtons(app, page, scale) {
     check(got.middles.length === 3 && near(got.middles), `${theme}: a question's numbers, Something else's too, in the middle of their rows`, got.middles);
     check(got.last && near(got.columns), `${theme}: the numbers where the question's words start, 10 before their options' words; Something else the last, what's typed in it where an option's words are`, got);
     check(got.pager.length === 2 && near(got.pager), `${theme}: "‹ 1 of 2 ›" in the box's last row, its arrows on its words' lowercase letters' middle`, got.pager);
+    check(got.head.last && near(got.head.at), `${theme}: over the box, what it waits for, then its orange dot, 7 after the words, on their lowercase letters' middle`, got.head);
   });
   // Skip passes over the question shown; past the last, none's left, and the box goes.
   await page.locator('.asks button:text-is("Skip")').click();

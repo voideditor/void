@@ -98,18 +98,32 @@ async function check(app) {
     assert.equal(ready, typed);
     assert.equal(await send.evaluate((el) => el.classList.contains("quiet")), !ready);
   };
-  /** Send pointed at: ready, its arrow in the text's color; quiet, --faint. --hover behind it either way. */
+  /**
+   * Send pointed at: nothing changes but the pointing hand (Mathew's call, Jan 1: "for send/dictate no color change, just cursor
+   * pointer thing"): ready, its solid circle, the text's color, its arrow the page's; quiet, its faint circle (--selected), its arrow
+   * --muted; no film either way. The mic, the hand and its --hover circle ("dictate can get a bg on hover").
+   */
   const pointedAt = async (ready) => {
-    await send.hover();
-    const got = await send.evaluate((el) => {
+    const lookOf = (el) => {
       const probe = el.parentElement.appendChild(document.createElement("i"));
       const color = (name) => ((probe.style.color = `var(${name})`), getComputedStyle(probe).color);
-      const [text, faint, hover] = ["--text", "--faint", "--hover"].map(color);
+      const [accent, onAccent, selected, muted, hover] = ["--accent", "--on-accent", "--selected", "--muted", "--hover"].map(color);
       probe.remove();
       const style = getComputedStyle(el);
-      return { mark: style.color, behind: style.backgroundColor, text, faint, hover };
-    });
-    assert.deepEqual([got.mark, got.behind], [ready ? got.text : got.faint, got.hover], JSON.stringify(got));
+      return { mark: style.color, behind: style.backgroundColor, film: style.backgroundImage, cursor: style.cursor, accent, onAccent, selected, muted, hover };
+    };
+    await page.mouse.move(0, 0);
+    const rest = await send.evaluate(lookOf);
+    await send.hover();
+    const got = await send.evaluate(lookOf);
+    const [mark, fill] = ready ? [got.onAccent, got.accent] : [got.muted, got.selected];
+    assert.deepEqual([got.mark, got.behind, got.film, got.cursor], [mark, fill, "none", "pointer"], JSON.stringify(got));
+    assert.deepEqual([got.mark, got.behind], [rest.mark, rest.behind], "pointed at, Send as it was");
+    // The mock's mic is always there (--mock-dictation).
+    const mic = page.locator(".composer:visible .dictation").first();
+    await mic.hover();
+    const heard = await mic.evaluate(lookOf);
+    assert.deepEqual([heard.behind, heard.cursor], [heard.hover, "pointer"], JSON.stringify(heard));
     await page.mouse.move(0, 0);
   };
   /** Waits for the box shown to hold `text`; if it never does, says what it holds, where its caret is and if dictation's on. */
@@ -183,11 +197,18 @@ async function check(app) {
     // 8 apart (the user's call, Jan 1: "spacing between dictate and send is too small i think?"), and Send on the same pixel in a
     // board's box and a chat's ("need these buttons to be very perfectly aligned nothing weird, pixel perfect").
     assert.equal(sends.x - (voice.x + voice.width), 8, JSON.stringify({ voice, sends }));
-    // Send its arrow alone, nothing behind it, and the two buttons circles (Andrew's calls, Jan 1: "just a plain
-    // arrow", "keep the circular backgrounds of the microphone and send buttons").
+    // Send a circle, its faint one with nothing to send (Mathew's calls, Jan 1: "circle back at 26 without a doubt", "why does
+    // send button look prominent when no text and cannot send"), and the mic's a circle too.
     const look = (el) => ((s) => ({ corner: s.borderRadius, fill: s.backgroundColor, film: s.backgroundImage }))(getComputedStyle(el));
+    const faint = await send.evaluate((el) => {
+      const probe = el.parentElement.appendChild(document.createElement("i"));
+      probe.style.backgroundColor = "var(--selected)";
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
     const [voiceLook, sendLook] = [await stop.evaluate(look), await send.evaluate(look)];
-    assert.deepEqual(sendLook, { corner: "50%", fill: "rgba(0, 0, 0, 0)", film: "none" });
+    assert.deepEqual(sendLook, { corner: "50%", fill: faint, film: "none" });
     assert.equal(voiceLook.corner, sendLook.corner);
     sendAt[box] = sends;
     if (sendAt.task && box !== "task") assert.deepEqual(sends, sendAt.task, "Send where it is in the board's box");

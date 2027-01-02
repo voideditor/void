@@ -1073,6 +1073,12 @@ svg {
   --kanban-edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
 }
 
+/* With nothing on it yet (Kanban's blank: BoardWelcome), its column narrower, the box with it: no rows to be as wide as, only its
+   question (Mathew's call, Jan 1: "the chat bar is way wider than everything else"). As far in at least, centered as ever. */
+.kanban.blank {
+  --kanban-width: var(--empty-board-width);
+}
+
 .kanban-scroll {
   display: flex;
   flex: 1;
@@ -1660,13 +1666,13 @@ svg.interrupted-icon {
 /*
  * Its + (AddFiles), the grid's first column: on one line, before the words; stacked, at the bottom left, as Send is at the
  * bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
- * bars ... also projectboard"). 6 before what follows it, the grid having no gaps: its +'s room to the words the same as to
+ * bars ... also projectboard"). 7 before what follows it, the grid having no gaps: its +'s room to the words about as to
  * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left").
  */
 .composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
-  margin-right: 6px;
+  margin-right: 7px;
 }
 
 .composer.stacked .composer-box > .composer-add {
@@ -1754,38 +1760,64 @@ svg.interrupted-icon {
  * larger place: .send; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?").
  */
 .composer-actions > .dictation {
-  margin-right: calc(8px - (var(--control-lg) - var(--control-md)) / 2);
+  width: var(--control-round);
+  height: var(--control-round);
+  margin-right: calc(8px - (var(--control-lg) - var(--control-round)) / 2);
+  cursor: pointer;
 }
 
 /*
- * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a mark alone, no fill behind
- * it (Andrew's call, Jan 1: "bring back the send button we had before which was jsut a plain arrow"; a solid circle from Dec 31
- * till then), in a button the mic's size and shape (28, a circle), pointed at --hover (ui.css), in a large control's place: its
- * middle 22 in from the box's corner, level with the + and the line's middle.
+ * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle 26 across, the mic's
+ * size (--control-round), its mark in the middle, in a large control's place: its middle 22 in from the box's corner, level with
+ * the + and the line's middle. Send and Stop filled with the text's color, their marks the page's, as a primary button (Mathew's
+ * calls, Jan 1: "circle back at 26 without a doubt but with the custom icon we made"; Dec 31: "It needs to be a solid circle"; a
+ * plain arrow at 28 for a day, Andrew's); Resume, less than they are, a faint fill ("It needs a faint background at least").
+ * Pointed at, nothing changes but the pointing hand: no film, no color (Mathew's call, Jan 1: "for send/dictate no color change,
+ * just cursor pointer thing"). The mic keeps its --hover circle.
  */
 .send {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-md);
-  height: var(--control-md);
-  margin: calc((var(--control-lg) - var(--control-md)) / 2);
+  width: var(--control-round);
+  height: var(--control-round);
+  margin: calc((var(--control-lg) - var(--control-round)) / 2);
   border-radius: 50%;
+  background-color: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
 }
 
-/* Send with nothing to send (no words, no files), and as what's sent is saved. Still pressed as ever: it puts the cursor in the box. */
-.send.quiet {
-  color: var(--faint);
+.send.resume {
+  background-color: var(--selected);
+  color: var(--text);
 }
 
 /*
- * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
- * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (2 up from the bottom, as
- * Send is), a circle as Send is; the words 6 after it. Files picked show above, where dropped ones do.
+ * Send with nothing to send (no words, no files), and as what's sent is saved: quiet, Resume's faint circle, its arrow --muted
+ * (the user's call, Jan 1: "why does send button look prominent when no text and cannot send, fix"); solid again the frame
+ * something's in the box, at once, nothing moving. Still pressed as ever: it puts the cursor in the box.
+ */
+.send.quiet {
+  background-color: var(--selected);
+  color: var(--muted);
+}
+
+/*
+ * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, a circle as big
+ * (26), its middle as far in from the box's edge (22: 6 into the words' 15) and on one line's middle as Send's (3 up from the
+ * bottom, as Send's circle is); the words 7 after it, where they've always been. Files picked show above, where dropped ones do.
  */
 .composer-add {
-  margin: 0 0 2px -8px;
+  width: var(--control-round);
+  height: var(--control-round);
+  margin: 0 0 3px -7px;
   border-radius: 50%;
+}
+
+/* The hand while it takes a click, as the mic and Send beside it show it; not while what's sent is saved (busy, off). */
+.composer-add:enabled {
+  cursor: pointer;
 }
 
 /* Thread */
@@ -1987,18 +2019,14 @@ svg.interrupted-icon {
 
 /*
  * Its hit area the whole line, behind the words, so the arrow and caret open it too; and the fill's room round it (ToolCall.css),
- * all it lights and no more (the user's call, Dec 31: "just fix the hitbox since it was broken"). In a run's box, with no fill,
- * the line alone. Its words but the toggle and the chat's name let a click through to it.
+ * all it lights and no more (the user's call, Dec 31: "just fix the hitbox since it was broken"), in a run's box too. Its words
+ * but the toggle and the chat's name let a click through to it.
  */
 .chat-message-toggle::after {
   position: absolute;
   z-index: -1;
   inset: -1px -6px;
   content: "";
-}
-
-.tool-group-body .chat-message-toggle::after {
-  inset: 0;
 }
 
 .chat-message-head:has(.chat-message-toggle) > :is(.chat-message-route, .tool-call-end) {
@@ -2369,12 +2397,12 @@ svg.interrupted-icon {
 /*
  * Each teammate request its own decision, always visible (RequestRow; the user's calls, Dec 23: "the dot chat request thing
  * should go above the prospective message", "should go left aligned ... sgould look lie all other orange dot indicators look"):
- * over it at the column's left, its dot and "Chat request" as everything waiting on the user has (.asks-head, 6 over what it's
- * for), with as much room over it as between messages; its message where it'll be once it's accepted, theirs at the column's
- * right, their agent's line and its words at its left; Decline and Accept under it, 8 down, the ask boxes' buttons (Decline
- * words alone, Accept filled), 4 apart, lined up with its right edge, the main one last, as an ask's are at its box's (the
- * user's calls, Dec 23, and Dec 26: "revoke nonstandard ui changes"). Under a message of theirs narrower than they are, they end
- * where it does, at the column's right.
+ * over it at the column's left, "Chat request" and its dot right after it, as everything waiting on the user has (.asks-head,
+ * 6 over what it's for), with as much room over it as between messages; its message where it'll be once it's accepted, theirs
+ * at the column's right, their agent's line and its words at its left; Decline and Accept under it, 8 down, the ask boxes'
+ * buttons (Decline words alone, Accept filled), 4 apart, lined up with its right edge, the main one last, as an ask's are at
+ * its box's (the user's calls, Dec 23, and Dec 26: "revoke nonstandard ui changes"). Under a message of theirs narrower than
+ * they are, they end where it does, at the column's right.
  */
 .chat-request {
   display: flex;
@@ -2475,7 +2503,8 @@ svg.interrupted-icon {
 }
 
 /* As long as a board's box (--bar-width; the user's call, Dec 19: "the chatbar seems slightly less long in session vs
-   projectboard fix"), wider than the messages' 720 once there's room: the same bar in both places, to the pixel: centered as
+   projectboard fix"; a board with nothing on it yet has a narrower one, .kanban.blank), wider than the messages' 720 once
+   there's room: the same bar in both places, to the pixel: centered as
    the board's is, its room at its left rounded down to a whole pixel (auto margins put it half a pixel off the board's
    whenever the room's odd: the user's call, Jan 1, "need these buttons to be very perfectly aligned nothing weird, pixel
    perfect"). */
@@ -2488,7 +2517,7 @@ svg.interrupted-icon {
 /*
  * A chat scrolled up from its end (ScrollDown): a round button 8 over the end of its messages (over its input box, in a chat),
  * in the middle, over the messages, from a place of no height between them and the box, so it never covers the box nor moves a
- * thing; 24 across, the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` in
+ * thing; 26 across, as Send is, the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` in
  * --text; pointed at, --hover over its color, so it stays solid. It fades in and out (Andrew's call, Jan 1: "smoothly fades
  * in/out instead of abruptly appearing/disappearing"): hidden at the chat's end, out of reach once it's faded.
  */
@@ -2501,12 +2530,12 @@ svg.interrupted-icon {
 .scroll-down {
   position: absolute;
   bottom: 8px;
-  left: round(down, 50% - var(--control-sm) / 2, 1px);
+  left: round(down, 50% - var(--control-round) / 2, 1px);
   z-index: 1;
   display: grid;
   place-items: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
+  width: var(--control-round);
+  height: var(--control-round);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--input);

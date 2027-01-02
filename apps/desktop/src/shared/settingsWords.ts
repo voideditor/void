@@ -26,15 +26,20 @@ export const PROVIDER_WANTED = {
 const CONNECT = " isn't connected. Connect it in Settings.";
 /** A provider, connected once, that's lost (its key gone, say), by its name: where to connect it again, Settings a link (providerWanted). */
 export const reconnect = (name: string) => `${name}${CONNECT}`;
+/** Whether an error says a provider's lost, by its name (reconnect's words). */
+export const saysReconnect = (error: string): boolean => error.includes(CONNECT);
 
 /** Its program isn't on this computer: there's nothing to sign in with. */
 export const notInstalled = (name: string) => `${name} isn't on this computer. Install it, then sign in.`;
 
-/** Why a chat's provider, connected once, can't reply now (`off`), and what to do about it. */
+/**
+ * Why a chat's provider, connected once, can't reply now (`off`), and what to do about it, by its name (its title, where two share
+ * one: a reply's failure and a chat waiting for its model after a quit say it alike, main/resumeAfterQuit.ts waitWords).
+ */
 export function lostWords({ name, agent, off }: ProviderStatus): string {
   if (off === "missing") return notInstalled(name);
   if (off === "not-running") return `${name} isn't running on this computer. Start it, then try again.`;
-  return agent ? signInAgain(name) : PROVIDER_WANTED.notConnected;
+  return agent ? signInAgain(name) : reconnect(name);
 }
 
 /** The coding agent an error says is signed out (signInAgain's words), by its name; null if it doesn't say so. */

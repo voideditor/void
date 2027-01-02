@@ -2,7 +2,8 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { settingsOf } from "../shared/chatSettings";
 import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
-import { lostWords, reconnect } from "../shared/settingsWords";
+import { titleOf } from "../shared/providers";
+import { lostWords } from "../shared/settingsWords";
 import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
@@ -137,15 +138,15 @@ async function waitOrLeave(store: Store, chat: Thread, ai: AiSettings): Promise<
 }
 
 /**
- * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), named, and what to do about
- * that, where in Settings a link (a coding agent's: lostWords; another's: reconnect), one form for both; else (a local one not
- * running yet, say) its model, by name.
+ * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), named by its title, as a
+ * reply's failure says it (providers/index.ts need: lostWords), and what to do about that, where in Settings a link; else (a
+ * local one not running yet, say) its model, by name.
  */
 export function waitWords(model: string, ai: Pick<AiSettings, "models" | "providers">): string {
   const listed = ai.models.find((m) => m.id === model);
   const provider = ai.providers.find((p) => p.id === (listed?.provider ?? model.split("/")[0]));
   if (!provider?.off || provider.off === "not-running") return `waiting for ${modelName(model, ai)}`;
-  return provider.agent ? lostWords(provider) : reconnect(provider.name);
+  return lostWords({ ...provider, name: titleOf(provider, ai.providers) });
 }
 
 /** What a chat waiting for its model says, said again as that changes (its provider signed in to, its model not there yet). */

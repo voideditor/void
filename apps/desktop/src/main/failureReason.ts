@@ -1,4 +1,4 @@
-import { PROVIDER_WANTED, signedOut } from "../shared/settingsWords";
+import { PROVIDER_WANTED, saysReconnect, signedOut } from "../shared/settingsWords";
 import { errorWords, isOverflow } from "./compaction";
 
 /**
@@ -70,7 +70,7 @@ export function failureOf(error: unknown): Failure {
   const status = statusOf(cause, words);
   const known = (): FailureReason => {
     if (words.includes(PROVIDER_WANTED.toReply)) return "no_provider";
-    if (words.includes(PROVIDER_WANTED.notConnected) || words.includes(PROVIDER_WANTED.keyUnread)) return "provider_lost";
+    if (words.includes(PROVIDER_WANTED.notConnected) || words.includes(PROVIDER_WANTED.keyUnread) || saysReconnect(words)) return "provider_lost";
     if (signedOut(words)) return "not_signed_in";
     // Groq says its limit a minute as a size ("Request too large … tokens per minute").
     if (/tokens per (?:minute|day)/i.test(words)) return "rate_limited";

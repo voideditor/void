@@ -1090,10 +1090,15 @@ test("a chat waiting for its model as Void starts says what for: its provider lo
   const signIn = waitWords("claude-code/opus", ai);
   assert.equal(signIn, "Claude Code isn't signed in. Sign in again in Settings › Providers.");
   assert.equal(signedOut(signIn), "Claude Code", "its Settings › Providers a link to its Sign in (renderer/settingsLinks.ts)");
-  // A provider of keys: as a coding agent's reads, by its name and what to do, Settings a link to connect it again.
+  // A provider of keys: as a coding agent's reads, by its name and what to do, Settings a link to connect it again; as a reply
+  // that fails for it says it (lostWords), by its title where two share a name.
   const connect = waitWords("openrouter/sonnet", ai);
   assert.equal(connect, "OpenRouter isn't connected. Connect it in Settings.");
   assert.equal(connect.slice(providerWanted(connect)), "Settings.");
+  const { lostWords } = require("../dist/shared/settingsWords");
+  assert.equal(lostWords(ai.providers[2]), connect, "its reply's failure says it alike");
+  const twice = { ...ai, providers: [...ai.providers, { id: "claude-code@ab12cd", name: "Claude Code", how: "", agent: true, account: "me@work.com" }], models: [...ai.models] };
+  assert.equal(waitWords("claude-code/opus", { ...twice, providers: twice.providers.map((p) => (p.id === "claude-code" ? { ...p, account: "me@home.com" } : p)) }), "Claude Code · me@home.com isn't signed in. Sign in again in Settings › Providers.");
   assert.equal(waitWords("ollama/llama3", ai), "waiting for Llama 3");
   assert.equal(waitWords("codex/test", ai), "waiting for test (Codex)");
   // Waited for only while its provider's lost, the model still listed with it or nothing of its listed yet. One its provider, there,

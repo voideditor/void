@@ -23,6 +23,7 @@ const SAID = [
   ["a refusal of what was sent", api("messages.3: unexpected value", 400), "bad_request", 400],
   ["no provider", "Add a provider in Settings to get replies.", "no_provider"],
   ["a provider gone", "Its provider isn't connected. Connect it in Settings.", "provider_lost"],
+  ["a provider lost, by its name", "OpenRouter isn't connected. Connect it in Settings.", "provider_lost"],
   ["Claude Code, signed out", "Claude Code isn't signed in. Sign in again in Settings › Providers. (Not logged in · Please run /login)", "not_signed_in"],
   ["Claude Code, its plan's limit", "You've hit your session limit · resets 3pm", "plan_limit"],
   ["Claude Code, refused", "API Error: 403 Request not allowed", "not_allowed", 403],

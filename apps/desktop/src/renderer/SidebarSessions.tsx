@@ -120,7 +120,7 @@ function BotItem({ bot, color, selected, renaming, setRenaming, actions }: { bot
       if (name && name !== bot.name) actions.renameReview(bot.id, name);
     };
     return (
-      <RenameRow data-bot={bot.name} end={<span className="row-end" />}>
+      <RenameRow data-bot={bot.name} end={<span className="row-end"><BotState botId={bot.id} className="row-mark" /></span>}>
         {icon}
         <NameInput className="row-input" label="Name" value={bot.name} onDone={done} />
       </RenameRow>

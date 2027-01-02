@@ -46,3 +46,16 @@ export function lightTab(tab: HTMLElement): void {
   tab.scrollIntoView({ block: "nearest", behavior: "instant" });
   light(tab);
 }
+
+/** What `selector` finds, focused and lit once it's drawn (a page just opened): looked for a second at most. */
+export function lightOnceThere(selector: string, frames = 60): void {
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (!el) {
+      if (frames > 0) lightOnceThere(selector, frames - 1);
+      return;
+    }
+    el.focus({ preventScroll: true });
+    light(el);
+  });
+}

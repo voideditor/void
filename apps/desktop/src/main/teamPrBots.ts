@@ -75,6 +75,8 @@ function botFrom(row: Omit<PrBotRow, "org_id" | "color" | "enabled">, team: stri
 function reviewOf({ status, warned, summary }: Pick<PrReviewRow, "status" | "warned" | "summary">): Review {
   if (status === "passed" && warned) return { state: "warned", summary: summary ?? "" };
   if (status === "passed" || status === "failed") return { state: status, summary: summary ?? "" };
+  // Why is on the computer it ran on alone; here, that it couldn't.
+  if (status === "none" && summary === COULD_NOT_RUN) return { state: "none", error: "reply" };
   return { state: status };
 }
 

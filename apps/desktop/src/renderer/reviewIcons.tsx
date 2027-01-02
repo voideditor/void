@@ -2,6 +2,7 @@ import { Search, SearchAlert, SearchCheck, SearchSlash, SearchX, type LucideIcon
 import type { Review } from "../shared/types";
 import { botError, isError } from "../shared/reviewRuns";
 import { useAppState } from "./queries";
+import { Tip } from "./Tip";
 import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 
 /**
@@ -24,9 +25,10 @@ export function reviewerIcon(review: Review | undefined) {
 
 /**
  * ⚠ where a session's state is, on a PR bot's board row and its sidebar row, while it can't review (botError), till one of its reviews
- * works: the mark an interrupted chat has (Andrew's call, Jan 1). Else its place, blank.
+ * works, its tooltip why: the mark an interrupted chat has (Andrew's call, Jan 1). Else its place, blank.
  */
 export function BotState({ botId, className }: { botId: string; className: string }) {
-  const broken = botError(useAppState()?.reviewRuns ?? [], botId) !== null;
-  return <IconIn className={className} shows={broken ? "error" : ""} icon={broken ? <InterruptedIcon label="Can’t review" /> : null} />;
+  const error = botError(useAppState()?.reviewRuns ?? [], botId);
+  const mark = <IconIn className={className} shows={error ? "error" : ""} icon={error ? <InterruptedIcon label="Can’t review" /> : null} />;
+  return error ? <Tip label={<bdi>{error.why.slice(0, 600)}</bdi>}>{mark}</Tip> : mark;
 }

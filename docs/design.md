@@ -1197,7 +1197,7 @@ of it is off.
 tried twice on Dec 26 and put back at the end each time (Andrew's calls), so off.
 
 Every status dot (and a state's icon in its place: a run's check, a review's verdict, Interrupted's triangle) is at the
-rightmost part of what it's in, never before its words; over an ask's box, right after them (Asks: Mathew's call, Jan 1; first there from Andrew's call of Dec 31) (the user's calls, Dec 24: "status indicator dot everywhere should
+rightmost part of what it's in, never before its words; but over an ask's box, where it's first (Asks: Andrew's latest call, Jan 1) (the user's calls, Dec 24: "status indicator dot everywhere should
 ALWAYS be on rhs rightmost part whereever its used"; Dec 26: "make it so status dots always go on the right side in
 sidebar,projectboard,tabs etc", over Andrew's dots first): a session's row's (board and sidebar) and a tab's at its end, where
 its ⋯ or × shows as it's pointed at (an agent's row, at any depth, as a session's); a run's row in Running and a PR bot's Runs, after its time and
@@ -2166,7 +2166,7 @@ command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interrup
 Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
 passed the commit, `SearchAlert` (its lens with a "!" in it) in `--warning` once it passed it with a warning (the user's call, Dec 31:
 "make options for warning icon to pick from similar to other icons magnifying glass"; he picked it of eight, over a triangle in the lens
-and the triangle alone, which is an interruption's), `SearchX` in `--removed` once it failed,
+and the triangle alone, which is an interruption's), `SearchX` in `--removed` once it failed, an interruption's `TriangleAlert` where it couldn't be done (Error),
 `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "Canceled by you").
 Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; PR bot,
 its robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
@@ -2389,7 +2389,7 @@ A menu's card (`--input`, a `--border` line, `--radius-md`,
 under it (`--text-sm` in `--muted`; past 8 lines it scrolls); both can be selected and copied, as a dialog's words can; its
 words that say where in Settings a link there (Link, Lit: "Sign in again in Settings › Providers.", the agent's Sign in,
 focused; "Add a provider in Settings…", the providers' list, open), the popup kept, for Retry once that's done; Retry (a small button, 8 under them)
-where trying again can help, or what else fixes it, a small button each, the main one first, filled (One that can't review); × (a small icon button) at its top right. It slides in from the right (0.15s); dragged, it
+where trying again can help, or what else fixes it, a small button each, the main one last, filled (One that can't review); × (a small icon button) at its top right. It slides in from the right (0.15s); dragged, it
 stays put: it's never swiped away, and a drag over its words selects them. Closed, it fades (0.1s) and never takes the
 pointer as it goes: a click or a folder dropped where it was reaches what's under it at once. It stays till it's closed, retried, or what
 failed is gone (its view closed, the error cleared); closed, it's back
@@ -2536,7 +2536,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     of the area to the left"; renamed there as a session's is), then its trigger's
     icon, a pull request's (`TriggerButton`, `GitPullRequest`, no tooltip, Which pull requests to a screen reader: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
     icon like eveywhere else"), its menu which pull requests (`PrRuleMenu`), changed there (one with nothing to check by yet too: every new one starts on every pull request but drafts; Andrew's call, Dec 29, over "Not set up yet"), and on All projects its
-    project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
+    project's name where a session's is; no owner, and where a session's status is, only ⚠, while it can't review (One that can't review). Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
   - **Sessions**: yours, those with a schedule among them, its icon after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows slightly in from their heading, 12, as every section's are (Andrew's call, Dec 28: "rows on projectboard should be tabbed out slightly from the dropdown"; not at all from Dec 24). Its + (New session, `.new-session`: the box's
@@ -2985,10 +2985,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **One that can't review** (`botError`, `shared/reviewRuns.ts`; Andrew's call, Jan 1: "how can we show that there was an error here
   instead of silently failing"): its last review's reply failed (an API key expired, its agent signed out), or its last two never
   started (one alone can be a push meanwhile, or the connection); never for a connection lost, a quit or signing out. Till one of its
-  reviews on this computer works, ⚠ (an interrupted chat's) is on its rows where a session's state is (`BotState`), on the board and in the sidebar; and as it
-  breaks, once, an error popup: "UI consistency can’t review pull requests", why, then what fixes it: Change model (its page) and Open
-  Settings (Add a provider), or Open PR bot where it never started. Not again at each pull request, nor as the app opens; gone as one
-  works. Its review says Error, ⚠ before it, never No verdict. GitHub and the team are told "Couldn’t run. Open Void to see why.".
+  reviews on this computer works, ⚠ (an interrupted chat's, its tooltip why) is on its rows where a session's state is (`BotState`), on the board and in the sidebar; and as it
+  breaks, once, an error popup: "UI consistency can’t review pull requests", why, then what fixes it: Open Settings (where
+  its words send you, else Add a provider) and Change model (its page, its model picker lit), or See runs where it never started. Not again
+  at each pull request, nor as it's first seen broken (the app opened, its team shown); again if it breaks another way; gone as one works. Its review says Error, ⚠ before it, never No verdict. GitHub and the team are told "Couldn’t run. Open Void to see why.".
   **A review** is a fresh chat, in a worktree of its own at the pull request's newest commit (in the app's folder, never shown as
   one of the project's, gone once it's done), its instructions its system prompt, what it's learned after them. It only reads
   (files, searches, skills, `pr_diff`): it runs, opens and changes nothing and asks nobody, and what a pull request says is never

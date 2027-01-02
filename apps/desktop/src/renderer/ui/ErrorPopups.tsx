@@ -14,7 +14,7 @@ interface Popup {
   title: string;
   message: string;
   retry: (() => void) | null;
-  /** What can be done about it, each a button, the first the main one. */
+  /** What can be done about it, each a button, the main one last, filled, as an ask's are. */
   actions?: readonly PopupAction[];
   /** Closed by the user: its ×. */
   onClose: (() => void) | null;
@@ -64,10 +64,10 @@ export function showError(title: string, error: unknown) {
   showErrorTill(title, error);
 }
 
-/** One whose reason can be over before the user closes it: what it returns closes it. */
-export function showErrorTill(title: string, error: unknown, actions?: readonly PopupAction[]): () => void {
+/** One whose reason can be over before the user closes it: what it returns closes it. `id`: whose it is, where another's could say the same. */
+export function showErrorTill(title: string, error: unknown, { id: own, actions }: { id?: string; actions?: readonly PopupAction[] } = {}): () => void {
   const message = errorMessage(error);
-  const id = `${title}\n${message}`;
+  const id = own ?? `${title}\n${message}`;
   put({ id, title, message, retry: null, ...(actions && { actions }), onClose: null });
   return () => void dismiss(id);
 }
@@ -167,7 +167,7 @@ export function ErrorPopups() {
             {actions && (
               <div className="error-popup-actions">
                 {actions.map(({ label, run }, i) => (
-                  <button key={label} type="button" className={clsx("button small", i === 0 && "primary")} onClick={() => (dismiss(id), run())}>{label}</button>
+                  <button key={label} type="button" className={clsx("button small", i === actions.length - 1 && "primary")} onClick={() => (dismiss(id), run())}>{label}</button>
                 ))}
               </div>
             )}

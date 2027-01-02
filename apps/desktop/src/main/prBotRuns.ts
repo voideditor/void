@@ -69,7 +69,7 @@ async function reviewsOf(sha: string): Promise<Reviewed> {
   return {
     going: [...names.flatMap((name) => name ?? []), ...runs.flatMap((r) => (r.review.state === "running" ? [r.reviewer] : []))],
     done: runs.flatMap(({ review, reviewer, comment: said }) =>
-      review.state === "running" ? [] : [{ name: reviewer, state: review.state, said: reviewSaid(review), url: said && "url" in said ? said.url : null }]),
+      review.state === "running" ? [] : [{ name: reviewer, state: isError(review) ? "error" : review.state, said: reviewSaid(review), url: said && "url" in said ? said.url : null }]),
   };
 }
 

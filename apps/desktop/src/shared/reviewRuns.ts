@@ -29,11 +29,11 @@ export const isError = (review: Review): boolean => review.state === "none" && r
 export const COULD_NOT_RUN = "Couldn’t run. Open Void to see why.";
 
 /**
- * Why a PR bot can't review, by its last reviews on this computer, till one works: its last one's reply failed, or its last two never
+ * Why a PR bot can't review, by its last reviews to end on this computer, till one works: its last one's reply failed, or its last two never
  * started (one alone can be a push meanwhile, or the connection). Null, nothing's wrong; canceled and cut short ones say nothing either way.
  */
 export function botError(runs: readonly ReviewRun[], botId: string): { why: string; error: "reply" | "start" } | null {
-  const told = runs.filter((r) => r.reviewerId === botId && r.by === undefined && (gaveVerdict(r.review) || isError(r.review))).sort((a, b) => b.at - a.at);
+  const told = runs.filter((r) => r.reviewerId === botId && r.by === undefined && (gaveVerdict(r.review) || isError(r.review))).sort((a, b) => (b.ended ?? b.at) - (a.ended ?? a.at));
   const [last, before] = told.map((r) => r.review);
   if (last?.state !== "none" || last.error === undefined || (last.error === "start" && !(before && isError(before)))) return null;
   return { why: last.why ?? "", error: last.error };

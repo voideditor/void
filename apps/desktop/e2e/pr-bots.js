@@ -104,7 +104,7 @@ async function alone() {
   const popup = page.locator(".error-popup", { hasText: "Quality can’t review pull requests" });
   await popup.waitFor();
   const said = await popup.evaluate((el) => [el.querySelector(".error-popup-message").textContent, ...[...el.querySelectorAll(".error-popup-actions button")].map((b) => b.textContent)]);
-  check(JSON.stringify(said) === JSON.stringify([WHY, "Change model", "Open Settings"]), "a popup says it can't review, why, and what fixes it", said);
+  check(JSON.stringify(said) === JSON.stringify([WHY, "Open Settings", "Change model"]), "a popup says it can't review, why, and what fixes it", said);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).first().click();
   const marked = page.locator('.kanban .review-row[data-bot="Quality"] .interrupted-icon');
   await marked.waitFor();
@@ -119,6 +119,25 @@ async function alone() {
   await done(push(feature.tree, "f3.md", "fine\n"));
   await marked.waitFor({ state: "detached" });
   check(true, "one that works takes its ⚠ away");
+  // Broken again: a popup again, its ⚠ in the sidebar too; Change model goes to its page, its picker lit; and one that works closes it.
+  const inSidebar = page.locator('.project-tasks .row[data-bot="Quality"] .interrupted-icon');
+  push(feature.tree, "f4.md", "break the review\n");
+  await popup.waitFor();
+  await page.evaluate(() => document.querySelector('.tree .row-expand[aria-expanded="false"]')?.click());
+  await inSidebar.waitFor({ state: "attached" });
+  await popup.getByRole("button", { name: "Change model" }).click();
+  const picker = await until(() => page.evaluate(() => document.activeElement?.matches('.bot-page button[aria-label="Model"]') && !!document.querySelector('.bot-page button[aria-label="Model"][data-linked]')));
+  check(!!picker && (await popup.count()) <= 1, "broken again, it's said again; Change model opens its page, its model picker lit");
+  await popup.waitFor({ state: "detached" });
+  fs.rmSync(path.join(feature.tree, "f4.md"));
+  await done(push(feature.tree, "f5.md", "fine\n"));
+  await inSidebar.waitFor({ state: "detached" });
+  push(feature.tree, "f6.md", "break the review\n");
+  await popup.waitFor();
+  fs.rmSync(path.join(feature.tree, "f6.md"));
+  await done(push(feature.tree, "f7.md", "fine\n"));
+  await popup.waitFor({ state: "detached" });
+  check(true, "one that works closes its popup");
 
   // Nobody's here: a fork's branch may have the name of one of ours.
   git(main, "push", "-q", "origin", "main:refs/heads/elsewhere");
@@ -193,7 +212,7 @@ async function alone() {
   await page.locator(".bot-transcript .side-tab", { hasText: "#7" }).waitFor();
   check(true, "a run clicked opens its pull request beside it");
   const noVerdict = await page.locator(".bot-page .running-row", { hasText: "Error" }).locator(".running-result").allTextContents();
-  check(noVerdict.join() === `${WHY},${WHY}`, "those that failed say Error and why on their rows", noVerdict);
+  check(noVerdict.length === 4 && noVerdict.every((why) => why === WHY), "those that failed say Error and why on their rows", noVerdict);
   await page.locator(".bot-page .main-tab-item", { hasText: "Learnings" }).click();
   await page.locator(".bot-learning", { hasText: "Notes are in Markdown" }).waitFor();
   // The same thing learned at each commit since is kept once.
@@ -370,6 +389,13 @@ async function together(gitHubApp) {
   );
   fs.rmSync(path.join(feature.tree, "w.md"));
 
+  // One that couldn't be done: the team and GitHub are told that alone, never why.
+  const broken = push(feature.tree, "f.md", "break the review\n");
+  await until(() => shownAs().length === 6);
+  const brokenRow = cloud.db.pr_bot_reviews.find((r) => r.head_sha === broken);
+  check(brokenRow?.status === "none" && brokenRow.summary === "Couldn’t run. Open Void to see why." && !JSON.stringify([brokenRow, cloud.checked, github.statuses()]).includes("mock request"), "a review that couldn't be done: the team's told that, never why", brokenRow);
+  fs.rmSync(path.join(feature.tree, "f.md"));
+
   // Ana's computer has the next commit: this one leaves it, and shows hers.
   fs.writeFileSync(path.join(feature.tree, "b.md"), "fine\n");
   world.git(feature.tree, "add", "-A");
@@ -382,7 +408,7 @@ async function together(gitHubApp) {
 
   // Deleted as it reviews: the review's stopped, and its check ended by its row, which goes with the bot. Refused, it goes on.
   const last = push(feature.tree, "c.md", "review slowly\n");
-  await until(() => shownAs().length === 5 && ["app", "you"].includes(runs().find((r) => r.commit.sha === last)?.check));
+  await until(() => shownAs().length === 7 && ["app", "you"].includes(runs().find((r) => r.commit.sha === last)?.check));
   // Changed here, it's changed for everyone; deleted, its runs and learnings with it.
   await page.evaluate((bot) => window.api.setRepoReviewerInstructions(bot, "Check it twice."), mine);
   check(cloud.db.pr_bots.find((b) => b.id === mine)?.system_prompt === "Check it twice.", "its instructions changed are the team's", cloud.db.pr_bots);
@@ -394,13 +420,30 @@ async function together(gitHubApp) {
   check(!!refused && goesOn === "running", "a team's bot that can't be deleted goes on with its review", { refused, goesOn });
   await page.evaluate((bot) => window.api.deleteRepoReviewer(bot), mine);
   check(!cloud.db.pr_bots.some((b) => b.id === mine) && !(await state()).repoReviewers.length && !runs().length, "deleted, it's gone for the team, and its runs here", (await state()).repoReviewers);
-  check(shownAs().join() === (gitHubApp ? "running,passed,running,passed,running,canceled" : "pending,success,pending,success,pending,error"), "deleted as it reviews, its check doesn't go on saying Reviewing", shownAs());
+  check(shownAs().join() === (gitHubApp ? "running,passed,running,passed,running,none,running,canceled" : "pending,success,pending,success,pending,error,pending,error"), "deleted as it reviews, its check doesn't go on saying Reviewing", shownAs());
   check(errors.length === 0, "no errors in the page", errors);
   await app.close();
   cloud.close();
 }
 
+/** What says a bot can't review (shared/reviewRuns.ts botError): its last reviews to end here, by kind. */
+function whenBroken() {
+  const { botError } = require("../dist/shared/reviewRuns");
+  const reply = { state: "none", why: "Expired", error: "reply" }, start = { state: "none", why: "No git", error: "start" }, passed = { state: "passed", summary: "" };
+  // Each [its review, when it ended, whose computer's]; begun in turn.
+  const broken = (...all) => botError(all.map(([review, ended, by], i) => ({ reviewerId: "b", review, at: i, ended, ...(by && { by }) })), "b")?.why ?? null;
+  const got = {
+    none: broken(), reply: broken([passed, 1], [reply, 2]), works: broken([reply, 1], [passed, 2]), once: broken([passed, 1], [start, 2]), twice: broken([start, 1], [start, 2]),
+    // The slower of two at once, begun first and ended last, says how it is now.
+    slower: broken([passed, 9], [reply, 5]), slowerFails: broken([reply, 9], [passed, 5]),
+    // Cut short or canceled, it says nothing either way; nor does a teammate's.
+    cut: broken([reply, 1], [{ state: "none", why: "Connection lost" }, 2], [{ state: "canceled" }, 3]), theirs: broken([passed, 1], [reply, 2, "Ana"]),
+  };
+  check(JSON.stringify(got) === JSON.stringify({ none: null, reply: "Expired", works: null, once: null, twice: "No git", slower: null, slowerFails: "Expired", cut: "Expired", theirs: null }), "a bot can't review when its last reply failed, or its last two never started", got);
+}
+
 (async () => {
+  whenBroken();
   await alone();
   await several();
   await together(true);

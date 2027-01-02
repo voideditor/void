@@ -1522,7 +1522,7 @@ as the chat's left and come back to (moving on, if more came meanwhile); sending
 
 ### Count — `.count`
 
-A number, or a word, after words (a tab's; a new tab's Browser, how many previews it offers; a menu choice's tag, as
+A number, or a word, after words (a tab's; a new tab's Browser, how many previews it offers, and its Background, how many are running; a menu choice's tag, as
 Providers' Recommended), right after them, on their baseline: plain words, `--text-sm` in `--faint`, its figures all one
 width, never a bubble, which reads as a button (the redesign's, Dec 20; an 18 tall `--bubble` pill till then).
 
@@ -1603,11 +1603,11 @@ says so (Error popup, "Couldn’t open the preview").
 
 A web link opens in a browser tab beside the chat shown, one to a pull request in a PR tab there; ⌘-clicked (Ctrl, off a Mac), in the
 system's browser. So does any where a tab wouldn't show it (`openUrl`): on a page with no chat, so no column (a PR bot's, a shared
-task's), and in a pull request, one to that pull request or a part of it (its title, View on GitHub, a review), which opens it on GitHub; a comment on it
-stays in its tab.
+task's), and in a pull request, one to that pull request or a part of it (its title, View on GitHub, a review), which opens it on GitHub; a comment in its
+conversation stays in its tab.
 
-A link to a comment on a pull request (a PR bot's) opens it on its Conversation, read again, the comment scrolled to and ringed; one to a
-line's comment, on its Files changed (`openPrLink`).
+A link to a comment on a pull request (a PR bot's) opens it on its Conversation, read again, the comment scrolled to and ringed
+(`openPrLink`); one to a line's comment opens on GitHub, which goes to it: its Files changed draws lines only as they come near the view.
 
 A site, a pull request or a preview open beside the chat already isn't opened again: its tab comes to the front (scrolled to
 in its bar, the column shown if it was hidden) and is lit, as any tab gone back to is (Lit), so a click shows
@@ -2389,6 +2389,10 @@ failed is gone (its view closed, the error cleared); closed, it's back
 only when it fails again (what's polled stops polling while it fails); the same error again doesn't stack; past three, the oldest go; the newest on top, 8 apart. `showError(title, error)` for something
 just done that failed; `useErrorPopup(error, title, retry)` for one that stands (a load, a send). A reply that failed has
 none: its chat says why, Interrupted.
+
+Why a command Void ran failed (git, gh, any) is what the program said, without its "fatal: ", hints and warnings; having said nothing, what
+became of it ("git fetch timed out after 20 s.", "git isn’t installed, or Void can’t find it."). Never the command itself (Andrew's
+call, Jan 1). Said so for all of them in one place (`ExecError`, `main/children.ts`), so nothing that shows an error cleans it up.
 
 ### Block — `.block`
 
@@ -3310,7 +3314,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The New tab**: its choices as large list items, 280 wide (less in a narrower column, 260 at least, which still has room for each one's name, counts
   and key, none cut short; Andrew's call, Jan 1), 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
-  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
+  (`Layers`, beside a chat; one open already shows, and the new tab goes; how many it has under Running, whatever its filter, right after its word, as Browser's previews:
+  Count; none, nothing; Andrew's call, Jan 1); then in pairs Changes (with its worktree's lines since it was made at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser (with how many previews it offers, empty, right after its word: Count; none, nothing; the user's
   call, Dec 24), PR and CI (without a folder, Browser and PR alone). ⌘ or ⇧ held, one picked opens in a tab of its own behind, at its
   half's end, and the New tab stays, the tab lit in the bar, made now or there already (Andrew's call, Dec 31: "simply adds the tab and keeps the current page open"). In the middle when there's room, else

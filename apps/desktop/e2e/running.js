@@ -211,6 +211,10 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const madeLit = await litTab();
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator('.side-tab.selected[data-side-tab="new"]').waitFor({ timeout: 5000 });
+  // The New tab says how many are running, right after Background.
+  const runningCount = page.locator(".side-new-option", { hasText: "Background" }).locator(".count");
+  const counted = { text: await runningCount.textContent({ timeout: 5000 }).catch(() => null), says: await runningCount.getAttribute("aria-label", { timeout: 1000 }).catch(() => null) };
+  check(counted.text === "2" && counted.says === "2 running", "the New tab says how many are running, after Background", counted);
   await page.locator('.side-tab[data-side-tab="running"] .side-tab-main').click();
   await runningTab.waitFor({ timeout: 5000 });
   const picked = await litTab();
@@ -444,7 +448,10 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
 
   // ---- the New tab offers Running; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');
-  await page.locator(".side-new-option", { hasText: "Background" }).click();
+  const offer = page.locator(".side-new-option", { hasText: "Background" });
+  await offer.waitFor();
+  check((await offer.locator(".count").count()) === 0, "with nothing running, no number after the New tab's Background");
+  await offer.click();
   check((await until(litTab, 3000)) === "running", "picked in a New tab with one open: that one's lit");
   check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Background"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
 

@@ -358,6 +358,21 @@ class CornerCaseTest(unittest.TestCase):
         self.assertEqual(made.returncode, 0, made.stderr)
         self.assertHasTheChanges(Path(made.stdout.strip().splitlines()[-1]), status, ignored=clones())
 
+    def test_with_changes_including_an_intent_to_add(self):
+        (self.repo / "file1.txt").write_bytes(b"staged\n")
+        git(self.repo, "add", "file1.txt")
+        (self.repo / "file1.txt").write_bytes(b"unstaged\n")
+        for name in ("file[1].txt", "note with spaces.txt", "build/ignored.txt"):
+            (self.repo / name).write_bytes(b"first\n")
+            git(self.repo, "--literal-pathspecs", "add", "-N", "-f", "--", name)
+            (self.repo / name).write_bytes(b"edited after add -N\n")
+        status = git(self.repo, "status", "--porcelain")
+        wt = self.create("agent", with_changes=True)
+        self.assertEqual(git(wt, "status", "--porcelain"), status)
+        self.assertEqual(git(wt, "show", ":file1.txt"), "staged\n")
+        self.assertEqual((wt / "file[1].txt").read_bytes(), b"edited after add -N\n")
+        self.assertEqual(git(self.repo, "status", "--porcelain"), status)
+
     def test_with_changes_only_onto_a_new_branch_off_the_source_s_head(self):
         self.work_in_progress()
         for branch, base in [("feature", None), ("off-feature", "feature")]:

@@ -39,12 +39,14 @@ const keys = keymap.of([
   ...standardKeymap.filter(({ mac }) => mac !== "Ctrl-k").map((binding) => ((binding.mac ?? binding.key)?.includes("Arrow") ? inWords(binding) : binding)),
 ]);
 
+/** Scrolled to, the caret has the room under its line too (its own 2, then the words' 7): at their end, all the way down. */
+const CARET_ROOM = 10;
+
 const always: Extension = [
   undoing,
   keys,
   EditorView.lineWrapping,
-  // Scrolled to, the caret has the room under its line too (its own 2, then the words' 7): at their end, all the way down.
-  EditorView.cursorScrollMargin.of({ x: 0, y: 10 }),
+  EditorView.cursorScrollMargin.of({ x: 0, y: CARET_ROOM }),
   // As a text box has them. CodeMirror's own are a code editor's, off.
   EditorView.contentAttributes.of({ "aria-label": "Message", spellcheck: "true", autocorrect: "on", autocapitalize: "sentences", writingsuggestions: "true" }),
   EditorView.domEventHandlers({
@@ -111,6 +113,9 @@ function showCaret(view: EditorView) {
   page.setBaseAndExtent(start.node, start.offset, end.node, end.offset);
 }
 
+/** Words scrolled to their end, all the way down, where the caret of words the app sets is: as soon as the editor's laid out. */
+const toEnd = (state: EditorState) => EditorView.scrollIntoView(state.doc.length, { y: "nearest", yMargin: CARET_ROOM });
+
 type Events = "onFocus" | "onBlur" | "onKeyDownCapture" | "onCompositionStart" | "onCompositionEnd";
 
 interface MessageFieldProps extends Pick<HTMLAttributes<HTMLElement>, Events> {
@@ -131,7 +136,7 @@ interface MessageFieldProps extends Pick<HTMLAttributes<HTMLElement>, Events> {
 /**
  * The field an input box's words are typed in (docs/design.md, An input box's words): CodeMirror's editor, holding plain text, so
  * a skill called can be one thing in it (skillChip.ts). Words the app sets (a draft shown or put back, a message sent and
- * cleared) go in with the caret at their end, nothing before them left to undo.
+ * cleared) go in with the caret at their end, scrolled to it (past 240 too), nothing before them left to undo.
  */
 export function MessageField({ ref, draftId, text, placeholder, autoFocus, readOnly, extensions, onUpdate, ...events }: MessageFieldProps) {
   const place = useRef<HTMLDivElement>(null);
@@ -144,7 +149,8 @@ export function MessageField({ ref, draftId, text, placeholder, autoFocus, readO
     return EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [always, given.of(settings), EditorView.updateListener.of((update) => updated(update))] });
   });
   const make = useEffectEvent((parent: HTMLElement) => {
-    const view = new EditorView({ parent, state: holding() });
+    const state = holding();
+    const view = new EditorView({ parent, state, scrollTo: toEnd(state) });
     keepCaret(view);
     if (autoFocus) view.focus();
     return view;
@@ -160,6 +166,7 @@ export function MessageField({ ref, draftId, text, placeholder, autoFocus, readO
     if (!view || (shown.current === draftId && view.state.doc.toString() === text)) return;
     shown.current = draftId;
     view.setState(holding());
+    view.dispatch({ effects: toEnd(view.state) });
   }, [draftId, text]);
   useLayoutEffect(() => {
     const view = editor.current;

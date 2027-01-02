@@ -1,5 +1,5 @@
 // Tabs and their parts come back as they were left (docs/design.md, As it was left). A task's box, words typed in it and a
-// tool line clicked: its agent's tab and back, the board and back, its caret (or what's selected) where it was.
+// tool line clicked: its agent's tab and back, the board and back, its caret (or what's selected) and scroll as they were.
 // Beside a task's chat, a pull request's tab on Files changed (a file folded, a comment half written, scrolled down): its
 // Conversation and back, another tab and back, the board and back, another task and back, the column hidden and shown: each
 // time as it was, drawn whole from the frame it shows (lib/frames.js); left on Conversation, it's on Conversation again.
@@ -107,7 +107,42 @@ async function run(page, app) {
   await page.keyboard.type("sums");
   const replaced = await typedIn(taskBox);
   check(replaced === "Round the sums", "typed then, it takes the selected words' place", replaced);
+  // A draft taller than the box (its words scroll past 240): back scrolled as they were, at their end, where the caret is;
+  // scrolled up to their start, there still. The board's box, made again as the board's come back to: at their end.
+  const long = Array.from({ length: 20 }, (_, i) => `Line ${i + 1} of a long draft`).join("\n");
+  /** How far a box's words are scrolled, whether to their end, and whether they scroll at all. */
+  const wordsScroll = (box) =>
+    box.evaluate((el) => {
+      const words = el.closest(".cm-scroller");
+      return { scrolls: words.scrollHeight > words.clientHeight, top: Math.round(words.scrollTop), end: words.scrollHeight - words.clientHeight - words.scrollTop <= 1 };
+    });
+  await taskBox.fill(long);
+  const longWas = await wordsScroll(taskBox);
+  check(longWas.scrolls && longWas.end, "a draft taller than the box: its words scroll, at their end as it's typed", longWas);
+  await foldClicked();
+  await toAgent();
+  await back("a draft taller than the box, then the agent's tab and back: scrolled as it was, at its end", mainTab("Main agent"), () => wordsScroll(taskBox), longWas);
+  await taskBox.evaluate((el) => (el.closest(".cm-scroller").scrollTop = 0));
+  await foldClicked();
+  await toAgent();
+  await back("scrolled up to its start, then the agent's tab and back: there still", mainTab("Main agent"), () => wordsScroll(taskBox), { scrolls: true, top: 0, end: false });
   await taskBox.fill("");
+  await showBoard();
+  const boardBox = page.locator(".kanban .composer [role=textbox]");
+  await boardBox.fill(long);
+  await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
+  await page.waitForFunction(() => !document.querySelector(".kanban"));
+  await showBoard();
+  // Scrolled as its editor's first laid out, a frame after the board shows.
+  const boardAtEnd = await page
+    .waitForFunction(() => {
+      const words = document.querySelector(".kanban .composer .cm-scroller");
+      return !!words && words.scrollHeight > words.clientHeight && words.scrollHeight - words.clientHeight - words.scrollTop <= 1;
+    }, null, { timeout: 3000 })
+    .then(() => true, () => false);
+  check(boardAtEnd, "the board's box, a long draft in it, the board come back to: at its words' end", await wordsScroll(boardBox));
+  await boardBox.fill("");
+  await openTask("Add the checkout flow");
 
   // ---- a background command run and ended first, for the Background tab's Past; then a task's column: Changes (its button,
   // then Changes in its new tab), scrolled, a file folded

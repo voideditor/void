@@ -63,6 +63,8 @@ function markSeen() {
 
 /** The bots its onboarding has made, since the app opened: their Instructions, come to, don't open on it again. */
 const onboarded = new Set<string>();
+/** A bot's page opened for something else on it (Change model, useBotErrors.ts): its onboarding isn't opened over that. */
+export const notOnboarded = (bot: RepoReviewer) => void onboarded.add(bot.id);
 /** The one just made to be written in, till its Instructions are drawn: they take the caret then. */
 let toWrite: string | null = null;
 

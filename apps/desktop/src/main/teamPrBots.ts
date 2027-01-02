@@ -1,5 +1,6 @@
 import { ruleFrom } from "../shared/triggers";
 import { BOT_COLORS, type RepoReviewer, type Review, type ReviewRun } from "../shared/types";
+import { COULD_NOT_RUN, isError } from "../shared/reviewRuns";
 import { ok } from "./account";
 import { botsChanged } from "./botsChanged";
 import { cloudSession, cloudState } from "./cloud";
@@ -74,6 +75,8 @@ function botFrom(row: Omit<PrBotRow, "org_id" | "color" | "enabled">, team: stri
 function reviewOf({ status, warned, summary }: Pick<PrReviewRow, "status" | "warned" | "summary">): Review {
   if (status === "passed" && warned) return { state: "warned", summary: summary ?? "" };
   if (status === "passed" || status === "failed") return { state: status, summary: summary ?? "" };
+  // Why is on the computer it ran on alone; here, that it couldn't.
+  if (status === "none" && summary === COULD_NOT_RUN) return { state: "none", error: "reply" };
   return { state: status };
 }
 
@@ -227,7 +230,7 @@ export async function ended({ id, review, ended: at }: ReviewRun): Promise<boole
   const s = cloudSession();
   if (!s) return false;
   const summary = "summary" in review ? { summary: review.summary.slice(0, 4000).replace(/[\uD800-\uDBFF]$/, "") } : {};
-  const change = { ...rowStatus(review.state), ...summary, finished_at: new Date(at ?? Date.now()).toISOString() };
+  const change = { ...rowStatus(review.state), ...summary, ...(isError(review) && { summary: COULD_NOT_RUN }), finished_at: new Date(at ?? Date.now()).toISOString() };
   const write = (to: typeof change) => s.client.from("pr_bot_reviews").update(to).eq("id", id).eq("reviewer", s.me.id).select("id");
   const got = await write(change);
   return ok(noWarned(got.error) ? await write(withoutWarned(change)) : got).length > 0;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { gaveVerdict, WARNING } from "../shared/reviewRuns";
+import { COULD_NOT_RUN, gaveVerdict, isError, WARNING } from "../shared/reviewRuns";
 import type { Review, ReviewRun } from "../shared/types";
 import { ghJson } from "./github";
 import { repoArgs } from "./openPullRequests";
@@ -25,6 +25,7 @@ const STATE = { running: "pending", passed: "success", warned: "success", failed
 const WORDS = { running: "Reviewing", canceled: "Canceled", none: "No verdict" } as const;
 function wordsOf(review: Review): string {
   if (review.state === "warned") return `${WARNING}${review.summary}`;
+  if (isError(review)) return COULD_NOT_RUN;
   return gaveVerdict(review) ? review.summary : WORDS[review.state];
 }
 

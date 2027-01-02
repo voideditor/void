@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { asTyped } from "../../shared/instructions";
+import { isError } from "../../shared/reviewRuns";
 import { DEFAULT_PR_EVENTS, PR_EVENTS, ruleFrom, ruleText, type PrEvent, type PrRule } from "../../shared/triggers";
 import type { RepoReviewer } from "../../shared/types";
 import { nameNewBot } from "../botNames";
@@ -64,7 +65,7 @@ export function prBotTools(ctx: ToolContext, { projectId }: Pick<TaskLead, "proj
         return {
           bots: all.map((b) => ({
             name: b.name, checks: asTyped(b.instructions).slice(0, 4000), reviews: ruleText(b.rule), rule: b.rule,
-            latest: runs.filter((r) => r.reviewerId === b.id && r.pr).slice(0, 5).map((r) => ({ pull_request: r.pr?.url, commit: r.commit.sha.slice(0, 7), verdict: r.review.state, ...("summary" in r.review && { summary: r.review.summary }), ...("why" in r.review && { why: r.review.why }), ...(r.comment && "url" in r.comment && { comment: r.comment.url }) })),
+            latest: runs.filter((r) => r.reviewerId === b.id && r.pr).slice(0, 5).map((r) => ({ pull_request: r.pr?.url, commit: r.commit.sha.slice(0, 7), verdict: isError(r.review) ? "error" : r.review.state, ...("summary" in r.review && { summary: r.review.summary }), ...("why" in r.review && { why: r.review.why }), ...(r.comment && "url" in r.comment && { comment: r.comment.url }) })),
           })),
         };
       },

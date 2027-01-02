@@ -6,7 +6,7 @@ type RowProps = {
   icon?: ReactNode;
   /** Over its icon's room, a button of its own (a session's group's tag): beside its name's button, never in it. */
   lead?: ReactNode;
-  label: string;
+  label: ReactNode;
   selected?: boolean;
   /** Its click (the row's name's button's); `e`, that click, for what needs where it was (holdHover). */
   onClick?: (e?: MouseEvent<HTMLElement>) => void;

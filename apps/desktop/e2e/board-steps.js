@@ -725,7 +725,7 @@ const bots = () => {
     };
   });
   check(
-    same(made?.rule, { types: ["opened", "synchronize", "ready_for_review"], branches: [] }) && made.instructions.length > 0 && madePage === "Tests" && itsWords === made.instructions && same(bot, { name: "Tests", rule: "All PRs", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    same(made?.rule, { types: ["opened", "synchronize", "ready_for_review"], branches: [] }) && made.instructions.length > 0 && madePage === "Tests" && itsWords === made.instructions && same(bot, { name: "Tests", rule: "All PRs", columns: ["task-lead", "task-title", "task-marks", "task-time", "row-buttons task-more"], person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "an example started: a PR bot of the project's, with its name and words (opened, new commits and drafts marked ready, by default), its page opened on them; back on the board, in PR bots, its name and which pull requests it reviews, in a task's columns (its robot first; no personal owner; its ⋯ at its right end); GitHub not asked for",
     { made, madePage, itsWords, bot },
   );

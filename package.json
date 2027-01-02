@@ -24,6 +24,7 @@
       "node-pty"
     ],
     "overrides": {
+      "@lezer/common": "1.5.7",
       "seti-icons>svgo": "-",
       "seti-icons>@types/svgo": "-"
     }

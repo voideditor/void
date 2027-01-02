@@ -14,7 +14,7 @@ const WARNING = "Warning: ";
 const WORDS: Partial<Record<string, string>> = { running: "Reviewing", canceled: "Canceled", none: "No verdict" };
 /** Its page's words, with no comment to link. */
 const NO_COMMENT: Partial<Record<string, string>> = {
-  running: "This PR bot is reviewing the commit.", canceled: "The review was stopped before it ended.", none: "The review ended without a verdict.",
+  running: "This PR bot is reviewing the commit.", canceled: "The review was stopped before it ended.", none: "The review couldn’t be finished.",
 };
 const TITLE_LIMIT = 250;
 

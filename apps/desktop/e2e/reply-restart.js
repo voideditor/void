@@ -252,7 +252,8 @@ test("a reply going on by itself after a crash that another crash cuts off waits
   // Back: it goes on by itself, and its draft says it does so after a crash; killed again as it goes.
   const second = await first.relaunch((app) => agent(app, true));
   await second.prepared.evaluate((c) => c.started.promise);
-  await polled(() => fs.existsSync(draft) && JSON.parse(fs.readFileSync(draft, "utf8")).afterCrash === true, "Its reply never said it went on after a crash");
+  const drafted = () => fs.existsSync(draft) && JSON.parse(fs.readFileSync(draft, "utf8"));
+  await polled(() => drafted()?.afterCrash === true && drafted().message?.parts.some((p) => p.text === partial), "Its reply never said it went on after a crash");
   await kill(second.app);
   const { app, page, errors, prepared: next } = await first.relaunch((app) => agent(app, false));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1040, 610));
@@ -751,7 +752,8 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   });
   await app.evaluate(() => globalThis.resumed.promise);
   await page.locator(".kanban .task-row").click();
-  await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: "Interrupted: waiting for codex/test" }).waitFor();
+  // By a name the user knows: its own, gone from its provider's list, then its provider's.
+  await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: "Interrupted: waiting for test (Codex)" }).waitFor();
   await polled(() => savedChats(first.data).find((c) => c.id === id).failed?.model, "It never said it waits for its model");
   const waiting = savedChats(first.data).find((c) => c.id === id);
   assert.deepEqual([waiting.stopped, waiting.failed.offline, waiting.failed.model], [undefined, true, true]);
@@ -857,7 +859,15 @@ test("a chat asking the user as Void quits, and as an update restarts it, is sti
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(first.data, "resume-after-quit.json"), "utf8")).threads, [], "never cut off, so never resumed");
   assert.deepEqual(first.errors, []);
   let { app, page, errors } = await first.relaunch(mockModel);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1040, 610));
   assert.deepEqual(await stillAsking(page, saved, taxQuestion.question), ["questions"]);
+  await page.locator('.thread-composer .send[aria-label="Stop"]').waitFor();
+  const prefix = shotPrefix();
+  if (prefix) for (const mode of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: mode });
+    await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+    await page.screenshot({ path: path.join(TMP, "shots", `${prefix}-asking-${mode}.png`), scale: "css" });
+  }
   // Update clicked: asked nothing, whatever's asking. Back, it's still asking (after a crash too: the coding agent's, below).
   assert.deepEqual(await clickUpdate(app), { asked: [], restarted: true });
   await app.close();
@@ -871,7 +881,7 @@ test("a chat asking the user as Void quits, and as an update restarts it, is sti
   assert.deepEqual(done.messages.map((m) => m.role), ["user", "assistant"]);
   const call = done.messages[1].parts.find((p) => p.type === "tool-ask_user_options");
   assert.deepEqual([call.state, call.output], ["output-available", { answers: { [taxQuestion.question]: "8%" } }]);
-  assert.match(done.messages[1].text, /^Tool result: \{"answers"/);
+  assert.equal(done.messages[1].text, `Tool result: ${JSON.stringify({ type: "json", value: { answers: { [taxQuestion.question]: "8%" } } })}`);
   assert.deepEqual([done.asking, done.stopped], [undefined, undefined]);
   await page.locator(".messages:not([hidden])").getByText(/^Tool result:/).waitFor();
   assert.deepEqual(errors, []);
@@ -909,8 +919,8 @@ test("a coding agent's asks a crash cut off, answered once Void's back, go on: i
     load("./cli-agents/codex").codex.run = async (_, turn) => {
       if (turn.ephemeral) return;
       control.prompts.push(turn.prompt);
-      control.allowed.push(await turn.approve({ id: "npm-2", tool: "Run command", summary: "npm test" }));
-      turn.emit({ type: "text", delta: "The tests pass." });
+      if (control.prompts.length === 1) control.allowed.push(await turn.approve({ id: "npm-2", tool: "Run command", summary: "npm test" }));
+      turn.emit({ type: "text", delta: control.prompts.length === 1 ? "The tests pass." : "Refunds use it too." });
     };
     return control;
   }));
@@ -926,19 +936,23 @@ test("a coding agent's asks a crash cut off, answered once Void's back, go on: i
   await page.locator('.thread-composer .send[aria-label="Stop"]').waitFor();
   await box.fill("Use the same rate for refunds");
   await box.press("Enter");
-  await polled(() => saved().messages.at(-1)?.text === "Use the same rate for refunds", "What was sent never reached the chat");
+  // Queued, as it would have been for the reply that asked: no reply meanwhile.
+  await polled(() => saved().steers?.some((s) => s.text === "Use the same rate for refunds"), "What was sent was never queued");
   await delay(600);
   assert.deepEqual(await next.evaluate((c) => c.prompts), [], "nothing goes on till all of it's answered");
+  assert.equal(saved().messages.length, 2, "and it waits in its queue");
   await asksBox(page).getByRole("button", { name: "Allow", exact: true }).click();
+  // The reply that asked goes on, then what was sent meanwhile is answered next, as a live reply's queue would have it.
+  for (const until = Date.now() + 15000; (await next.evaluate((c) => c.prompts.length)) < 2; await delay(50)) if (Date.now() > until) assert.fail("What was sent meanwhile was never answered");
   const done = await finishedOnDisk(saved);
   const { prompts, allowed } = await next.evaluate((c) => c);
   assert.deepEqual(allowed, [true], "its call made again, allowed without asking again");
-  assert.equal(prompts.length, 1);
   const [told] = /<answered-after-restart>[\s\S]*<\/answered-after-restart>/.exec(prompts[0]) ?? [""];
   assert.match(told, /\n- ask_user_options: \{"answers":\{"Which tax rate should I use\?":"8%"\}\}\n/);
   assert.match(told, /\n- Run command: npm test: the user allowed it, but it didn't run\. Make the call again if you still need it: it won't be asked again\.\n/);
   assert.ok(prompts[0].includes(`[Run tests {"command":"npm test -- totals"}: ${SAID_NO.cutShort}]`), "its own call cut off, in what it's told");
-  assert.ok(prompts[0].endsWith("Use the same rate for refunds"), "then what was sent meanwhile");
+  assert.ok(prompts[1].includes("Use the same rate for refunds"), "then what was sent meanwhile");
+  assert.deepEqual(done.messages.map((m) => m.text), [question, "Two things first.\n\nThe tests pass.", "Use the same rate for refunds", "Refunds use it too."]);
   const call = done.messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_options");
   assert.deepEqual(call.output, { answers: { [taxQuestion.question]: "8%" } });
   assert.deepEqual([done.asking, done.stopped], [undefined, undefined]);
@@ -962,6 +976,9 @@ test("a chat still asking what a quit left it asking is stopped by its Stop, as 
   await page.locator(resumeButton).waitFor();
   await polled(() => saved().stopped?.by === "you" && !saved().asking, "Its Stop was never saved");
   assert.deepEqual((await page.evaluate(() => window.api.getState())).requests, []);
+  // Its call ends as a Stop ends one, never left going, as a reply after it would show it (Running tools).
+  const call = saved().messages[1].parts.find((p) => p.type === "tool-ask_user_options");
+  assert.deepEqual([call.state, call.errorText], ["output-error", SAID_NO.stopped]);
   assert.equal(await page.locator(".interrupted-icon").count(), 0, "stopped by the user: no warning");
   assert.deepEqual(errors, []);
 });

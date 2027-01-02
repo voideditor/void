@@ -6,7 +6,7 @@ import type { Produced } from "./agent/loop";
 import { contentOf } from "./cli-agents/reply";
 import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
-import { saveStop, type Going } from "./replies";
+import { keptStopping, saveStop, stoppedWords, type Going } from "./replies";
 import { forgetKept, keep, requestLabel } from "./requests";
 import type { Store } from "./store";
 
@@ -71,26 +71,41 @@ async function answered({ store, goOn, changed }: Answering, { of, id }: { of: s
   }
 }
 
-/** What a quit left a chat asking, asked no more (its turn stopped, reset or edited away, the chat archived or deleted): its answers too. */
-export function dropKept(chat: Pick<Thread, "id" | "asking">): boolean {
-  for (const { request } of chat.asking ?? []) answers.delete(request.id);
-  return forgetKept(chat.id);
+/** What a quit left a chat asking, asked no more (its turn stopped, reset or edited away, the chat archived or deleted): by ID, its answers too. */
+export function dropKept(chat: Pick<Thread, "id">): string[] {
+  const ids = forgetKept(chat.id);
+  for (const id of ids) answers.delete(id);
+  return ids;
 }
 
 /**
- * What a quit left a chat asking, asked no more as it's stopped (its parent's Stop, an archive, a reset, an edit: ai.ts interrupt),
- * as the reply that asked would have been: stopped by whoever stopped it, but for an edit's or a reset's stop (`keepSteers`),
- * whose own change follows. False, it wasn't asking.
+ * What a quit left a chat asking, asked no more as it's stopped (its own Stop, its parent's, signing out, an archive, a reset, an
+ * edit: ai.ts interrupt), as the reply that asked would have been: gone at once, the chat shown stopping till that's saved
+ * (keptStopping), then stopped by whoever stopped it, but for an edit's or a reset's stop (`keepSteers`), whose own change
+ * follows. False, it wasn't asking.
  */
 export async function stopAsking(store: Store, id: string, { keepSteers, changed }: { keepSteers: boolean; changed: () => void }): Promise<boolean> {
-  const chat = await store.info(id);
-  if (!chat?.asking?.length) return false;
-  dropKept(chat);
-  await store.update(id, (t) => {
-    delete t.asking;
-  });
-  if (!keepSteers) await saveStop(store, id);
+  const asked = new Set(dropKept({ id }));
+  if (asked.size === 0) return false;
+  keptStopping.add(id);
   changed();
+  try {
+    // Each call that asked ends as a Stop ends it, saying who stopped it, never left as if it were still going.
+    const errorText = stoppedWords(id);
+    await store.update(id, (t) => {
+      for (const ask of t.asking ?? []) {
+        asked.add(ask.request.id);
+        answers.delete(ask.request.id);
+      }
+      delete t.asking;
+      for (const m of t.messages) if (m.parts?.some((part) => waiting(part) && asked.has(part.toolCallId))) m.parts = m.parts.map((part) => (waiting(part) && asked.has(part.toolCallId) ? { ...part, state: "output-error", errorText } : part));
+    });
+    if (!keepSteers) await saveStop(store, id);
+  } finally {
+    keptStopping.delete(id);
+    emit("chat:saved", id);
+    changed();
+  }
   return true;
 }
 

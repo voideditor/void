@@ -35,7 +35,7 @@ import { Providers, type ProviderModel } from "./providers";
 import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, repliesHeld, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
-import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
+import { answerRequest, ask, keptBy, requestApproval, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { sentenceCase } from "./sentenceCase";
 import { shellEnv } from "./shellEnv";
@@ -129,9 +129,12 @@ async function settle(threadId: string, reply: Going, from: number): Promise<voi
   if (again && !reply.halted) replyTo(threadId);
 }
 
-/** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to; what asks for nothing waits for the next. */
+/**
+ * A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to; what asks for nothing waits for the next.
+ * One still asking what a quit left it asking keeps them queued for the reply that goes on once it's answered (keptAsks.ts).
+ */
 export async function sendSteers(threadId: string): Promise<void> {
-  if (!replies.has(threadId) && (await takeSteers(threadId, undefined, "asking")).length > 0) replyTo(threadId);
+  if (!replies.has(threadId) && !keptBy().includes(threadId) && (await takeSteers(threadId, undefined, "asking")).length > 0) replyTo(threadId);
 }
 
 export async function aiSettings(): Promise<AiSettings> {

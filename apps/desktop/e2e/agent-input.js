@@ -12,7 +12,7 @@ const safeStorage = {
   encryptStringAsync: async (key) => Buffer.from(key),
   decryptStringAsync: async (bytes) => ({ result: bytes.toString(), shouldReEncrypt: false }),
 };
-require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false }, net: { isOnline: () => false }, safeStorage } };
+require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false }, net: { isOnline: () => false }, safeStorage, BrowserWindow: { getAllWindows: () => [] } } };
 
 const { createTools, instructionsAt, systemPrompt } = require("../dist/main/agent");
 const { firstMessages } = require("../dist/main/agent/agentTools");
@@ -804,6 +804,43 @@ test("as Void quits, a call under way that says how it ends is kept ended so, as
   answerRequest("asking", null);
   await asked;
   assert.equal(pendingRequests().length, 0);
+});
+
+test("what a quit left a chat asking is asked again as the app starts, and asked no more once it's stopped, reset or edited, archived or deleted", async (t) => {
+  const { keepAsking, stopAsking } = require("../dist/main/keptAsks");
+  const { keptBy } = require("../dist/main/requests");
+  const { stoppingThreads } = require("../dist/main/replies");
+  const { SAID_NO } = require("../dist/shared/saidNo");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const chat = (id, more = {}) => ({
+    id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ask", createdAt: 1, updatedAt: 1, ...more,
+    messages: [user("Ask me"), { id: "r-" + id, role: "assistant", text: "", createdAt: 2, parts: [{ type: "tool-ask_user_options", toolCallId: "q-" + id, state: "input-available", input: { questions: [] } }] }],
+    asking: [{ request: { id: "q-" + id, threadId: id, kind: "questions", questions: [] } }],
+  });
+  const [stopped, reset, archived, deleted] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  for (const c of [chat(stopped), chat(reset), chat(archived, { archivedAt: 5 }), chat(deleted)]) await store.saveThread(c);
+  await keepAsking(store, { goOn: () => assert.fail("nothing's answered"), changed: () => {} });
+  assert.deepEqual(new Set(keptBy()), new Set([stopped, reset, deleted]), "an archived chat's asked no more");
+  assert.equal((await store.need(archived)).asking, undefined);
+  assert.deepEqual(new Set(pendingRequests().map((r) => r.id)), new Set([stopped, reset, deleted].map((id) => "q-" + id)));
+  // Its Stop (its own, its parent's, signing out's, an archive's): gone at once, shown stopping till it's saved; its call ended as a
+  // Stop ends one, the chat stopped by the user.
+  const stopping = stopAsking(store, stopped, { keepSteers: false, changed: () => {} });
+  assert.deepEqual([keptBy().includes(stopped), stoppingThreads().includes(stopped)], [false, true]);
+  assert.equal(await stopping, true);
+  const done = await store.need(stopped);
+  assert.deepEqual([done.asking, done.stopped?.by, done.messages[1].parts[0].state, done.messages[1].parts[0].errorText], [undefined, "you", "output-error", SAID_NO.stopped]);
+  assert.equal(stoppingThreads().includes(stopped), false);
+  // A reset's or an edit's: gone too, no Stop saved, its own change following.
+  assert.equal(await stopAsking(store, reset, { keepSteers: true, changed: () => {} }), true);
+  assert.deepEqual([(await store.need(reset)).asking, (await store.need(reset)).stopped], [undefined, undefined]);
+  // Deleted: gone with it. Then nothing's asked, and one asked no more stops nothing.
+  await store.deleteThread(deleted);
+  assert.deepEqual([keptBy(), pendingRequests()], [[], []]);
+  assert.equal(await stopAsking(store, stopped, { keepSteers: false, changed: () => {} }), false);
 });
 
 test("a reply the last run left, quit or crashed, is taken in as the app starts: what it asked left asking, any other call under way ended as cut off", async (t) => {

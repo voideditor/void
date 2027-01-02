@@ -46,12 +46,12 @@ export function waitsOnYou(state: AppState, id: string): boolean {
 }
 
 /**
- * How many sessions signing out would stop (Settings › Account): each with a reply going, one waiting on you too, or work beside
- * it. A side chat's or a background agent's is its session's.
+ * How many sessions signing out would stop (Settings › Account): each with a reply going, one waiting on you too (one still asking
+ * what a quit left it asking: main/keptAsks.ts), or work beside it. A side chat's or a background agent's is its session's.
  */
 export function runningSessions(state: AppState): number {
   const going = goingOf(state);
-  const running = state.threads.filter((t) => !t.archivedAt && (going.replying.has(t.id) || besides(t, going)));
+  const running = state.threads.filter((t) => !t.archivedAt && (going.replying.has(t.id) || !!t.asking?.length || besides(t, going)));
   return new Set(running.map((t) => t.sideOf ?? t.id)).size;
 }
 

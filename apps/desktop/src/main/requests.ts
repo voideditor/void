@@ -96,11 +96,11 @@ export function keep(request: UserRequest, of: string, answered: (answer: Reques
   pending.set(request.id, { request, resolve: settle, of, kept: true });
 }
 
-/** What a quit left `of` asking, asked no more: its turn's been reset or edited away, or the chat archived. */
-export function forgetKept(of: string): boolean {
-  const kept = [...pending].filter(([, p]) => p.of === of && p.kept);
-  for (const [id] of kept) pending.delete(id);
-  return kept.length > 0;
+/** What a quit left `of` asking, asked no more (its Stop, a reset or an edit, the chat archived or deleted): by ID. */
+export function forgetKept(of: string): string[] {
+  const kept = [...pending].filter(([, p]) => p.of === of && p.kept).map(([id]) => id);
+  for (const id of kept) pending.delete(id);
+  return kept;
 }
 
 /** Only the user's explicit choice counts. Sharing also requires a team named on the original request. */

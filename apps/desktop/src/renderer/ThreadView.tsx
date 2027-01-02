@@ -209,7 +209,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
  * plan disappear").
  */
 function useTurn(thread: Thread, messages: UIMessage[], replying: boolean, stopping: boolean) {
-  const asking = !stopping && !!thread.asking?.some((ask) => !ask.answered);
+  // Answered, till its reply takes over (main/keptAsks.ts goOnWith): never Send between the two.
+  const asking = !stopping && !thread.stopped && !!thread.asking?.length;
   const midTurn = replying || asking;
   const plan = useMemo(() => (midTurn && !stopping && !thread.stopped ? latestPlan(messages) : null), [messages, midTurn, stopping, thread.stopped]);
   return { asking, midTurn, plan };

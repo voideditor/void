@@ -6,7 +6,7 @@ import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
 import { afterCrash } from "./replyDrafts";
-import { steered } from "./state";
+import { stateChanged, steered } from "./state";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
 
 // The chats a quit (an update's restart too) cut off as they replied go on by themselves once the app's started again and its
@@ -73,11 +73,20 @@ async function goesOnBySelf(store: Store, chat: Thread): Promise<boolean> {
  * goes on once it's back (backOnline.ts), never on another (Mathew's call, Jan 2, over Andrew's of Dec 22: Interrupted, for Resume).
  */
 async function waitForModel(store: Store, chat: Thread, ai: AiSettings): Promise<void> {
-  const label = ai.models.find((m) => m.id === chat.model)?.label ?? chat.model;
   await store.update(chat.id, (t) => {
     delete t.stopped;
-    t.failed = { at: Date.now(), why: `waiting for ${label}`, offline: true, model: true };
+    t.failed = { at: Date.now(), why: `waiting for ${modelName(chat.model ?? "", ai)}`, offline: true, model: true };
   });
+  stateChanged();
+}
+
+/** A model by its name, as the model menu has it: one no provider lists now, by its own, its provider's after it (“test (Codex)”). */
+function modelName(model: string, ai: AiSettings): string {
+  const listed = ai.models.find((m) => m.id === model);
+  if (listed) return listed.label;
+  const [provider = "", ...rest] = model.split("/");
+  const by = ai.providers.find((p) => p.id === provider)?.name;
+  return by ? `${rest.join("/")} (${by})` : model;
 }
 
 /**

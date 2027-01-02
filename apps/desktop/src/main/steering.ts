@@ -70,7 +70,9 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
   const queued = await store.update(threadId, (thread) => {
     const reply = going(threadId);
     thread.steers = queueSteer(thread.steers ?? [], steer);
-    if (!reply || reply.over) {
+    // Still asking what a quit left it asking (keptAsks.ts), it keeps what's sent queued, as the reply that asked would have, for
+    // the one that goes on once it's answered.
+    if ((!reply || reply.over) && !thread.asking?.length) {
       appendSteers(thread);
       return false;
     }

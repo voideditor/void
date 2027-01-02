@@ -9,6 +9,7 @@ import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
 import { asking, keptStopping, saveStop, stoppedWords, type Going } from "./replies";
 import { forgetKept, keep, requestApproval, requestLabel } from "./requests";
+import { takeSteers } from "./steering";
 import type { Store } from "./store";
 
 // What a reply was asking the user as the app quit (a question, a call to allow, a key, a plugin, a session to start…), kept
@@ -105,7 +106,11 @@ export async function stopAsking(store: Store, id: string, { keepSteers, changed
       delete t.asking;
       for (const m of t.messages) if (m.parts?.some((part) => waiting(part) && asked.has(part.toolCallId))) m.parts = m.parts.map((part) => (waiting(part) && asked.has(part.toolCallId) ? { ...part, state: "output-error", errorText } : part));
     });
-    if (!keepSteers) await saveStop(store, id);
+    if (!keepSteers) {
+      await saveStop(store, id);
+      // What waited for the reply that was to go on (another chat's message, an agent's) in the chat now, as a Stop's end has it.
+      await takeSteers(id, undefined, "asking").catch((err: unknown) => console.error("Couldn't take in what waited for a chat that was asking:", err));
+    }
   } finally {
     keptStopping.delete(id);
     emit("chat:saved", id);

@@ -815,6 +815,11 @@ test("what a quit left a chat asking is asked again as the app starts, and asked
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = new Store(dir);
   await mkdir(path.join(dir, "threads"));
+  // The app's own (main/data.ts), which a Stop takes the chat's queue in with.
+  const data = require("../dist/main/data");
+  const was = data.store;
+  data.store = store;
+  t.after(() => void (data.store = was));
   const chat = (id, more = {}) => ({
     id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ask", createdAt: 1, updatedAt: 1, ...more,
     messages: [user("Ask me"), { id: "r-" + id, role: "assistant", text: "", createdAt: 2, parts: [{ type: "tool-ask_user_options", toolCallId: "q-" + id, state: "input-available", input: { questions: [] } }] }],

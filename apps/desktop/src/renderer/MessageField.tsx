@@ -65,24 +65,31 @@ const given = new Compartment();
 
 /**
  * Focused from anywhere in the app (a menu shut, a chat come back to, a click under its words), its caret's where it was, as a
- * text box's is. Chromium puts it at the start, and CodeMirror moves it back only if it knows it moved: it goes by where it last
- * read the page's caret, which can be from before its chat went out of the page (the box left for a button, its caret still in
- * it, then another tab shown). So once it's focused, the page's caret is put where the editor has it.
+ * text box's is. Chromium puts it at the start (when the page's selection isn't in the box already), and CodeMirror moves it
+ * back only if it knows it moved: it goes by where it last read the page's caret, which can be from before its chat went out of
+ * the page (the box left for a button, its caret still in it, then another tab shown). So once it's focused, the page's caret
+ * is put where the editor has it. A selection the page has in the box already is left as it is.
  */
 function keepCaret(view: EditorView) {
   const { contentDOM } = view;
   let focusing = false;
   view.focus = () => {
-    const elsewhere = view.root.activeElement !== contentDOM;
+    const moved = view.root.activeElement !== contentDOM && !selectionIn(contentDOM);
     focusing = true;
     EditorView.prototype.focus.call(view);
     focusing = false;
-    if (elsewhere) showCaret(view);
+    if (moved) showCaret(view);
   };
   contentDOM.focus = (options) => {
     if (focusing) return HTMLElement.prototype.focus.call(contentDOM, options);
     view.focus();
   };
+}
+
+/** Whether the page's selection, both its ends, is in `el`. */
+function selectionIn(el: HTMLElement): boolean {
+  const page = el.ownerDocument.getSelection();
+  return !!page && [page.anchorNode, page.focusNode].every((node) => node !== null && el.contains(node));
 }
 
 /**

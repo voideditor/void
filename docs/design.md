@@ -213,7 +213,8 @@ returns to the bottom.
 ### Elevation
 
 `--shadow-sm` for something dragged, `--shadow-md` for menus (but the model menu and its effort submenu, outlined only) and
-error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` too. A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
+error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` too, but the chat's ↓: a hairline of
+`--edge-strong` (Scrolled up). A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
 
 ### Dimmed
 
@@ -2127,7 +2128,9 @@ its messages' end where it has none), in the middle, on a whole pixel (an odd wi
 blurs its mark at 1x): `ScrollDownIcon` 16 (An input box's marks) in `--text`, 26 across as Send is (`--control-round`), in the box's color
 (`--input`) with a hairline (`--hairline`, 0.5) of `--edge-strong` round it, so it's seen on the chat's own color in dark too
 (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"; a 1px `--border` line till
-then, as a file card's × still has), and `--shadow-sm`; pointed at, `--hover` over its color, so it stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
+then, as a file card's × still has), and `--shadow-sm`. The box 8 under it keeps its `--border` line, as a file card's × does,
+and a Notice in the box's place its hairline of `--edge`: each sits on its own fill or the box's, where its line shows, and the ↓
+alone sits on the chat's words, where only a stronger one does; pointed at, `--hover` over its color, so it stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
 "when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button fades out;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
 streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is

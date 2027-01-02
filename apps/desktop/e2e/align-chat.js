@@ -212,7 +212,8 @@ const DOWN_LOOK = () => {
  * chat's color (the 1px --border it had was 18 off in dark, 33 in light).
  */
 async function downOutline(page, scale) {
-  // The app's theme, not Playwright's light: the 1x app's page is never let go of it otherwise.
+  // The app's theme, not Playwright's light: the 1x app's page is never let go of it otherwise. Put back after, as each app had
+  // it: the 2x app's let go of at launch, the 1x app's Playwright's light, so the rest of its pass is drawn as before.
   await page.emulateMedia({ colorScheme: null });
   const was = await page.evaluate(() => window.api.getTheme());
   for (const theme of ["light", "dark"]) {
@@ -222,6 +223,7 @@ async function downOutline(page, scale) {
     check(got.pixels === 1 && got.color === got.token && got.apart >= 40, `${scale}, ${theme}: the ↓'s outline a hairline (one device pixel) of --edge-strong, seen on the chat's color`, got);
   }
   await page.evaluate((t) => window.api.setTheme(t), was);
+  if (scale === "1x") await page.emulateMedia({ colorScheme: "light" });
 }
 
 /**

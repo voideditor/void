@@ -86,7 +86,7 @@ async function readFirst(): Promise<Welcome | null> {
   // The rest once it's gone through, for whoever's signed in by then (Boot's open).
   if (setup.needed) return welcomeFor(setup);
   const account = queryClient.prefetchQuery(accountQuery);
-  // Prefetch the linked account for the PR pane and New GitHub Repo.
+  // Prefetch the linked account for the PR pane and New private repo.
   void queryClient.prefetchQuery(linkedQuery);
   // The state asked for first, as before: the settings read after it never hold it up. Afresh: any there is from before a sign-in.
   const stateRead = queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState(), staleTime: 0 }).catch(() => null);

@@ -17,7 +17,7 @@ const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const HOME = path.join(WORK, "home");
 const OUT = path.join(TMP, "shots");
-// A repository Claude Code was used in: suggested in New project's Existing GitHub Repo.
+// A repository Claude Code was used in: suggested in New project's Existing GitHub repo.
 const REPOS = [path.join(WORK, "blog")];
 
 let failures = 0;
@@ -94,9 +94,9 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   check(same(await projectNames(), []), "an empty No project stays out of the sidebar", await projectNames());
   await shot("no-projects");
 
-  // ---- a project added (the sidebar's +, Existing GitHub Repo, a suggestion): its board, with no line in it (the user's call, Dec 20)
+  // ---- a project added (the sidebar's +, Existing GitHub repo, a suggestion): its board, with no line in it (the user's call, Dec 20)
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
+  await page.getByRole("menuitem", { name: "Existing GitHub repo" }).click();
   await page.getByRole("menuitem", { name: "blog" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Add “blog” as a project?" });
   await confirm.waitFor();

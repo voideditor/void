@@ -217,7 +217,7 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 ### Dimmed
 
 `--dimmed` (50%) marks what an edit will take away (Editing a message). Queued messages are grayed: `--dimmed-less` (65%) the
-send-now queue's, a little (the user's call, Dec 23), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
+send-now queue's, a little (the user's call, Dec 23), and so is another chat's message waiting to be taken in (Mathew's call, Jan 1), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
 as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's clear they're really sent later"), still
 readable. Disabled is 40% (Button).
 
@@ -1441,7 +1441,9 @@ report.
   long the new ones are, and goes as the old one’s answered. What its recipient sees: Chat requests.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
-  or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
+  or error. Another chat's message waiting to be taken in is dimmed as the send-now queue's are (`--dimmed-less`), no outline round
+  it, where it'll be once taken in (Mathew's call, Jan 1: "this thing should look like a sendnow queue message not with a dotted
+  line"; dimmed and dashed from Dec 15, Andrew's). A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
@@ -1655,7 +1657,7 @@ while it's pointed at, all of the item pointed at for it (Picker's `tip`, `.menu
 menu, 6 from its edge, at its right where there's room, else at its left, level with the item; Escape shuts the menu
 with one showing as without, and so with any tooltip in a menu (Fields in a menu). A menu can hold a thing's fields, entries of its
 own among them (`PanelItem`: More options), which leave it open. An item can lead to more in the menu's own place (its entries
-change, it stays open), as Existing GitHub Repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
+change, it stays open), as Existing GitHub repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
 till it shuts),, or beside it (a submenu, a `ChevronRight` right after its words), as New
 project does in a menu of other things. A submenu can be a picker of its own instead of entries (Group ›: the group picker). A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
@@ -3957,12 +3959,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   or stop. For related work it shows a line and continues. Otherwise it continues without a message.
 - **The sidebar's top and bottom** have the team switcher and New (`Plus`, ⌘N) at the top and Settings and any
   available update at the bottom. Open New project with the + by Projects or by right-clicking under the projects.
-  Double-clicking empty space does nothing. The menu lists Existing GitHub Repo (E)
-  and New GitHub Repo (N), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
-  projects' folder, no repository on GitHub). Existing GitHub Repo lists Choose folder… (`FolderPlus`) first,
+  Double-clicking empty space does nothing. The menu lists Existing GitHub repo (E)
+  and New private repo (N: Mathew's call, Jan 1, "new github repo should say New private repo instead"; New GitHub Repo till then; Existing GitHub repo in its case too), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
+  projects' folder, no repository on GitHub). Existing GitHub repo lists Choose folder… (`FolderPlus`) first,
   then the suggested repositories (`Folder`). With no suggestions it opens the system folder picker immediately.
   Selecting a suggestion asks for confirmation,
-  naming the folder and current team. Cancel keeps the board and draft as they were. New GitHub Repo and New folder then name it, in a row under the projects; named, its row
+  naming the folder and current team. Cancel keeps the board and draft as they were. New private repo and New folder then name it, in a row under the projects; named, its row
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.

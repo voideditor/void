@@ -175,13 +175,16 @@ export function Kanban({ state, scope, page, justMeFor, suggestions, composer, a
   const kanban = useRef<HTMLDivElement>(null);
   useHomeRoom(kanban, home, board.scopeKey);
   const { content } = board;
+  // A project's page right-clicked anywhere but its title bar and its box, the board's menu; a board's, only what's on it (BoardBody).
   return (
-    <div ref={kanban} className={clsx("kanban", board.incognito && "incognito", (board.empty || home) && "blank")} data-page={home ? "home" : "board"}>
-      <BoardHead project={board.project} menu={board.menu} filter={!home && content.sessions.length + content.team.length > 0 && <FilterButton filter={board.filter} />} />
-      {home ? <BoardHome board={board} /> : <BoardBody board={board} suggestions={suggestions} />}
-      {composer}
-      {home && <BoardFoot board={board} />}
-    </div>
+    <RightClickMenu entries={board.entries} disabled={!home} leave=".board-bar, .new-chat-box">
+      <div ref={kanban} className={clsx("kanban", board.incognito && "incognito", (board.empty || home) && "blank")} data-page={home ? "home" : "board"}>
+        <BoardHead project={board.project} menu={board.menu} filter={!home && content.sessions.length + content.team.length > 0 && <FilterButton filter={board.filter} />} />
+        {home ? <BoardHome letGo={board.letGo} /> : <BoardBody board={board} suggestions={suggestions} />}
+        {composer}
+        {home && <div className="kanban-home-foot" onClick={(e) => e.target === e.currentTarget && board.letGo()} />}
+      </div>
+    </RightClickMenu>
   );
 }
 
@@ -231,24 +234,13 @@ function BoardBody({ board, suggestions }: { board: Board; suggestions: ReactNod
 
 /**
  * A project's page over its box (docs/design.md, A project's page): Void's cube and its question, in the room over the box, the
- * two in the page's middle (styles.css, useHomeRoom). Right-clicked anywhere there, or under the box (BoardFoot), the board's menu.
+ * two in the page's middle (styles.css, useHomeRoom); under the box, the rest of the page (.kanban-home-foot).
  */
-function BoardHome({ board }: { board: Board }) {
+function BoardHome({ letGo }: { letGo: () => void }) {
   return (
-    <RightClickMenu entries={board.entries}>
-      <div className="kanban-home" onClick={(e) => e.target === e.currentTarget && board.letGo()}>
-        <BoardWelcome />
-      </div>
-    </RightClickMenu>
-  );
-}
-
-/** The room under the box on a project's page, as the room over it. */
-function BoardFoot({ board }: { board: Board }) {
-  return (
-    <RightClickMenu entries={board.entries}>
-      <div className="kanban-home-foot" onClick={(e) => e.target === e.currentTarget && board.letGo()} />
-    </RightClickMenu>
+    <div className="kanban-home" onClick={(e) => e.target === e.currentTarget && letGo()}>
+      <BoardWelcome />
+    </div>
   );
 }
 

@@ -1,12 +1,16 @@
 // A project's page (docs/design.md, A project's page; Mathew's call, Jan 2): Void's cube, "What should we work on?" and the box
 // under them, 520 wide, in the middle of the page under its title bar (its name and ⋯ alone there), nothing of its board: no PR
-// bots, no sessions, no filter, no find; right-clicked over the box or under it, the board's menu. Every way to it lands there:
+// bots, no sessions, no filter, no find; right-clicked anywhere but its title bar and its box, the board's menu. Every way to it lands there:
 // the app's first page, its row in the sidebar, New and ⌘N (from its board too), a session's crumb, Back. Its board is View on
-// board's alone, the row asked for flashing there; Back from a session opened on it, the board again, its row lit. The box
-// grows down as its draft does, nothing over it moving; at the window's least height its controls are all in the window, the
-// cube cut under the title bar instead. A folder to set up: the cube and question over its notice, in the box's place, as
-// wide. Launched as a person's app is, with no VOID_PROJECT_PAGE (e2e/run.js gives the other checks its board, main.ts).
+// board's alone, the row asked for flashing there, and stays one as its box's worktree is picked or a session whose folder the
+// box is set on is archived there; Back from a session opened on it, the board again, its row lit. The box
+// grows down as its draft does, nothing over it moving, nor as the page's come back to with one, from another page or its
+// board; at the window's least height its controls are all in the window, the cube pushed up under the title bar instead. A folder to set up (one gone from its place): the cube and question over its notice,
+// in the box's place, as wide. Launched as a person's app is, with no VOID_PROJECT_PAGE (e2e/run.js gives the other checks its
+// board, main.ts).
 // Usage: node e2e/project-page.js
+const fs = require("node:fs");
+const path = require("node:path");
 const { flashOf } = require("./lib/flash");
 const { launch, seed } = require("./lib/world");
 
@@ -41,6 +45,11 @@ const shown = (page) =>
 
 (async () => {
   const world = seed("project-page");
+  // A project whose folder's gone from where it was: Folder disconnected, in its box's place (its own chats none).
+  const projects = path.join(world.DATA, "projects.json");
+  fs.writeFileSync(projects, JSON.stringify([...JSON.parse(fs.readFileSync(projects, "utf8")), { id: "p-gone", name: "gone", path: path.join(world.WORK, "gone") }]));
+  // Its worktrees the app's own (its folder for them: main/store.ts), so one archived with its session goes with it (leave()).
+  fs.writeFileSync(path.join(world.DATA, "worktrees.json"), JSON.stringify({ path: path.join(world.WORK, "worktrees") }));
   const { app, page, errors } = await launch(world, { width: 1280, height: 800, extra: { VOID_PROJECT_PAGE: "" } });
   const onPage = (name, kind = "home") => page.waitForFunction(([n, k]) => document.querySelector(".kanban")?.dataset.page === k && document.querySelector(".kanban .board-title")?.textContent === n, [name, kind], { timeout: 8000 });
   const projectRow = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) });
@@ -58,6 +67,13 @@ const shown = (page) =>
       wc.sendInputEvent({ type: "keyUp", keyCode: "N", modifiers: ["meta"] });
     });
   const field = page.locator(".kanban > .new-chat [role=textbox]");
+  const worktree = page.locator('.kanban > .new-chat button[aria-label="Worktree"]');
+  /** The box's worktree picked, `label`'s. */
+  const pick = async (label) => {
+    await worktree.click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+    await page.waitForFunction((l) => document.querySelector('.kanban > .new-chat button[aria-label="Worktree"]')?.textContent.includes(l), label, { timeout: 5000 });
+  };
 
   // ---- the app's first page: its first project's, the cube, its question and the box, nothing of its board
   await onPage("shop");
@@ -75,21 +91,30 @@ const shown = (page) =>
     { over, under, gap: first.field.top - first.h1.bottom, logo: first.logo, field: first.field },
   );
 
-  // ---- right-clicked over the box or under it, the board's menu
-  const menuAt = async (where) => {
-    const spot = await page.locator(where).evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left + 40, y: el.matches(".kanban-home") ? r.top + 40 : r.bottom - 40 };
-    });
-    await page.mouse.click(spot.x, spot.y, { button: "right" });
-    await page.locator("[role=menu]").waitFor({ timeout: 3000 });
+  // ---- right-clicked over the box, beside it or under it, the board's menu; on the box or the title bar, not
+  /** What's right-clicked at (x, y): the menu that opens there, its entries; none, nothing. */
+  const menuAt = async ({ x, y }) => {
+    await page.mouse.click(x, y, { button: "right" });
+    const open = await page.locator("[role=menu]").waitFor({ timeout: 1500 }).then(() => true, () => false);
+    if (!open) return [];
     const items = await page.locator("[role=menu] > [role^=menuitem]").evaluateAll((els) => els.map((el) => el.querySelector(".label")?.textContent ?? el.textContent));
     await page.keyboard.press("Escape");
     await page.locator("[role=menu]").waitFor({ state: "detached", timeout: 3000 });
     return items;
   };
-  const menus = { over: await menuAt(".kanban-home"), under: await menuAt(".kanban-home-foot") };
-  check(same(menus.over, ["New", "Project settings", "Just me"]) && same(menus.under, menus.over), "right-clicked over the box or under it: New, Project settings, Just me", menus);
+  const spots = await page.evaluate(() => {
+    const at = (q) => document.querySelector(q).getBoundingClientRect();
+    const [home, foot, field, pill, bar] = [".kanban-home", ".kanban-home-foot", ".kanban > .new-chat .new-chat-box", '.kanban > .new-chat button[aria-label="Worktree"]', ".kanban > .board-bar"].map(at);
+    return { over: { x: home.left + 40, y: home.top + 40 }, beside: { x: field.left - 60, y: field.top + 20 }, under: { x: foot.left + 40, y: foot.bottom - 40 }, pill: { x: pill.left + 8, y: pill.top + 8 }, bar: { x: bar.left + 300, y: bar.top + 20 } };
+  });
+  const menus = {};
+  for (const [where, spot] of Object.entries(spots)) menus[where] = await menuAt(spot);
+  const boards = ["New", "Project settings", "Just me"];
+  check(
+    same(menus.over, boards) && same(menus.beside, boards) && same(menus.under, boards) && same(menus.pill, []) && same(menus.bar, []),
+    "right-clicked over the box, beside it or under it: New, Project settings, Just me; on the box or the title bar, not that menu",
+    menus,
+  );
 
   // ---- the box grows down as its draft does, nothing over it moving
   await field.click();
@@ -103,8 +128,21 @@ const shown = (page) =>
     "typed over lines, the box grows down: the cube and the box's top stay where they were",
     { before: [first.logo.top, first.field.top, first.pickers.bottom], after: [typed.logo.top, typed.field.top, typed.pickers.bottom] },
   );
+  // Left with its draft and come back to: the cube and the box's top where they were, the draft as it was.
+  await projectRow("blog").click();
+  await onPage("blog");
+  await projectRow("shop").click();
+  await onPage("shop");
+  const again = await shown(page);
+  check(
+    again.logo.top === first.logo.top && again.field.top === first.field.top && again.pickers.bottom === typed.pickers.bottom,
+    "the page come back to with a draft in its box: the cube and the box's top where they always are, the box grown down",
+    { first: [first.logo.top, first.field.top], again: [again.logo.top, again.field.top, again.pickers.bottom], typed: typed.pickers.bottom },
+  );
+  await field.click();
+  await page.keyboard.press("Meta+ArrowDown");
 
-  // ---- at the window's least height, a long draft: the box's controls all in the window, the cube cut under the title bar
+  // ---- at the window's least height, a long draft: the box's controls all in the window, the cube pushed up under the title bar
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 480));
   await page.waitForFunction(() => innerHeight <= 480);
   for (let i = 5; i <= 15; i++) {
@@ -114,7 +152,7 @@ const shown = (page) =>
   const low = await shown(page);
   check(
     low.pickers.bottom <= low.height && low.send.bottom <= low.pickers.top && low.height - low.pickers.bottom >= 8 && low.logo.top < low.bar.bottom,
-    "at the window's least height with a long draft, the box's controls and pickers are all in the window, the cube cut under the title bar",
+    "at the window's least height with a long draft, the box's controls and pickers are all in the window, the cube pushed up under the title bar",
     low,
   );
   await field.fill("");
@@ -122,12 +160,12 @@ const shown = (page) =>
   await page.waitForFunction(() => innerHeight >= 780);
 
   // ---- a folder to set up: the cube and its question over its notice, in the box's place, as wide; nothing of its board
-  await projectRow("blog").click();
-  await onPage("blog");
+  await projectRow("gone").click();
+  await onPage("gone");
   const setUp = await shown(page);
-  const notice = await page.locator(".kanban > .new-chat.set-up").count();
+  const notice = await page.locator(".kanban > .new-chat.set-up .notice-title").textContent({ timeout: 5000 }).catch(() => null);
   check(
-    notice === 1 && setUp.question === "What should we work on?" && setUp.cube === 2 && setUp.field?.width === 520 && same(setUp.board, []),
+    notice === "Folder disconnected" && setUp.question === "What should we work on?" && setUp.cube === 2 && setUp.field?.width === 520 && same(setUp.board, []),
     "a project whose folder's to be set up: the cube and its question over its notice, in the box's place and as wide, nothing of its board",
     { notice, ...setUp },
   );
@@ -173,6 +211,19 @@ const shown = (page) =>
     { asked, board: board.board, question: board.question },
   );
 
+  // ---- the box's worktree picked on the board: the board still; a session there archived, whose folder the box is set on: the
+  // board still (sessionActions.ts leave()), the box on the project's own checkout again
+  await pick("setup");
+  check((await shown(page)).page === "board", "the box's worktree picked on a project's board: its board still");
+  await page.locator('.kanban .task-row[data-title="Set up the repo"]').click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  // Asked first only with changes in its folder (none there).
+  await page.locator(".alert").waitFor({ timeout: 1500 }).then(() => page.locator(".alert").getByRole("button", { name: "Archive" }).click(), () => {});
+  await page.locator('.kanban .task-row[data-title="Set up the repo"]').waitFor({ state: "detached", timeout: 8000 });
+  await page.waitForFunction(() => !document.querySelector('.kanban > .new-chat button[aria-label="Worktree"]')?.textContent.includes("setup"), null, { timeout: 5000 }).catch(() => {});
+  const archived = { page: (await shown(page)).page, worktree: await worktree.textContent() };
+  check(archived.page === "board" && !archived.worktree.includes("setup"), "a session archived on the board, the box set on its folder: the board still, the box on the project's checkout", archived);
+
   // ---- Back from a session opened on the board: the board, its row lit
   await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
   await chatShown("Fix totals");
@@ -181,12 +232,26 @@ const shown = (page) =>
   const lit = await flashOf(page, '.kanban .task-row[data-title="Fix totals"]', 4000).catch(() => null);
   check(lit?.on === "::before", "Back from a session opened on the board: the board again, its row lit", lit);
 
-  // ---- ⌘N on the board: its project's page, its box to type in; Back from that, the board
+  // ---- ⌘N on the board, a few lines typed in its box: its project's page, the box as it was and to type in, the cube and the
+  // box's top where they always are (for the box with nothing in it), the box grown down; Back from that, the board
+  await field.click();
+  for (let i = 1; i <= 3; i++) {
+    await page.keyboard.type(`line ${i}`);
+    if (i < 3) await page.keyboard.press("Shift+Enter");
+  }
   await cmdN();
   await onPage("shop");
   await page.waitForFunction(() => !!document.activeElement?.closest(".kanban > .new-chat"), null, { timeout: 3000 }).catch(() => {});
   const fromBoard = await shown(page);
-  check(fromBoard.focused && same(fromBoard.board, []), "⌘N on a project's board: its page, its box to type in", fromBoard);
+  check(
+    fromBoard.focused && same(fromBoard.board, []) && fromBoard.logo.top === first.logo.top && fromBoard.field.top === first.field.top && fromBoard.pickers.bottom > first.pickers.bottom,
+    "⌘N on a project's board with a draft in its box: its page, the box as it was and to type in, the cube and the box's top where they always are",
+    { got: [fromBoard.logo.top, fromBoard.field.top, fromBoard.pickers.bottom], first: [first.logo.top, first.field.top, first.pickers.bottom], focused: fromBoard.focused },
+  );
+  await field.fill("");
+  // The box's worktree picked on the page: its page still.
+  await pick("fix-totals");
+  check((await shown(page)).page === "home", "the box's worktree picked on a project's page: its page still");
   await back();
   const boardAgain = await onPage("shop", "board").then(() => true, () => false);
   check(boardAgain, "Back from the page ⌘N opened on the board: the board again");

@@ -425,8 +425,11 @@ function DropdownContent({ ref, ...props }: ComponentProps<typeof DropdownMenu.C
   return <DropdownMenu.Content ref={ref} {...props} {...bounds} />;
 }
 
-/** `children`'s right-click menu; in a field in it, or on words selected in it, text's own opens instead (textMenu.ts). */
-export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; returnFocus?: boolean; children: ReactNode }) {
+/**
+ * `children`'s right-click menu; in a field in it, or on words selected in it, text's own opens instead (textMenu.ts), and in
+ * what `leave` names (a selector: a part of it with menus of its own, or none) what's there has it.
+ */
+export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, leave, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; returnFocus?: boolean; leave?: string; children: ReactNode }) {
   const menu = useMenu(entries, ContextMenu, returnFocus);
   return (
     <ContextMenu.Root
@@ -435,7 +438,7 @@ export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, c
         onOpenChange?.(open);
       }}
     >
-      <ContextMenu.Trigger asChild disabled={disabled} onContextMenu={(event) => !disabled && isForText(event) && leaveToText(event)}>
+      <ContextMenu.Trigger asChild disabled={disabled} onContextMenu={(event) => !disabled && (isForText(event) || (!!leave && event.target instanceof Element && !!event.target.closest(leave))) && leaveToText(event)}>
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>

@@ -248,8 +248,8 @@ function shownOf(view: View, { thread }: ReturnType<typeof locate>, agentThreads
 }
 
 /**
- * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
- * once the bot's gone, its project's board.
+ * What's shown of the view picked: none picked, the first project's page (with no projects, every project's board); a bot's
+ * page once the bot's gone, its project's page.
  */
 function useShownView(chosen: View | null, state: AppState, listed: Project[]): View {
   const botGone = chosen?.kind === "bot" && !state.repoReviewers.some((r) => r.id === chosen.botId);
@@ -483,7 +483,7 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
   };
   return {
     markBox, startNew, openThread, openTab, openCrumb, newTask, newTaskIn, goBack: () => step("past"), goForward: () => step("next"),
-    /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
+    /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's page. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;
       const tabs = placeTabs();

@@ -2422,8 +2422,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The sidebar**: at its top, at its right end, Back and Forward (Back and forward); under them, the team picked (its
   letter on a square in `--text`, then its name; its menu: the teams, Invite people…) and New (`Plus`, the user's call, Dec
   17: "just + New"; its name 6 past the icon's box, as Settings' is, "too much space between + and New"; ⌘N, shown on hover at
-  its right: the board of the project shown, else the first, else, with no projects yet, every project's (All projects, as the
-  app opens then too), its box ready to type in). Then, 16 under New's background (the user's call, Dec 31: "slightly more gap
+  its right: the page of the project shown (A project's page; from its board too), else the first's, else, with no projects
+  yet, every project's board (All projects, as the app opens then too), its box ready to type in). Then, 16 under New's background (the user's call, Dec 31: "slightly more gap
   here between new and all projects"; 12 till then), **All projects**, a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it was a heading,
   Projects): the same name size and color, row height, and hover and selection backgrounds, with no arrow, as nothing opens
   out under it. The + appears on hover and stays while its menu is open. Use it to add an existing GitHub repository or
@@ -2438,7 +2438,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with All projects and use regular `--text-sm` in `--muted`, as it does. Click a name to open the
-  board. Only the arrow toggles the session list; pointed at, it brightens on a button's background, `--selected` (a session's arrow too, on
+  project's page (A project's page). Only the arrow toggles the session list; pointed at, it brightens on a button's background, `--selected` (a session's arrow too, on
   the board as well: Andrew's call, Dec 26, "same for the dropdown caret thing"), its row's fill as when its row's pointed at,
   nothing else changing (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior should treat it
   a if you're hoveing over the row it lives on"; a turn's Modified N files row's arrow alike; from Dec 23 its row had no fill
@@ -2446,8 +2446,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   place, anywhere, opens where it showed, from its start, never scrolled on to its end (the user's call, Dec 20); a chat
   opening meanwhile (its row double-clicked) leaves it the focus.
   A shared repository's name applies to this team alone.
-  On hover, ⋯ then + at the row’s right. The + (New session) opens this project’s board and focuses the
-  Session description, keeping its draft. On the open board it keeps the chosen worktree and attachments too.
+  On hover, ⋯ then + at the row’s right. The + (New session) opens this project’s page (from its board too) and focuses the
+  Session description, keeping its draft. On the project's own page or board it keeps the chosen worktree and attachments too.
   The right-click and ⋯ menus offer New session (N), New PR bot (P; a repository's), Rename (R), Project settings (S)
   and Delete project… (except for No project). New session focuses the composer, and keeps
   its draft and expansion state. New PR bot opens its onboarding over the page shown (A PR bot). Project settings opens
@@ -2522,18 +2522,25 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   with (not that but whatever i said) or somethingl ike that, and the chatbar, nothing fucking else, no session list no pr
   bots"): under its title bar (its name, then its ⋯ alone: Project settings, Just me; no filter), Void's cube and “What should
   we work on?” (`BoardWelcome`, Empty), and 24 under them the box, 520 wide (`.kanban.blank`), its + and pickers, nothing else:
-  none of its board, no find. The two together in the middle of the page under its title bar, as much room over the cube as
-  under the box's pickers, for the box as the page first showed it (`useHomeRoom`): as its draft grows, the box grows down into
-  the room under it, nothing over it moving; once that's gone, it pushes the cube up under the title bar, cut there, never its
-  own controls out of the window, at its least height too. Right-clicked over the box or under it, the board's menu (New ›,
-  Project settings, Just me). Its folder to be set up, the cube and the question over its notice (Clone, Reconnect), in the
-  box's place and as wide, so nothing moves as it's set up. Every way to a project lands there: its row in the sidebar, New and
-  ⌘N (from its board too, the box as it was), a session's crumb and its ⌘W, Back to it, a project just made or added, the app's
-  first page. Its board (below) is View on board's alone (a session's row's menu, a PR bot's in the sidebar), the row asked for
-  flashing there; Back to it from a session opened on it, the board, that row lit. This replaces its two tabs of Dec 31 and Jan
-  1 (Mathew's calls: New session, which it opened on, and Sessions, its board), and reverses Andrew's call that a project's row
-  opens its board (Dec 9: "a row each that opens its Kanban"). The checks see the board where the page would be
-  (`VOID_PROJECT_PAGE=board`: main.ts, e2e/run.js), as they were written for; e2e/project-page.js checks the page itself.
+  none of its board, no find, no Continue in Void (its board's). The two together in the middle of the page under its title
+  bar, not at its foot as a session's box and a board's are (Mathew's call, Dec 31: "centered inputbox and title"), as much
+  room over the cube as under the box's pickers with nothing in the box (`useHomeRoom`), wherever the page's come to from and
+  whatever's in the box then: a draft, typed there or brought in it, grows the box down into the room under it, nothing over it
+  moving, the page no different from one visit to the next. Once that room's gone, the box pushes the cube up under the title
+  bar, fading out over 24 there as a scrolled list's top does (Nothing under a fade), never its own controls out of the window,
+  at its least height too. Its pickers' menus open where there's room, under them here (over them at a board's foot), as they
+  always have; its + menu over the box. Right-clicked anywhere on it but its title bar and its box, the board's menu (New ›,
+  Project settings, Just me). Its folder to be set up, the cube and the question over its notice (Clone, Reconnect) in the
+  box's place and as wide, so nothing moves as it's set up and the question's to be answered there. Every way to a project
+  lands there: its row in the sidebar, the sidebar's New session (the row's +, its ⋯) and ⌘N, from its board too (the box as it
+  was), a session's crumb and its ⌘W, Back to it, a project just made or added, the app's first page. Its board (below) is View
+  on board's alone (a session's row's menu, a PR bot's in the sidebar), the row asked for flashing there, and it stays its board
+  as its box's worktree is picked or a session whose folder the box is set on is archived; Back to it from a session opened on
+  it, the board, that row lit. On the board, its own + (Sessions') and New › Session light the box at its foot, as they did
+  (Andrew's call, Dec 27), the board staying. This replaces its two tabs of Dec 31 and Jan 1 (Mathew's calls: New session,
+  which it opened on, and Sessions, its board), and reverses Andrew's call that a project's row opens its board (Dec 9: "a row
+  each that opens its Kanban"). The checks see the board where the page would be (`VOID_PROJECT_PAGE=board`: main.ts,
+  e2e/run.js), as they were written for; e2e/project-page.js checks the page itself, and the boards' jitter sweep has it too.
 - **The board** (`Kanban`): a project's PR bots and sessions over its box in the main area, which View on board opens (A
   project's page); All projects', every project's, which the sidebar's All projects opens. Its
   title bar (`.page-title`) has the same height as a task’s, and its line under it, as every page's (the user's call, Dec 21:
@@ -2645,18 +2652,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ignoring case. Keep the search still as results change: the menu uses its full width (360 at most) and keeps the
   unfiltered list's height up to the usual searched list limit. Enter or a click picks a result; Escape cancels.
   With a worktree picked that other agents have chats in (Claude Code's, Codex's, Cursor's, OpenCode's),
-  Continue in Void scrolls with the board below its sections. Under its section label, the three newest chats
+  Continue in Void scrolls with the board below its sections (a board's alone: a project's page has nothing but its cube, its
+  question and its box). Under its section label, the three newest chats
   each show their agent's logo in `--muted` until hovered.
   Picking one attaches it to the box as Markdown. Enter makes the session and opens its page.
-  ⌘Enter (Ctrl+Enter off a Mac), in its description, makes it too but stays on the board, its row there (under the session whose
-  worktree it's made in, if it's made in one's, that one's rows opened out if they're folded), the
+  ⌘Enter (Ctrl+Enter off a Mac), in its description, makes it too but stays on the page it's on: on a board, its row there (under
+  the session whose worktree it's made in, if it's made in one's, that one's rows opened out if they're folded); on a project's
+  page, with no rows, its row in the sidebar, its project opened out there; the
   box emptied for the next, its files too, the cursor in its description (the user's
   call, Dec 20: "cmd+enter to send without going to the chat"; never said in the box: "dont mention this in the chatbar").
   One that can't be made puts what was typed, its files and Just
   me back in the box, unless something's been typed or attached there since. ⌘W on a session with other tabs closes the one in front
-  as its × does, asking first, its dialog as the ×'s. One with none it leaves for its project's board, as its crumb does,
+  as its × does, asking first, its dialog as the ×'s. One with none it leaves for its project's page, as its crumb does,
   nothing asked or archived (the user's call, Dec 24: "if a session doesnt have any children, can we jut make cmd+w close
-  out of it and go back to project board instead of proposing to archive it"); a teammate's too, no tab of it yours to
+  out of it and go back to project board instead of proposing to archive it"; its page since Mathew's call, Jan 2: A project's
+  page); a teammate's too, no tab of it yours to
   close. On a page with no tab, it goes back, as ⌘← does (Back and forward).
 - **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings, all its
   sections one page (Page). Every project shows General, Environment, Memories and Skills in that order (the section's

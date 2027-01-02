@@ -128,7 +128,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
   const box = useEditor(target, () => setError(null));
   const justMe = useJustMe(justMeFor);
-  // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
+  // Picking a project opens its page (from a board, its board). Picking a worktree keeps the page. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
     if (via === "worktree" && project) rememberBoardTarget(project, moved);
     box.move(moved);
@@ -241,7 +241,7 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 /**
  * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one),
  * or New project, whose menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under
- * Suggested, the repositories other agents were used in (Existing GitHub repo's). Each opens its board with the draft.
+ * Suggested, the repositories other agents were used in (Existing GitHub repo's). Each opens its page with the draft.
  */
 function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[]; target: Target; onPick: (id: string) => void; onAsk: (what: NewProjectAsk) => void }) {
   // After this menu has closed and let the focus go, so a name's field the sidebar shows keeps it.

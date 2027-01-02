@@ -353,7 +353,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a PR bot's page,
     // its Transcript; over a session with other tabs, the tab shown, as its × does (asking first: its session's archived). One
-    // with none, or a teammate's (no tab of it yours to close), is left for its project's board, nothing archived. Elsewhere
+    // with none, or a teammate's (no tab of it yours to close), is left for its project's page, nothing archived. Elsewhere
     // (or on a tab with no ×) a page goes back, as Back does; a board, nowhere.
     "close-tab": (inBrowser) => {
       if (covered()) return;

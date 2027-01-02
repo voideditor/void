@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
 import { InitialChatTop, messageAt, readingTop, type ChatPosition } from "./chatScroll";
-import { WORDS } from "./MessageField";
+import { scrollWordsBack, WORDS, wordsScroll, type WordsScroll } from "./MessageField";
 import { focusElsewhere } from "./backKeys";
 import { keepHeights, scrollQuietly } from "./scroll";
 import { staysInColumn } from "./userAt";
@@ -45,23 +45,8 @@ export const ReadingChat = () => <PageLoading label="Reading the chat" />;
 
 const scrollerOf = (box: HTMLElement) => box.querySelector<HTMLElement>(".messages:not([hidden])");
 
-/** A chat's box's input box's words, where they scroll (past 240). */
-const wordsOf = (box: HTMLElement) => box.querySelector(WORDS)?.closest<HTMLElement>(".cm-scroller") ?? null;
-/** Where each chat's box had its input box's words scrolled as it went out of the page, which forgets it, and whether to their end. */
-const wordsLeft = new WeakMap<HTMLElement, { top: number; end: boolean }>();
-
-/** Its input box's words scrolled as they were left, once the chat's back in the page: at their end, at their end still. */
-function wordsBack(box: HTMLElement) {
-  const words = wordsOf(box);
-  const was = wordsLeft.get(box);
-  if (words && was) scrollQuietly(words, was.end ? words.scrollHeight - words.clientHeight : was.top);
-}
-
-/** Where its input box's words are scrolled, as the chat goes out of the page. */
-function wordsGoing(box: HTMLElement) {
-  const words = wordsOf(box);
-  if (words) wordsLeft.set(box, { top: words.scrollTop, end: words.scrollHeight - words.clientHeight - words.scrollTop <= 1 });
-}
+/** Where each chat's box had its input box's words scrolled (past 240 they scroll) as it went out of the page. */
+const wordsLeft = new WeakMap<HTMLElement, WordsScroll>();
 
 /**
  * Where the shown chat's box goes: in the page, the others out of it, each back where it was scrolled once it's back (its
@@ -78,7 +63,8 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
     if (!id || !box) return;
     if (box.parentNode !== el) {
       el.appendChild(box);
-      wordsBack(box);
+      const words = wordsLeft.get(box);
+      if (words) scrollWordsBack(box, words);
     }
     // Restore a reader's place. Leave the bottom to useChatScroll: it follows a pixel short of the very end.
     const scroll = scrollerOf(box);
@@ -97,7 +83,8 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
         const idleEnd = end && !scroll.closest("[data-replying]");
         tops.set(id, { top, end, at: messageAt(scroll), ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
       }
-      wordsGoing(box);
+      const words = wordsScroll(box);
+      if (words) wordsLeft.set(box, words);
       keepHeights(box);
     };
   }, [box, focus, id, tops]);

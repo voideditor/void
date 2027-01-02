@@ -116,6 +116,31 @@ function showCaret(view: EditorView) {
 /** Words scrolled to their end, all the way down, where the caret of words the app sets is: as soon as the editor's laid out. */
 const toEnd = (state: EditorState) => EditorView.scrollIntoView(state.doc.length, { y: "nearest", yMargin: CARET_ROOM });
 
+/** Where an input box's words are scrolled, as its chat goes out of the page, which forgets it (and CodeMirror's own record). */
+export type WordsScroll = { at: ReturnType<EditorView["scrollSnapshot"]>; end: boolean };
+
+const editorIn = (el: Element) => {
+  const words = el.querySelector<HTMLElement>(WORDS);
+  return words && EditorView.findFromDOM(words);
+};
+
+/** Where the words of the input box in `el` are scrolled: to their end (as all are that don't scroll), or where. */
+export function wordsScroll(el: Element): WordsScroll | null {
+  const view = editorIn(el);
+  if (!view) return null;
+  const { scrollTop, scrollHeight, clientHeight } = view.scrollDOM;
+  return { at: view.scrollSnapshot(), end: scrollHeight - clientHeight - scrollTop <= 1 };
+}
+
+/**
+ * Its words scrolled so again once they're back in the page, as the editor's next laid out (in the frame it's shown in, with
+ * nothing of the page read till then): at their end still, though they've another width now.
+ */
+export function scrollWordsBack(el: Element, was: WordsScroll) {
+  const view = editorIn(el);
+  view?.dispatch({ effects: was.end ? toEnd(view.state) : was.at });
+}
+
 type Events = "onFocus" | "onBlur" | "onKeyDownCapture" | "onCompositionStart" | "onCompositionEnd";
 
 interface MessageFieldProps extends Pick<HTMLAttributes<HTMLElement>, Events> {

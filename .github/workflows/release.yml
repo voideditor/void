@@ -23,6 +23,11 @@ on:
 permissions:
   contents: read
 
+# A project's page opens on its Sessions tab in the checks, as they were written for (main.ts; e2e/run.js sets it for its own);
+# those of its New session tab show that first themselves.
+env:
+  VOID_PROJECT_TAB: sessions
+
 jobs:
   version:
     runs-on: ubuntu-latest

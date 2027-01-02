@@ -217,7 +217,7 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 ### Dimmed
 
 `--dimmed` (50%) marks what an edit will take away (Editing a message). Queued messages are grayed: `--dimmed-less` (65%) the
-send-now queue's, a little (the user's call, Dec 23), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
+send-now queue's, a little (the user's call, Dec 23), and so is another chat's message waiting to be taken in (Mathew's call, Jan 1), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
 as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's clear they're really sent later"), still
 readable. Disabled is 40% (Button).
 

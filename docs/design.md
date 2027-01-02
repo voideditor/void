@@ -2680,7 +2680,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Picking one attaches it to the box as Markdown. Enter makes the session and opens its page.
   ⌘Enter (Ctrl+Enter off a Mac), in its description, makes it too but stays on the page it's on: on a board, its row there (under
   the session whose worktree it's made in, if it's made in one's, that one's rows opened out if they're folded); on a project's
-  page, with no rows, its row in the sidebar, its project opened out there; the
+  page, with no rows, its row in the sidebar, the one sign of it, opened out to (its project, the session it's under, the list
+  as far as it: `sidebarReveal.ts`) and lit as a moved row is; the
   box emptied for the next, its files too, the cursor in its description (the user's
   call, Dec 20: "cmd+enter to send without going to the chat"; never said in the box: "dont mention this in the chatbar").
   One that can't be made puts what was typed, its files and Just

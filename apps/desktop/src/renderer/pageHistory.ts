@@ -7,7 +7,7 @@ import { projectPage } from "./projectPage";
 import type { View } from "./shell";
 
 /**
- * The view picked (none till one is: the first project's board); the pages shown before it, and those gone back from, the
+ * The view picked (none till one is: the first project's page); the pages shown before it, and those gone back from, the
  * nearest first.
  */
 export interface Nav {
@@ -62,7 +62,7 @@ function there(state: AppState, view: View): boolean {
       return inProject(view.target.projectId);
     case "all":
       return true;
-    // Once it's made, its board takes its place.
+    // Once it's made, its page takes its place.
     case "making-project":
       return false;
   }

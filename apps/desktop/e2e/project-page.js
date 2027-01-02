@@ -236,6 +236,23 @@ const shown = (page) =>
   const fromNew = await shown(page);
   check(fromNew.focused && same(fromNew.board, []), "New, from a session: its project's page, its box to type in", fromNew);
 
+  // ---- ⌘↩ on the page, the box on a worktree a session works in, that session folded in the sidebar: the page stays, the new
+  // chat its agent, its row in the sidebar (the one sign of it) opened out to and lit
+  const fold = sideRow("Fix totals").locator(".row-expand");
+  if ((await fold.getAttribute("aria-expanded")) === "true") await fold.click();
+  await pick("fix-totals");
+  await field.click();
+  await page.keyboard.type("note the totals");
+  await page.keyboard.press("Meta+Enter");
+  const made = await sideRow("note the totals").getAttribute("data-key", { timeout: 5000 }).catch(() => null);
+  const newRow = made && (await flashOf(page, `.project-tasks .row[data-key="${made}"]`, 3000).catch(() => null));
+  const stayed = await shown(page);
+  check(
+    !!made && newRow?.on === "::before" && stayed.page === "home" && (await fold.getAttribute("aria-expanded")) === "true",
+    "⌘↩ on a project's page: the page stays, the new chat's row in the sidebar opened out to (its session unfolded) and lit",
+    { made, newRow, page: stayed.page, open: await fold.getAttribute("aria-expanded") },
+  );
+
   // ---- View on board: the project's board, its PR bots and sessions over the box, the row asked for flashing
   await sideRow("Add the checkout flow").hover();
   await sideRow("Add the checkout flow").locator('.row-buttons button[aria-label="More"]').click();

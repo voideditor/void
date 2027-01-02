@@ -61,7 +61,7 @@ function useAsked(projectId: string | null, asked: (lit: boolean) => void) {
 /**
  * The box's placeholder, what to do in it, coding or chatting (Mathew's call, Dec 31: the empty board's heading asks "What should
  * we work on?" now, so the box doesn't too: "maybe say Build or chat ... you decide"). Nothing of its keys: ⌘↩ (Ctrl+Enter off a
- * Mac) sends it and stays on the board, never said here ("dont mention this in the chatbar").
+ * Mac) sends it and stays on the page it's on, never said here ("dont mention this in the chatbar").
  */
 const HINT = "Ask or build anything";
 
@@ -135,8 +135,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
     actions.moveBox(moved, via);
   };
   /** Just me applies to one task and resets when the task is sent. */
-  // ⌘↩ (`stay`): sent, the board stays, its new row on it (the user's call, Dec 20: "cmd+enter to send without going to the
-  // chat").
+  // ⌘↩ (`stay`): sent, the page stays, its new row on it, a project's page's in the sidebar (the user's call, Dec 20:
+  // "cmd+enter to send without going to the chat").
   const submit = (stay = false) => (typed: string): Promise<void> => {
     const { files, trigger } = box;
     // Its page shows at once, so the box clears at once (what was typed and attached is put back if it fails: startChat).
@@ -239,9 +239,10 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 }
 
 /**
- * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one),
- * or New project, whose menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under
- * Suggested, the repositories other agents were used in (Existing GitHub repo's). Each opens its page with the draft.
+ * On every project's board (All projects') and No project's page or board, right of the worktree's, where what's sent goes: a
+ * project (No project's one), or New project, whose menu (the sidebar's +'s) opens beside it, what's chosen there done as from
+ * the sidebar; then, under Suggested, the repositories other agents were used in (Existing GitHub repo's). Each opens the
+ * project's board with the draft, or from No project's page, its page (shellActions.ts moveBox).
  */
 function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[]; target: Target; onPick: (id: string) => void; onAsk: (what: NewProjectAsk) => void }) {
   // After this menu has closed and let the focus go, so a name's field the sidebar shows keeps it.

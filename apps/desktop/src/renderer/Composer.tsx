@@ -45,7 +45,7 @@ export interface ComposerProps {
   onTextChange: (text: string) => void;
   /** The caller clears the draft on submit and restores it if saving fails. */
   onSubmit: (text: string) => Promise<void>;
-  /** ⌘Enter (Ctrl+Enter off a Mac): the task box's sends what's picked and stays on the board. */
+  /** ⌘Enter (Ctrl+Enter off a Mac): the task box's sends what's picked and stays on the page it's on. */
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** What's sent is a teammate's agent's to answer: it needs no provider here. */
   answeredElsewhere?: boolean;

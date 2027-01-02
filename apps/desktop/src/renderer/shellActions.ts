@@ -22,6 +22,7 @@ import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, que
 import { pageBox } from "./backKeys";
 import { lightSide, revealRow } from "./moved";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
+import type { ProjectPage } from "./projectPage";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { previewFailed } from "./previewFailed";
 import { browserInto, halfAt, shownIn, sideCommands, tabMade } from "./sideKeys";
@@ -94,7 +95,9 @@ function boxActions(s: Shell) {
       if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target });
       if (view.kind === "new") s.markBox(view.target, false);
       s.markBox(target, true);
-      s.setView(boxAt(target));
+      // A board stays one, All projects' too (the project's board, as View on board's), as a project's page stays its page: the
+      // box where it was, its draft in it.
+      s.setView(boxAt(target, view.kind === "new" && view.target.projectId !== null ? view.page : "board"));
     },
     makeTask: (box: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }) => makeTask(s, box, sent),
   };
@@ -111,7 +114,8 @@ function removeOnce(key: string, run: () => Promise<void>) {
 
 function projectActions(s: Shell) {
   return {
-    openKanban: (projectId: string | null) => s.startNew(boardTarget(s.state.projects, projectId)),
+    /** A project's page (none: All projects' board), or its board (`page`: View on board's). */
+    openKanban: (projectId: string | null, page?: ProjectPage) => s.startNew(boardTarget(s.state.projects, projectId), s.setView, page),
     /**
      * New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list,
      * or a folder added; its page shows as soon as it's to be made. Asked from a box (`from`), what's in it goes with it.
@@ -145,14 +149,18 @@ function projectActions(s: Shell) {
         void queryClient.invalidateQueries({ queryKey: ["env-vars", project.id] });
         void queryClient.invalidateQueries({ queryKey: ["saved-keys"] });
       })().catch(report),
-    /** Keep the same board except when setup finds an existing checkout with a different local id. */
+    /**
+     * Keep the same board except when setup finds an existing checkout with a different local id: that one's, its page or its
+     * board as this one was.
+     */
     setUpProject: async (projectId: string, how: ProjectSetup, onStart: () => void) => {
       const { currentTeam: teamId, me } = s.state.cloud;
       const folder = how === "clone" ? undefined : await api.pickFolder(how);
       if (folder === null) return;
       onStart();
       const here = await setUpProject(projectId, how, folder, { teamId, userId: me?.id ?? null });
-      if (here && here !== projectId && s.board?.kind === "project") s.startNew(boardTarget(s.state.projects, here));
+      const { view } = s;
+      if (here && here !== projectId && s.board?.kind === "project") s.startNew(boardTarget(s.state.projects, here), s.setView, view.kind === "new" ? view.page : undefined);
     },
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
@@ -350,7 +358,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front), or beside a PR bot's page,
     // its Transcript; over a session with other tabs, the tab shown, as its × does (asking first: its session's archived). One
-    // with none, or a teammate's (no tab of it yours to close), is left for its project's board, nothing archived. Elsewhere
+    // with none, or a teammate's (no tab of it yours to close), is left for its project's page, nothing archived. Elsewhere
     // (or on a tab with no ×) a page goes back, as Back does; a board, nowhere.
     "close-tab": (inBrowser) => {
       if (covered()) return;

@@ -84,7 +84,7 @@ async function sweep(part, names, only = []) {
   const logs = [];
   // The stand-in cloud a screen that's signed in (`teams`) is launched on.
   let cloud = null;
-  const boot = async ({ empty = false, teams = false } = {}) => {
+  const boot = async ({ empty = false, teams = false, home = false } = {}) => {
     await app?.close();
     cloud?.close();
     cloud = null;
@@ -95,12 +95,13 @@ async function sweep(part, names, only = []) {
       fs.mkdirSync(path.join(world.DATA, "local"), { recursive: true });
       fs.writeFileSync(path.join(world.DATA, "local", "skills.json"), JSON.stringify({ "p-shop": [skill("release-notes", "Writing the release notes"), skill("ui-review", "Reviewing a change to the app's UI")] }));
     }
-    let extra = {};
+    // A project's page as a person's app has it (`home`), not the board the checks open in its place (VOID_PROJECT_PAGE: main.ts).
+    let extra = home ? { VOID_PROJECT_PAGE: "" } : {};
     if (teams) {
       cloud = await fakeCloud(teams === "shared" ? sharedBoard() : TEAMS);
       cloud.signIn(world.DATA, ME);
       fs.writeFileSync(path.join(world.DATA, "team.json"), JSON.stringify({ current: ACME }));
-      extra = { VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
+      extra = { ...extra, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
     }
     const launched = await launch(world, { registryUrl: plugins.url, empty, extra });
     ({ app, page } = launched);
@@ -210,6 +211,8 @@ async function sweep(part, names, only = []) {
     screen("sidebar", () => board("shop"), boardHere("shop"), [".sidebar"]),
     // Each board: a project's (its PR bots, its sessions, its box), All projects', a project without a folder's, No project's.
     screen("board", () => board("shop"), boardHere("shop"), [".kanban"], { group: "the boards" }),
+    // A project's own page, where its row opens as a person's app has it: Void's cube, its question and its box alone.
+    screen("a project's page", () => board("shop"), [(n) => document.querySelector(".kanban .board-title")?.textContent === n && document.querySelector(".kanban")?.dataset.page === "home" && !document.querySelector(".page.settings"), "shop"], [".kanban"], { group: "the boards", home: true }),
     screen("all projects", () => board("All projects"), boardHere("All projects"), [".kanban"], { group: "the boards" }),
     screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards" }),
     screen("no project", () => board("No project"), boardHere("No project"), [".kanban"], { group: "the boards" }),
@@ -453,7 +456,7 @@ async function sweep(part, names, only = []) {
   // The watcher's check leaves the world as it was made: the screen after it goes on in its app.
   let fresh = false;
   for (const s of picked) {
-    if (!fresh || s.empty || s.teams) await boot(s);
+    if (!fresh || s.empty || s.teams || s.home) await boot(s);
     fresh = s.run === watcher;
     const t = Date.now();
     try {

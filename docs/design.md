@@ -221,8 +221,9 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 `--dimmed` (50%) marks what an edit will take away (Editing a message). Of the queued messages, the later queue's alone are
 grayed, `--dimmed-more` (40%), so they read as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's
 clear they're really sent later"), still readable; the send-now queue's aren't, nor is another chat's message waiting to be taken
-in, which looks as they do (Mathew's calls, Jan 2: "messages in send now queue shouldn't be grayed out"; Jan 1; both
-`--dimmed-less`, 65%, from Dec 23 till then). Disabled is 40% (Button).
+in, which looks as they do (Mathew's calls, Jan 2: "messages in send now queue shouldn't be grayed out"; Jan 1, another chat's as
+the send-now queue's; the send-now queue's `--dimmed-less`, 65%, from Dec 23 till then, another chat's dimmed and dashed from Dec
+15, Andrew's, then `--dimmed-less` from Jan 1). Disabled is 40% (Button).
 
 ## Components
 
@@ -509,7 +510,9 @@ fades instead"; Dec 26, again over a blue film: "revoke nonstandard ui changes")
 Settings is (Lit). It waits for the row to be visible: on a board, View on board clears what's in its way first, its section opened if it's folded,
 the board's filter cleared if that hides it (Filter); Back leaves both as they were. Its See more's gone on to. An agent's is its own, under its session's.
 A newer reveal cancels the previous one, and puts out its ring. In the Background
-tab, the row of the page come back from rings the same (Running). PR bots' + does as a new one's onboarding is closed into it
+tab, the row of the page come back from rings the same (Running). A chat made by ⌘↩ on a project's page, which has no rows,
+rings the same in the sidebar, where its row's the one sign of it (`sidebarReveal.ts`: A project's page), a newer one there
+putting out the one before. PR bots' + does as a new one's onboarding is closed into it
 (A PR bot), round the button itself: it has no row's fill. Nothing else does (the user's call, Dec 19: "simplify/fix this
 logic dramatically"): not a row that rises to the top as a message is sent to it (rows are ordered by the last message sent,
 never dragged into order), nor a group picked for it (a group never moves a row), nor a board come back to, its rows only
@@ -716,8 +719,9 @@ else leaves it (the user's call, Dec 18: "I'm clicking out of text in header etc
 
 ### Project › title — `.crumb`
 
-A session page starts with its project, a button that opens its board, its row there lit as Back's is. When opened from All
-projects, All projects is the first button, followed by the project's own. Neither has an arrow before it: Back is a button
+A session page starts with its project, a button that opens the project's page (A project's page; its board, its row there
+lit, till Mathew's call, Jan 2). When opened from All projects, All projects is the first button, which opens its board, the
+session's row there lit as Back's is, followed by the project's own. Neither has an arrow before it: Back is a button
 of its own, at the sidebar's top (Back and forward; it shared the first button till Dec 24). A board's name starts where a
 session page's project does, so it never moves between them: 12 in, as the first tab's dot or words are under it. Each
 breadcrumb has a 40px hit area with a 32px hover fill inset 4px from the bar’s edges; a session's own title, clicked to rename
@@ -800,7 +804,7 @@ reply, its tool's icon kept, opening to “Stopped” (Asks), and its agent's to
 background goes on: a command run in the background, a background agent it didn't wait on, a preview's server.
 A reply that reached the step limit ends with a quiet line (`CirclePause`,
 "Ran out of steps"). The 500-step guard catches loops. Claude Code and Codex have no such limit.
-The project row in the sidebar opens its board. The tab bar under it starts with the page's tabs, 2 in from its left (as far
+The project row in the sidebar opens its page (A project's page). A session's tab bar starts with the page's tabs, 2 in from its left (as far
 as from its top and bottom), then +, each 2 apart.
 
 A run opened from the Background tab has its own bar (`.sub-bar`, 32). Its first crumb, an arrow (`ArrowLeft`, 16,
@@ -818,12 +822,13 @@ words, 8 in from the sidebar's edge, as the rows under them are. The strip is 48
 to page, at the sidebar's end whatever its width.
 
 Back goes to the page shown before this one, and Forward to the one Back left, as a browser's do (`pageHistory.ts`). Boards
-count, and every session, another's tab too (a tab is a session: A task). A teammate's shows once it's read.
+count, a project's page and its board each a page of its own, and every session, another's tab too (a tab is a session: A task). A teammate's shows once it's read.
 Each comes back as it was left. Opening another page clears what was forward. Switching the worktree in a board's box adds
 nothing. A page deleted or archived since, or another team's, is passed over. With none left that way, the button's
 off. Pointing at a button reads what it goes to.
 
-Back to a board (or its crumb) puts it where it was left scrolled, from its first frame. The row of the page left is briefly
+Back to a board (or All projects' crumb) puts it where it was left scrolled, from its first frame; a project's page, with
+nothing on it to scroll or light, is only shown. The row of the page left is briefly
 highlighted as View on board does, not selected, and scrolled to only if it's out of sight (the user's call, Dec 22: "we
 shouldnt scroll them to the place on the board where the thing is"). Its filters are as they were left (Filter).
 
@@ -831,8 +836,8 @@ shouldnt scroll them to the place on the board where the thing is"). Its filters
 A page come to by them doesn't give its box the focus, as opening it does, till something's clicked or pressed: with a draft in it, it'd
 keep the next ⌘← to itself (Andrew's call, Dec 29: "make cmd back/forth not focus that inputarea"). Typing or pasting there still goes into the box, ↩ sends its draft and Escape stops its reply.
 In a field with words in it they go to the line's start or end. A menu, a dialog or a list keeps its own (`backKeys.ts`).
-⌘W goes back too, on a page with no tab to close, but not from a board. A session with no other tabs it leaves for its
-project's board, whatever page opened it (Layouts, The board).
+⌘W goes back too, on a page with no tab to close, but not from a board or a project's page. A session with no other tabs it leaves for its
+project's page, whatever page opened it (Layouts, A project's page).
 
 ### Just me — `.task-share-icon`
 
@@ -1099,7 +1104,8 @@ deleted, a session leaves either as it is, neither being the app's to put away.
 
 Stop ends a running reply and Archive takes a session off the board: its chats closed together (its own, its tabs, and
 theirs), the folders the app made that they work in moved into .archived once no open chat works in one (asked first with
-uncommitted changes in its own); its chats and files kept. Its page, if that's what's shown, goes to its board; another
+uncommitted changes in its own); its chats and files kept. Its page, if that's what's shown, goes to its project's page (A
+project's page); a board whose box was set on its folder stays that board, the box on the project's own checkout; another
 session's stays, though it works in the same folder. Restored (Settings › Archived sessions or its Archived notice), its chats come back together, those closed
 before it staying closed, and their folders first.
 A tab's × archives that session alone, its side chats and background agents with it, its folder put away as above. With a new
@@ -2141,10 +2147,10 @@ its messages' end where it has none), in the middle, on a whole pixel (an odd wi
 blurs its mark at 1x): `ScrollDownIcon` 16 (An input box's marks) in `--text`, 26 across as Send is (`--control-round`), in the box's color
 (`--input`) with a hairline (`--hairline`, 0.5) of `--edge-strong` round it, so it's seen on the chat's own color in dark too
 (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"; a 1px `--border` line till
-then, as a file card's × still has), and `--shadow-sm`. The box 8 under it keeps its `--border` line, as a file card's × does,
+then, as a file card's × still has), and `--shadow-sm`; pointed at, `--hover` over its color, so it stays solid. The box 8 under it keeps its `--border` line, as a file card's × does,
 and a Notice in the box's place its hairline of `--edge`: each sits on its own fill or the box's, where its line shows, and the ↓
 alone sits on the chat's words, where only a stronger one does. ⌘F's bar, menus and error popups float over them too but keep
-their `--border` (Colors: what's placed in them sits on its whole pixel); pointed at, `--hover` over its color, so it stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
+their `--border` (Colors: what's placed in them sits on its whole pixel). Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
 "when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button fades out;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
 streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is
@@ -2381,12 +2387,12 @@ box had only the question, nothing to answer in (the user: "this image attached 
 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
 it, 12 down, the one button that would fill it, if there is one. An empty browser tab offers the previews its chat linked
-instead, if there are any (A preview). A board with no session on it and no PR bot (`BoardWelcome`): in its middle, over its box,
-Void's logo, 72 wide (`--logo`; as tall as its cube is for that, 83, on whole pixels), and 12 under it “What should we work
+instead, if there are any (A preview). A project's page, and a board with no session on it and no PR bot (`BoardWelcome`): in
+its middle, over its box, Void's logo, 72 wide (`--logo`; as tall as its cube is for that, 83, on whole pixels), and 12 under it “What should we work
 on?” (`--text-2xl` 500), nothing more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there;
 Mathew's, Dec 31: "should say What should we work on?", "the logo ... should be the standard logo", not the one-color line glyph
-that followed the words). Its column, and the box at its bottom, 520 wide at most (`--empty-board-width`, `.kanban.blank`),
-not a board's 760: there are no rows to be as wide as, and at 760 the box was far wider than the question (Mathew's call, Jan 1:
+that followed the words). Its column, and the box at its bottom (a project's page's in its middle, with them: A project's
+page), 520 wide at most (`--empty-board-width`, `.kanban.blank`), not a board's 760 (a project's page's always): there are no rows to be as wide as, and at 760 the box was far wider than the question (Mathew's call, Jan 1:
 "the chat bar is way wider than everything else and it look bad"); its PR bots heading, if there is one, starts where the box
 does. The logo is its cube as voideditor.com has had it from the start (Feb 2025, `logo_cube_noshadow.png`,
 whose picture the site's header has), cut to the cube and drawn at twice its size (`assets/void-cube.webp`; Mathew's call, Jan 1:
@@ -2394,8 +2400,8 @@ whose picture the site's header has), cut to the cube and drawn at twice its siz
 "the logo should be bigger"; the app icon's small drawing, 40 square, from Dec 31 till then). On dark, where its top face is
 the page's color and its outline too faint to hold it, its brand's own for dark: the same cube outlined, its faces lifted
 (`brand/void-logo/master/png/void-dark-2048.png`, cut to the cube the same way: `assets/void-cube-dark.webp`; Logo). Both are
-read as the app loads, so the theme's is whole in the first frame it's in; not where its folder's disconnected, with no box to
-start one in. Behind it, and behind every board, the page's
+read as the app loads, so the theme's is whole in the first frame it's in; not on a board whose folder's disconnected, with no
+box to start one in (a project's page has it all the same, over the notice: A project's page). Behind it, and behind every board, the page's
 own background alone (Andrew's call, Jan 1: "mathew added some bg patters. pls remove them for now"; a dotted pattern for a day,
 `VoidArrival`, from #1159). Nothing in a list inside a page (Settings' archived sidebar items,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
@@ -2443,8 +2449,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The sidebar**: at its top, at its right end, Back and Forward (Back and forward); under them, the team picked (its
   letter on a square in `--text`, then its name; its menu: the teams, Invite people…) and New (`Plus`, the user's call, Dec
   17: "just + New"; its name 6 past the icon's box, as Settings' is, "too much space between + and New"; ⌘N, shown on hover at
-  its right: the board of the project shown, else the first, else, with no projects yet, every project's (All projects, as the
-  app opens then too), its box ready to type in). Then, 16 under New's background (the user's call, Dec 31: "slightly more gap
+  its right: the page of the project shown (A project's page; from its board too), else the first's, else, with no projects
+  yet, every project's board (All projects, as the app opens then too), its box ready to type in). Then, 16 under New's background (the user's call, Dec 31: "slightly more gap
   here between new and all projects"; 12 till then), **All projects**, a line as a project's is (the user's call, Dec 24: "style it like a normal project line"; it was a heading,
   Projects): the same name size and color, row height, and hover and selection backgrounds, with no arrow, as nothing opens
   out under it. The + appears on hover and stays while its menu is open. Use it to add an existing GitHub repository or
@@ -2453,13 +2459,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Its composer initially targets the last project written to, or the first available project.
   All projects and No project use the same project picker beside the worktree picker. Project names use
   the standard menu text size and color. The picker includes No project, New project and suggested
-  repositories. Choosing, adding or creating a project opens its board with the draft and attachments,
-  even when choosing the default project. Choosing a worktree keeps the current board.
+  repositories. Choosing a project opens its page, or from a board (All projects' too) its board, the box where it was, with the
+  draft and attachments, even when choosing the default project; adding or creating one, its page (A project's page). Choosing
+  a worktree keeps the current page.
   All projects and its + button scroll with the project rows. The team switcher, New and Settings stay in place.
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with All projects and use regular `--text-sm` in `--muted`, as it does. Click a name to open the
-  board. Only the arrow toggles the session list; pointed at, it brightens on a button's background, `--selected` (a session's arrow too, on
+  project's page (A project's page). Only the arrow toggles the session list; pointed at, it brightens on a button's background, `--selected` (a session's arrow too, on
   the board as well: Andrew's call, Dec 26, "same for the dropdown caret thing"), its row's fill as when its row's pointed at,
   nothing else changing (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior should treat it
   a if you're hoveing over the row it lives on"; a turn's Modified N files row's arrow alike; from Dec 23 its row had no fill
@@ -2467,8 +2474,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   place, anywhere, opens where it showed, from its start, never scrolled on to its end (the user's call, Dec 20); a chat
   opening meanwhile (its row double-clicked) leaves it the focus.
   A shared repository's name applies to this team alone.
-  On hover, ⋯ then + at the row’s right. The + (New session) opens this project’s board and focuses the
-  Session description, keeping its draft. On the open board it keeps the chosen worktree and attachments too.
+  On hover, ⋯ then + at the row’s right. The + (New session) opens this project’s page (from its board too) and focuses the
+  Session description, keeping its draft. On the project's own page or board it keeps the chosen worktree and attachments too.
   The right-click and ⋯ menus offer New session (N), New PR bot (P; a repository's), Rename (R), Project settings (S)
   and Delete project… (except for No project). New session focuses the composer, and keeps
   its draft and expansion state. New PR bot opens its onboarding over the page shown (A PR bot). Project settings opens
@@ -2538,7 +2545,34 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
-- **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
+- **A project's page** (`Kanban`'s `BoardHome`; Mathew's call, Jan 2: "this is for when u click on a project's row in the left
+  sidebar or new session or anything else that links to this: ... i want to just do a plain logo+What should we get started
+  with (not that but whatever i said) or somethingl ike that, and the chatbar, nothing fucking else, no session list no pr
+  bots"): under its title bar (its name, then its ⋯ alone: Project settings, Just me; no filter), Void's cube and “What should
+  we work on?” (`BoardWelcome`, Empty), and 24 under them the box, 520 wide (`.kanban.blank`), its + and pickers, nothing else:
+  none of its board, no find, no Continue in Void (its board's). The two together in the middle of the page under its title
+  bar, not at its foot as a session's box and a board's are (Mathew's call, Dec 31: "centered inputbox and title"), as much
+  room over the cube as under the box's pickers with nothing in the box and its pickers on one line (`useHomeRoom`: the box's
+  height less what its draft adds, and its pickers' lines past the first), the same on every project's page, wherever it's come
+  to from and whatever's in the box then: a draft, typed there, brought in it or kept in it as
+  the app opens, grows the box down into the room under it, nothing over it moving, the page no different from one visit to the
+  next. Once that room's gone, the box pushes the cube up under the title bar, what's past its edge fading out over as much of it
+  as there is, 24 at most, as a scrolled list's top does, none while it all fits (Nothing under a fade): the page never pushes the box's controls out of the window, at its least height with its words at
+  their most (240) too; a box taller than the window by itself (many files' rows besides) is, as on a board or a session's page. Its pickers' menus open where there's room, under them here (over them at a board's foot), as they
+  always have; its + menu over the box. Right-clicked anywhere on it but its title bar and its box, the board's menu (New ›,
+  Project settings, Just me). Its folder to be set up, the cube and the question over its notice (Clone, Reconnect) in the
+  box's place and as wide, so nothing moves as it's set up and the question's to be answered there. Every way to a project
+  lands there: its row in the sidebar, the sidebar's New session (the row's +, its ⋯) and ⌘N, from its board too (the box as it
+  was), a session's crumb and its ⌘W, Back to it, a project just made or added, the app's first page. Its board (below) is View
+  on board's alone (a session's row's menu, a PR bot's in the sidebar), the row asked for flashing there, and it stays its board
+  as its box's worktree is picked or a session whose folder the box is set on is archived; Back to it from a session opened on
+  it, the board, that row lit. On the board, its own + (Sessions') and New › Session light the box at its foot, as they did
+  (Andrew's call, Dec 27), the board staying. This replaces its two tabs of Dec 31 and Jan 1 (Mathew's calls: New session,
+  which it opened on, and Sessions, its board), and reverses Andrew's call that a project's row opens its board (Dec 9: "a row
+  each that opens its Kanban"). The checks see the board where the page would be (`VOID_PROJECT_PAGE=board`: main.ts,
+  e2e/run.js), as they were written for; e2e/project-page.js checks the page itself, and the boards' jitter sweep has it too.
+- **The board** (`Kanban`): a project's PR bots and sessions over its box in the main area, which View on board opens (A
+  project's page); All projects', every project's, which the sidebar's All projects opens. Its
   title bar (`.page-title`) has the same height as a task’s, and its line under it, as every page's (the user's call, Dec 21:
   rows scrolling under a bar with no line looked cut off by it). Its name
   (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; clicked (the text cursor over
@@ -2593,7 +2627,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it (Dec 20: "too pronounced").
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
-  The task box stays at the bottom, as wide as the board's rows and at least 32px from each side
+  The task box stays at the bottom (on a project's page, in its middle: A project's page), as wide as the board's rows and at least 32px from each side
   (`--kanban-inset`, `--text-md`); with nothing on the board yet, 520 at most, its column with it (Empty), and so is the notice
   that stands in its place where the project's folder is disconnected, so the box that follows it is where it was. It makes a session, and only that: one that's to run by itself is a session given a
   trigger (below), and a PR bot is made from its section. Its placeholder says what to do in it, coding or chatting, nothing
@@ -2648,18 +2682,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ignoring case. Keep the search still as results change: the menu uses its full width (360 at most) and keeps the
   unfiltered list's height up to the usual searched list limit. Enter or a click picks a result; Escape cancels.
   With a worktree picked that other agents have chats in (Claude Code's, Codex's, Cursor's, OpenCode's),
-  Continue in Void scrolls with the board below its sections. Under its section label, the three newest chats
+  Continue in Void scrolls with the board below its sections (a board's alone: a project's page has nothing but its cube, its
+  question and its box). Under its section label, the three newest chats
   each show their agent's logo in `--muted` until hovered.
   Picking one attaches it to the box as Markdown. Enter makes the session and opens its page.
-  ⌘Enter (Ctrl+Enter off a Mac), in its description, makes it too but stays on the board, its row there (under the session whose
-  worktree it's made in, if it's made in one's, that one's rows opened out if they're folded), the
+  ⌘Enter (Ctrl+Enter off a Mac), in its description, makes it too but stays on the page it's on: on a board, its row there (under
+  the session whose worktree it's made in, if it's made in one's, that one's rows opened out if they're folded); on a project's
+  page, with no rows, its row in the sidebar, the one sign of it, opened out to (its project, the session it's under, the list
+  as far as it: `sidebarReveal.ts`) and ringed as a row gone to is (Rows gone to); the
   box emptied for the next, its files too, the cursor in its description (the user's
   call, Dec 20: "cmd+enter to send without going to the chat"; never said in the box: "dont mention this in the chatbar").
   One that can't be made puts what was typed, its files and Just
   me back in the box, unless something's been typed or attached there since. ⌘W on a session with other tabs closes the one in front
-  as its × does, asking first, its dialog as the ×'s. One with none it leaves for its project's board, as its crumb does,
+  as its × does, asking first, its dialog as the ×'s. One with none it leaves for its project's page, as its crumb does,
   nothing asked or archived (the user's call, Dec 24: "if a session doesnt have any children, can we jut make cmd+w close
-  out of it and go back to project board instead of proposing to archive it"); a teammate's too, no tab of it yours to
+  out of it and go back to project board instead of proposing to archive it"; its page since Mathew's call, Jan 2: A project's
+  page); a teammate's too, no tab of it yours to
   close. On a page with no tab, it goes back, as ⌘← does (Back and forward).
 - **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings, all its
   sections one page (Page). Every project shows General, Environment, Memories and Skills in that order (the section's

@@ -14,6 +14,7 @@ import { lightSide, returnToBoard } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { usePageHistory, type Way } from "./pageHistory";
+import { FIRST_PAGE, projectPage, type ProjectPage } from "./projectPage";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, editThread, putState, queryClient, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { waitsOnYou } from "../shared/sessionState";
@@ -37,7 +38,8 @@ export interface Box {
  * once, quiet until the project takes its place.
  */
 export type View =
-  | ({ kind: "new" } & Box)
+  // A project's page, or its board (`page`: View on board's; none, FIRST_PAGE); with no project, All projects' board.
+  | ({ kind: "new"; page?: ProjectPage } & Box)
   // A chat, on its session's tab bar (pageOf).
   | { kind: "thread"; threadId: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
@@ -48,7 +50,7 @@ export type View =
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
   | { kind: "all"; pick?: Target };
 
-export const boxAt = (target: Target): View => ({ kind: "new", target });
+export const boxAt = (target: Target, page?: ProjectPage): View => ({ kind: "new", target, ...(page && { page }) });
 
 /** A bot's page's tabs: the tasks it reviewed; what it checks, as typed. */
 export type BotTab = "runs" | "instructions" | "learnings";
@@ -246,8 +248,8 @@ function shownOf(view: View, { thread }: ReturnType<typeof locate>, agentThreads
 }
 
 /**
- * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
- * once the bot's gone, its project's board.
+ * What's shown of the view picked: none picked, the first project's page (with no projects, every project's board); a bot's
+ * page once the bot's gone, its project's page.
  */
 function useShownView(chosen: View | null, state: AppState, listed: Project[]): View {
   const botGone = chosen?.kind === "bot" && !state.repoReviewers.some((r) => r.id === chosen.botId);
@@ -389,6 +391,18 @@ function sideColumn(s: ShellState) {
   return { updatePanes, byUser, goToTab, openBeside, showBeside, hideSide, toggleSide, closeSideTab, sizeSide, fillSide };
 }
 
+/** On a project's board, its page again (+ New, ⌘N: docs/design.md, A project's page), the box as it was. */
+function pageAgain(s: ShellState): void {
+  const view = s.viewNow.current;
+  if (view.kind === "new" && projectPage(view) !== FIRST_PAGE) s.setView({ ...view, page: FIRST_PAGE });
+}
+
+/**
+ * A board gone back to (Back's, a crumb's: `open`), where it was scrolled and the row of the page left lit on it (`row`:
+ * returnToBoard); a project's page (`home`) has neither, so it's only shown.
+ */
+const backTo = (home: boolean, row: string | null, open: () => void) => (home ? open() : returnToBoard(row, open));
+
 function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }: ReturnType<typeof sideColumn>) {
   const markBox = (target: Target, on: boolean) =>
     s.setBoxPlaces((all) => {
@@ -396,10 +410,11 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
       if (all.has(key) === on) return all;
       return on ? new Set([...all, key]) : new Set([...all].filter((k) => k !== key));
     });
-  const startNew = (target: Target, show: (view: View) => void = s.setView) => {
+  /** A project's page (none: All projects' board), or its board (`page`: View on board's). */
+  const startNew = (target: Target, show: (view: View) => void = s.setView, page?: ProjectPage) => {
     updatePanes(() => noPanes, NEW_TAB);
     markBox(target, true);
-    show(boxAt(target));
+    show(boxAt(target, page));
   };
   /**
    * A chat shown, on its session's tab bar; a side chat, its chat, its column open on it (docs/design.md, A side chat); and what
@@ -421,12 +436,15 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     userInChat();
     s.setView({ kind: "thread", threadId });
   };
-  const showBoard = (target: Target, show: (view: View) => void = s.setView) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target)) : startNew(target, show));
-  /** A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17). */
+  const showBoard = (target: Target, show: (view: View) => void = s.setView, page?: ProjectPage) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target, page)) : startNew(target, show, page));
+  /**
+   * A project's page (none: All projects' board), its box making a Session, focused, folded or out as it was (the user's call,
+   * Dec 17); from its board, its page again, the box as it was.
+   */
   const newTaskIn = (projectId: string | undefined) => {
     askBox(projectId);
     // Keep the current board's worktree and attachments when focusing its own composer.
-    if (s.board?.kind === "project" && s.board.project.id === projectId) return;
+    if (s.board?.kind === "project" && s.board.project.id === projectId) return pageAgain(s);
     if (projectId) showBoard(boardTarget(s.state.projects, projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.kanban ${WORDS}`)?.focus());
@@ -444,14 +462,16 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     userInChat();
     if (page.kind === "remote") return s.openRemote(page.taskId, page.chatId, () => show(page));
     if (page.kind !== "new" && page.kind !== "all") return show(page);
+    const open = () => (page.kind === "all" ? show(page) : showBoard(boardTarget(s.state.projects, page.target.projectId), show, page.page));
     const onIt = page.kind === "all" || page.target.projectId === s.back?.id;
-    returnToBoard(onIt ? s.row : null, () => (page.kind === "all" ? show(page) : showBoard(boardTarget(s.state.projects, page.target.projectId), show)));
+    backTo(page.kind === "new" && page.target.projectId !== null && projectPage(page) === "home", onIt ? s.row : null, open);
   };
-  /** A title bar's crumb: its project's board, or All projects', the page's row lit on it. */
+  /** A title bar's crumb: its project's page, or All projects' board, the page's row lit on that. */
   const openCrumb = (crumb: Scope["kind"]) => {
     if (!s.back) return;
     const target = boardTarget(s.state.projects, s.back.id);
-    returnToBoard(s.row, () => (crumb === "all" && s.allBoard ? s.setView(s.allBoard) : showBoard(target)));
+    const all = crumb === "all" ? s.allBoard : null;
+    backTo(!all && FIRST_PAGE === "home", s.row, () => (all ? s.setView(all) : showBoard(target)));
   };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */
   const placeTabs = () => {
@@ -463,7 +483,7 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
   };
   return {
     markBox, startNew, openThread, openTab, openCrumb, newTask, newTaskIn, goBack: () => step("past"), goForward: () => step("next"),
-    /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
+    /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's page. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;
       const tabs = placeTabs();

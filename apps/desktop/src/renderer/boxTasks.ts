@@ -6,13 +6,15 @@ import { ownsSession, type AppState, type CreateThreadInput, type RepoReviewer }
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
-import { unfoldOnBoard } from "./foldedSessions";
+import { unfold } from "./foldedSessions";
 import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { openProject } from "./openProjects";
 import { chatOriginQuery, putState, queryClient, stateKey } from "./queries";
+import { projectPage } from "./projectPage";
 import { chainOf, taskRootOf, type Box, type Shell } from "./shell";
+import { showInSidebar } from "./sidebarReveal";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -35,8 +37,8 @@ function newTask(s: Shell, input: CreateThreadInput) {
 
 /**
  * A chat started from a box: its page at once, whole, as it'll be saved, its reply asked for at once and given once it's
- * made (its worktree's made meanwhile); the box emptied for the next. `stay` (⌘↩): the board stays, the chat's row on it, and
- * its column stays the board's. If it can't be made, back to its board as the app has it then, what was sent back in its
+ * made (its worktree's made meanwhile); the box emptied for the next. `stay` (⌘↩): the page stays, the chat's row on it (a
+ * project's page's, in the sidebar), and its column stays the board's. If it can't be made, back to its board as the app has it then, what was sent back in its
  * box's draft, if nothing's been put there since: what was typed and attached, and Just me if it was sent with it (a project
  * whose folder's gone: Folder disconnected in its box's place, what was typed kept for it).
  */
@@ -53,9 +55,14 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   const withIt = { ...s.state, threads: [...s.state.threads, shown] };
   const root = taskRootOf(withIt, shown);
   if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
-  // The board stays, its row in sight there: in a worktree a session works in, it's one of that one's (making.ts), under its row.
-  if (stay) unfoldOnBoard(chainOf(withIt, shown).map((t) => t.id));
-  else {
+  // The page stays, its row in sight: on a board, there (in a worktree a session works in, it's one of that one's: making.ts,
+  // under its row); on a project's page, which has none, in the sidebar, lit.
+  if (stay) {
+    const chain = chainOf(withIt, shown).map((t) => t.id);
+    const home = from.kind === "new" && from.target.projectId !== null && projectPage(from) === "home";
+    unfold(home ? "sidebar" : "board", chain);
+    if (home) showInSidebar(chat.id);
+  } else {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, with no tabs).
     const owner = root.id;

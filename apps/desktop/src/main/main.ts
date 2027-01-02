@@ -56,6 +56,7 @@ import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
+import { sentHandlers } from "./sentFate";
 import { sessionHandlers } from "./sessionMoves";
 import { startWaiting, threadHandlers } from "./threads";
 import { editMenu, textMenu } from "./textMenu";
@@ -209,6 +210,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...projectHandlers,
     ...threadHandlers,
     ...sessionHandlers,
+    ...sentHandlers,
     ...queueHandlers,
     ...labelHandlers,
     ...editHandlers,

@@ -20,7 +20,7 @@ import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
 import { reviewerPrompt, reviewerTools } from "./review";
 import { botLines, prBotTools } from "./prBots";
-import { sendTools } from "./sendMessage";
+import { neverBegun, sendTools } from "./sendMessage";
 import { sessionTools } from "./sessions";
 import { shellTools, taskTools } from "./shell";
 import { teamLines } from "./team";
@@ -52,14 +52,21 @@ export const createTools = (ctx: ToolContext, store: Store): ToolSet => stoppabl
 /**
  * Each call ended as its reply's stopped (the user's Stop, or its parent's), whatever it's doing, saying who stopped it
  * (stoppedWords): its tool's own work stops as `ctx.signal` tells it (a command killed, a wait given up). What a call set going
- * in the background goes on: a command run in the background, a background agent not waited on, a preview's server.
+ * in the background goes on: a command run in the background, a background agent not waited on, a preview's server. One made
+ * once it's stopped doesn't begin, and a message then says it wasn't sent.
  */
 function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
   const { signal } = ctx;
-  const untilStopped = async (work: PromiseLike<unknown>): Promise<unknown> => {
+  const untilStopped = async (work: PromiseLike<unknown>, call: { toolCallId: string }, input: unknown): Promise<unknown> => {
     let stop = () => {};
-    const stopped = new Promise<never>((_, reject) => {
-      stop = () => reject(new Error(stoppedWords(ctx.threadId)));
+    const stopped = new Promise<unknown>((resolve, reject) => {
+      stop = () => {
+        const end = ctx.ends?.get(call.toolCallId);
+        if (!end) return reject(new Error(stoppedWords(ctx.threadId)));
+        const output = end();
+        ctx.cutOff?.push({ input, output });
+        resolve(output);
+      };
       if (signal.aborted) stop();
       else signal.addEventListener("abort", stop, { once: true });
     });
@@ -67,13 +74,17 @@ function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
       return await Promise.race([work, stopped]);
     } finally {
       signal.removeEventListener("abort", stop);
+      if (!signal.aborted) ctx.ends?.delete(call.toolCallId);
     }
   };
-  const result = (output: unknown) => (isPromiseLike(output) ? untilStopped(output) : output);
+  const result = (output: unknown, call: { toolCallId: string }, input: unknown) => (isPromiseLike(output) ? untilStopped(output, call, input) : output);
   const each = Object.entries(tools).map(([name, tool]) => {
     if (!tool.execute) return [name, tool] as const;
     // Called on its tool, as the AI SDK calls it.
-    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) => result(tool.execute?.(input, options));
+    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) => {
+      if (!signal.aborted) return result(tool.execute?.(input, options), options, input);
+      return name === "send_message" ? neverBegun(ctx, input) : Promise.reject(new Error(stoppedWords(ctx.threadId)));
+    };
     return [name, { ...tool, execute }] as const;
   });
   return Object.fromEntries(each);

@@ -327,7 +327,8 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     "toggle-side": s.toggleSide,
     "new-task": () => s.newTask(),
-    // Where the user is, as ⌘W closes: a new tab in the column beside the chat, else a new agent's.
+    // Where the user is, as ⌘W closes: a new tab in the column beside the chat, else a new agent's (Andrew's and Mathew's latest
+    // call, Jan 1). Not under a dialog.
     "new-agent": (inBrowser) => {
       if (covered()) return;
       if (!inColumn(s, inBrowser)) return s.addAgent();

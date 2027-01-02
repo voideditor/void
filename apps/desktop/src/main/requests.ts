@@ -108,14 +108,15 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
 /**
  * Capture questions, message drafts and proposals (a plugin, a session, a move, a trigger, a PR bot's change) waiting when the user sent a chat message
  * (`asked`, whether any were). Release them once that message is saved (`skip`): skipped, but with false (Skip's is null), so
- * an agent that asked is told they wrote instead.
+ * an agent that asked is told they wrote instead (a message to allow, the other way round: false is its Reject).
  */
 export function questionsAtSend(threadId: string): { asked: boolean; skip: () => void } {
   const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && PUT_AWAY_BY_A_MESSAGE.has(request.kind));
   return {
     asked: questions.length > 0,
     skip: () => {
-      for (const question of questions) question.resolve(false);
+      // A message waiting to be allowed has a no of its own (Reject), which this isn't.
+      for (const { request, resolve } of questions) resolve(request.kind === "message" ? null : false);
     },
   };
 }

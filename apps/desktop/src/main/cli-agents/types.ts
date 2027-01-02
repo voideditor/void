@@ -67,7 +67,7 @@ export class Calls<C extends Call = Call> {
   }
 }
 
-/** An agent told to end what it's doing, for what the user sends now (CutIn), has this long to hear that before the app's calls it's waiting on end. */
+/** An agent told to end what it's doing, for what the user sends now (CutIn), has this long to hear that before the app's calls it's waiting on, ended by then, answer it. */
 export const CUT_HEARD_MS = 50;
 /** And this long to end it, before its turn's stopped for that instead. */
 export const CUT_MS = 5000;
@@ -88,13 +88,14 @@ export const promptParts = (prompt: AgentPrompt): PromptPart[] => typeof prompt 
 export type Placement = { id: string; place: () => void };
 export type TakeInput = (prompt: AgentPrompt, placement: Placement) => Promise<boolean | "queued">;
 /**
- * Cuts what the turn's doing, and has the agent answer `prompt` next, in the same turn (Send now). It says when to end the app's
- * calls under way (`cut`: once the agent's been told, so its record says why they ended), and when the agent's on to the prompt
+ * Cuts what the turn's doing, and has the agent answer `prompt` next, in the same turn (Send now). The app's
+ * calls under way have ended by then, which `prompt` tells of. It says when they can answer the agent, if that's before it's on to
+ * the prompt (`heard`: once it's been told, so its record says why they ended), and when the agent's on to the prompt
  * (`placed`): what it says from then on comes after it; and, if it can tell, that the prompt's in its conversation for good (`had`, as
  * AgentEvent's `has`). False, it couldn't: its turn's stopped for it instead.
  */
 export type SentNow = { placed: () => void; had: () => void };
-export type CutIn = (prompt: AgentPrompt, say: SentNow & { cut: () => void }) => Promise<boolean>;
+export type CutIn = (prompt: AgentPrompt, say: SentNow & { heard: () => void }) => Promise<boolean>;
 
 export interface AgentTurn {
   cwd: string;

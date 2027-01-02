@@ -1,6 +1,6 @@
 /*
  * What waits on the user (docs/design.md, Asks): all of it in one box, one thing at a time (the user's calls, Dec 22: "it should
- * look contained", "shouldnt have bg"): a hairline round it, no fill; over it, on nothing, the orange dot and what it waits for.
+ * look contained", "shouldnt have bg"): a hairline round it, no fill; over it, on nothing, what it waits for and its orange dot.
  * As wide as what's in it needs, --ask-width at most, as the answered box and the plan's are (the user's call, Dec 23: "question
  * boxes should have a max width"); a field to type in at least --field-min. Each of its pages in the one place, the one shown
  * drawn, so it's as wide as its widest, the same going from one to another, and as tall as the one shown.
@@ -40,11 +40,12 @@
 
 /* Over its box, on nothing, 6 above it, its start the box's (the user's call, Dec 22: "needs an answer should not be part of that
    box but floating above it freely"); its words --text, not faded: they say what waits on you (the user's call, Dec 23: "organdot
-   then chat request row text looks faded it should looj like nromal text for this type of thing"). */
+   then chat request row text looks faded it should looj like nromal text for this type of thing"). Its dot right after them, 7
+   on, as a tab's is after its words (Mathew's call, Jan 1: "make orange dot goto immediate right of text, not to left"). */
 .asks-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   margin-bottom: 6px;
   color: var(--text);
   white-space: nowrap;

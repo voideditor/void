@@ -210,17 +210,17 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await reply.locator(".tool-group-body .caret").count()) === 0 && (await reply.locator(".tool-group-body .tool-call-body").count()) === 0, "with no raw text to open to");
   const looks = await reply.locator(".tool-group-head").evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor }));
   check(looks.border === "0px" && looks.background === "rgba(0, 0, 0, 0)", "a plain line: no box around it", looks);
-  // Pointed at, a line that opens is a step less dim, its words and caret alike, nothing behind it (Andrew's call, Dec 31).
+  // Pointed at, a line that opens shows the hand alone: nothing behind it, its words and caret as they were (Andrew's and Mathew's call, Jan 1).
   const lineLooks = () => reply.locator(".tool-group-head").evaluate((el) => {
     const before = getComputedStyle(el, "::before");
-    return { color: getComputedStyle(el).color, background: before.content === "none" ? null : before.backgroundColor, caret: getComputedStyle(el.querySelector(".caret")).color };
+    return { cursor: getComputedStyle(el).cursor, color: getComputedStyle(el).color, background: before.content === "none" ? null : before.backgroundColor, caret: getComputedStyle(el.querySelector(".caret")).color };
   });
   await page.mouse.move(0, 0);
   const dim = await lineLooks();
   await reply.locator(".tool-group-head").hover();
   const pointed = await lineLooks();
-  check(pointed.color !== dim.color && dim.caret === dim.color && pointed.caret === pointed.color && dim.background === null && pointed.background === null,
-    "pointed at, its words and caret a step less dim, nothing behind it", { dim, pointed });
+  check(pointed.color === dim.color && dim.caret === dim.color && pointed.caret === dim.caret && dim.background === null && pointed.background === null && pointed.cursor === "pointer",
+    "pointed at, the pointing hand, nothing behind it, its words and caret as they were", { dim, pointed });
 
   // ---- approvals
   let asked;

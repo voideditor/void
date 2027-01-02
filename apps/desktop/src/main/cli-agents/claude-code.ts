@@ -380,11 +380,11 @@ export function steerChannel(finished: Promise<void>, cutBy: (id: string, say: S
     if (sent) await new Promise((resolve) => setTimeout(resolve, STEER_READ_MS));
     return sent;
   };
-  const cutIn: CutIn = async (prompt, { cut, placed, had }) => {
+  const cutIn: CutIn = async (prompt, { heard, placed, had }) => {
     const uuid = randomUUID();
     cutBy(uuid, { placed, had });
     const sent = await write(prompt, { priority: "now", uuid });
-    if (sent) setTimeout(cut, CUT_HEARD_MS);
+    if (sent) setTimeout(heard, CUT_HEARD_MS);
     return sent;
   };
   return { input, take, cutIn };

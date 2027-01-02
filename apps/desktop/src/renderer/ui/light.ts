@@ -15,8 +15,8 @@ export function putOutIn(within: HTMLElement | null): void {
   if (within?.querySelector("[data-linked]")) putOut?.();
 }
 
-/** Its flash, by its keyframes' name (ui.css): round it, or inside it. */
-const FLASHES = new Set(["linked", "linked-in"]);
+/** Its flash, by its keyframes' name (ui.css): round it, inside it, or in its own outline's place. */
+const FLASHES = new Set(["linked", "linked-in", "linked-on"]);
 
 /** Restart the flash on each visit and clear the previous link immediately. */
 export function light(el: HTMLElement): null {

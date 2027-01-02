@@ -378,6 +378,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { requestTarget, notify } = await requestDestination(thread);
   const ctx: ToolContext = {
     threadId: id,
+    ends: (entry.ends ??= new Map()),
     requestTarget,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,

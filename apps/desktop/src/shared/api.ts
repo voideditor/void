@@ -136,6 +136,8 @@ export interface Api {
   remoteTask: (taskId: string, scope?: { teamId: string; userId: string }) => Promise<RemoteChat[]>;
   sharedChat: (id: string, scope: { teamId: string; userId: string }) => Promise<{ taskId: string; title: string; local: boolean } | null>;
   sendTeammateMessage: (chatId: string, text: string, requestId: string) => Promise<string>;
+  /** Finds out what became of a message its call in the chat has as unconfirmed (main/sentFate.ts). */
+  followSent: (threadId: string, toolCallId: string) => Promise<void>;
   messageReceipts: (userId: string, ids: string[]) => Promise<MessageReceipt[]>;
   revokeTeammateMessage: (id: string) => Promise<void>;
   declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;

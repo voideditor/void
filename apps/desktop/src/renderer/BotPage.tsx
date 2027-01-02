@@ -4,7 +4,7 @@ import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
-import { reviewSaid } from "../shared/reviewRuns";
+import { isError, reviewSaid } from "../shared/reviewRuns";
 import { isSessionRoot } from "../shared/sessions";
 import type { RepoReviewer, Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
@@ -292,7 +292,7 @@ function Runs({ runs, view, bots, picked, onPick }: { runs: ReviewRun[]; view: B
   const entries = useMemo(() => runs.map((run) => {
     const found = saidOf(run);
     const { read: _, meta: __, state, ...entry } = runEntry(run, bots);
-    const verdict = { icon: state, word: VERDICT_WORD[run.review.state] };
+    const verdict = { icon: state, word: isError(run.review) ? "Error" : VERDICT_WORD[run.review.state] };
     // Its bot's name as it is now, as the page's title says it (a run keeps the one it had then: one renamed since, or named by the model).
     const title = bots.find((b) => b.id === run.reviewerId)?.name ?? entry.title;
     return { ...entry, title, state: null, verdict, ...(found && { result: found }), commit: { sha: run.commit.sha.slice(0, 7), by: run.by }, group: { id: run.pr?.url ?? "", label: run.pr?.title ?? "", number: `#${run.pr?.number}` } };

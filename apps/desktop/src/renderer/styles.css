@@ -2537,8 +2537,9 @@ svg.interrupted-icon {
 /*
  * A chat scrolled up from its end (ScrollDown): a round button 8 over the end of its messages (over its input box, in a chat),
  * in the middle, over the messages, from a place of no height between them and the box, so it never covers the box nor moves a
- * thing; 26 across, as Send is, the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` in
- * --text; pointed at, --hover over its color, so it stays solid. It fades in and out (Andrew's call, Jan 1: "smoothly fades
+ * thing; 26 across, as Send is, the box's color, a hairline of --edge-strong round it, seen on the chat's color in dark too
+ * (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"; a 1px --border till then), and
+ * a small shadow, `ScrollDownIcon` in --text; pointed at, --hover over its color, so it stays solid. It fades in and out (Andrew's call, Jan 1: "smoothly fades
  * in/out instead of abruptly appearing/disappearing"): hidden at the chat's end, out of reach once it's faded.
  */
 .scroll-down-place {
@@ -2556,7 +2557,7 @@ svg.interrupted-icon {
   place-items: center;
   width: var(--control-round);
   height: var(--control-round);
-  border: 1px solid var(--border);
+  border: var(--hairline) solid var(--edge-strong);
   border-radius: var(--radius-full);
   background: var(--input);
   box-shadow: var(--shadow-sm);

@@ -13,7 +13,7 @@ const describe = (name: string): LanguageDescription | null =>
   LanguageDescription.matchLanguageName(languages, name) ?? LanguageDescription.matchFilename(languages, `code.${name}`);
 
 /** The languages loaded as the app starts, so a block in one is colored from its first frame. */
-const COMMON = ["ts", "tsx", "js", "bash", "python", "json"];
+const COMMON = ["ts", "tsx", "js", "bash", "python", "json", "html"];
 void Promise.all(COMMON.map((name) => load(name)));
 
 /** False for an unknown language or a parser that couldn't load: the block stays plain. */

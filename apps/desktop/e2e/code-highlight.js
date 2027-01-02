@@ -5,14 +5,19 @@ const path = require("node:path");
 const { test } = require("node:test");
 const { seed, launch } = require("./lib/world");
 
-test("a failed language load or parse leaves the code intact and other blocks still get colors", async (t) => {
+test("HTML preloads; a failed language load or parse leaves other blocks working", async (t) => {
   const { runnerImport } = await import("vite");
-  const { module: { load, colored } } = await runnerImport(path.resolve(__dirname, "../src/renderer/codeHighlight.ts"), { configFile: false });
   const { languages } = await import("@codemirror/language-data");
   const html = languages.find((language) => language.name === "HTML");
-  t.mock.method(html, "load", async () => { throw new Error("Missing language"); }, { times: 1 });
-  assert.equal(await load("html"), false);
-  assert.equal(await load("html"), true);
+  const preload = t.mock.method(html, "load");
+  const { module: { load, colored } } = await runnerImport(path.resolve(__dirname, "../src/renderer/codeHighlight.ts"), { configFile: false });
+  assert.ok(preload.mock.callCount(), "HTML starts loading before a block asks for it");
+  await preload.mock.calls[0].result;
+
+  const ruby = languages.find((language) => language.name === "Ruby");
+  t.mock.method(ruby, "load", async () => { throw new Error("Missing language"); }, { times: 1 });
+  assert.equal(await load("ruby"), false);
+  assert.equal(await load("ruby"), true);
 
   t.mock.method(html.support.language.parser, "parse", () => { throw new Error("Broken parser"); }, { times: 1 });
   const code = '<img src="assets/logo.png">';

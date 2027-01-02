@@ -361,9 +361,10 @@ A command or a value shown as it is, to be read before it's run: `--font-mono` `
 A reply's fenced code (`Markdown`'s `Pre`): on the reply's own background (no fill of its own), a 1px
 `--border` around it, `--radius-md`; as wide as its longest line, the reply's width at most, its lines wrapped (never
 scrolled sideways); `--font-mono` `--text-sm` on `--leading-md`, 8 by 12 in. Colored by its language as the Files tab's
-editor is (CodeMirror's parsers, the `tok-…` colors): the common languages load as the app starts, so their blocks are
-colored from their first frame. A block with no language, or one CodeMirror can't load or color, is plain. At its top right, on its
-first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
+editor is (CodeMirror's parsers, the `tok-…` colors): the common languages, HTML among them, load as the app starts, so
+their blocks are colored from their first frame. In a block or a diff, a closing tag whose opening tag isn't shown still
+has a tag's color, not a removal's. A block with no language, or one CodeMirror can't load or color, is plain. At its top
+right, on its first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
 `--muted` (its icon's color) for 1.5s once it's copied ("Copied"); its words stop short of it, 40 in on the right. A one-line
 shell command, where the chat has a terminal, is a code block as every other, with Run in terminal (`Play`, its tooltip "Run in
 terminal") before its Copy, 4 apart, both at its top right on its line, its words stopping short of them, 68 in: as tall as its

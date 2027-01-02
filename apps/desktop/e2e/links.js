@@ -73,7 +73,7 @@ const REPLY = [
   "```",
   "",
   "```html",
-  '<img src="assets/logo.png">',
+  '<img src="assets/logo.png"></div>',
   "```",
 ].join("\n");
 const at = Date.now() - 10 * 60_000;
@@ -205,7 +205,9 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // Two copies of @lezer/common broke HTML's mixed parser when opening a saved chat. Check the colors too: plain text would hide a regression.
   const html = reply.locator("pre code.language-html");
   await html.locator(".tok-string").waitFor();
-  check((await html.textContent()) === '<img src="assets/logo.png">\n', "a saved HTML block opens highlighted, its image tag shown as code");
+  check((await html.textContent()) === '<img src="assets/logo.png"></div>\n', "a saved HTML block opens highlighted, its image tag shown as code");
+  const tags = await html.locator(".tok-typeName").evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
+  check(tags.length === 2 && tags[0] === tags[1], "an unmatched closing tag keeps the opening tag's color", tags);
   check((await reply.locator("pre .file-link").count()) === 0, "nor anything in a code block");
   // A path on another computer isn't looked at for one (Windows would send it the user's login, a Mac would mount it); an
   // image isn't loaded (from the app's file: page, //host is a file there): it's a link to it, by its words.

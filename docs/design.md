@@ -1000,10 +1000,12 @@ place, a dot of its own, then one with its status's: "it looks bad revert that c
 name is a column between those and what's at the right (the user's call, Dec 27: "a column between text and the right aligned stuff"):
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
-History is a row button (24 tall) showing what's still open: an open PR's icon (a draft's too; the newest, if more) while there is one, as pushes
-to its branch are its own; but where the menu's first line is pushes and one of them went where no open PR has it (after a merge), those, as work no PR has yet; with no open PR, the menu's first line: a merged or closed PR's icon, or
-the pushes since it (or with none yet). Pushes show how many right after their icon, 3 on (`--text-sm`, `--muted`), icon and number one
-button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. The user's call,
+History is a row button (24 tall) showing what's still open: where the menu's first line is pushes (those no PR has, below), those, as work no PR
+has yet; otherwise an open PR's icon (a draft's too; the newest, if more), and with none open, the menu's first line, a merged or closed PR's.
+Right after the icon, 3 on (`--text-sm`, `--muted`), icon and number one
+button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"), how many: by pushes, that line's; by a PR's icon, how many PRs the
+menu lists, open, merged and closed alike (the user's calls, Jan 1: "it should saty the number of PRs+merges in the menu total to the right of the
+icon"; a PR's icon alone till then, as a number by it would read as the PR's: Andrew's, Dec 28). The user's call,
 Jan 1, picking "what's still open" of four shown side by side ("should we show pushes if there are prior merges/prs?"): pushes to an open PR hid it, and
 work after a merge has to show as pushes, not as done (the newest event alone till then, a push even after a PR was opened: Andrew's call, Dec 20). No tooltip ("See history" for screen
 readers, and how many; Andrew's call, Dec 27: "remove the Triggers and history tooltips", the trigger marks' kept so by Mathew's choice of
@@ -1019,7 +1021,11 @@ branch picker's `GitBranch`, from Dec 24), after a merged or closed PR too, as w
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s own current and earlier
 branches together, newest first, with the age on the right; its agents' are on their own rows (the user's call, Dec 25: "yes per
 session"; on the session's row too from Dec 20, when agents had none). Show each PR once, dated by when it was merged or
-closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. PRs are read again as an
+closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. The pushes a PR has aren't listed,
+as it shows them: to its branch while it took them, an open one's all of them, a merged or closed one's till it merged or closed (the user's
+call, Jan 1: "no point in showing the pushes/commits that came immediately before a PR/merge, because one can see that inside of the PR
+itself"; every push listed till then, Andrew's call of Dec 20). Those no PR has are listed:
+after it merged or closed (on a new branch, or its own), and to a branch no PR's been opened from yet. PRs are read again as an
 agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
 else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
 are one line (“3 pushes”, the newest's age), picked, its branch's pushes on GitHub, in the browser outside: its activity

@@ -88,7 +88,8 @@ linux:
   # its command, and the name its window's known by to the desktop (WM_CLASS), as void-desktop.desktop says
   executableName: void-desktop
   syncDesktopName: true
-  icon: build/icon.png
+  # Each size desktops look for an icon in: none has a 1024 (build/icon.png's alone, and the dock's was a blank app's).
+  icon: build/icons-linux
   category: Development
   synopsis: An experimental AI coding tool
   maintainer: Glass Devtools, Inc.

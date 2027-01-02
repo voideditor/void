@@ -723,12 +723,18 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   await first.page.getByText(partial, { exact: true }).waitFor();
   const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
   await first.app.close();
-  // Its model not there as the app starts again (a local one not up yet, say).
+  // Its model's provider lost as the app starts again, as the app keeps one (cli-agents.json): signed out, its models kept as
+  // they were last listed (known-providers.json), unplugged; another of them there for a tab to pick.
   const agents = path.join(first.data, "cli-agents.json");
   const config = JSON.parse(fs.readFileSync(agents, "utf8"));
   const back = structuredClone(config);
-  config.codex.models = [{ id: "other", label: "Other" }];
-  fs.writeFileSync(agents, JSON.stringify(config));
+  fs.writeFileSync(agents, JSON.stringify({ ...config, codex: "signed-out" }));
+  const knownFile = path.join(first.data, "known-providers.json");
+  const known = JSON.parse(fs.readFileSync(knownFile, "utf8"));
+  const its = known.codex.models.find((m) => m.id === "codex/test");
+  assert.ok(its, "its model as the app last listed it");
+  known.codex.models.push({ ...its, id: "codex/other", label: "Other" });
+  fs.writeFileSync(knownFile, JSON.stringify(known));
   // One archived as it waited for its model (as an earlier run left it): waited for no more, left as the quit left it.
   const at = Date.now();
   const archived = { id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Old totals", createdAt: at, updatedAt: at, archivedAt: at, model: "codex/test", messages: [{ id: randomUUID(), role: "user", text: "Old totals", createdAt: at }], failed: { at, why: "waiting for Test", offline: true, model: true } };
@@ -763,8 +769,8 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   await app.evaluate(() => globalThis.resumed.promise);
   // Its session's row, not its tab's under it.
   await page.locator(".kanban .task-row:not(.sub)").click();
-  // By a name the user knows: its own, gone from its provider's list, then its provider's.
-  await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: "Interrupted: waiting for test (Codex)" }).waitFor();
+  // Its provider named, and what to do about it, Settings a link there.
+  await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: "Interrupted: Codex isn't signed in. Sign in again in Settings › Providers." }).waitFor();
   assert.equal(await page.locator(resumeButton).count(), 0, "no Resume while it waits: it goes on by itself once its model's back, and could only fail now");
   await polled(() => savedChats(first.data).find((c) => c.id === id).failed?.model, "It never said it waits for its model");
   const waiting = savedChats(first.data).find((c) => c.id === id);

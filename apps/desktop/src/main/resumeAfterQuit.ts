@@ -49,15 +49,10 @@ export async function takeCutOff(store: Store, recovered: { cut: string[]; again
     waiting = new Set(ids.filter((id): id is string => typeof id === "string" && isThreadId(id)));
   }
   // Shown at work from the window's first frame, never Interrupted till each is gone on with (resumeOne); stopped meanwhile, it
-  // never goes on (ai.ts interrupt). One that can't go on by itself, whatever its model's doing, is Interrupted from that frame;
-  // one whose model wasn't there as its providers were last listed waits for it from then, saying so as they were
-  // (waitForModel), for reading them now can take a while (waitForModels); looked for again at once (backOnline.ts).
+  // never goes on (ai.ts interrupt). One that can't go on by itself is Interrupted from that frame: one whose model its provider,
+  // there as it was last listed, listed no more too (mayComeBack), told before the providers are read now, which can take a while.
   const listing = lastListing(await new KnownProviders(path.join(store.dir, "known-providers.json")).read().catch(() => ({})));
-  for (const id of waiting) {
-    const shown = await soonOf(store, id, listing);
-    if (shown === "goes") goingOnSoon.add(id);
-    if (shown === "waits") waiting.delete(id);
-  }
+  for (const id of waiting) if (await goesSoon(store, id, listing)) goingOnSoon.add(id);
   soon = new Set(goingOnSoon);
   return waiting;
 }
@@ -79,19 +74,15 @@ let soon = new Set<string>();
 const stoppedSoon = (id: string) => soon.has(id) && !goingOnSoon.has(id);
 
 /**
- * How a chat the last quit cut off shows from the window's first frame (takeCutOff): at work, to go on by itself, as far as can be
- * told before its model's looked for (mayGoOn: "goes"); waiting for its model, which wasn't there as its providers were last
- * listed ("waits"); or Interrupted, one that can't go on by itself. One whose asks all ended as they were answered, the quit coming
- * as it was to go on, goes on (keptAsks.ts keepAsking).
+ * Whether a chat the last quit cut off shows at work from the window's first frame (takeCutOff), to go on by itself, as far as can be
+ * told before its model's looked for (mayGoOn); else Interrupted. One whose asks all ended as they were answered, the quit coming as
+ * it was to go on, goes on (keptAsks.ts keepAsking).
  */
-async function soonOf(store: Store, id: string, listing: Listing): Promise<"goes" | "waits" | null> {
+async function goesSoon(store: Store, id: string, listing: Listing): Promise<boolean> {
   const chat = await store.thread(id).catch(() => null);
-  if (!chat?.model || (chat.stopped?.by ?? "quit") !== "quit") return null;
+  if (!chat?.model || (chat.stopped?.by ?? "quit") !== "quit" || !lastThere(chat.model, listing)) return false;
   const { asking: _, ...answered } = chat;
-  if (!(await goesOnBySelf(store, asksOpen(chat) ? chat : answered).catch(() => false))) return null;
-  if (lastThere(chat.model, listing)) return "goes";
-  await waitForModel(store, chat, listing);
-  return "waits";
+  return goesOnBySelf(store, asksOpen(chat) ? chat : answered).catch(() => false);
 }
 
 /** Whether its own model's there now, to reply: not one a removed provider's, nor one whose provider's lost (a local one not up yet). */
@@ -121,7 +112,7 @@ async function goesOnBySelf(store: Store, chat: Thread): Promise<boolean> {
  * it, looked for again, and goes on once it's back (backOnline.ts), never on another (Mathew's call, Jan 2, over Andrew's of Dec
  * 22: Interrupted, for Resume).
  */
-async function waitForModel(store: Store, chat: Thread, ai: Listing): Promise<void> {
+async function waitForModel(store: Store, chat: Thread, ai: AiSettings): Promise<void> {
   await store.update(chat.id, (t) => {
     delete t.stopped;
     t.failed = { at: Date.now(), why: waitWords(chat.model ?? "", ai), offline: true, model: true };
@@ -130,11 +121,13 @@ async function waitForModel(store: Store, chat: Thread, ai: Listing): Promise<vo
 }
 
 /**
- * Whether a chat's own model, not there now, may come back by itself: it's listed (its provider lost, signed out, not running), or
- * its provider is; not one whose provider, or whose provider's account, was removed, which only the user brings back.
+ * Whether a chat's own model, not there now, may come back by itself: its provider's lost (signed out, not running, its key gone),
+ * the model still listed with it, or nothing of its listed yet. Not one its provider's there and no longer lists (retired,
+ * renamed), nor one whose provider, or its account, was removed: only the user brings those back, so they're Interrupted, for
+ * Resume.
  */
 export const mayComeBack = (model: string, ai: Pick<AiSettings, "models" | "providers">): boolean =>
-  ai.models.some((m) => m.id === model) || ai.providers.some((p) => p.id === model.split("/")[0]);
+  ai.models.some((m) => m.id === model) || !!ai.providers.find((p) => p.id === model.split("/")[0])?.off;
 
 /** One whose own model isn't there: it waits for it (waitForModel), one that may come back; else it's left Interrupted, for Resume. */
 async function waitOrLeave(store: Store, chat: Thread, ai: AiSettings): Promise<void> {
@@ -166,8 +159,8 @@ export async function waitSaid(store: Store, chat: Thread, ai: AiSettings): Prom
 }
 
 /**
- * A model by its name: its label, where its provider lists it; one no provider lists now (which no menu has), by its own ID, its
- * provider's name after it, or that's ID (“test (Codex)”). The model menu shows what a Resume would go on with instead.
+ * A model by its name: its label, where its provider lists it (a lost one's too, which the model menu shows it with, unplugged);
+ * else by its own ID, its provider's name after it, or that's ID (“llama3 (Ollama)”).
  */
 function modelName(model: string, ai: Pick<AiSettings, "models" | "providers">): string {
   const listed = ai.models.find((m) => m.id === model);

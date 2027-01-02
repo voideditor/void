@@ -781,22 +781,22 @@ where you were interrupted.” (the app's words) for a reply cut off partway, th
 words. Agents too, each still owing its parent its report. Till each goes on, it's shown at work from the window's first frame,
 an agent on its card in Background too, never Interrupted on the way: its reply's plan at the chat's end, Thinking after what
 the quit cut off, as once it's begun; what's sent meanwhile waits in its queue for it, then goes in before its Resume words, as
-Resume has what's queued; its Stop stops it, as a Stop stops a reply, and it never goes on. One that can't go on by itself (with no model of its own, archived, hidden) is Interrupted from that
-frame, never at work; one whose model isn't there (below) waits for it from that frame too, saying so: where its provider last
-listed it no more (`known-providers.json`, live providers' lists alone), or as Void reads its providers again before its window's
-made, for half a second at most; else once that's known, reading them never holding the window up for long. It's looked for
-again at once. Its model back, it goes on as the quit's others do, with Resume's words; no Resume's offered meanwhile, which
-could only fail and end its wait. One waiting on the user (an approval, an answer, a
-key) isn't cut off at all: it's still asking (Asks). One whose own model isn't there as Void starts (a local one not up yet: its
-reply would fall back to another, maybe a cloud one, which only the user may choose) says “Interrupted: waiting for” its model,
-or, its provider lost (signed out, not on this computer, its key gone), the provider named and what to do about it, one form
-for each, Settings a link there (“Interrupted: Claude Code isn't signed in. Sign in again in Settings › Providers.”;
-“Interrupted: OpenRouter isn't connected. Connect it in Settings.”), said again as that changes (the model menu meanwhile shows what Resume
-would go on with; another picked there, it waits no more: Interrupted, for Resume on that one; anything else changed there, it
-waits on, on its own; one whose provider, or its account, was removed in Settings can't come back by itself, so it's Interrupted,
-for Resume, never waited for), and goes on by itself once
-that's back, never on another (Mathew's call, Jan 2, over Andrew's of Dec 22, which left it for Resume): looked for again every
-30 s (`main/backOnline.ts`), and at once as a provider's connected or signed in to. Not a PR bot's review (its run settles it),
+Resume has what's queued; its Stop stops it, as a Stop stops a reply, and it never goes on. One that can't go on by itself (with
+no model of its own, archived, hidden; one whose model its provider, there, no longer lists, as it was last listed:
+`known-providers.json`, which has live providers alone) is Interrupted from that frame, never at work. One waiting on the user
+(an approval, an answer, a key) isn't cut off at all: it's still asking (Asks).
+One whose own model's provider is lost as Void starts (a local one not up yet, signed out, its key gone: its reply would fall
+back to another, maybe a cloud one, which only the user may choose) waits for it, the model still its own in the model menu,
+unplugged: “Interrupted: waiting for” its model (a runtime not running yet), or the provider named and what to do about it, one
+form for each, Settings a link there (“Interrupted: Claude Code isn't signed in. Sign in again in Settings › Providers.”;
+“Interrupted: OpenRouter isn't connected. Connect it in Settings.”), said again as that changes; from the window's first frame
+where Void reads its providers before the window's made, for half a second at most, else once that's known, reading them never
+holding the window up for long. It goes on by itself once that's back, as the quit's others do, with Resume's words, never on
+another (Mathew's call, Jan 2, over Andrew's of Dec 22, which left it for Resume): looked for again at once, every 30 s
+(`main/backOnline.ts`), and as a provider's connected or signed in to. No Resume's offered meanwhile, which could only fail and end
+its wait; another model picked in the menu, it waits no more: Interrupted, for Resume on that one (anything else changed there,
+it waits on, on its own). A model its provider, there, no longer lists (retired, renamed), or one whose provider, or its account,
+was removed in Settings, can't come back by itself: it's never waited for, but Interrupted, for Resume on the model the menu shows. Not a PR bot's review (its run settles it),
 nor one just stopped (its Stop not yet saved): those keep Interrupted and Resume.
 Nothing under way as Void closed is done twice as its reply goes on after it (Andrew's list of bugs, Jan 1: "the agent can send it
 twice"): a call that says what it ends with if it's stopped (a message on its way: whether it had left) is saved so, as a Stop

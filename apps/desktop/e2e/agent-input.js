@@ -917,7 +917,7 @@ test("a chat the quit cut off as it was to go on, all it asked ended as it was a
   assert.deepEqual([goingOnSoon.has(ended), goingOnSoon.has(open)], [true, false]);
 });
 
-test("a chat the quit cut off whose model wasn't there as its providers were last listed waits for it from the first frame, never at work first", async (t) => {
+test("a chat the quit cut off whose model its provider no longer listed, as it was last listed, is Interrupted from the first frame, never at work first", async (t) => {
   const { takeCutOff } = require("../dist/main/resumeAfterQuit");
   const { goingOnSoon } = require("../dist/main/replies");
   const dir = await mkdtemp(path.join(tmpdir(), "kept-known-"));
@@ -936,10 +936,11 @@ test("a chat the quit cut off whose model wasn't there as its providers were las
   await writeFile(path.join(dir, "resume-after-quit.json"), JSON.stringify({ threads: chats.map((chat) => chat.id) }));
   const resuming = await takeCutOff(store, { cut: [], again: [] });
   assert.deepEqual(chats.map((chat) => goingOnSoon.has(chat.id)), [true, false, true]);
-  // That one waits for its model from that frame, saying so, never a bare Interrupted first.
+  // That one's model its provider, there, lists no more: it can't come back by itself, so it's Interrupted, for Resume, from that
+  // frame, never waited for (resumeOne leaves it so: mayComeBack).
   const gone = await store.need(chats[1].id);
-  assert.deepEqual([gone.stopped, gone.failed?.model, gone.failed?.why], [undefined, true, "waiting for qwen (Ollama)"]);
-  assert.deepEqual([...resuming].sort(), [chats[0].id, chats[2].id].sort());
+  assert.deepEqual([gone.stopped?.by, gone.failed], ["quit", undefined]);
+  assert.deepEqual([...resuming].sort(), chats.map((chat) => chat.id).sort());
 });
 
 test("a chat waiting for its model says again what it waits for as that changes: signed in, its model still not there", async (t) => {
@@ -1095,9 +1096,11 @@ test("a chat waiting for its model as Void starts says what for: its provider lo
   assert.equal(connect.slice(providerWanted(connect)), "Settings.");
   assert.equal(waitWords("ollama/llama3", ai), "waiting for Llama 3");
   assert.equal(waitWords("codex/test", ai), "waiting for test (Codex)");
-  // Its provider removed, or its account: it can't come back by itself, so it isn't waited for (it's Interrupted, for Resume).
+  // Waited for only while its provider's lost, the model still listed with it or nothing of its listed yet. One its provider, there,
+  // lists no more (retired, renamed), or whose provider or account was removed, can't come back by itself: Interrupted, for Resume.
   const { mayComeBack } = require("../dist/main/resumeAfterQuit");
-  assert.deepEqual(["claude-code/opus", "codex/test", "gone/anthropic/sonnet-4", "claude-code@abc123/opus"].map((model) => mayComeBack(model, ai)), [true, true, false, false]);
+  const models = ["claude-code/opus", "openrouter/other", "codex/test", "gone/anthropic/sonnet-4", "claude-code@abc123/opus"];
+  assert.deepEqual(models.map((model) => mayComeBack(model, ai)), [true, true, false, false, false]);
 });
 
 test("a reply the last run left, quit or crashed, is taken in as the app starts: what it asked left asking, any other call under way ended as cut off", async (t) => {

@@ -1056,9 +1056,9 @@ test("a chat waiting for its model as Void starts says what for: its provider lo
   const signIn = waitWords("claude-code/opus", ai);
   assert.equal(signIn, "Claude Code isn't signed in. Sign in again in Settings › Providers.");
   assert.equal(signedOut(signIn), "Claude Code", "its Settings › Providers a link to its Sign in (renderer/settingsLinks.ts)");
-  // A provider of keys: by its name, after its model's, Settings a link to connect it again.
+  // A provider of keys: as a coding agent's reads, by its name and what to do, Settings a link to connect it again.
   const connect = waitWords("openrouter/sonnet", ai);
-  assert.equal(connect, "waiting for Sonnet. OpenRouter isn't connected. Connect it in Settings.");
+  assert.equal(connect, "OpenRouter isn't connected. Connect it in Settings.");
   assert.equal(connect.slice(providerWanted(connect)), "Settings.");
   assert.equal(waitWords("ollama/llama3", ai), "waiting for Llama 3");
   assert.equal(waitWords("codex/test", ai), "waiting for test (Codex)");

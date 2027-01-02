@@ -11,7 +11,7 @@ import { isBackgroundWorktree } from "../backgroundWorktrees";
 import { exec, GIT_MS } from "../children";
 import * as data from "../data";
 import { previewsOf } from "../previews";
-import { goingOnSoon, stopping } from "../replies";
+import { goingOnSoon, keptStopping, stopping } from "../replies";
 import { pendingRequests } from "../requests";
 import type { Store } from "../store";
 import { stopCommandsOf, stopTasksOf } from "../tasks";
@@ -450,10 +450,20 @@ export async function notResumed(store: Store, id: string): Promise<void> {
 /** A background agent's card in its parent's Background tab: at work while it's busy (asking the user too, about to go on after a quit); then done, stopped or failed. */
 function itemOf(chat: ThreadHead, lastAt: number | null): WorkItem {
   const busy = isBusy(chat.id) || goingOnSoon.has(chat.id) || leftAsking(chat);
+  const end = endOf(chat);
   const ended = busy ? null : (lastAt ?? chat.updatedAt);
   let exitCode: number | null = null;
-  if (!busy) exitCode = chat.failed || chat.stopped ? 1 : 0;
-  return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && !!chat.stopped, interrupted: !busy && (chat.stopped?.by === "quit" || !!chat.failed?.offline) };
+  if (!busy) exitCode = end.failed || end.stopped ? 1 : 0;
+  return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && end.stopped, interrupted: !busy && end.interrupted };
+}
+
+/**
+ * How a background agent's turn ended, for its card: stopped (being stopped with no reply going too, till its Stop's saved:
+ * keptStopping, never Interrupted by the quit meanwhile), cut off (the quit, the connection), failed.
+ */
+function endOf(chat: ThreadHead): { stopped: boolean; interrupted: boolean; failed: boolean } {
+  const halting = keptStopping.has(chat.id);
+  return { stopped: !!chat.stopped || halting, interrupted: !halting && (chat.stopped?.by === "quit" || !!chat.failed?.offline), failed: !!chat.failed };
 }
 
 /** Each chat's background agents, as its Background tab lists them (AppState.work, beside its commands). */

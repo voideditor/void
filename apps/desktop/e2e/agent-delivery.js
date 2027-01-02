@@ -295,8 +295,15 @@ test("a background agent about to go on by itself after a quit is at work, on it
   const card = (await backgroundWork(data.store))[main]?.find((w) => w.id === helper);
   assert.deepEqual([card?.endedAt, card?.exitCode, card?.stopped, card?.interrupted], [null, null, false, false]);
   assert.equal((await describe(data.store, await data.store.need(helper))).state, "working");
-  // Not once it's gone on, or been stopped: as the quit left it.
+  // Stopped before it goes on, till that's saved (keptStopping): stopped from the press, never Interrupted by the quit meanwhile.
+  const { keptStopping } = require("../dist/main/replies");
   goingOnSoon.delete(helper);
+  keptStopping.add(helper);
+  t.after(() => keptStopping.delete(helper));
+  const halting = (await backgroundWork(data.store))[main]?.find((w) => w.id === helper);
+  assert.deepEqual([halting?.exitCode, halting?.stopped, halting?.interrupted], [1, true, false]);
+  // Not once it's gone on, or been stopped: as the quit left it.
+  keptStopping.delete(helper);
   const left = (await backgroundWork(data.store))[main]?.find((w) => w.id === helper);
   assert.deepEqual([left?.exitCode, left?.interrupted], [1, true]);
 });

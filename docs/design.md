@@ -787,9 +787,9 @@ reading them again can't hold the window up. Its model back, or its Resume, it g
 words. One waiting on the user (an approval, an answer, a
 key) isn't cut off at all: it's still asking (Asks). One whose own model isn't there as Void starts (a local one not up yet: its
 reply would fall back to another, maybe a cloud one, which only the user may choose) says “Interrupted: waiting for” its model,
-or, its provider lost (signed out, not on this computer, its key gone), what to do about that, named, Settings a link there
-(“Interrupted: Claude Code isn't signed in. Sign in again in Settings › Providers.”; “Interrupted: waiting for Sonnet.
-OpenRouter isn't connected. Connect it in Settings.”), said again as that changes (the model menu meanwhile shows what Resume
+or, its provider lost (signed out, not on this computer, its key gone), the provider named and what to do about it, one form
+for each, Settings a link there (“Interrupted: Claude Code isn't signed in. Sign in again in Settings › Providers.”;
+“Interrupted: OpenRouter isn't connected. Connect it in Settings.”), said again as that changes (the model menu meanwhile shows what Resume
 would go on with; another picked there, it waits no more: Interrupted, for Resume on that one; anything else changed there, it
 waits on, on its own; one whose provider, or its account, was removed in Settings can't come back by itself, so it's Interrupted,
 for Resume, never waited for), and goes on by itself once

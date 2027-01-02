@@ -8,7 +8,7 @@ import { autoApprovedIn, saved } from "./chatSettings";
 import { contentOf } from "./cli-agents/reply";
 import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
-import { asking, goingOnSoon, keptStopping, replies, saveStop, stoppedWords, type Going } from "./replies";
+import { asking, goingOnSoon, keptStopping, replies, saveStop, stoppedWords, stopping, type Going } from "./replies";
 import { forgetKept, keep, requestApproval, requestLabel } from "./requests";
 import { stoppedBefore, type SendEnd } from "./sendAnswer";
 import { takeSteers } from "./steering";
@@ -147,7 +147,8 @@ export async function stopAsking(store: Store, id: string, { keepSteers, changed
   keptStopping.add(id);
   changed();
   try {
-    // Each call that asked ends as a Stop ends it, saying who stopped it, never left as if it were still going.
+    // Each call that asked ends as a Stop ends it, saying who stopped it, never left as if it were still going; the Stop saved in
+    // the same write, so it's never read as neither asking nor stopped (a background agent's card as done).
     const errorText = stoppedWords(id);
     await store.update(id, (t) => {
       for (const ask of t.asking ?? []) {
@@ -156,12 +157,10 @@ export async function stopAsking(store: Store, id: string, { keepSteers, changed
       }
       delete t.asking;
       for (const m of t.messages) if (m.parts?.some((part) => waiting(part) && asked.has(part.toolCallId))) m.parts = m.parts.map((part) => (waiting(part) && asked.has(part.toolCallId) ? { ...part, state: "output-error", errorText } : part));
+      if (!keepSteers) t.stopped = { at: Date.now(), by: stopping.get(id) ?? "you" };
     });
-    if (!keepSteers) {
-      await saveStop(store, id);
-      // What waited for the reply that was to go on (another chat's message, an agent's) in the chat now, as a Stop's end has it.
-      await takeSteers(id, undefined, "asking").catch((err: unknown) => console.error("Couldn't take in what waited for a chat that was asking:", err));
-    }
+    // What waited for the reply that was to go on (another chat's message, an agent's) in the chat now, as a Stop's end has it.
+    if (!keepSteers) await takeSteers(id, undefined, "asking").catch((err: unknown) => console.error("Couldn't take in what waited for a chat that was asking:", err));
   } finally {
     keptStopping.delete(id);
     emit("chat:saved", id);

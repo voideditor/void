@@ -998,9 +998,19 @@ test("a chat still asking what a quit left it asking is stopped by its Stop, as 
   await first.app.close();
   const { page, errors } = await first.relaunch(mockModel);
   assert.deepEqual(await stillAsking(page, saved, taxQuestion.question), ["questions"]);
-  await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+  // Each frame from its Stop: whether what it asked is still offered, its turn stopped.
+  await page.evaluate(() => {
+    const frames = (window.__frames = []);
+    const look = () => {
+      frames.push(!!document.querySelector(".messages:not([hidden]) .asks"));
+      if (frames.length < 2000) requestAnimationFrame(look);
+    };
+    document.querySelector('.thread-composer .send[aria-label="Stop"]').click();
+    requestAnimationFrame(look);
+  });
   await asksBox(page).waitFor({ state: "detached" });
   await page.locator(resumeButton).waitFor();
+  assert.equal((await page.evaluate(() => window.__frames)).filter(Boolean).length, 0, "what it asked gone from the Stop's first frame");
   await polled(() => saved().stopped?.by === "you" && !saved().asking, "Its Stop was never saved");
   assert.deepEqual((await page.evaluate(() => window.api.getState())).requests, []);
   // Its call ends as a Stop ends one, never left going, as a reply after it would show it (Running tools).

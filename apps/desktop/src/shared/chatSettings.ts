@@ -123,3 +123,16 @@ export function putSettings(thread: OwnSettings, settings: OwnSettings): void {
   delete thread.fast;
   Object.assign(thread, settings);
 }
+
+/** A chat that may wait for its own model, a quit having cut it off as it wasn't there (main/resumeAfterQuit.ts). */
+type Waiting = Pick<Thread, "model" | "failed">;
+
+/**
+ * A chat's settings changed (changedSettings's) as it waits for its own model: another picked, it waits no more (endsModelWait);
+ * anything else changed, its model stays its own, not the one its settings fall back to meanwhile.
+ */
+export const keptWhileWaiting = (thread: Waiting, next: OwnSettings, change: SettingsChange): OwnSettings =>
+  thread.failed?.model && change.model === undefined && thread.model ? { ...next, model: thread.model } : next;
+
+/** Whether a change ends a chat's wait for its own model: another model picked, it's Interrupted from then, for Resume on that one. */
+export const endsModelWait = (thread: Waiting, change: SettingsChange): boolean => !!thread.failed?.model && change.model !== undefined && change.model !== thread.model;

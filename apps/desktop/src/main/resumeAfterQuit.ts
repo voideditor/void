@@ -143,16 +143,15 @@ async function waitOrLeave(store: Store, chat: Thread, ai: AiSettings): Promise<
 }
 
 /**
- * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), by what to do about that, named,
- * where in Settings a link (a coding agent's: lostWords; another's, after its model: reconnect); else (a local one not running
- * yet, say) its model, by name.
+ * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), named, and what to do about
+ * that, where in Settings a link (a coding agent's: lostWords; another's: reconnect), one form for both; else (a local one not
+ * running yet, say) its model, by name.
  */
 export function waitWords(model: string, ai: Pick<AiSettings, "models" | "providers">): string {
   const listed = ai.models.find((m) => m.id === model);
   const provider = ai.providers.find((p) => p.id === (listed?.provider ?? model.split("/")[0]));
   if (!provider?.off || provider.off === "not-running") return `waiting for ${modelName(model, ai)}`;
-  if (provider.agent) return lostWords(provider);
-  return `waiting for ${listed?.label ?? model.slice(model.indexOf("/") + 1)}. ${reconnect(provider.name)}`;
+  return provider.agent ? lostWords(provider) : reconnect(provider.name);
 }
 
 /** What a chat waiting for its model says, said again as that changes (its provider signed in to, its model not there yet). */

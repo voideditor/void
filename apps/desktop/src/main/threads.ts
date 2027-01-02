@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
-import { changedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
+import { changedSettings, endsModelWait, keptWhileWaiting, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
 import { isAgent, lookup, sessionAt, sessionIdOf, subtreeOf } from "../shared/sessions";
@@ -361,12 +361,12 @@ export const threadHandlers = {
     const thread = await store.need(threadId);
     const next = changedSettings(thread, await aiSettings(), asked);
     const state = await change(threadId, (t) => {
-      const waits = !!t.failed?.model;
-      if (waits && asked.model !== undefined && asked.model !== t.model) {
+      const kept = keptWhileWaiting(t, next, asked);
+      if (endsModelWait(t, asked)) {
         delete t.failed;
         t.stopped = { at: Date.now(), by: "quit" };
       }
-      putSettings(t, waits && asked.model === undefined && t.model ? { ...next, model: t.model } : next);
+      putSettings(t, kept);
     });
     await keepLatest(kindOf(thread), next.model ?? "", asked);
     if (asked.autoApprove) allowWaiting(threadId);

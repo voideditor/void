@@ -280,9 +280,8 @@ async function openMessage(page, row, name, chat, takeShots) {
   assert.equal(await row.locator(".chat-message-body:visible, .message-copy:visible").count(), 0);
   if (takeShots) await capture(page, name, false);
 
-  // Blank space beyond the caret doesn't open the message. The leading arrow does: pointed at, the arrow cursor, and a
-  // background behind the line, its words as dark as they were (the user's call, Dec 31: "Background (your rule)"; Andrew's, Dec 28:
-  // what folds has a row's background).
+  // Blank space beyond the caret doesn't open the message. The leading arrow does: pointed at, the pointing
+  // hand alone, nothing behind the line, its words as they were (Andrew's and Mathew's call, Jan 1).
   const { width, height } = await row.boundingBox();
   await row.click({ position: { x: width - 8, y: height / 2 } });
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -294,8 +293,8 @@ async function openMessage(page, row, name, chat, takeShots) {
   const arrow = { position: { x: 6, y: height / 2 } };
   await head.hover(arrow);
   const pointed = await look();
-  assert.ok(rest.fill === "rgba(0, 0, 0, 0)" && pointed.fill !== rest.fill, JSON.stringify({ rest, pointed }));
-  assert.deepEqual(pointed, { ...rest, fill: pointed.fill, cursor: "default" });
+  assert.equal(rest.fill, "rgba(0, 0, 0, 0)");
+  assert.deepEqual(pointed, { ...rest, cursor: "pointer" });
   await head.click(arrow);
   await text.waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");

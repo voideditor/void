@@ -210,10 +210,8 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, a background behind it, its words and its counts in the colors they had, never brighter (the user's call, Jan 1:
-  // "ok make it box based fix hitboxes dont do color on hover"; Dec 31: "Background (your rule)", over Andrew's "i made it get
-  // brighter and not have bg appear"; Andrew's, Dec 28: "nothing should have color change on hover"); the arrow over it, and its
-  // words not text to select (the app's, not text: Dec 22).
+  // Pointed at, the pointing hand alone: nothing behind it, its words and its counts in the colors they had (Andrew's and Mathew's
+  // latest call, Jan 1: "just cursor pointer, no brightening. And no background"); its words not text to select (the app's: Dec 22).
   const drawn = () => toggle.evaluate((el) => {
     const both = [el, el.querySelector(".tool-group-title")];
     const before = getComputedStyle(el, "::before");
@@ -227,13 +225,13 @@ async function check(page) {
   await counts.hover();
   const pointed = await drawn();
   assert.deepEqual([pointed.words, pointed.counts], [rest.words, rest.counts]);
-  assert.ok(rest.behind === null && pointed.behind !== null && pointed.behind !== "rgba(0, 0, 0, 0)", JSON.stringify({ rest, pointed }));
-  assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
+  assert.deepEqual([rest.behind, pointed.behind], [null, null]);
+  assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["pointer", "none"], ["pointer", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);
   await capture("folded");
   // What it lights a click, and no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
-  // click not whole row"): its fill goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
+  // click not whole row"): it goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
   // one 5 before its words shuts it. Where the line is, each time, brought into view.
   const edge = async () => {
     await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -244,13 +242,13 @@ async function check(page) {
   };
   let at = await edge();
   await page.mouse.click(at.right + 8, at.y);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click past its fill does nothing");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click past it does nothing");
   at = await edge();
   await page.mouse.click(at.right + 5, at.y);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "true", "a click in its fill past its caret opens it");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true", "a click just past its caret opens it");
   at = await edge();
   await page.mouse.click(at.left - 5, at.y);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click in its fill before its words shuts it");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click just before its words shuts it");
   await page.mouse.move(0, 0);
   await openedAtTheEnd(page, toggle, replies.last());
 
@@ -258,32 +256,31 @@ async function check(page) {
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
-  // As a line outside it is: its box behind it pointed at, its words as they were (the user's call, Jan 1: "uniform bg way to
-  // indicate interactivity on hover"): the first of its lines that opens (the failed edit's, its error to open), a button, as one
-  // with nothing to open never takes the hover at all.
+  // As a line outside it is: pointed at, the hand alone, nothing behind it, its words as they were: the first of its lines that
+  // opens (the failed edit's, its error to open), a button, as one with nothing to open never takes the hover at all.
   const row = calls.locator("button.tool-call-head").first();
-  const behind = (el) => ((b) => [el.tagName, b.content === "none" ? null : b.backgroundColor, getComputedStyle(el).color])(getComputedStyle(el, "::before"));
+  const behind = (el) => ((b) => [el.tagName, b.content === "none" ? null : b.backgroundColor, getComputedStyle(el).color, getComputedStyle(el).cursor])(getComputedStyle(el, "::before"));
   const still = await row.evaluate(behind);
   assert.deepEqual(still.slice(0, 2), ["BUTTON", null], "the opened run's line pointed at is one that opens, nothing behind it at rest");
   await row.hover();
   const lit = await row.evaluate(behind);
-  assert.ok(lit[0] === "BUTTON" && lit[1] && lit[1] !== "rgba(0, 0, 0, 0)" && lit[2] === still[2], JSON.stringify({ still, lit }));
-  // And its click reaches its box, as outside: 5 past its words opens it, 8 past does nothing (the user's call, Dec 31: "just fix
+  assert.deepEqual(lit, [...still.slice(0, 3), "pointer"]);
+  // And its click reaches as far past its words, as outside: 5 past its words opens it, 8 past does nothing (the user's call, Dec 31: "just fix
   // the hitbox since it was broken and u need to be precise click not whole row").
   const rowEdge = () => row.evaluate((el) => ((r) => ({ right: r.right, y: r.top + r.height / 2 }))(el.getBoundingClientRect()));
   const rowOpen = () => row.getAttribute("aria-expanded");
   const shut = await rowOpen();
   let spot = await rowEdge();
   await page.mouse.click(spot.right + 8, spot.y);
-  assert.equal(await rowOpen(), shut, "in a run, a click past a line's box does nothing");
+  assert.equal(await rowOpen(), shut, "in a run, a click well past a line does nothing");
   spot = await rowEdge();
   await page.mouse.click(spot.right + 5, spot.y);
-  assert.notEqual(await rowOpen(), shut, "in a run, a click in a line's box past its words opens it");
+  assert.notEqual(await rowOpen(), shut, "in a run, a click just past a line's words opens it");
   spot = await rowEdge();
   await page.mouse.click(spot.right + 5, spot.y);
   assert.equal(await rowOpen(), shut, "and again shuts it");
   await page.mouse.move(0, 0);
-  // Its box 6 past its words, the run never scrolls sideways for it: nothing in it does (what's opened wraps).
+  // Its click 6 past its words, the run never scrolls sideways for it: nothing in it does (what's opened wraps).
   assert.deepEqual(await group.locator(".tool-group-body").evaluate((el) => [getComputedStyle(el).overflowX, el.scrollWidth <= el.clientWidth]), ["hidden", true]);
   await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);

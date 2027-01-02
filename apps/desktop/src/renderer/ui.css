@@ -1584,6 +1584,24 @@ svg.group-icon {
   }
 }
 
+/* An input box lit: one line round it, the ring in its own outline's place, never the two with a gap between (Andrew's call, Jan 1:
+   "currently it gets a dobule border which is bad. can we make it jsut get a border, fix the werid gap"). */
+.composer-box[data-linked] {
+  animation-name: linked-on;
+}
+
+@keyframes linked-on {
+  from,
+  20% {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  to {
+    outline: 2px solid transparent;
+    outline-offset: -1px;
+  }
+}
+
 @keyframes linked-in {
   from,
   20% {

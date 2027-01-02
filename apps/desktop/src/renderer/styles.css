@@ -1584,6 +1584,12 @@ svg.interrupted-icon {
 
 .composer-words .cm-scroller {
   overflow-y: auto;
+  /* Scrolled, its words fade out at an edge with more past it, as every scrolling area's do (--fade-start), not cut off hard, under
+     its files most of all (Andrew's call, Jan 1). Over 12, not 24: half a line of it. */
+  mask-image: linear-gradient(transparent, #000 min(12px, var(--fade-start)), #000 calc(100% - min(12px, var(--fade-end))), transparent);
+  animation: fade-start linear both, fade-end linear both;
+  animation-timeline: scroll(self), scroll(self);
+  animation-range: 0px 1000000px, calc(100% - 24px) 100%;
   /* The scrollbar's room kept, shown or not: as tall as its text at its most too, not taller as the bar takes room. */
   scrollbar-gutter: stable;
   font-family: inherit;
@@ -2018,8 +2024,8 @@ svg.interrupted-icon {
 }
 
 /*
- * Its hit area the whole line, behind the words, so the arrow and caret open it too; and the fill's room round it (ToolCall.css),
- * all it lights and no more (the user's call, Dec 31: "just fix the hitbox since it was broken"), in a run's box too. Its words
+ * Its hit area the whole line, behind the words, so the arrow and caret open it too; and the room round it every line has
+ * (ToolCall.css), all that shows the hand and no more (the user's call, Dec 31: "just fix the hitbox since it was broken"), in a run's box too. Its words
  * but the toggle and the chat's name let a click through to it.
  */
 .chat-message-toggle::after {

@@ -7,7 +7,7 @@ import { autoApprovedIn, saved } from "./chatSettings";
 import { contentOf } from "./cli-agents/reply";
 import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
-import { asking, keptStopping, saveStop, stoppedWords, type Going } from "./replies";
+import { asking, goingOnSoon, keptStopping, replies, saveStop, stoppedWords, type Going } from "./replies";
 import { forgetKept, keep, requestApproval, requestLabel } from "./requests";
 import { takeSteers } from "./steering";
 import type { Store } from "./store";
@@ -116,6 +116,30 @@ export async function stopAsking(store: Store, id: string, { keepSteers, changed
     emit("chat:saved", id);
     changed();
   }
+  return true;
+}
+
+/**
+ * A Stop (ai.ts interrupt) of a chat that waits with no reply going: on the user, for what a quit left it asking (stopAsking), or to
+ * go on by itself after a quit (resumeAfterQuit.ts), which it then never does. Its turn ends so, as a reply stopped ends (`ended`:
+ * main.ts, its parent told), but for an edit's or a reset's stop (`keepSteers`), whose own change follows. Whether that's all its
+ * Stop is: not, with a reply to stop, going, or started meanwhile.
+ */
+export async function stopWaiting(store: Store, id: string, { keepSteers, changed, ended }: { keepSteers: boolean; changed: () => void; ended: (id: string, outcome: "stopped") => void }): Promise<boolean> {
+  const was = replies.get(id);
+  // Shown stopping till its Stop's saved (keptStopping), never at work or Interrupted by the quit meanwhile.
+  const soon = !was && goingOnSoon.delete(id);
+  if (soon) keptStopping.add(id);
+  try {
+    const asked = await stopAsking(store, id, { keepSteers, changed });
+    if (soon && !keepSteers) await saveStop(store, id);
+    if ((!asked && !soon) || was?.state === "going" || replies.get(id) !== was) return false;
+  } finally {
+    if (soon) keptStopping.delete(id);
+  }
+  replies.delete(id);
+  changed();
+  if (!keepSteers) ended(id, "stopped");
   return true;
 }
 

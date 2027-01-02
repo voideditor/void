@@ -6,6 +6,7 @@ import * as data from "../data";
 import { emit } from "../ipc";
 import { appMessage } from "../messages";
 import { going } from "../replies";
+import { keptBy } from "../requests";
 import type { CommandEnded } from "../tasks";
 import type { CommandRan } from "../terminal";
 
@@ -15,8 +16,9 @@ import type { CommandRan } from "../terminal";
  * which wake nothing; a background command's report as it ends (commandEnded). A message in that chat from the app, not the
  * user, "[agent report] Add the page finished", then what it did, which starts the chat's turn (several at once, one turn for
  * them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the
- * chat's been shown what it says since (check_background); that reply stopped, it waits for the chat's next turn. Nothing
- * undoes a user Stop but the user. Messages from agents (send_message) go in
+ * chat's been shown what it says since (check_background); that reply stopped, it waits for the chat's next turn. One still
+ * asking what a quit left it asking keeps what comes in its queue (joins). Nothing undoes a user Stop but the user. Messages from
+ * agents (send_message) go in
  * as soon as the chat's agent accepts input (deliver), and so does what the app tells it of a move (note), which starts no turn.
  * Commands run from a reply's ▶ report back to that chat (terminalRan).
  */
@@ -54,9 +56,14 @@ async function canWake(thread: Thread, from?: Sender): Promise<boolean> {
   return !going(thread.id)?.stopped && (!thread.stopped || (!!from && thread.stopped.by === "parent"));
 }
 
-/** Whether a message waits in the queue of the chat's reply, to be taken in: one that wakes it (`woken`), by one going; a note, by one only asked for too. */
+/**
+ * Whether a message waits in the queue of the chat's reply, to be taken in: one that wakes it (`woken`), by one going; a note, by one
+ * only asked for too; any, by the one that goes on once the user's answered what a quit left it asking (main/keptAsks.ts), kept
+ * with the chat meanwhile, however long that is, as the reply that asked would have taken it in.
+ */
 function joins(chat: string, woken: boolean, isNote: boolean): boolean {
   const reply = going(chat);
+  if (!reply && keptBy().includes(chat)) return true;
   return !reply?.over && (isNote ? replyingThreads().includes(chat) : woken && !!reply);
 }
 

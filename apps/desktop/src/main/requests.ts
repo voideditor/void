@@ -17,9 +17,6 @@ export const askedBy = (of: string): UserRequest[] => [...pending.values()].flat
 /** The chats still asking the user what a quit left them asking, with no reply going (keptAsks.ts). */
 export const keptBy = (): string[] => [...new Set([...pending.values()].flatMap((p) => (p.kept && p.of !== undefined ? [p.of] : [])))];
 
-/** Whether what a quit left `of` asking has something a message doesn't put away (a call to allow, a key): Send now cuts it (queues.ts). */
-export const keptPastMessages = (of: string): boolean => [...pending.values()].some((p) => p.of === of && p.kept && !PUT_AWAY_BY_A_MESSAGE.has(p.request.kind));
-
 /** Whether a call waits on the user: as the app quits, it's left as it is (agent/index.ts stoppable), its ask kept. */
 export const waitsOnUser = (id: string): boolean => pending.has(id);
 

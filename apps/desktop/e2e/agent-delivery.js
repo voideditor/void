@@ -21,7 +21,9 @@ fake("data", data);
 fake("ipc", { emit() {} });
 fake("ai", { replyTo: (id) => woken.push(id), isBusy: (id) => replies.has(id), replyingThreads: () => [...replies.keys()] });
 fake("backgroundChats", { runningSubagents: () => ({}), forgetBackgroundChat() {}, knowBackgroundChats() {} });
-fake("requests", { pendingRequests: () => [] });
+// The chats still asking what a quit left them asking (main/requests.ts keptBy), as a test has them.
+const kept = new Set();
+fake("requests", { pendingRequests: () => [], keptBy: () => [...kept] });
 for (const name of ["backgroundWorktrees", "children"]) fake(name, {});
 fake("previews", { previewsOf: async () => [] });
 fake("tasks", { stopCommandsOf() {} });
@@ -67,6 +69,22 @@ for (const [phase, since, steering] of [["startup", null, null], ["CLI", 1, null
     assert.deepEqual(after.messages, sent);
   });
 }
+
+test("what comes to a chat still asking what a quit left it asking, a report or an agent's message, waits in its queue, kept with it, for the reply that goes on once that's answered: nothing woken meanwhile", async (t) => {
+  const { id, saved } = await chat(t, { asking: [{ request: { id: "host", threadId: "parent", kind: "questions", questions: [] } }] });
+  kept.add(id);
+  t.after(() => kept.delete(id));
+  await report(id, "tests", 1, "[agent report] Tests finished\n\nAll 12 pass");
+  await deliver(id, "Check the build", fromMain);
+  const waiting = await saved();
+  assert.deepEqual(waiting.messages, [], "never in the chat under what it asks");
+  assert.deepEqual(waiting.steers.map((s) => s.text), ["[agent report] Tests finished\n\nAll 12 pass", "Check the build"]);
+  assert.equal(woken.includes(id), false);
+  // The reply that goes on takes them in, as the one that asked would have.
+  kept.delete(id);
+  replies.set(id, { state: "going", since: 1 });
+  assert.deepEqual((await takeSteers(id)).map((m) => m.text), ["[agent report] Tests finished\n\nAll 12 pass", "Check the build"]);
+});
 
 test("a message during settlement is saved for the next turn, outside the drained queue", async (t) => {
   const { id, saved } = await chat(t);

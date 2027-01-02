@@ -74,7 +74,9 @@ The better way to make Enter work in Cursor is its SDK, `@cursor/sdk`, whose `ru
 Quitting Void, restarting it for an update, or a crash ends every agent's program, so its own record of the turn ends wherever it was. The reply is saved as far as it got (`replyDrafts.ts`), and the agent's next turn starts a new conversation, told the chat so far. A turn that was working goes on by itself once Void is back (`resumeAfterQuit.ts`). What was still going is handled so the user never sees Interrupted for it, and the agent never does anything twice:
 
 - **What the agent asked the user is still asked.** A question, a call to allow or a key it was waiting on is saved with the chat and asked again when Void starts (`keptAsks.ts`). Once the user has answered all of it, the turn goes on in the same reply. Each of Void's tools that asked runs again in Void with the answer, and the agent is told what each came to, in `<answered-after-restart>` before its prompt. A call of the agent's own to allow (an ACP agent's, or Codex's) can't run without its program, so the agent is told it didn't run, and when it makes the call again it's allowed as the user said, without asking again.
+- **What's sent meanwhile waits for it.** While the chat is still asking, the user's messages, other chats' and agents' reports and messages wait in its queue, saved with it, for the turn that goes on, as they would have for the turn that asked. A message sent with Enter still puts a question away ("they wrote instead"). Send now, or Stop with messages queued, puts everything it asked away, ends each call that asked as stopped, and the next turn answers what was queued.
 - **Nothing under way is done twice.** A message it was sending is saved with what became of it, as Stop saves it: not sent, sent, or in doubt with its inboxId. Any other call left unfinished, like a command, is saved as cut off (the chat shows it Stopped). The agent is told, in the chat it's quoted, that the call may or may not have done what it does, so it checks before doing it again. A model from an API key gets the same words as the call's result.
+- **A turn about to go on can still be stopped.** Until it goes on by itself, the chat shows as working, and its Stop stops it before it starts, as a Stop would stop it working: its parent is told, as it would be after any Stop.
 
 ## Folders an agent has to trust
 
@@ -118,7 +120,7 @@ None of these call a real model or use anyone's account.
 | `agent-sign-in` | Signing in from Settings, and the trust switch |
 | `steering`, `steering-delivery` | The two queues |
 | `message-chat`, `teammate-messages`, `agent-input`, `sent-once` | What became of a message whose turn was stopped as it was sent, and what its agent is told |
-| `reply-restart`, `agent-input` | A turn Void's quit cut off: what it asked is still asked and goes on once answered, and nothing it was doing is done twice |
+| `reply-restart`, `agent-input`, `agent-delivery` | A turn Void's quit cut off: what it asked is still asked and goes on once answered, what's sent meanwhile waits for it, Send now and Stop put it away, and nothing it was doing is done twice |
 
 The first two run in GitHub Actions like every e2e check: `gh workflow run e2e.yml --ref <branch> -f checks="acp-turn send-now"`. On Windows, each pull request runs `agent-programs`, `codex-real`, `claude-code-steering` and `send-now`.
 

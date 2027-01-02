@@ -176,7 +176,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               {undoReset && <UndoReset onUndo={undoReset} />}
             </ChatLog>
             <Running bots={runningBots} work={work} onOpen={onOpenRunning} />
-            <Interruption thread={thread} replying={replying} />
+            <Interruption thread={thread} replying={replying} stopping={!!stopping} />
           </ChatPane>
           <div className="thread-composer">
             <InputOrArchived restore={restore}>

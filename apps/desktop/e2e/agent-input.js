@@ -924,6 +924,20 @@ test("signing out stops a chat still asking what a quit left it asking, which it
   require("../dist/main/keptAsks").dropKept({ id });
 });
 
+test("a chat waiting for its model as Void starts says what for: its provider lost, what to do, Settings there a link; a local one not running yet, its model by name", () => {
+  const { waitWords } = require("../dist/main/resumeAfterQuit");
+  const { signedOut } = require("../dist/shared/settingsWords");
+  const ai = {
+    models: [{ id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true }, { id: "ollama/llama3", provider: "ollama", label: "Llama 3", efforts: [], off: true }],
+    providers: [{ id: "claude-code", name: "Claude Code", how: "", agent: true, off: "signed-out" }, { id: "ollama", name: "Ollama", how: "", off: "not-running" }, { id: "codex", name: "Codex", how: "" }],
+  };
+  const signIn = waitWords("claude-code/opus", ai);
+  assert.equal(signIn, "Claude Code isn't signed in. Sign in again in Settings › Providers.");
+  assert.equal(signedOut(signIn), "Claude Code", "its Settings › Providers a link to its Sign in (renderer/settingsLinks.ts)");
+  assert.equal(waitWords("ollama/llama3", ai), "waiting for Llama 3");
+  assert.equal(waitWords("codex/test", ai), "waiting for test (Codex)");
+});
+
 test("a reply the last run left, quit or crashed, is taken in as the app starts: what it asked left asking, any other call under way ended as cut off", async (t) => {
   const { recoverReplies } = require("../dist/main/replyDrafts");
   const { SAID_NO } = require("../dist/shared/saidNo");

@@ -12,13 +12,14 @@ import { isSideChat, type AppState, type ThreadInfo } from "./types";
 export type ChatState = "asking" | "interrupted" | "running" | "new";
 
 /** What's going on in the app, as each chat's state is read from it: read once for all of them (goingOf). */
-export type Going = Pick<AppState, "requests" | "teammateRequests" | "subagents" | "work"> & { replying: ReadonlySet<string>; reviewing: ReadonlySet<string> };
+export type Going = Pick<AppState, "requests" | "teammateRequests" | "subagents" | "work"> & { replying: ReadonlySet<string>; reviewing: ReadonlySet<string>; stopping: ReadonlySet<string> };
 
 export function goingOf(state: AppState): Going {
   const reviewing = new Set(state.reviewRuns.flatMap((r) => (r.review.state === "running" && r.task !== null ? [r.task] : [])));
   // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
-  const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
-  return { requests: state.requests, teammateRequests: state.teammateRequests, subagents: state.subagents, work: state.work, replying, reviewing };
+  const stopping = new Set(state.stopping);
+  const replying = new Set(state.replying.filter((id) => !stopping.has(id)));
+  return { requests: state.requests, teammateRequests: state.teammateRequests, subagents: state.subagents, work: state.work, replying, reviewing, stopping };
 }
 
 /** A reply for you ended since it was last shown (one its agent owed the agent that asked it isn't: main/taskLife.ts finished). */
@@ -35,7 +36,8 @@ const besides = (chat: ThreadInfo, going: Going) =>
 export function chatState(chat: ThreadInfo, going: Going, settled = false): ChatState | null {
   if (asking(chat, going)) return "asking";
   const replying = going.replying.has(chat.id);
-  if (!settled && !replying && wasCutOff(chat)) return "interrupted";
+  // Being stopped: stopped from the frame it's pressed, never Interrupted by the quit it was to go on after (main/keptAsks.ts stopWaiting).
+  if (!settled && !replying && !going.stopping.has(chat.id) && wasCutOff(chat)) return "interrupted";
   if (replying || besides(chat, going)) return "running";
   return isNew(chat) ? "new" : null;
 }

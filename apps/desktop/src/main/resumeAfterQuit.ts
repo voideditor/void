@@ -1,6 +1,7 @@
 import path from "node:path";
 import { settingsOf } from "../shared/chatSettings";
 import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
+import { lostWords } from "../shared/settingsWords";
 import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
@@ -43,7 +44,8 @@ export async function takeCutOff(store: Store, recovered: { cut: string[]; again
     const ids = Array.isArray(saved?.threads) ? saved.threads : [];
     waiting = new Set(ids.filter((id): id is string => typeof id === "string" && isThreadId(id)));
   }
-  // Shown at work from the window's first frame, never Interrupted till each is gone on with or left (resumeOne).
+  // Shown at work from the window's first frame, never Interrupted till each is gone on with or left (resumeOne); stopped meanwhile,
+  // it never goes on (ai.ts interrupt).
   for (const id of waiting) goingOnSoon.add(id);
   return waiting;
 }
@@ -71,19 +73,29 @@ async function goesOnBySelf(store: Store, chat: Thread): Promise<boolean> {
 }
 
 /**
- * One whose own model isn't there as the app starts (a local one not up yet): it says so and waits for it, looked for again, and
- * goes on once it's back (backOnline.ts), never on another (Mathew's call, Jan 2, over Andrew's of Dec 22: Interrupted, for Resume).
+ * One whose own model isn't there as the app starts (a local one not up yet, its provider signed out): it says so and waits for
+ * it, looked for again, and goes on once it's back (backOnline.ts), never on another (Mathew's call, Jan 2, over Andrew's of Dec
+ * 22: Interrupted, for Resume).
  */
 async function waitForModel(store: Store, chat: Thread, ai: AiSettings): Promise<void> {
   await store.update(chat.id, (t) => {
     delete t.stopped;
-    t.failed = { at: Date.now(), why: `waiting for ${modelName(chat.model ?? "", ai)}`, offline: true, model: true };
+    t.failed = { at: Date.now(), why: waitWords(chat.model ?? "", ai), offline: true, model: true };
   });
   stateChanged();
 }
 
+/**
+ * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), by what to do about that, where in
+ * Settings a link (lostWords); else (a local one not running yet, say) its model, by name.
+ */
+export function waitWords(model: string, ai: Pick<AiSettings, "models" | "providers">): string {
+  const provider = ai.providers.find((p) => p.id === (ai.models.find((m) => m.id === model)?.provider ?? model.split("/")[0]));
+  return provider?.off && provider.off !== "not-running" ? lostWords(provider) : `waiting for ${modelName(model, ai)}`;
+}
+
 /** A model by its name, as the model menu has it: one no provider lists now, by its own, its provider's after it (“test (Codex)”). */
-function modelName(model: string, ai: AiSettings): string {
+function modelName(model: string, ai: Pick<AiSettings, "models" | "providers">): string {
   const listed = ai.models.find((m) => m.id === model);
   if (listed) return listed.label;
   const [provider = "", ...rest] = model.split("/");
@@ -114,20 +126,24 @@ export async function resumeCutOff(store: Store): Promise<void> {
   waiting = new Set();
   const ai = ids.length ? await aiSettings().catch(() => null) : null;
   for (const id of ids) {
-    await resumeOne(store, id, ai).catch((err: unknown) => console.error("Couldn’t resume a chat the last quit cut off:", err));
+    // Gone on already: what was sent to it as it replied, sent as the app started (steering.ts sendLeftOver).
+    if (!isBusy(id)) await resumeOne(store, id, ai).catch((err: unknown) => console.error("Couldn’t resume a chat the last quit cut off:", err));
     goingOnSoon.delete(id);
+    // Gone on, or not after all: shown so.
+    stateChanged();
   }
 }
 
 async function resumeOne(store: Store, id: string, ai: AiSettings | null): Promise<void> {
-  // Gone on already: what was sent to it as it replied, sent as the app started (steering.ts sendLeftOver).
-  if (isBusy(id)) return;
   const chat = await store.thread(id);
   // Asking the user what it asked before (answered since and about to go on, as the quit came): theirs, never cut off. Or
   // waiting for its model already (waitForModels).
   if (!chat || chat.asking?.length || chat.failed?.model) return;
+  const goes = await goesOnBySelf(store, chat);
+  // Stopped meanwhile (ai.ts interrupt): left as its Stop left it.
+  if (!goingOnSoon.has(id)) return;
   const last = chat.messages.at(-1);
-  if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !(await goesOnBySelf(store, chat))) return notResumed(store, id);
+  if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !goes) return notResumed(store, id);
   if (!hasItsModel(chat, ai)) return waitForModel(store, chat, ai);
   // Its model checked again as its reply picks one, however long that waits: it may have gone since (replies.ts onItsModel).
   // Resume's words, the app's, its reply asked for on its model alone.

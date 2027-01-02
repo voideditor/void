@@ -300,13 +300,16 @@ export const replyingThreads = (): string[] => [...replies.keys()];
 export const goingOnSoon = new Set<string>();
 /** As the page has them (AppState.replying): those replying, and those about to go on by themselves (goingOnSoon). */
 export const shownReplying = (): string[] => [...new Set([...replies.keys(), ...goingOnSoon])];
-/** Chats whose asks a quit left them with are being stopped (keptAsks.ts stopAsking): shown stopped from the frame it's pressed. */
+/**
+ * Chats with no reply going being stopped, till their Stop's saved: asking what a quit left them asking, or about to go on by
+ * themselves after it (keptAsks.ts stopAsking, stopWaiting). Shown stopped from the frame it's pressed.
+ */
 export const keptStopping = new Set<string>();
 
 /**
  * Those of them stopped (stopGoing) and not ended yet: an agent can take a while to end its turn. Not one stopping for the
  * user's message (interrupted), whose Stop is still there to keep that message unanswered, till it's pressed (halted). And those
- * still asking what a quit left them asking, till their Stop's saved (keptStopping).
+ * with none going, till their Stop's saved (keptStopping).
  */
 export const stoppingThreads = (): string[] => [
   ...[...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped && (!reply.interrupted || reply.halted) ? [id] : [])),

@@ -25,7 +25,7 @@ import { EnvVars } from "./envVars";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
-import { approvalOf, goOnAnswered, keepAsking, stillAsking, stopAsking } from "./keptAsks";
+import { approvalOf, goOnAnswered, keepAsking, stillAsking, stopWaiting } from "./keptAsks";
 import { notifyWaiting, popupFor } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
@@ -40,7 +40,7 @@ import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { sentenceCase } from "./sentenceCase";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
-import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
+import { inputsAfter, needsFollowUp, takeSteers, type Take } from "./steering";
 import { beginTurn, endTurn, type TurnStart } from "./turnEdits";
 import { defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
@@ -70,10 +70,9 @@ export const isModel = (id: unknown): id is string => typeof id === "string" && 
  * an edit waits for it to before the chat's rewound (edits.ts). Meanwhile it's shown stopping (AppState.stopping).
  */
 export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
+  // What a quit left it asking, or its going on by itself after one, stopped too (keptAsks.ts); with no reply going, that's all.
+  if (await stopWaiting(app().store, threadId, { keepSteers, changed: app().onChange, ended })) return;
   const reply = replies.get(threadId);
-  // What a quit left it asking, or its answers its reply's about to go on with, stopped too (keptAsks.ts); with none going, that's all.
-  const asked = await stopAsking(app().store, threadId, { keepSteers, changed: app().onChange });
-  if (asked && reply?.state !== "going") return void replies.delete(threadId);
   // Stop as the reply ends for a message the user sent (interruptFor): the message stays, and nothing answers it.
   if (reply?.state === "going" && reply.interrupted && !keepSteers) reply.halted = true;
   if (reply?.state !== "asked") {
@@ -131,11 +130,12 @@ async function settle(threadId: string, reply: Going, from: number): Promise<voi
 }
 
 /**
- * A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to; what asks for nothing waits for the next.
- * One still asking what a quit left it asking keeps them queued for the reply that goes on once it's answered (keptAsks.ts).
+ * A chat's steers with no reply to take them in (an Undo edit's): sent (`take`, which: steering.ts), and replied to; what asks for
+ * nothing waits for the next. One still asking what a quit left it asking keeps them queued for the reply that goes on once it's
+ * answered (keptAsks.ts).
  */
-export async function sendSteers(threadId: string): Promise<void> {
-  if (!replies.has(threadId) && !keptBy().includes(threadId) && (await takeSteers(threadId, undefined, "asking")).length > 0) replyTo(threadId);
+export async function sendSteers(threadId: string, take: Take = "asking"): Promise<void> {
+  if (!replies.has(threadId) && !keptBy().includes(threadId) && (await takeSteers(threadId, undefined, take)).length > 0) replyTo(threadId);
 }
 
 export async function aiSettings(): Promise<AiSettings> {

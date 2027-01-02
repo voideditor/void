@@ -1044,6 +1044,160 @@ test("a chat still asking what a quit left it asking, reset, asks no more; Undo 
   assert.deepEqual(errors, []);
 });
 
+/**
+ * A chat as a quit leaves one asking (main/replyDrafts.ts), saved in `data` for the app's next start: its reply's `call` waiting on
+ * the user for `request` (its ID the call's), what it asked kept with it (Thread.asking), and `more` of its own (a message queued,
+ * its parent). Its ID.
+ */
+function leftAsking(data, { title, request, call, more = {} }) {
+  const at = Date.now();
+  const id = randomUUID();
+  const chat = {
+    id, projectId: "no-project", worktreePath: null, worktreeLabel: "", title, createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false,
+    messages: [{ id: randomUUID(), role: "user", text: title, createdAt: at }, { id: randomUUID(), role: "assistant", text: "", createdAt: at + 1, parts: [{ type: "step-start" }, call] }],
+    asking: [{ request: { threadId: id, ...request } }],
+    ...more,
+  };
+  fs.mkdirSync(path.join(data, "threads"), { recursive: true });
+  fs.writeFileSync(path.join(data, "threads", id + ".json"), JSON.stringify(chat));
+  return id;
+}
+
+const bashAsk = { request: { id: "npm-1", kind: "approval", tool: "bash", summary: "npm test" }, call: { type: "tool-bash", toolCallId: "npm-1", state: "input-available", input: { command: "npm test" } } };
+const queuedLater = (text) => ({ steers: [{ id: randomUUID(), text, queue: "later", createdAt: Date.now() }] });
+
+test("what a quit left a chat asking is put away by Send now, or by Stop with a message queued, a question too: its call stopped, as the reply that asked would have been cut, what's queued answered next", async (t) => {
+  const first = await folderless(t);
+  await first.app.close();
+  const allow = leftAsking(first.data, { title: "Run the tests", ...bashAsk, more: queuedLater("Use 8% for refunds") });
+  const question = leftAsking(first.data, {
+    title: "Pick a rate",
+    request: { id: "q-1", kind: "questions", questions: [taxQuestion] },
+    call: { type: "tool-ask_user_options", toolCallId: "q-1", state: "input-available", input: { questions: [taxQuestion] } },
+    more: queuedLater("Use the rate on the invoice"),
+  });
+  const { page, errors } = await first.relaunch(mockModel);
+  const saved = (id) => () => savedChats(first.data).find((c) => c.id === id);
+  const answered = async (id, text) => {
+    await asksBox(page).waitFor({ state: "detached" });
+    const done = await finishedOnDisk(saved(id));
+    assert.deepEqual(done.messages.map((m) => [m.role, m.role === "user" ? m.text : undefined]), [["user", done.title], ["assistant", undefined], ["user", text], ["assistant", undefined]]);
+    assert.deepEqual([done.asking, done.stopped, done.steers], [undefined, undefined, undefined]);
+    const call = done.messages[1].parts.at(-1);
+    assert.deepEqual([call.state, call.errorText], ["output-error", SAID_NO.stopped]);
+    await page.locator(".messages:not([hidden])").getByText(text).last().waitFor();
+  };
+  // A call to allow, a message queued for after the turn: its Send now.
+  await page.locator('.kanban .task-row[data-title="Run the tests"]').click();
+  await asksBox(page).getByRole("button", { name: "Allow", exact: true }).waitFor();
+  await page.locator(".messages:not([hidden]) .steer-queue-actions").getByRole("button", { name: "Send now", exact: true }).click();
+  await answered(allow, "Use 8% for refunds");
+  // A question, the same: Stop, with its message queued, sends that now, as Send now does (renderer/chatEditing.ts stopOrReset).
+  await page.locator(".page-title .crumb").last().click();
+  await page.locator('.kanban .task-row[data-title="Pick a rate"]').click();
+  await asksBox(page).getByText(taxQuestion.question, { exact: true }).waitFor();
+  await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+  await answered(question, "Use the rate on the invoice");
+  assert.deepEqual((await page.evaluate(() => window.api.getState())).requests, []);
+  assert.deepEqual(errors, []);
+});
+
+test("interrupt_agent stops an agent still asking what a quit left it asking: put away, its call ended as its parent's Stop ends one", async (t) => {
+  const first = await folderless(t);
+  await first.app.close();
+  const at = Date.now();
+  const parent = { id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Review changes", createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false, messages: [] };
+  fs.mkdirSync(path.join(first.data, "threads"), { recursive: true });
+  fs.writeFileSync(path.join(first.data, "threads", parent.id + ".json"), JSON.stringify(parent));
+  // A background agent's asks are its parent's to answer, shown there (main/requests.ts).
+  const child = leftAsking(first.data, { title: "Check refunds", request: { ...bashAsk.request, threadId: parent.id }, call: bashAsk.call, more: { role: "background", parentId: parent.id, owed: true } });
+  const { page, app, errors } = await first.relaunch(mockModel);
+  const saved = () => savedChats(first.data).find((c) => c.id === child);
+  await page.locator('.kanban .task-row[data-title="Review changes"]').click();
+  await asksBox(page).getByRole("button", { name: "Allow", exact: true }).waitFor();
+  const input = page.locator(".thread-composer [role=textbox]");
+  await input.fill(`/tool interrupt_agent ${JSON.stringify({ agent: "Check refunds" })}`);
+  await input.press("Enter");
+  await asksBox(page).waitFor({ state: "detached" });
+  const done = await finishedOnDisk(() => savedChats(first.data).find((c) => c.id === parent.id));
+  const result = done.messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-interrupt_agent")?.output;
+  assert.deepEqual([result?.stopped, result?.agent?.state, result?.agent?.stoppedBy], [true, "stopped", "parent"]);
+  const stopped = saved();
+  assert.deepEqual([stopped.asking, stopped.stopped?.by, stopped.owed], [undefined, "parent", undefined]);
+  const call = stopped.messages[1].parts.at(-1);
+  assert.deepEqual([call.state, call.errorText], ["output-error", SAID_NO.stoppedByParent]);
+  assert.deepEqual((await page.evaluate(() => window.api.getState())).requests, []);
+  const kept = await app.evaluate(({ app }) => process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js")("./requests").keptBy());
+  assert.deepEqual(kept, []);
+  assert.deepEqual(errors, []);
+});
+
+test("a chat about to go on by itself after a quit is at work till it does, its Stop stopping it before it does; one that can't go on shows Interrupted once that's known", async (t) => {
+  const first = await folderless(t);
+  await first.app.close();
+  const at = Date.now();
+  const cut = (title, more = {}) => {
+    const id = randomUUID();
+    const chat = { id, projectId: "no-project", worktreePath: null, worktreeLabel: "", title, createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false, stopped: { at, by: "quit" }, messages: [{ id: randomUUID(), role: "user", text: title, createdAt: at }, { id: randomUUID(), role: "assistant", text: partial, createdAt: at + 1, parts: [{ type: "text", text: partial }] }], ...more };
+    fs.writeFileSync(path.join(first.data, "threads", id + ".json"), JSON.stringify(chat));
+    return id;
+  };
+  fs.mkdirSync(path.join(first.data, "threads"), { recursive: true });
+  // One stopped before it goes on; one from before chats had a model of their own, which can't go on by itself.
+  const stopped = cut("Check the totals");
+  const modelless = cut("Check the tax", { model: undefined });
+  fs.writeFileSync(path.join(first.data, "resume-after-quit.json"), JSON.stringify({ threads: [stopped, modelless] }));
+  // Its going on held till the test lets it (main/resumeAfterQuit.ts resumeCutOff), as a slow start might hold it.
+  const { page, app, errors, prepared: live } = await first.relaunch(async (app) => {
+    const live = await agent(app, false);
+    await app.evaluate(({ app }) => {
+      const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+      const resume = load("./resumeAfterQuit");
+      const { resumeCutOff } = resume;
+      globalThis.gate = Promise.withResolvers();
+      globalThis.resumed = Promise.withResolvers();
+      resume.resumeCutOff = async (...args) => {
+        await globalThis.gate.promise;
+        await resumeCutOff(...args);
+        globalThis.resumed.resolve();
+      };
+    });
+    return live;
+  });
+  const replying = async () => (await page.evaluate(() => window.api.getState())).replying;
+  assert.deepEqual(new Set(await replying()), new Set([stopped, modelless]), "at work, never Interrupted, till each goes on or doesn't");
+  await page.locator('.kanban .task-row[data-title="Check the totals"]').click();
+  await page.locator('.thread-composer .send[aria-label="Stop"]').waitFor();
+  assert.equal(await page.locator(".interrupted-icon").count(), 0);
+  // Each frame from its Stop: whether it's shown at work (its Stop), or Interrupted by the quit (its warning, its row's too).
+  await page.evaluate(() => {
+    const frames = (window.__frames = []);
+    const look = () => {
+      frames.push({ going: !!document.querySelector('.thread-composer .send[aria-label="Stop"]'), interrupted: !!document.querySelector(".interrupted-icon") });
+      if (frames.length < 2000) requestAnimationFrame(look);
+    };
+    document.querySelector('.thread-composer .send[aria-label="Stop"]').click();
+    requestAnimationFrame(look);
+  });
+  await page.locator(resumeButton).waitFor();
+  await polled(() => savedChats(first.data).find((c) => c.id === stopped).stopped?.by === "you", "Its Stop was never saved");
+  assert.equal((await replying()).includes(stopped), false);
+  await delay(300);
+  assert.deepEqual(await page.evaluate(() => window.__frames.filter((f) => f.going || f.interrupted)), [], "stopped from the frame it's pressed: never at work or Interrupted again");
+  await app.evaluate(() => globalThis.gate.resolve());
+  await app.evaluate(() => globalThis.resumed.promise);
+  assert.deepEqual(await replying(), [], "nothing left at work");
+  await delay(600);
+  assert.deepEqual(await live.evaluate((c) => c.prompts), [], "the one stopped never went on");
+  assert.equal(savedChats(first.data).find((c) => c.id === stopped).stopped?.by, "you");
+  assert.equal(await page.locator(".messages:not([hidden])").getByText("Interrupted", { exact: true }).count(), 0, "stopped by the user: no warning");
+  await page.locator(".page-title .crumb").last().click();
+  await page.locator('.kanban .task-row[data-title="Check the tax"]').click();
+  await page.locator(".messages:not([hidden])").getByText("Interrupted", { exact: true }).waitFor();
+  await page.locator(resumeButton).waitFor();
+  assert.deepEqual(errors, []);
+});
+
 test("a reply a quit cuts off as it sends a message goes on by itself without sending it again: its model's told it went", async (t) => {
   const first = await folderless(t);
   await first.app.close();

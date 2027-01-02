@@ -2,7 +2,7 @@ import { interrupt, sendSteers } from "./ai";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
 import { going, stopGoing } from "./replies";
-import { keptBy, keptPastMessages } from "./requests";
+import { keptBy } from "./requests";
 import { sendingNow, sendNext, takeBack, waitToSendNow } from "./steering";
 
 /**
@@ -57,15 +57,17 @@ export const sendNowSoon = (threadId: string) => waitToSendNow(threadId, (id) =>
  * What's being sent now, whatever the agent's doing (the user's ask, Dec 26: every provider "can properly be both steered and 'Send
  * now'ed"): that's cut, a tool's call as it runs too, and it's answered at once, in the same reply, where its agent can be cut into
  * (Steered.cutIn); else the reply's stopped for it, and the next answers it, taking in what's left queued as this one would have. A
- * reply that ended meanwhile has it already. One still asking what a quit left it asking has that cut, as the reply that asked
- * would have been, and the next answers what's sent (keptAsks.ts); but for questions, which what's sent puts away (the user wrote
- * instead), its reply going on with that and taking it in.
+ * reply that ended meanwhile has it already. One still asking what a quit left it asking (keptAsks.ts) has all of that put away,
+ * its calls stopped, as the reply that asked would have been cut (a question too: a message sent as it shows puts it away itself,
+ * sendNowAtOnce), and the next answers what's sent.
  */
 async function cutIn(threadId: string): Promise<void> {
   const reply = going(threadId);
+  if (!reply && !keptBy().includes(threadId)) return sendSteers(threadId);
   if (!reply) {
-    if (keptPastMessages(threadId)) await interrupt(threadId, true);
-    return sendSteers(threadId);
+    // What's sent now is the next turn's; the rest waits for its end, as a reply cut for it leaves them (ai.ts settle).
+    await interrupt(threadId, true);
+    return sendSteers(threadId, "interrupted");
   }
   if (!reply.stopped && (await reply.cutIn?.())) return;
   if (going(threadId) !== reply) return;
@@ -75,11 +77,13 @@ async function cutIn(threadId: string): Promise<void> {
 
 /**
  * The send-now queue sent with no wait: the agent's waiting on the user (a question of its this message puts away), or stopping. One
- * that takes input as it goes has it with what the question says.
+ * that takes input as it goes has it with what the question says; so does one still asking what a quit left it asking, its reply
+ * going on once the question's put away (keptAsks.ts), or, with more asked, once that's answered.
  */
 export async function sendNowAtOnce(threadId: string): Promise<void> {
   if (going(threadId)?.takesInput) return flushNow(threadId);
-  if (await sendingNow(threadId)) await cutIn(threadId);
+  const kept = !going(threadId) && keptBy().includes(threadId);
+  if ((await sendingNow(threadId)) && !kept) await cutIn(threadId);
 }
 
 export const queueHandlers = {

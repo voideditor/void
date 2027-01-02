@@ -51,11 +51,13 @@ export function useResume(thread: Thread, { replying, draft, reply, scroll }: Re
 
 /**
  * A chat's last reply cut off (docs/design.md, Interrupted), at its end till it goes on: by the app quitting, or by failing, with
- * why: its agent's or provider's own words (where in Settings they send the user, a link), or that the connection was lost.
+ * why: its agent's or provider's own words (where in Settings they send the user, a link), or that the connection was lost. Not
+ * one being stopped, stopped from the frame it's pressed, though the quit it was to go on after cut it off (main/keptAsks.ts
+ * stopWaiting).
  */
-export function Interruption({ thread, replying }: { thread: Thread; replying: boolean }) {
+export function Interruption({ thread, replying, stopping }: { thread: Thread; replying: boolean; stopping: boolean }) {
   const { failed } = thread;
-  if (replying || !wasCutOff(thread)) return null;
+  if (replying || stopping || !wasCutOff(thread)) return null;
   const why = failed?.offline && !failed.model ? "connection lost" : failed?.why.trim();
   return <Paused label="Interrupted" {...(why && { why })} />;
 }

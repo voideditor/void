@@ -45,11 +45,13 @@ function planSteps(input: unknown): string {
   return todos.flatMap((t) => (typeof t === "object" && t !== null && "content" in t && typeof t.content === "string" ? [`\n- ${t.content} (${"status" in t && typeof t.status === "string" ? t.status : "pending"})`] : [])).join("");
 }
 
-/** What became of a message (main/sendAnswer.ts SendEnd), for the agent that sent it: stopped as it went, it was never told. */
+/** What became of a message (main/sendAnswer.ts SendEnd), and whom it was for, for the agent that sent it: stopped as it went, it was never told. */
 function sentWords(output: unknown): string | null {
-  const { status, inboxId, note } = fieldsOf(output);
+  const { id, name, title = name, by, status, inboxId, note } = fieldsOf(output);
   if (typeof status !== "string") return null;
-  return `[send_message: ${status}${typeof inboxId === "string" ? `, inboxId ${inboxId}` : ""}]${typeof note === "string" ? ` ${note}` : ""}`;
+  const said = (value: unknown, as: (words: string) => string) => (typeof value === "string" && value ? [as(value)] : []);
+  const to = [...said(by, (who) => `${who}’s`), ...said(title, (it) => `“${it}”`), ...(id === title ? [] : said(id, (it) => `(${it})`))].join(" ");
+  return `[send_message${to && ` to ${to}`}: ${status}${typeof inboxId === "string" ? `, inboxId ${inboxId}` : ""}]${typeof note === "string" ? ` ${note}` : ""}`;
 }
 
 /** Before what's sent now: each message its agent was sending as that cuts it off (`ends`, what each call ends with). */

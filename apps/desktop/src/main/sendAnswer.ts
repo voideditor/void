@@ -11,12 +11,15 @@ export class NeverLeft extends Error {}
 const FIND_OUT = "Before you send it again, find out with check_message and this inboxId, as it could arrive twice.";
 export const UNCONFIRMED = `Void’s servers didn’t answer, so this may or may not have gone. ${FIND_OUT}`;
 
-/** How a call to send a message ends: what its chat keeps, and its agent reads. */
-export type SendEnd = { id: string; title: string; by?: string; status: string; inboxId?: string; note?: string };
+/** How a call to send a message ends: what its chat keeps, and its agent reads. In doubt, `replaces` is the message it was to take the place of. */
+export type SendEnd = { id: string; title: string; by?: string; status: string; inboxId?: string; replaces?: string; note?: string };
+type To = Pick<SendEnd, "id" | "title" | "by">;
+/** It wasn't sent, and why; nor then was the one it was to replace (`replaces`) touched. */
+export const notSent = (why: string, replaces?: string) => ({ status: "not-sent" as const, note: `${why}${replaces ? " The message it was to replace hasn’t been changed, so that one still stands." : ""}` });
 /** As its turn's stopped (`stopped`, by whom, in words): one that hadn't left isn't sent; one that had can have gone, whatever's stopped. */
-export const stoppedBefore = (to: Pick<SendEnd, "id" | "title" | "by">) => (stopped: string): SendEnd => ({ ...to, status: "not-sent", note: `${stopped} It wasn’t sent.` });
-export const stoppedAfter = (to: Pick<SendEnd, "id" | "title" | "by">, request: string) => (stopped: string): SendEnd =>
-  ({ ...to, status: "unconfirmed", inboxId: request, note: `${stopped} It had already left, so it may have gone. ${FIND_OUT}` });
+export const stoppedBefore = (to: To, replaces?: string) => (stopped: string): SendEnd => ({ ...to, ...notSent(`${stopped} It wasn’t sent.`, replaces) });
+export const stoppedAfter = (to: To, request: string, replaces?: string) => (stopped: string): SendEnd =>
+  ({ ...to, status: "unconfirmed", inboxId: request, ...(replaces && { replaces }), note: `${stopped} It had already left, so it may have gone. ${FIND_OUT}` });
 
 /** The checks' (--mock-ai): a tenth as long. */
 export const SECOND = process.argv.includes("--mock-ai") ? 100 : 1000;

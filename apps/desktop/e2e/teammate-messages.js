@@ -759,10 +759,16 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await replacedOffline();
   assert.match(await call.check(uuid()), /If it came back unconfirmed, it was never sent/);
   // Stopped as it's on its way, its row says what became of it, never Declined, and its agent's told the same (what its chat keeps).
-  const stopIt = async (how, text, drops = true) => {
-    await network(how);
-    const [tries, sentSoFar] = [asks(), db.chat_inbox.length];
-    const stopping = call(text, undefined, undefined, undefined, { stopped: true });
+  const checkNow = (id) => apps.get(sender).evaluate(async ({ app }, id) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    return load("./chatInbox").checkSent(id).then(({ status }) => status, (err) => err.message);
+  }, id);
+  const stopIt = async (how, text, replaces) => {
+    const rpc = replaces ? "replace_chat_message" : "send_chat_message";
+    const tried = () => cloud.requests.filter((r) => r === `POST rpc/${rpc}`).length;
+    await network(how, rpc);
+    const [tries, sentSoFar] = [tried(), db.chat_inbox.length];
+    const stopping = call(text, undefined, undefined, replaces, { stopped: true });
     await until(() => network("look"), "the first try hangs");
     hide(); // Not looked for till it's read as Stop left it.
     const chat = await viewer.locator(".thread[data-chat]:visible").getAttribute("data-chat");
@@ -771,15 +777,17 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     await stopping;
     const kept = async () => (await viewer.evaluate((id) => window.api.readChat(id), chat)).messages.at(-1).parts?.find((p) => p.type === "tool-send_message");
     const atStop = await kept();
+    // Its agent asks as it's still going.
+    const checked = await checkNow(atStop.output.inboxId);
     unhide();
-    if (drops) await network("drop");
+    await network("drop");
     await sleep(1500);
     await network("back");
-    return { kept, atStop, row: outgoingRows.last(), tries: asks() - tries, sent: db.chat_inbox.length - sentSoFar };
+    return { kept, atStop, checked, row: outgoingRows.last(), tries: tried() - tries, sent: db.chat_inbox.length - sentSoFar };
   };
   const arrived = await stopIt("hangs", "Check the float again.");
   const there = db.chat_inbox.at(-1);
-  assert.deepEqual([arrived.tries, arrived.sent], [1, 1], "the second try never goes");
+  assert.deepEqual([arrived.tries, arrived.sent, arrived.checked], [1, 1, "requested"], "the second try never goes");
   assert.equal(arrived.atStop.state, "output-available");
   assert.deepEqual([arrived.atStop.output.status, arrived.atStop.output.inboxId], ["unconfirmed", there.request_id]);
   assert.match(arrived.atStop.output.note, /^The user stopped this\. It had already left.*check_message/);
@@ -800,7 +808,20 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   // Its answer lost as it was stopped, it's looked for till it's sure it never arrived.
   const lostRow = await stopIt("lost", "Check the float at one.");
   assert.equal(lostRow.atStop.output.status, "unconfirmed");
-  await notSent(lostRow, /never reached Void’s servers/);
+  assert.match(lostRow.checked, /may still be on its way, so Void can’t tell yet/);
+  await notSent(lostRow, /never reached Void’s servers, so it’s safe to send again\.$/);
+  assert.match(await checkNow(lostRow.atStop.output.inboxId), /it was never sent/);
+  // One that was to replace another: lost, that one's still waiting, and it says so; arrived, it's in its place.
+  const statusOf = (id) => db.chat_inbox.find((r) => r.id === id).status;
+  const lostSwap = await stopIt("lost", "Check the float by six.", there.id);
+  assert.deepEqual([lostSwap.atStop.output.status, lostSwap.atStop.output.replaces], ["unconfirmed", there.id]);
+  await notSent(lostSwap, /never reached Void’s servers.*The message it was to replace hasn’t been changed/);
+  assert.equal(statusOf(there.id), "pending");
+  const tookItsPlace = await stopIt("hangs", "Check the float by seven.", there.id);
+  const newer = db.chat_inbox.at(-1);
+  assert.deepEqual([tookItsPlace.tries, tookItsPlace.sent, statusOf(there.id), newer.status], [1, 1, "revoked", "pending"]);
+  await until(async () => (await tookItsPlace.kept()).output.status === "requested", "its chat keeps that it's in the other's place");
+  assert.deepEqual((await tookItsPlace.kept()).output, { id: agent, title: "Review totals", by: "Sam Rivera", status: "requested", inboxId: newer.id });
   // Stopped before it leaves, its card up: nothing's sent.
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   const beforeIt = [asks(), db.chat_inbox.length];
@@ -967,7 +988,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   assert.equal((await call("Ask again.", "Reject")).output.status, "declined");
-  assert.equal(db.chat_inbox.length, before + 23);
+  assert.equal(db.chat_inbox.length, before + 24);
 
   // To one's own chat on another computer, nobody's asked: found, it's queued for that one, then sent.
   cloud.refusing["after rpc/send_chat_message"] = "Lost response";

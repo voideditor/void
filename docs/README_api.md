@@ -58,7 +58,7 @@ The checks at the end of this page cover each of these.
 
 - **No message is lost.** An agent that's stopped can forget a message it was given but hadn't read yet. Void remembers which ones those are and sends them again, before the new message.
 - **No message is answered or shown twice.**
-- **A tool call that was stopped stays in the chat**, marked as stopped by the user. A message it was sending to another chat isn’t: if it had already left, the chat keeps what became of it, and the agent is told that on its next turn (`sentFate.ts`).
+- **A tool call that was stopped stays in the chat**, marked as stopped by the user. A message it was sending to another chat isn’t: if it had already left, the chat keeps what became of it, and the agent is told that on its next turn (`sentFate.ts`), or with what the user sends now. Void ends the call first and then says what became of it, once, so a message the agent is told wasn’t sent can’t still go. Any call the agent makes before it has heard doesn’t begin.
 - **An agent is told what it was cut off from saying,** because its own record can lose that. An ACP agent is also told what it had been asked, because some forget the whole turn (`forgets` in `types.ts`). Gemini CLI does, if it's stopped while it's writing or thinking.
 - **What an agent says as it winds down isn't shown.** GitHub Copilot, for example, says "Info: Operation cancelled by user".
 - **The agent's record never gets a reply it didn't write.** Claude Code adds "No response requested." if its process is killed, and then apologizes for it. That's why Void interrupts it instead.

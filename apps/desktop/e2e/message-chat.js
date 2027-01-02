@@ -205,9 +205,10 @@ async function stoppedBefore(page) {
   assert.deepEqual([call.state, call.output], ["output-available", { ...third, status: "not-sent", note: "The user stopped this. It wasn’t sent." }]);
   assert.equal(saved(third).messages.length, 2, "nothing reaches it");
   await page.locator(`.project-tasks .row[data-title="${target.title}"]`).click();
-  const row = thread(page, target).locator(".messages:visible .chat-message.outgoing").last();
-  await row.waitFor();
-  assert.deepEqual([await row.getAttribute("data-status"), await row.locator(".chat-message-route").textContent()], ["unsent", `Not sent · ${third.title}`]);
+  // Its own row: the one written to instead (wroteInstead) has left one that says so already.
+  const rows = thread(page, target).locator('.messages:visible .chat-message.outgoing[data-status="unsent"]');
+  await rows.nth(1).waitFor();
+  assert.deepEqual(await rows.locator(".chat-message-route").allTextContents(), Array(2).fill(`Not sent · ${third.title}`));
   console.log("ok   stopped before it's allowed, a message isn't sent, and says so");
 }
 

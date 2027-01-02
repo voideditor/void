@@ -6,7 +6,7 @@ import { arrivedAs } from "./chatInbox";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { replies } from "./replies";
-import { SECOND, SURE, type SendEnd } from "./sendAnswer";
+import { notSent, SECOND, SURE, type SendEnd } from "./sendAnswer";
 
 /**
  * What became of a message its chat has as unconfirmed (its answer lost, or its turn stopped as it was on its way), found out
@@ -34,7 +34,7 @@ export async function settle({ threadId, toolCallId }: SentBy, fate: Fate): Prom
   const changed = await store.update(threadId, (thread) => {
     const part = inDoubt(thread, toolCallId);
     if (!part) return false;
-    const { inboxId: _, note: __, ...to } = fieldsOf(part.output);
+    const { inboxId: _, note: __, replaces: ___, ...to } = fieldsOf(part.output);
     part.output = { ...to, ...fate };
     return true;
   }).catch(() => false); // Deleted meanwhile.
@@ -44,7 +44,7 @@ export async function settle({ threadId, toolCallId }: SentBy, fate: Fate): Prom
 const following = new Set<string>();
 
 /** Looks for the message of `request` (its own ID) till what became of it is known. */
-export async function follow(by: SentBy, { id: chat, inboxId: request }: Pick<SendEnd, "id" | "inboxId">): Promise<void> {
+export async function follow(by: SentBy, { id: chat, inboxId: request, replaces }: Pick<SendEnd, "id" | "inboxId" | "replaces">): Promise<void> {
   if (!request || following.has(request)) return;
   following.add(request);
   try {
@@ -54,7 +54,7 @@ export async function follow(by: SentBy, { id: chat, inboxId: request }: Pick<Se
       waited += wait;
       const found = await arrivedAs(request, chat);
       if (found) return await settle(by, found);
-      if (found === null && waited >= SURE) return await settle(by, { status: "not-sent", note: "It never reached Void’s servers, so it’s safe to send again." });
+      if (found === null && waited >= SURE) return await settle(by, notSent("It never reached Void’s servers, so it’s safe to send again.", replaces));
     }
   } finally {
     following.delete(request);
@@ -64,7 +64,7 @@ export async function follow(by: SentBy, { id: chat, inboxId: request }: Pick<Se
 export const sentHandlers = {
   // One left in doubt as the app quit, its row shown again.
   followSent: async (threadId, toolCallId) => {
-    const { id, inboxId } = fieldsOf(inDoubt(await store.whole(threadId), toolCallId)?.output);
-    if (typeof id === "string" && typeof inboxId === "string") void follow({ threadId, toolCallId }, { id, inboxId }).catch((err: unknown) => console.error("Couldn’t find out what became of a message:", err));
+    const { id, inboxId, replaces } = fieldsOf(inDoubt(await store.whole(threadId), toolCallId)?.output);
+    if (typeof id === "string" && typeof inboxId === "string") void follow({ threadId, toolCallId }, { id, inboxId, ...(typeof replaces === "string" && { replaces }) }).catch((err: unknown) => console.error("Couldn’t find out what became of a message:", err));
   },
 } satisfies Partial<Handlers>;

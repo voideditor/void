@@ -1413,7 +1413,7 @@ report.
   30 s, for ten minutes, and says what became of it once it’s found. One that never reached the server isn’t in doubt: it failed.
   Stop never says what became of one: pressed before it leaves, it’s “Not sent”; once it’s left, its row is unconfirmed till that’s
   known, then says so (Requested, Sent, or “Not sent” if it never arrived), and the chat keeps it as that, for its agent too. “Declined”
-  is only ever someone’s no. Till its chat’s saved as Stop left it, and for an
+  is only ever someone’s no. One that was to replace another and wasn’t sent says that one still stands. Till its chat’s saved as Stop left it, and for an
   earlier version’s, with nothing kept on whether it left: “Stopped sending a message to”.
   The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words

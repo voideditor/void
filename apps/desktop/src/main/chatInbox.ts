@@ -229,6 +229,7 @@ async function receiptOf(s: Host, inboxId: string) {
   const row = ok(await s.client.from("chat_inbox").select("id, chat_id, status, text")
     .or(sentAs(inboxId)).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
   if (s !== host) throw new Error("Your account changed.");
+  if (!row && onItsWay(inboxId.toLowerCase())) throw new Error("That message may still be on its way, so Void can’t tell yet whether it was sent. Check it again in a little while, and don’t send it again till then.");
   if (!row) throw new Error("Void couldn’t find that message. If it came back unconfirmed, it was never sent, so you can send it again, and if it was to replace a message, that one wasn’t replaced. Otherwise, its chat may not be shared any more.");
   return { inboxId: row.id, id: row.chat_id, status: RECEIPT[row.status], text: row.text };
 }
@@ -358,7 +359,7 @@ async function revokeWaiting(s: Host, inboxId: string, chat: string, bearer: str
 export async function sendRemoteChat(
   id: string, message: string, approve: Approve,
   sending: Sending,
-): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined" | "unconfirmed"; by?: string; inboxId?: string; note?: string }> {
+): Promise<{ id: string; title: string; status: "sent" | "queued" | "requested" | "declined" | "unconfirmed"; by?: string; inboxId?: string; replaces?: string; note?: string }> {
   const { signal } = sending;
   signal.throwIfAborted();
   const s = host;
@@ -368,7 +369,7 @@ export async function sendRemoteChat(
   const { id: chat, title, by, route } = recipient;
   const own = route.expected_owner === s.me.id;
   const to = { id: chat, title, ...(!own && { by }) };
-  sending.ends?.(stoppedBefore(to));
+  sending.ends?.(stoppedBefore(to, sending.replaces));
   const { putAway } = sending;
   // An agent can name an earlier version: the one it knows, or the one it was told of when a later one's answer was lost.
   const inboxId = sending.replaces && (await latestOf(s, sending.replaces));
@@ -387,16 +388,21 @@ export async function sendRemoteChat(
   // Neither sent nor not, to the user either: its row says Delivery unconfirmed (renderer/ChatMessage.tsx statusOf).
   // Its request's own ID finds it once the server can be asked (receiptOf), as the one the server gives it does.
   const request = randomUUID();
-  const leaving = () => sending.ends?.(stoppedAfter(to, request));
+  /** The message it takes the place of in the same step, if it does: that one's as it was, should this never arrive. */
+  let replaced: { replaces?: string } = {};
+  const leaving = (replaces?: string) => {
+    replaced = replaces ? { replaces } : {};
+    sending.ends?.(stoppedAfter(to, request, replaces));
+  };
   const sent = await underWay(request, () => sendApproved(s, recipient, { body, request_id: request, leaving }, { ...sending, replaces: inboxId })).catch((err: unknown) => {
     if (err instanceof Unanswered) return null;
     throw err;
   });
-  if (sent === null) return { ...to, status: "unconfirmed", inboxId: request, note: UNCONFIRMED };
+  if (sent === null) return { ...to, status: "unconfirmed", inboxId: request, ...replaced, note: UNCONFIRMED };
   return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId: sent };
 }
 
-async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, { leaving, ...words }: { body: string; request_id: string; leaving: () => void }, { source, signal, replaces }: Sending) {
+async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<ReturnType<typeof teamRecipient>>, { leaving, ...words }: { body: string; request_id: string; leaving: (replaces?: string) => void }, { source, signal, replaces }: Sending) {
   const origin = await sharedSource(s, teamId, source);
   // Supabase's client is shared between sign-ins. Pin the checked session to this request so even a
   // sign-in racing the client's asynchronous fetch cannot send the approved text under another account.
@@ -422,7 +428,7 @@ async function sendApproved(s: Host, { id: chat, teamId, route }: Awaited<Return
   if (!replaces) return sent();
   const old = { inboxId: replaces, chat, teamId, bearer, signal };
   const swap = () => {
-    leaving();
+    leaving(replaces);
     return s.client.rpc("replace_chat_message", { ...args, ...origin, replaced: replaces }).setHeader("Authorization", bearer);
   };
   return (await replaceWaiting(s, swap, old)) ?? revokeThenSend(s, sent, old);

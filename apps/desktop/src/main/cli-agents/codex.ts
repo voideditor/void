@@ -7,7 +7,7 @@ import { CodexHome } from "./codex-home";
 import { CodexMessages } from "./codex-messages";
 import { developer, NOT_ASKED, threadConfig } from "./codex-tools";
 import { notHandled, onServer, within, type Json, type RpcProcess, type Said } from "./rpc";
-import { Calls, CUT_HEARD_MS, CUT_MS, messageOf, promptParts, saidBy, signInAgain, StuckConversation, type Agent, type AgentEvent, type AgentTurn, type CutIn, type Found, type Placement } from "./types";
+import { Calls, CUT_MS, messageOf, promptParts, saidBy, signInAgain, StuckConversation, type Agent, type AgentEvent, type AgentTurn, type CutIn, type Found, type Placement } from "./types";
 
 export { bundledCodex, codexAt } from "./codex-account";
 
@@ -163,13 +163,12 @@ class CodexTurn {
   }
 
   /** What the user sends now: its turn's interrupted, and `prompt` is its thread's next, in this same run. */
-  private readonly cutIn: CutIn = async (prompt, { cut, placed, had }) => {
+  private readonly cutIn: CutIn = async (prompt, { placed, had }) => {
     const { threadId, turnId, codex } = this;
     const stoppedByUser = () => this.turn.signal.aborted;
     if (!threadId || !turnId || stoppedByUser()) return false;
     const ended = new Promise<boolean>((resolve) => (this.cut = () => resolve(true)));
     codex.request({ method: "turn/interrupt", params: { threadId, turnId }, schema: z.unknown() }).catch(() => {});
-    setTimeout(cut, CUT_HEARD_MS);
     // Its run ended first, or it won't: its end is the run's (again).
     const over = this.done.then(() => false, () => false);
     const stopped = await within(Promise.race([over, ended]), CUT_MS).catch(() => false);

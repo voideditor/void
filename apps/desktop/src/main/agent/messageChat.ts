@@ -11,7 +11,7 @@ import { currentSender } from "../origin";
 import { going, stoppedWords } from "../replies";
 import { acceptIncoming } from "../steering";
 import { answerRequest } from "../requests";
-import { stoppedBefore, type SendEnd } from "../sendAnswer";
+import { notSent, stoppedBefore, type SendEnd } from "../sendAnswer";
 import { follow, settle, type SentBy } from "../sentFate";
 import type { Store } from "../store";
 import { listedIn } from "../teamProjects";
@@ -127,7 +127,7 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, 
 
 /** A one-way message between ordinary chats, by send_message (sendMessage.ts). No parent, report, permission change or automatic answer. */
 export async function sendToChat(ctx: ToolContext, store: Store, words: { id: string; message: string; replaces?: string | undefined }, toolCallId: string): Promise<SendEnd> {
-  let now = stoppedBefore({ id: words.id, title: "" });
+  let now = stoppedBefore({ id: words.id, title: "" }, words.replaces);
   const ends = (end: (stopped: string) => SendEnd) => {
     now = end;
     endsAs(ctx, toolCallId, end);
@@ -169,7 +169,11 @@ async function foundOut(by: SentBy, sending: Promise<SendEnd>, { signal, ending 
   const sent = await sending.catch((err: unknown) => (err instanceof Error ? err : new Error(String(err))));
   if (!(sent instanceof Error) && sent.status === "unconfirmed") return follow(by, sent);
   if (!signal.aborted) return;
-  if (sent instanceof Error) return settle(by, { status: "not-sent", note: `It wasn’t sent.${sent.name === "AbortError" ? "" : ` ${sent.message}`}` });
+  if (sent instanceof Error) {
+    if (sent.name === "AbortError") return settle(by, notSent("It wasn’t sent.", ending().replaces));
+    // Most say so themselves, and of the one it was to replace.
+    return settle(by, notSent(/wasn’t (?:sent|replaced)/.test(sent.message) ? sent.message : `It wasn’t sent. ${sent.message}`));
+  }
   // To the user's own chat on another computer, it comes back with no ID: found by its request's, so its row goes on to Sent.
   if (sent.status === "queued") return follow(by, ending());
   if (sent.status === "requested") return settle(by, { status: sent.status, inboxId: sent.inboxId });

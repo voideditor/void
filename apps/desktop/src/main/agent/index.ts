@@ -52,7 +52,8 @@ export const createTools = (ctx: ToolContext, store: Store): ToolSet => stoppabl
 /**
  * Each call ended as its reply's stopped (the user's Stop, or its parent's), whatever it's doing, saying who stopped it
  * (stoppedWords): its tool's own work stops as `ctx.signal` tells it (a command killed, a wait given up). What a call set going
- * in the background goes on: a command run in the background, a background agent not waited on, a preview's server.
+ * in the background goes on: a command run in the background, a background agent not waited on, a preview's server. One made
+ * once it's stopped doesn't begin.
  */
 function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
   const { signal } = ctx;
@@ -61,8 +62,10 @@ function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
     const stopped = new Promise<unknown>((resolve, reject) => {
       stop = () => {
         const end = ctx.ends?.get(call.toolCallId);
-        if (end) resolve(end());
-        else reject(new Error(stoppedWords(ctx.threadId)));
+        if (!end) return reject(new Error(stoppedWords(ctx.threadId)));
+        const output = end();
+        ctx.cutOff?.push(output);
+        resolve(output);
       };
       if (signal.aborted) stop();
       else signal.addEventListener("abort", stop, { once: true });
@@ -78,7 +81,8 @@ function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
   const each = Object.entries(tools).map(([name, tool]) => {
     if (!tool.execute) return [name, tool] as const;
     // Called on its tool, as the AI SDK calls it.
-    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) => result(tool.execute?.(input, options), options);
+    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) =>
+      signal.aborted ? Promise.reject(new Error(stoppedWords(ctx.threadId))) : result(tool.execute?.(input, options), options);
     return [name, { ...tool, execute }] as const;
   });
   return Object.fromEntries(each);

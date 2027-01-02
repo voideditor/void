@@ -38,7 +38,7 @@ async function send(of: ToolContext, store: Store, { to, message, replaces }: Se
   // As the call starts: a coding agent's context has another turn's signal once this one's cut (cli-agents/reply.ts appTools).
   const ctx = { ...of };
   const named = !z.guid().safeParse(to).success;
-  endsAs(ctx, toolCallId, stoppedBefore({ id: to, title: named ? to : "" }));
+  endsAs(ctx, toolCallId, stoppedBefore({ id: to, title: named ? to : "" }, replaces));
   const { me, target } = await within(ctx, store, to);
   if (target === me) throw new Error("That’s you. Choose someone else from list_agents or list_chats.");
   if (target) {

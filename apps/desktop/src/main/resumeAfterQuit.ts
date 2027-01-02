@@ -5,6 +5,7 @@ import { lostWords, reconnect } from "../shared/settingsWords";
 import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
+import { asksOpen } from "./keptAsks";
 import { goingOnSoon } from "./replies";
 import { afterCrash } from "./replyDrafts";
 import { stateChanged } from "./state";
@@ -56,10 +57,15 @@ export async function takeCutOff(store: Store, recovered: { cut: string[]; again
 let soon = new Set<string>();
 const stoppedSoon = (id: string) => soon.has(id) && !goingOnSoon.has(id);
 
-/** Whether a chat the last quit cut off may go on by itself, as far as can be told before its model's looked for (mayGoOn). */
+/**
+ * Whether a chat the last quit cut off may go on by itself, as far as can be told before its model's looked for (mayGoOn). One
+ * whose asks all ended as they were answered, the quit coming as it was to go on, does (keptAsks.ts keepAsking).
+ */
 async function mayGoOnSoon(store: Store, id: string): Promise<boolean> {
   const chat = await store.thread(id).catch(() => null);
-  return !!chat?.model && (chat.stopped?.by ?? "quit") === "quit" && (await goesOnBySelf(store, chat).catch(() => false));
+  if (!chat?.model || (chat.stopped?.by ?? "quit") !== "quit") return false;
+  const { asking: _, ...answered } = chat;
+  return goesOnBySelf(store, asksOpen(chat) ? chat : answered).catch(() => false);
 }
 
 /** Whether its own model's there now, to reply: not one a removed provider's, nor one whose provider's lost (a local one not up yet). */

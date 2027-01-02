@@ -863,21 +863,24 @@ test("what a quit left asking, answered while the rest waits, ends at once as a 
     { type: "tool-ask_user_options", toolCallId: "rate", state: "input-available", input: { questions } },
     { type: "tool-bash", toolCallId: "npm-2", state: "input-available", input: { command: "npm test" } },
     { type: "tool-ask_user_env_var", toolCallId: "key", state: "input-available", input: { name: "STRIPE_KEY", reason: "To charge cards" } },
+    { type: "tool-send_message", toolCallId: "msg", state: "input-available", input: { to: "c-2", message: "Check the invoice" } },
   ];
   const asking = [
     { request: { id: "rate", threadId: id, kind: "questions", questions } },
     { request: { id: "npm-2", threadId: id, kind: "approval", tool: "bash", summary: "npm test" } },
     { request: { id: "key", threadId: id, kind: "env", name: "STRIPE_KEY", reason: "To charge cards" } },
+    { request: { id: "msg", threadId: id, kind: "message", chatId: "c-2", title: "Billing", text: "Check the invoice" } },
   ];
   await store.saveThread({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ship", createdAt: 1, updatedAt: 1, messages: [user("Ship it"), { id: "r", role: "assistant", text: "", createdAt: 2, parts }], asking });
   await keepAsking(store, { goOn: () => assert.fail("not all of it's answered"), changed: () => {} });
   answerRequest("rate", { "Which rate?": "8%" });
   answerRequest("npm-2", false);
-  const ended = async () => (await store.need(id)).messages[1].parts.filter((p) => p.state !== "input-available").length === 2;
+  answerRequest("msg", false);
+  const ended = async () => (await store.need(id)).messages[1].parts.filter((p) => p.state !== "input-available").length === 3;
   for (const until = Date.now() + 5000; !(await ended()); await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("Their calls never ended");
   const answered = await store.need(id);
-  assert.deepEqual(answered.messages[1].parts.map((p) => [p.state, p.output ?? p.errorText]), [["output-available", { answers: { "Which rate?": "8%" } }], ["output-error", SAID_NO.declined], ["input-available", undefined]]);
-  assert.deepEqual(answered.asking.map((a) => [a.request.id, !!a.answered]), [["rate", true], ["npm-2", true], ["key", false]]);
+  assert.deepEqual(answered.messages[1].parts.map((p) => [p.state, p.output ?? p.errorText]), [["output-available", { answers: { "Which rate?": "8%" } }], ["output-error", SAID_NO.declined], ["input-available", undefined], ["output-available", { id: "c-2", title: "Billing", status: "declined" }]]);
+  assert.deepEqual(answered.asking.map((a) => [a.request.id, !!a.answered]), [["rate", true], ["npm-2", true], ["key", false], ["msg", true]]);
   // Another start: their answers in their calls, so only what's still open is asked again. One whose every ask had ended as the
   // quit came, its reply about to go on, is cut off by it: it goes on as those do, or waits for Resume, never left with nothing.
   dropKept({ id });
@@ -889,6 +892,29 @@ test("what a quit left asking, answered while the rest waits, ends at once as a 
   assert.deepEqual([keptBy(), pendingRequests().map((r) => r.id), (await store.need(id)).asking.map((a) => a.request.id)], [[id], ["key"], ["key"]]);
   const left = await store.need(done);
   assert.deepEqual([left.asking, left.stopped?.by], [undefined, "quit"]);
+});
+
+test("a chat the quit cut off as it was to go on, all it asked ended as it was answered, is shown at work from the first frame, to go on", async (t) => {
+  const { takeCutOff } = require("../dist/main/resumeAfterQuit");
+  const { goingOnSoon } = require("../dist/main/replies");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-soon-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const questions = [{ question: "Which rate?", header: "Rate", options: [{ label: "8%" }, { label: "10%" }] }];
+  const chat = (id, state) => ({
+    id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Rate", createdAt: 1, updatedAt: 1, model: "codex/test",
+    messages: [user("Rate it"), { id: "a-" + id, role: "assistant", text: "", createdAt: 2, parts: [{ type: "tool-ask_user_options", toolCallId: "q-" + id, state, input: { questions }, ...(state === "output-available" && { output: { answers: { "Which rate?": "8%" } } }) }] }],
+    asking: [{ request: { id: "q-" + id, threadId: id, kind: "questions", questions }, answered: true }],
+  });
+  const [ended, open] = [randomUUID(), randomUUID()];
+  await store.saveThread(chat(ended, "output-available"));
+  await store.saveThread(chat(open, "input-available"));
+  await writeFile(path.join(dir, "resume-after-quit.json"), JSON.stringify({ threads: [ended, open] }));
+  t.after(() => [ended, open].forEach((id) => goingOnSoon.delete(id)));
+  await takeCutOff(store, { cut: [], again: [] });
+  // Still asking what it asked, it's left asking (keptAsks.ts), never at work.
+  assert.deepEqual([goingOnSoon.has(ended), goingOnSoon.has(open)], [true, false]);
 });
 
 test("what a quit left asking that the app can't run again goes on told what the user said: an agent's own call not allowed, an answer with no call", async (t) => {

@@ -1,6 +1,6 @@
 import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage, UIMessageChunk } from "ai";
 import { SAID_NO } from "../shared/saidNo";
-import type { OutsideUse, RequestAnswer, Thread, UserRequest } from "../shared/types";
+import type { MessagePermission, OutsideUse, RequestAnswer, Thread, UserRequest } from "../shared/types";
 import { createTools, type ToolContext } from "./agent";
 import { ASK_TEXT_TOOL, questionsResult } from "./agent/user";
 import type { Produced } from "./agent/loop";
@@ -10,6 +10,7 @@ import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
 import { asking, goingOnSoon, keptStopping, replies, saveStop, stoppedWords, type Going } from "./replies";
 import { forgetKept, keep, requestApproval, requestLabel } from "./requests";
+import { stoppedBefore, type SendEnd } from "./sendAnswer";
 import { takeSteers } from "./steering";
 import type { Store } from "./store";
 
@@ -94,11 +95,19 @@ const QUESTION_CALLS: ReadonlySet<string> = new Set([`tool-${ASK_TEXT_TOOL}`, "t
 
 /**
  * What a call a quit left asking ends with as it's answered, nothing else making it: a question's, its answer (agent/user.ts
- * questionsResult); a call not allowed, that. One allowed, or a key, ends as its reply goes on, which runs it.
+ * questionsResult); a call not allowed, that; a message not allowed, or put away by one the user sent instead, not sent (as
+ * agent/messageChat.ts ends one). One allowed, or a key, ends as its reply goes on, which runs it.
  */
 function answeredEnd(request: UserRequest, answer: RequestAnswer): End | null {
   if (request.kind === "questions") return { state: "output-available", output: questionsResult(request, answer) };
+  if (request.kind === "message") return answer === true ? null : { state: "output-available", output: messageEnd(request, answer) };
   return request.kind === "approval" && answer !== true && answer !== "always" ? { state: "output-error", errorText: SAID_NO.declined } : null;
+}
+
+/** A message to allow, not: declined (Reject), or, put away by one the user sent instead (questionsAtSend's null), not sent. */
+function messageEnd({ chatId, title, by, replaces }: MessagePermission, answer: RequestAnswer): SendEnd {
+  const to = { id: chatId, title, ...(by !== undefined && { by }) };
+  return answer === null ? stoppedBefore(to, replaces)("The user wrote to you instead of answering.") : { ...to, status: "declined" };
 }
 
 /**
@@ -293,7 +302,10 @@ async function goOnOne(request: UserRequest, call: Call | undefined, { tools, si
 }
 
 /** Whether the call that asked `id` has ended in the chat (endAnswered). */
-const endedIn = (t: Thread, id: string) => t.messages.some((m) => m.parts?.some((part) => isCall(part) && part.toolCallId === id && part.state !== "input-available"));
+const endedIn = (t: Pick<Thread, "messages">, id: string) => t.messages.some((m) => m.parts?.some((part) => isCall(part) && part.toolCallId === id && part.state !== "input-available"));
+
+/** Whether what a quit left a chat asking is still asked: some of it not ended as it was answered (endAnswered), or it goes on (keepAsking). */
+export const asksOpen = (chat: Pick<Thread, "asking" | "messages">): boolean => !!chat.asking?.some((ask) => !endedIn(chat, ask.request.id));
 
 const waiting = (part: Part): part is WaitingCall => isCall(part) && part.state === "input-available";
 

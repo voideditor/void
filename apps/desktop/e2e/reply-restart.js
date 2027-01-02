@@ -733,6 +733,9 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   const at = Date.now();
   const archived = { id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Old totals", createdAt: at, updatedAt: at, archivedAt: at, model: "codex/test", messages: [{ id: randomUUID(), role: "user", text: "Old totals", createdAt: at }], failed: { at, why: "waiting for Test", offline: true, model: true } };
   fs.writeFileSync(path.join(first.data, "threads", archived.id + ".json"), JSON.stringify(archived));
+  // A tab of its waiting too, as an earlier run left it, whose model the user then picks another in place of.
+  const tab = { ...archived, id: randomUUID(), title: "Refund totals", parentId: id, archivedAt: undefined, failed: { at, why: "waiting for test (Codex)", offline: true, model: true } };
+  fs.writeFileSync(path.join(first.data, "threads", tab.id + ".json"), JSON.stringify(tab));
   // Looked for every 50 ms here, its model every sixth look (main/backOnline.ts).
   process.env.VOID_ONLINE_EVERY_MS = "50";
   t.after(() => delete process.env.VOID_ONLINE_EVERY_MS);
@@ -769,13 +772,21 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
     const left = savedChats(first.data).find((c) => c.id === archived.id);
     return left && !left.failed && left.stopped?.by === "quit";
   }, "The archived one was still waited for");
+  // Its settings changed as it waits (Full access, not its model): it waits on, on its own model, not the one they fall back to.
+  const chatOf = (chat) => savedChats(first.data).find((c) => c.id === chat);
+  await page.evaluate((chat) => window.api.setChatSettings(chat, { autoApprove: true }), id);
+  assert.deepEqual([chatOf(id).model, chatOf(id).failed?.model, chatOf(id).autoApprove], ["codex/test", true, true]);
+  // Another model picked for the tab: it waits no more, Interrupted, for Resume on that one, never gone on with by itself.
+  await page.evaluate((chat) => window.api.setChatSettings(chat, { model: "codex/other" }), tab.id);
+  assert.deepEqual([chatOf(tab.id).model, chatOf(tab.id).failed, chatOf(tab.id).stopped?.by], ["codex/other", undefined, "quit"]);
   // Back: it goes on, from where it stopped, on its own model.
   await app.evaluate(() => (globalThis.back = true));
   const done = await finishedOnDisk(() => savedChats(first.data).find((c) => c.id === id));
   assert.deepEqual([done.failed, done.stopped], [undefined, undefined]);
   assert.equal(done.messages.at(-1).text.endsWith(continuation), true);
-  assert.equal((await live.evaluate((c) => c.prompts)).length, 1);
+  assert.equal((await live.evaluate((c) => c.prompts)).length, 1, "the tab never went on by itself");
   await page.locator(".messages:not([hidden]) .interrupted-why").waitFor({ state: "detached" });
+  assert.deepEqual([chatOf(tab.id).messages.length, chatOf(tab.id).stopped?.by], [1, "quit"]);
 });
 
 /** A screenshot pasted into a field, as the clipboard has one: a PNG of its own color, so each box's is told apart. */

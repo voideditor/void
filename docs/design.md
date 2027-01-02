@@ -781,7 +781,8 @@ reply would fall back to another, maybe a cloud one, which only the user may cho
 or, its provider lost (signed out, not on this computer, its key gone), what to do about that, named, Settings a link there
 (“Interrupted: Claude Code isn't signed in. Sign in again in Settings › Providers.”; “Interrupted: waiting for Sonnet.
 OpenRouter isn't connected. Connect it in Settings.”), said again as that changes (the model menu meanwhile shows what Resume
-would go on with; another picked there, it waits no more: Interrupted, for Resume on that one), and goes on by itself once
+would go on with; another picked there, it waits no more: Interrupted, for Resume on that one; anything else changed there, it
+waits on, on its own), and goes on by itself once
 that's back, never on another (Mathew's call, Jan 2, over Andrew's of Dec 22, which left it for Resume): looked for again every
 30 s (`main/backOnline.ts`), and at once as a provider's connected or signed in to. Not a PR bot's review (its run settles it),
 nor one just stopped (its Stop not yet saved): those keep Interrupted and Resume.
@@ -2303,8 +2304,9 @@ on, the same reply, as if no quit had come: the agent's own program went with th
 Void with its answer, its result where it was, and a coding agent, whose record the quit lost, is told what each came to
 ([docs/README_api.md](README_api.md)); an agent's own call to allow (an ACP agent's, Codex's), which only its program could run,
 ends saying it didn't, its agent's told so, and its call made again is allowed without asking. It goes on once all it asked is
-answered, but a question's call ends with its answer as it's given, as a live reply's does, nothing else making its result, and a
-call not allowed ends Denied: a Stop leaves each as it ended, and neither is asked again after another quit. One allowed, or a
+answered, but a question's call ends with its answer as it's given, as a live reply's does, nothing else making its result; a
+call not allowed ends Denied; a message not allowed, Declined (put away by one the user sent instead, Not sent): a Stop leaves
+each as it ended, and none is asked again after another quit. One allowed, or a
 key given, runs as its reply goes on: till then its line waits with the rest, never reads as running. What's sent meanwhile (the
 user's, another chat's, an agent's report or message) waits in its queue for it, kept with the chat, as it would have for the
 reply that asked (a question put away by a message sent with Enter, as ever, nothing drawn cut for it; with no more asked, the

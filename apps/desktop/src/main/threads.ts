@@ -354,17 +354,19 @@ export const threadHandlers = {
     });
   },
   // A chat's own settings: changed for it alone, and they're its kind's latest, which a new one starts with. Full access
-  // picked, what it was waiting to be allowed is. Another model picked as it waited for its own after a quit (resumeAfterQuit.ts),
-  // it waits no more, Interrupted, for Resume on that one: never gone on with by itself on one the user just picked.
+  // picked, what it was waiting to be allowed is. Waiting for its own model after a quit (resumeAfterQuit.ts), another picked,
+  // it waits no more, Interrupted, for Resume on that one, never gone on with by itself on one the user just picked; anything
+  // else changed, its model stays its own, not the one its settings fall back to meanwhile.
   setChatSettings: async (threadId, asked: SettingsChange) => {
     const thread = await store.need(threadId);
     const next = changedSettings(thread, await aiSettings(), asked);
     const state = await change(threadId, (t) => {
-      if (t.failed?.model && next.model !== t.model) {
+      const waits = !!t.failed?.model;
+      if (waits && asked.model !== undefined && asked.model !== t.model) {
         delete t.failed;
         t.stopped = { at: Date.now(), by: "quit" };
       }
-      putSettings(t, next);
+      putSettings(t, waits && asked.model === undefined && t.model ? { ...next, model: t.model } : next);
     });
     await keepLatest(kindOf(thread), next.model ?? "", asked);
     if (asked.autoApprove) allowWaiting(threadId);

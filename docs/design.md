@@ -100,7 +100,8 @@ new, and GitHub's for pull requests.
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is. A sidebar row shown, pointed at: `--hover` over its `--selected`, darker, never the lighter `--hover` alone (the user's calls, Dec 24: "hovering over active element should dakren it not dim it"; Dec 26, again) |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--selection` | Text selected, where it isn't the system's own color: code (Changes, a file), and an input box's words with a skill called among them |
-| `--border` | Every line and outline |
+| `--border` | Every line and outline, but the hairlines of the next row's |
+| `--edge`, `--edge-strong` | A hairline's (`--hairline`, 0.5): `--edge` round the chat's boxes (a question, a run of tool calls, a turn's edits); `--edge-strong` (22%, to `--edge`'s 10, 11 in dark) round the chat's ↓ alone, which sits over the messages on the chat's own color, where a `--border` line all but vanished in dark (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it"). The input box under it, ⌘F's bar, menus and error popups keep their `--border` line: cards with words and buttons placed in them on that line's whole pixel, which a hairline, half of one at 2x, would put half a pixel off; the ↓ is a mark in the middle of its circle, with nothing to put off |
 | `--text` | Text |
 | `--muted` | Secondary text: details, descriptions, inactive tabs, icons in rows, empty states |
 | `--faint` | Hints: placeholders, keys, timestamps, section labels |
@@ -212,14 +213,16 @@ returns to the bottom.
 ### Elevation
 
 `--shadow-sm` for something dragged, `--shadow-md` for menus (but the model menu and its effort submenu, outlined only) and
-error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` too. A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
+error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` too, but the chat's ↓: a hairline of
+`--edge-strong` (Scrolled up). A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
 
 ### Dimmed
 
-`--dimmed` (50%) marks what an edit will take away (Editing a message). Queued messages are grayed: `--dimmed-less` (65%) the
-send-now queue's, a little (the user's call, Dec 23), and so is another chat's message waiting to be taken in (Mathew's call, Jan 1), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
-as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's clear they're really sent later"), still
-readable. Disabled is 40% (Button).
+`--dimmed` (50%) marks what an edit will take away (Editing a message). Of the queued messages, the later queue's alone are
+grayed, `--dimmed-more` (40%), so they read as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's
+clear they're really sent later"), still readable; the send-now queue's aren't, nor is another chat's message waiting to be taken
+in, which looks as they do (Mathew's calls, Jan 2: "messages in send now queue shouldn't be grayed out"; Jan 1; both
+`--dimmed-less`, 65%, from Dec 23 till then). Disabled is 40% (Button).
 
 ## Components
 
@@ -848,9 +851,12 @@ a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Pointed
 each tab is its trigger all over and halfway across the room either side (one unseen strip, the trigger's own, its × above
 it), so along them the pointer is always over one, and there it's pointed at, clicked, right-clicked, dragged and
 middle-clicked as on its words, right of its × too (the user's calls, Dec 17); a + reaches across its half the same way.
-The first is 2 in from the bar's left (a side column's, 4), and the chat's + after the last as far from what ends its bar,
-2: from the side panel's toggle, as the column's + is from it, or, the side panel open, from the chat's column's edge, all of
-the + its own there, over the room the split line is grabbed by (Mathew's call, Dec 31: "this rightmost plus button ... has
+The first is 2 in from the bar's left, a side column's too (Mathew's call, Jan 2: "horizontal space between tab and wall is
+too big in right sidebar compared to main session tabs"; a side column's 4 till then), its first few pixels the split line's
+to grab (the resize library's room reaches 4.5 either side of a line, whatever's drawn over it: pointed at there, the resize
+cursor; past it, the tab), and the chat's + after the last as far from what ends its bar,
+2: from the side panel's toggle, as the column's + is from it, or, the side panel open, from the chat's column's edge, its
+last few pixels the line's to grab there as well (Mathew's call, Dec 31: "this rightmost plus button ... has
 too much space to its right, more than the left most tab has to its left"); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
 strip of the bar, the insets inside what scrolls. The side panel's, and its open files', fade out at an edge with more past it, over the first 24
@@ -1446,9 +1452,10 @@ report.
   long the new ones are, and goes as the old one’s answered. What its recipient sees: Chat requests.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
-  or error. Another chat's message waiting to be taken in is dimmed as the send-now queue's are (`--dimmed-less`), no outline round
-  it, where it'll be once taken in (Mathew's call, Jan 1: "this thing should look like a sendnow queue message not with a dotted
-  line"; dimmed and dashed from Dec 15, Andrew's). A teammate’s request keeps its decision
+  or error. Another chat's message waiting to be taken in looks as the send-now queue's do: not grayed, no outline round it,
+  where it'll be once taken in (Mathew's calls, Jan 1: "this thing should look like a sendnow queue message not with a dotted
+  line"; Jan 2: "messages in send now queue shouldn't be grayed out"; dimmed and dashed from Dec 15, Andrew's, then dimmed
+  as the send-now queue was, `--dimmed-less`). A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
@@ -2129,8 +2136,12 @@ A chat scrolled up from its end, or away from it by what's opened there (Space; 
 teammate's too: every chat that can be left away from its end has its way back), has a round button 8 over its input box (over
 its messages' end where it has none), in the middle, on a whole pixel (an odd width's middle, rounded down: never half one in, which
 blurs its mark at 1x): `ScrollDownIcon` 16 (An input box's marks) in `--text`, 26 across as Send is (`--control-round`), in the box's color
-(`--input`) with a `--border` line and `--shadow-sm` round it, as a file card's × has; pointed at, `--hover` over its color, so it
-stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
+(`--input`) with a hairline (`--hairline`, 0.5) of `--edge-strong` round it, so it's seen on the chat's own color in dark too
+(Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"; a 1px `--border` line till
+then, as a file card's × still has), and `--shadow-sm`. The box 8 under it keeps its `--border` line, as a file card's × does,
+and a Notice in the box's place its hairline of `--edge`: each sits on its own fill or the box's, where its line shows, and the ↓
+alone sits on the chat's words, where only a stronger one does. ⌘F's bar, menus and error popups float over them too but keep
+their `--border` (Colors: what's placed in them sits on its whole pixel); pointed at, `--hover` over its color, so it stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
 "when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button fades out;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
 streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is
@@ -3862,9 +3873,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user wrote instead, their message next), so the agent reads both together; ⌘↩'s leaves the question up, its turn ending once it's
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
-  then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
-  (`--dimmed-less`), the later one's clearly more (`--dimmed-more`), so it reads as sent later (the user's calls, Dec 23;
-  Mathew's, Dec 31: "should be slightly fainter, more so"), what's under them as it is. Under them all, always shown, one pair of icon
+  then the later queue's, a queue's 2 apart, almost on top of each other; the later queue's grayed (`--dimmed-more`), so it
+  reads as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so"), the send-now queue's as a message sent
+  is (Mathew's call, Jan 2: "messages in send now queue shouldn't be grayed out"; a little grayed, `--dimmed-less`, from the
+  user's call, Dec 23, till then), what's under them as it is. Under them all, always shown, one pair of icon
   buttons (`.icon-button.small`, 2 apart, their words their tooltips) for all that's queued, both queues' (Andrew's calls, Dec 23:
   "just have 1 pair of buttons that appears after all the queued messages", "icons with tooltips"; Dec 31: "queued messages
   go with the 2 icons", over a Cancel above and Send above in words under each queue): **Edit all** (`Pencil`), which takes all of it out

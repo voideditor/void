@@ -3,6 +3,7 @@ import type { AppState } from "../shared/types";
 import { restoreOf } from "./boardStatus";
 import { agentKey } from "./ChatTabs";
 import type { useReadFirst } from "./readFirst";
+import { projectPage } from "./projectPage";
 import type { View } from "./shell";
 
 /**
@@ -20,7 +21,7 @@ export type Way = "past" | "next";
 
 /**
  * Which page a view shows (docs/design.md, Back and forward): each session's its own, one that's another's tab too; a bot's,
- * either of its tabs; a board's, wherever its box starts a session.
+ * either of its tabs; a project's page, or its board, wherever its box starts a session.
  */
 function pageOf(view: View): string {
   switch (view.kind) {
@@ -33,8 +34,9 @@ function pageOf(view: View): string {
       return agentKey(view.thread);
     case "bot":
       return view.botId;
+    // A project's page and its board (View on board's), each a page of its own: Back from the board, its page.
     case "new":
-      return `board:${view.target.projectId ?? ""}`;
+      return `${projectPage(view)}:${view.target.projectId ?? ""}`;
     case "all":
       return "boards";
     case "making-project":

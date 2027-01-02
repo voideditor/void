@@ -547,8 +547,8 @@ export type PageCall = { id: string; holding: Holding };
 export interface Bridge {
   platform: string;
   dictation: boolean;
-  /** The checks' (--mock-ai, VOID_PROJECT_TAB): the tab a project's page opens on, Sessions for the checks that look at its board. */
-  projectTab: "sessions" | null;
+  /** The checks' (--mock-ai, VOID_PROJECT_PAGE): a project's board where its page would be, for the checks that look at its board. */
+  projectPage: "board" | null;
   /** The home folder, shown as ~ in a path. */
   home: string;
   /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */

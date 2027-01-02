@@ -98,17 +98,10 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   };
 
   // ---- a project's board, then a new task with a Main agent tab and + for new agents
-  // A project's page: its name, then its two tabs, in a session's tab bar's place (Mathew's call, Dec 31), its board's shown for
-  // the checks (VOID_PROJECT_TAB: main.ts).
-  const projectBar = await page.evaluate(() => {
-    const bar = document.querySelector(".kanban > .main-header");
-    const box = (el) => el && [el.getBoundingClientRect().left, el.getBoundingClientRect().top, el.getBoundingClientRect().width, el.getBoundingClientRect().height].map(Math.round);
-    return { tabs: [...(bar?.querySelectorAll(".main-tab-item") ?? [])].map((t) => t.textContent + (t.querySelector('.main-tab[data-state="active"]') ? "*" : "")), bar: box(bar), first: box(bar?.querySelector(".main-tab-item")) };
-  });
   check(
-    same(projectBar.tabs, ["New session", "Sessions*"]) && (await page.locator(".kanban .board-title").textContent()) === "demo",
-    "a project's page: its name, then its two tabs, New session and Sessions",
-    projectBar,
+    same(await header(), []) && (await page.locator(".kanban .board-title").textContent()) === "demo",
+    "a project's new chat's page is its Kanban: its name, no tabs",
+    await header(),
   );
   await page.locator(".new-chat [role=textbox]").fill("make a video");
   await page.locator(".new-chat [role=textbox]").press("Enter");
@@ -139,10 +132,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
         return el?.closest(".main-tab-item") ? "tab" : el?.closest(".main-tab-add") ? "add" : el?.className ?? null;
       })(),
       spaceAfter: Math.round(header.right - add.right),
-      bar: [header.left, header.top, header.width, header.height].map(Math.round),
     };
   });
-  check(same(placed.bar, projectBar.bar) && placed.tabIn === projectBar.first[0] - projectBar.bar[0], "a session's tab bar where its project's page's is, its first tab as far in: nothing moves from one to the other", { project: projectBar, session: placed.bar });
   check(
     JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.tabIn === 2 && placed.tabsApart === "2px" && placed.addAfterTab === 2 && placed.spaceAfter > 200 && placed.betweenIs === "tab" && placed.beforeAddIs === "add",
     "the title bar: its project's name, ›, its title, its facts; under it, no Back: Main agent first (2 in), then +, the very last, 2 apart; the room between them pointed at, the nearer of the two (halfway each)",

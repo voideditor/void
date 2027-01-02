@@ -1,6 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Tabs } from "radix-ui";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
@@ -9,23 +8,21 @@ import { isSideChat, type AppState, type Project, type PullRequestSummary, type 
 import { api } from "./api";
 import { boardFacets, BoardContent, contentOf, newEntries } from "./BoardContent";
 import { BoardWelcome } from "./BoardWelcome";
-import { TabItem } from "./ChatTabs";
-import { Kept, useDrawn } from "./kept";
 import { FilterButton, useFilter } from "./Filter";
 import { Find } from "./find/FindBar";
+import { useHomeRoom } from "./homeRoom";
 import { setIncognito, useIncognito } from "./incognito";
 import { labelOf } from "./labels";
 import { useBoardScroll } from "./moved";
 import { NameInput } from "./NameInput";
+import type { ProjectPage } from "./projectPage";
 import { renameProject, STATUS_EVERY, statusQuery } from "./queries";
 import { chatState, goingOf, isNew, type Going } from "../shared/sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useSessionRows } from "./SessionRows";
 import { reachLink } from "./settingsLinks";
-import { FIRST_TAB, type ProjectTab } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { BOARD, useDropTarget } from "./sessionDrag";
-import { useTabScrollbar } from "./tabScrollbar";
 import { historyOf, remoteHistory, useTeammatePrs, type Row } from "./TaskRow";
 import { canTrigger, TriggerMark } from "./Triggers";
 import { Avatar } from "./ui/Avatar";
@@ -157,44 +154,42 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
 }
 
 /**
- * A board: a project's home, or every project's (docs/design.md, The board): what's on it (BoardContent), then the box that
- * makes another session. Right-clicked anywhere but on what's on it or the box, its own menu. Its ⋯ at its title bar's right.
- * Never beside a task's chat: the board is its page. A project's page has two tabs (`tab`, ProjectTab; Mathew's calls, Dec 31
- * and Jan 1): New session, which it opens on, what a board with nothing on it shows and nothing else, its welcome and its box
- * together in its middle; and Sessions, the board as it is. Each kept as it was left while the other shows, the one box the same
- * on both (only where it sits changes).
+ * A board: a project's, or every project's (docs/design.md, The board): what's on it (BoardContent), then the box that makes
+ * another session. Right-clicked anywhere but on what's on it or the box, its own menu. Its ⋯ at its title bar's right. Never
+ * beside a task's chat: the board is its page. A project's own page (`page`, home: Mathew's call, Jan 2) has none of what's on
+ * its board, only Void's cube and its question over the same box, in its middle (BoardHome, useHomeRoom); its board is View on
+ * board's. The one box on both, so it's the same as one shows in the other's place (only where it sits, and how wide, changing).
  */
-export function Kanban({ state, scope, tab, onTab, justMeFor, suggestions, composer, actions }: {
+export function Kanban({ state, scope, page, justMeFor, suggestions, composer, actions }: {
   state: AppState;
   scope: Scope;
-  /** A project's page's tab shown (none: its first), and picked. */
-  tab?: ProjectTab | undefined;
-  onTab?: ((tab: ProjectTab) => void) | undefined;
+  /** A project's page, or its board; All projects' is its board. */
+  page: ProjectPage;
   justMeFor: string | null;
   suggestions: ReactNode;
   composer: ReactNode;
   actions: BoardActions;
 }) {
   const board = useBoard(state, scope, justMeFor, actions);
-  // A project's page's tab (All projects' board has none), each drawn as it's first shown, then kept (Kept).
-  const shown = board.project ? (tab ?? FIRST_TAB) : null;
-  const drawn = useDrawn(shown);
-  const sessions = <BoardScroll board={board} suggestions={suggestions} />;
+  const home = !!board.project && page === "home";
+  const kanban = useRef<HTMLDivElement>(null);
+  useHomeRoom(kanban, home, board.scopeKey);
+  const { content } = board;
   return (
-    <div className={clsx("kanban", board.incognito && "incognito", (board.empty || shown === "home") && "blank")} data-tab={shown ?? undefined}>
-      <BoardTop board={board} shown={shown} onTab={onTab} />
-      {shown ? <Kept ids={drawn} shown={shown} view={(part) => (part === "home" ? <BoardHome board={board} /> : sessions)} /> : sessions}
+    <div ref={kanban} className={clsx("kanban", board.incognito && "incognito", (board.empty || home) && "blank")} data-page={home ? "home" : "board"}>
+      <BoardHead project={board.project} menu={board.menu} filter={!home && content.sessions.length + content.team.length > 0 && <FilterButton filter={board.filter} />} />
+      {home ? <BoardHome board={board} /> : <BoardBody board={board} suggestions={suggestions} />}
       {composer}
+      {home && <BoardFoot board={board} />}
     </div>
   );
 }
 
-/** What a board draws from: its project (none: All projects'), its rows and what else is on it, its filter, its menu and scroll. */
+/** What a board draws from: its project (none: All projects'), its rows and what else is on it, its filter and its menu. */
 function useBoard(state: AppState, scope: Scope, justMeFor: string | null, actions: BoardActions) {
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const scopeKey = `${state.cloud.currentTeam}:${project?.id ?? scope.kind}`;
-  const scroll = useBoardScroll(scopeKey);
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   const { statuses, prs } = useBoardStatuses(state, projects, project ? STATUS_EVERY : false);
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
@@ -203,84 +198,57 @@ function useBoard(state: AppState, scope: Scope, justMeFor: string | null, actio
   // What's on it, and its one filter over all of it, which its title bar has (FilterButton).
   const content = useMemo(() => contentOf(state, projects, rows), [state, projects, rows]);
   const filter = useFilter(scopeKey, useMemo(() => boardFacets(state, content), [state, content]));
-  const drop = useDropTarget("board", BOARD);
   // Nothing on it yet, no session of anyone's and no PR bot: its column and box narrower (.kanban.blank), and its welcome; not the
-  // welcome where its folder's disconnected (no box to start one in), though its notice stands in the box's narrower place.
+  // welcome where its folder's disconnected (no box to start one in), though its notice stands in the box's narrower place, so the
+  // box that follows it is where it was.
   const empty = content.reviews.length + rows.length === 0;
   const blank = !project?.needsSetup && empty;
   const entries: MenuEntry[] = project?.needsSetup ? menu : [{ label: "New", submenu: newEntries(projects, actions) }, "separator", ...menu];
-  return { project, scopeKey, scroll, menu, entries, incognito, content, filter, drop, letGo, empty, blank, drawn: { scope: scope.kind, scopeKey, rows, content, filter, context, drawer } };
+  return { project, scopeKey, menu, entries, incognito, content, filter, letGo, empty, blank, drawn: { scope: scope.kind, scopeKey, rows, content, filter, context, drawer } };
 }
 
 type Board = ReturnType<typeof useBoard>;
 
-/** Over what a board shows: its title bar, its filter there on Sessions (what it filters); a project's page's tabs under it; its find. */
-function BoardTop({ board, shown, onTab }: { board: Board; shown: ProjectTab | null; onTab: ((tab: ProjectTab) => void) | undefined }) {
-  const { project, content } = board;
-  const home = shown === "home";
+/** What's on a board, scrolled (kept where it was as it's left, put back by Back: useBoardScroll), under its find; with nothing on it yet, its welcome. */
+function BoardBody({ board, suggestions }: { board: Board; suggestions: ReactNode }) {
+  const scroll = useBoardScroll(board.scopeKey);
+  const drop = useDropTarget("board", BOARD);
   return (
     <>
-      <BoardHead project={project} menu={board.menu} filter={!home && content.sessions.length + content.team.length > 0 && <FilterButton filter={board.filter} />} />
-      {shown && onTab && (
-        <header className="bar main-header">
-          <ProjectTabs tab={shown} onPick={onTab} />
-        </header>
-      )}
       <Find id={`board:${board.scopeKey}`} region="main" />
+      <RightClickMenu entries={board.entries}>
+        <div ref={scroll.ref} className="kanban-scroll" {...drop} onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && board.letGo()}>
+          <div className="kanban-tasks">
+            <BoardContent {...board.drawn} />
+            {suggestions}
+          </div>
+          {board.blank && <BoardWelcome />}
+        </div>
+      </RightClickMenu>
     </>
   );
 }
 
-/** What's on a board, scrolled (a project's page's Sessions tab), as the board is: with nothing on it yet, its welcome. */
-function BoardScroll({ board, suggestions }: { board: Board; suggestions: ReactNode }) {
-  const { scroll } = board;
-  return (
-    <RightClickMenu entries={board.entries}>
-      <div ref={scroll.ref} className="kanban-scroll" {...board.drop} onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && board.letGo()}>
-        <div className="kanban-tasks">
-          <BoardContent {...board.drawn} />
-          {suggestions}
-        </div>
-        {board.blank && <BoardWelcome />}
-      </div>
-    </RightClickMenu>
-  );
-}
-
-/** A project's page's New session tab: Void's logo and its question, over the box (the one the page has: its CSS puts both in the page's middle). */
+/**
+ * A project's page over its box (docs/design.md, A project's page): Void's cube and its question, in the room over the box, the
+ * two in the page's middle (styles.css, useHomeRoom). Right-clicked anywhere there, or under the box (BoardFoot), the board's menu.
+ */
 function BoardHome({ board }: { board: Board }) {
   return (
     <RightClickMenu entries={board.entries}>
-      <div className="kanban-home">
-        <BoardWelcome question={!board.project?.needsSetup} />
+      <div className="kanban-home" onClick={(e) => e.target === e.currentTarget && board.letGo()}>
+        <BoardWelcome />
       </div>
     </RightClickMenu>
   );
 }
 
-/** A project's page's tabs, in a session's tab bar's place and look (TabItem), as a PR bot's page's are (BotPage's BotTabs). */
-const PROJECT_TABS: { value: ProjectTab; label: string }[] = [
-  { value: "home", label: "New session" },
-  { value: "sessions", label: "Sessions" },
-];
-
-function ProjectTabs({ tab, onPick }: { tab: ProjectTab; onPick: (tab: ProjectTab) => void }) {
-  const list = useRef<HTMLDivElement>(null);
-  const scrollbar = useTabScrollbar(list);
-  // Picked from the keyboard (a click picks it as it's clicked: TabItem).
-  const picked = (value: string) => {
-    const to = PROJECT_TABS.find((t) => t.value === value);
-    if (to) onPick(to.value);
-  };
+/** The room under the box on a project's page, as the room over it. */
+function BoardFoot({ board }: { board: Board }) {
   return (
-    <Tabs.Root className="main-tabs" value={tab} activationMode="manual" onValueChange={picked}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The project's new session and its sessions" {...scrollbar.events}>
-        {PROJECT_TABS.map(({ value, label }) => (
-          <TabItem key={value} value={value} label={label} selected={value === tab} onPick={() => onPick(value)} />
-        ))}
-      </Tabs.List>
-      {scrollbar.bar}
-    </Tabs.Root>
+    <RightClickMenu entries={board.entries}>
+      <div className="kanban-home-foot" onClick={(e) => e.target === e.currentTarget && board.letGo()} />
+    </RightClickMenu>
   );
 }
 

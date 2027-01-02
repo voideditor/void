@@ -59,8 +59,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // words do, and one that asks first ends in … (picked, then its question shut).
 const DENY = "^(session$|new pr bot|pr bot$|send|stop|connect|delete|remove(?! schedule)|never|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new private repo|local|existing folder|new folder|in progress \\d|switch to|scroll to bottom)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
-/** A project's page's tabs (New session, Sessions): not on its board's screens, whose controls are all on Sessions. */
-const PROJECT_TABS = ".kanban > .main-header";
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
 /**
@@ -86,7 +84,7 @@ async function sweep(part, names, only = []) {
   const logs = [];
   // The stand-in cloud a screen that's signed in (`teams`) is launched on.
   let cloud = null;
-  const boot = async ({ empty = false, teams = false } = {}) => {
+  const boot = async ({ empty = false, teams = false, home = false } = {}) => {
     await app?.close();
     cloud?.close();
     cloud = null;
@@ -97,12 +95,13 @@ async function sweep(part, names, only = []) {
       fs.mkdirSync(path.join(world.DATA, "local"), { recursive: true });
       fs.writeFileSync(path.join(world.DATA, "local", "skills.json"), JSON.stringify({ "p-shop": [skill("release-notes", "Writing the release notes"), skill("ui-review", "Reviewing a change to the app's UI")] }));
     }
-    let extra = {};
+    // A project's page as a person's app has it (`home`), not the board the checks open in its place (VOID_PROJECT_PAGE: main.ts).
+    let extra = home ? { VOID_PROJECT_PAGE: "" } : {};
     if (teams) {
       cloud = await fakeCloud(teams === "shared" ? sharedBoard() : TEAMS);
       cloud.signIn(world.DATA, ME);
       fs.writeFileSync(path.join(world.DATA, "team.json"), JSON.stringify({ current: ACME }));
-      extra = { VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
+      extra = { ...extra, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" };
     }
     const launched = await launch(world, { registryUrl: plugins.url, empty, extra });
     ({ app, page } = launched);
@@ -210,17 +209,13 @@ async function sweep(part, names, only = []) {
   const SCREENS = [
     // The sidebar, over a board.
     screen("sidebar", () => board("shop"), boardHere("shop"), [".sidebar"]),
-    // Each board: a project's (its PR bots, its sessions, its box), All projects', a project without a folder's, No project's. A
-    // project's page opens on its board here (its Sessions tab: VOID_PROJECT_TAB, main.ts), its tabs left alone (the next has them).
-    screen("board", () => board("shop"), boardHere("shop"), [".kanban"], { group: "the boards", skip: PROJECT_TABS }),
-    // A project's page's New session tab: Void's cube and its question over the box, in its middle; its tabs (Sessions leaves it).
-    screen("a project's new session", async () => {
-      await board("shop");
-      await page.getByRole("tab", { name: "New session", exact: true }).click();
-    }, [() => document.querySelector(".kanban .board-title")?.textContent === "shop" && !!document.querySelector(".kanban-home") && !document.querySelector(".page.settings"), null], [".kanban"], { group: "the boards" }),
+    // Each board: a project's (its PR bots, its sessions, its box), All projects', a project without a folder's, No project's.
+    screen("board", () => board("shop"), boardHere("shop"), [".kanban"], { group: "the boards" }),
+    // A project's own page, where its row opens as a person's app has it: Void's cube, its question and its box alone.
+    screen("a project's page", () => board("shop"), [(n) => document.querySelector(".kanban .board-title")?.textContent === n && document.querySelector(".kanban")?.dataset.page === "home" && !document.querySelector(".page.settings"), "shop"], [".kanban"], { group: "the boards", home: true }),
     screen("all projects", () => board("All projects"), boardHere("All projects"), [".kanban"], { group: "the boards" }),
-    screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards", skip: PROJECT_TABS }),
-    screen("no project", () => board("No project"), boardHere("No project"), [".kanban"], { group: "the boards", skip: PROJECT_TABS }),
+    screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards" }),
+    screen("no project", () => board("No project"), boardHere("No project"), [".kanban"], { group: "the boards" }),
     // A task's page: its main chat, another with answered questions, an agent's tab.
     screen("chat", async () => {
       await task("Add the checkout flow");
@@ -461,7 +456,7 @@ async function sweep(part, names, only = []) {
   // The watcher's check leaves the world as it was made: the screen after it goes on in its app.
   let fresh = false;
   for (const s of picked) {
-    if (!fresh || s.empty || s.teams) await boot(s);
+    if (!fresh || s.empty || s.teams || s.home) await boot(s);
     fresh = s.run === watcher;
     const t = Date.now();
     try {

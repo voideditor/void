@@ -1218,21 +1218,35 @@ svg {
 }
 
 /*
- * A project's page on its New session tab (Kanban.tsx's BoardHome; Mathew's call, Dec 31: "the default thing like andrew added
- * with my modifications of centered inputbox and title"): its welcome, then 24 under it the page's box, the two together in the
- * middle of what's under its tabs, the room over them as tall as under. On Sessions the same box sits at the page's foot.
+ * A project's page (Kanban.tsx's BoardHome; Mathew's call, Jan 2: "a plain logo+What should we get started with ... and the
+ * chatbar, nothing fucking else"): its welcome, then 24 under it the page's box, the two together in the middle of the page under
+ * its title bar, as much room over the cube as under the box's pickers (--home-over, homeRoom.ts: for the box as the page first
+ * showed it). Its draft growing, the box grows down into the room under it (.kanban-home-foot), nothing over it moving; that gone,
+ * it pushes the welcome up under the title bar, cut there, never its own controls out of the window.
  */
 .kanban-home {
-  margin-top: auto;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.kanban[data-tab="home"] > .new-chat {
-  margin-bottom: auto;
+.kanban-home::before {
+  flex: 0 1 auto;
+  height: var(--home-over, 0px);
+  content: "";
 }
 
 .kanban-home > .kanban-welcome {
   flex: none;
   padding: 0 0 24px;
+}
+
+.kanban-home-foot {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /*

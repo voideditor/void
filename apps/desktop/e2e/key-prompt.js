@@ -132,8 +132,8 @@ async function check(page, cloud) {
         HOME: home, PATH: bin + ":/usr/bin:/bin", SHELL: "/bin/false", TMPDIR: work,
         VOID_DATA_DIR: data, VOID_PLUGIN_HOME: home, VOID_CURATED_PLUGINS: path.join(data, "curated.json"),
         VOID_MCP_REGISTRY: "http://127.0.0.1:9", VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key",
-        // Its project's page on its board (Sessions), its row clicked there (main.ts).
-        VOID_PROJECT_TAB: "sessions",
+        // Its project's board where its page would be, its row clicked there (main.ts).
+        VOID_PROJECT_PAGE: "board",
       },
     });
     const page = await app.firstWindow();

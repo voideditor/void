@@ -19,10 +19,10 @@ concurrency:
   group: speed-${{ github.ref }}
   cancel-in-progress: true
 
-# A project's page opens on its Sessions tab in the checks, as they were written for (main.ts; e2e/run.js sets it for its own);
-# those of its New session tab show that first themselves.
+# The checks open a project's board where its page would be, the page View on board opens, as they were written for (main.ts;
+# e2e/run.js sets it for its own); those of the page itself (its cube, question and box) launch without it.
 env:
-  VOID_PROJECT_TAB: sessions
+  VOID_PROJECT_PAGE: board
 
 jobs:
   speed:

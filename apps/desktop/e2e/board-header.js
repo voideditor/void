@@ -82,9 +82,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     await sleep(300);
   };
   const lists = () => page.evaluate(() => {
-    // Under the bar over them: a project's page's tabs (its Sessions shown), All projects' title bar.
-    const over = document.querySelector(".kanban > .main-header") ?? document.querySelector(".kanban .board-bar");
-    const top = Math.round(document.querySelector(".kanban-tasks").getBoundingClientRect().top - over.getBoundingClientRect().bottom);
+    const top = Math.round(document.querySelector(".kanban-tasks").getBoundingClientRect().top - document.querySelector(".kanban .board-bar").getBoundingClientRect().bottom);
     const line = document.querySelector(".kanban .empty-state, .kanban .kanban-empty")?.textContent ?? null;
     return {
       top, line,
@@ -98,7 +96,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     await open(name);
     starts[name] = await lists();
   }
-  check(Object.values(starts).every((s) => s.top === 8), "every board's lists start as high, 8 under the bar over them (a project's page's tabs; All projects' title bar)", starts);
+  check(Object.values(starts).every((s) => s.top === 8), "every board's lists start as high, 8 under its title bar's line (a project's, All projects', No project's)", starts);
   check(starts.blog.line === null && JSON.stringify(starts.blog.lists) === JSON.stringify([["PR bots", "0"]]) && starts.blog.filter === null, "a board with nothing on it: PR bots, where one can be made, no filter, and no line written", starts.blog);
   const some = (name) => starts[name].lists.map(([list, count]) => [list, count !== "0"]);
   check(

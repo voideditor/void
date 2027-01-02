@@ -158,9 +158,9 @@ const forgetGone = (every) => {
       const t = Date.now();
       running.add(job.id);
       if (running.size > 1) for (const id of running) crowded.add(id);
-      // A project's page opens on its board (its Sessions tab), as the checks were written for before it had tabs; those of its
-      // New session tab show that first themselves (VOID_PROJECT_TAB: main.ts).
-      const child = spawn(process.execPath, [file(job.check), ...(job.part ? [job.part] : [])], { stdio: ["ignore", out, out], env: { VOID_PROJECT_TAB: "sessions", ...process.env, VOID_E2E_TMP: dir } });
+      // A project's board where its page would be (VOID_PROJECT_PAGE: main.ts), the page View on board opens, as the checks were
+      // written for; those of the page itself (its cube, question and box) launch without it (project-page.js).
+      const child = spawn(process.execPath, [file(job.check), ...(job.part ? [job.part] : [])], { stdio: ["ignore", out, out], env: { VOID_PROJECT_PAGE: "board", ...process.env, VOID_E2E_TMP: dir } });
       let timedOut = false;
       const timer = setTimeout(() => {
         timedOut = true;

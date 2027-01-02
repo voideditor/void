@@ -14,6 +14,7 @@ import { lightSide, returnToBoard } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { usePageHistory, type Way } from "./pageHistory";
+import { FIRST_PAGE, projectPage, type ProjectPage } from "./projectPage";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, editThread, putState, queryClient, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { waitsOnYou } from "../shared/sessionState";
@@ -37,8 +38,8 @@ export interface Box {
  * once, quiet until the project takes its place.
  */
 export type View =
-  // A board: a project's page, on one of its tabs (none: its first); All projects' has none.
-  | ({ kind: "new"; tab?: ProjectTab } & Box)
+  // A project's page, or its board (`page`: View on board's; none, FIRST_PAGE); with no project, All projects' board.
+  | ({ kind: "new"; page?: ProjectPage } & Box)
   // A chat, on its session's tab bar (pageOf).
   | { kind: "thread"; threadId: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
@@ -49,17 +50,7 @@ export type View =
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
   | { kind: "all"; pick?: Target };
 
-export const boxAt = (target: Target, tab?: ProjectTab): View => ({ kind: "new", target, ...(tab && { tab }) });
-
-/**
- * A project's page's tabs (docs/design.md, A project's page; Mathew's call, Dec 31: "2 tabs on project page, the sessions and just
- * the default thing like andrew added with my modifications of centered inputbox and title"): its box over the page's middle,
- * which a project opens on; its board, its sessions.
- */
-export type ProjectTab = "home" | "sessions";
-
-/** The tab a project's page opens on: New session; the checks' (--mock-ai, VOID_PROJECT_TAB) Sessions, those that look at its board (main.ts). */
-export const FIRST_TAB: ProjectTab = window.bridge.projectTab ?? "home";
+export const boxAt = (target: Target, page?: ProjectPage): View => ({ kind: "new", target, ...(page && { page }) });
 
 /** A bot's page's tabs: the tasks it reviewed; what it checks, as typed. */
 export type BotTab = "runs" | "instructions" | "learnings";
@@ -400,6 +391,18 @@ function sideColumn(s: ShellState) {
   return { updatePanes, byUser, goToTab, openBeside, showBeside, hideSide, toggleSide, closeSideTab, sizeSide, fillSide };
 }
 
+/** On a project's board, its page again (+ New, ⌘N: docs/design.md, A project's page), the box as it was. */
+function pageAgain(s: ShellState): void {
+  const view = s.viewNow.current;
+  if (view.kind === "new" && projectPage(view) !== FIRST_PAGE) s.setView({ ...view, page: FIRST_PAGE });
+}
+
+/**
+ * A board gone back to (Back's, a crumb's: `open`), where it was scrolled and the row of the page left lit on it (`row`:
+ * returnToBoard); a project's page (`home`) has neither, so it's only shown.
+ */
+const backTo = (home: boolean, row: string | null, open: () => void) => (home ? open() : returnToBoard(row, open));
+
 function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }: ReturnType<typeof sideColumn>) {
   const markBox = (target: Target, on: boolean) =>
     s.setBoxPlaces((all) => {
@@ -407,11 +410,11 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
       if (all.has(key) === on) return all;
       return on ? new Set([...all, key]) : new Set([...all].filter((k) => k !== key));
     });
-  /** A project's page (none: All projects), on its first tab unless another's asked for (`tab`: View on board's, Back's). */
-  const startNew = (target: Target, show: (view: View) => void = s.setView, tab?: ProjectTab) => {
+  /** A project's page (none: All projects' board), or its board (`page`: View on board's). */
+  const startNew = (target: Target, show: (view: View) => void = s.setView, page?: ProjectPage) => {
     updatePanes(() => noPanes, NEW_TAB);
     markBox(target, true);
-    show(boxAt(target, tab));
+    show(boxAt(target, page));
   };
   /**
    * A chat shown, on its session's tab bar; a side chat, its chat, its column open on it (docs/design.md, A side chat); and what
@@ -433,16 +436,15 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     userInChat();
     s.setView({ kind: "thread", threadId });
   };
-  const showBoard = (target: Target, show: (view: View) => void = s.setView, tab?: ProjectTab) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target, tab)) : startNew(target, show, tab));
+  const showBoard = (target: Target, show: (view: View) => void = s.setView, page?: ProjectPage) => (s.boxPlaces.has(draftKey(target)) ? show(boxAt(target, page)) : startNew(target, show, page));
   /**
-   * A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17):
-   * a project's page on its New session tab, where that box is in its middle.
+   * A project's page (none: All projects' board), its box making a Session, focused, folded or out as it was (the user's call,
+   * Dec 17); from its board, its page again, the box as it was.
    */
   const newTaskIn = (projectId: string | undefined) => {
     askBox(projectId);
     // Keep the current board's worktree and attachments when focusing its own composer.
-    const view = s.viewNow.current;
-    if (s.board?.kind === "project" && s.board.project.id === projectId) return view.kind === "new" && (view.tab ?? FIRST_TAB) !== FIRST_TAB && s.setView({ ...view, tab: FIRST_TAB });
+    if (s.board?.kind === "project" && s.board.project.id === projectId) return pageAgain(s);
     if (projectId) showBoard(boardTarget(s.state.projects, projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.kanban ${WORDS}`)?.focus());
@@ -460,15 +462,16 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     userInChat();
     if (page.kind === "remote") return s.openRemote(page.taskId, page.chatId, () => show(page));
     if (page.kind !== "new" && page.kind !== "all") return show(page);
-    // A project's page on the tab it was left on; the row of the page left lit where it's drawn (All projects', Sessions).
-    const onIt = page.kind === "all" || (page.target.projectId === s.back?.id && (page.tab ?? FIRST_TAB) === "sessions");
-    returnToBoard(onIt ? s.row : null, () => (page.kind === "all" ? show(page) : showBoard(boardTarget(s.state.projects, page.target.projectId), show, page.tab)));
+    const open = () => (page.kind === "all" ? show(page) : showBoard(boardTarget(s.state.projects, page.target.projectId), show, page.page));
+    const onIt = page.kind === "all" || page.target.projectId === s.back?.id;
+    backTo(page.kind === "new" && page.target.projectId !== null && projectPage(page) === "home", onIt ? s.row : null, open);
   };
-  /** A title bar's crumb: its project's board, on its Sessions tab, or All projects', the page's row lit on it. */
+  /** A title bar's crumb: its project's page, or All projects' board, the page's row lit on that. */
   const openCrumb = (crumb: Scope["kind"]) => {
     if (!s.back) return;
     const target = boardTarget(s.state.projects, s.back.id);
-    returnToBoard(s.row, () => (crumb === "all" && s.allBoard ? s.setView(s.allBoard) : showBoard(target, s.setView, "sessions")));
+    const all = crumb === "all" ? s.allBoard : null;
+    backTo(!all && FIRST_PAGE === "home", s.row, () => (all ? s.setView(all) : showBoard(target)));
   };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */
   const placeTabs = () => {
@@ -493,12 +496,9 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     },
     /**
      * ⌃Tab and ⌃⇧Tab: the task's tab after or before the one shown, as its header has them, around: past its last, its first
-     * (never out of the task). A chat with no tab of its own (a branch's later one) is where its task's own tab is. On a
-     * project's page, its other tab (it has two).
+     * (never out of the task). A chat with no tab of its own (a branch's later one) is where its task's own tab is.
      */
     openNeighbor: (step: 1 | -1) => {
-      const view = s.viewNow.current;
-      if (view.kind === "new" && s.board?.kind === "project") return s.setView({ ...view, tab: (view.tab ?? FIRST_TAB) === "sessions" ? "home" : "sessions" });
       if (!s.page || !s.agentChats) return;
       const chats = [s.page, ...s.agentChats.map((a) => a.chat)];
       const next = chats.at((Math.max(0, chats.findIndex((c) => c.id === s.shownKey)) + step) % chats.length);

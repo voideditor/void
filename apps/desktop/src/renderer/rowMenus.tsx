@@ -46,7 +46,8 @@ export const viewOnBoardAt = (key: string, projectId: string | null, actions: Bo
   label: "View on board",
   key: "v",
   icon: <ArrowUpRight size={14} />,
-  run: () => revealOnBoard(key, () => actions.openKanban(projectId, "sessions")),
+  // Its project's board (docs/design.md, A project's page: the one way to it), not its page.
+  run: () => revealOnBoard(key, () => actions.openKanban(projectId, "board")),
 });
 
 /** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */

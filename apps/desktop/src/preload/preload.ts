@@ -7,7 +7,7 @@ const linkChannel = "attachment:link";
 const bridge: Bridge = {
   platform: process.platform,
   dictation: process.argv.includes("--void-dictation"),
-  projectTab: process.argv.includes("--void-project-tab=sessions") ? "sessions" : null,
+  projectPage: process.argv.includes("--void-project-page=board") ? "board" : null,
   home: (process.platform === "win32" ? process.env.USERPROFILE : process.env.HOME) ?? "",
   pathOf: (file) => webUtils.getPathForFile(file),
   linkFile: async (file) => {

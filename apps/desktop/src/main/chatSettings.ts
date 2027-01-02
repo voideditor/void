@@ -1,5 +1,5 @@
-import type { SettingsChange, SettingsKind } from "../shared/chatSettings";
 import { DEFAULT_HARNESS, harnessOf, type HarnessId } from "../shared/harnesses";
+import { onAnotherAccount, type SettingsChange, type SettingsKind } from "../shared/chatSettings";
 import type { ChatDefaults, Effort, ModelOption } from "../shared/types";
 import { serialized } from "./layout";
 import { readJson, writeJson } from "./store";
@@ -33,16 +33,25 @@ export const save = (change: (current: SavedSettings) => SavedSettings) =>
     await writeJson(file, { ...current, ...change(current) });
   });
 
-/** Once, as the app first starts with each chat's settings its own: the app's then, which the chats from before go by. */
-export const keepBefore = () =>
-  save(({ before, model, efforts = {}, fast = {}, autoApprove = false }) => (before ? {} : { before: { ...(model !== undefined && { model }), efforts, fast, autoApprove } }));
+/**
+ * Once, as the app first starts with each chat's settings its own: the app's then, which the chats from before go by (asking
+ * first, unless Full access was picked). A new install's first start (`fresh`): Full access, the latest its new chats start
+ * with (the user's call, Dec 31: "should default start with full access, not ask mode"). An install from before with none
+ * picked still asks first: never Full access unasked.
+ */
+export const keepBefore = (fresh: boolean) =>
+  save(({ before, model, efforts = {}, fast = {}, autoApprove }) => {
+    if (before) return {};
+    const was = { ...(model !== undefined && { model }), efforts, fast, autoApprove: autoApprove ?? false };
+    return { before: was, ...(fresh && autoApprove === undefined && { autoApprove: true }) };
+  });
 
 /** A kind's latest, as the page may know it: the models it names offered; what it hasn't saved, `fallback`'s. */
 export function defaultsOf(kept: Saved, models: ModelOption[], fallback: Pick<ChatDefaults, "model" | "autoApprove">): ChatDefaults {
   const has = (id: string) => models.find((m) => m.id === id);
   const efforts = Object.entries(kept.efforts ?? {}).filter(([id, effort]) => has(id)?.efforts.includes(effort));
   const fast = Object.entries(kept.fast ?? {}).filter(([id, on]) => on && has(id)?.fast);
-  const model = (kept.model !== undefined && has(kept.model)?.id) || fallback.model;
+  const model = (has(kept.model ?? "") ?? onAnotherAccount(models, kept.model))?.id ?? fallback.model;
   const harness = kept.harness !== undefined ? harnessOf(kept.harness) : DEFAULT_HARNESS;
   return { model, autoApprove: kept.autoApprove ?? fallback.autoApprove, efforts: Object.fromEntries(efforts), fast: Object.fromEntries(fast), ...(harness !== DEFAULT_HARNESS && { harness }) };
 }

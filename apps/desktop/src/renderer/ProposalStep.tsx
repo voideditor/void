@@ -1,41 +1,101 @@
-import { Merge } from "lucide-react";
+import { Archive } from "lucide-react";
+import type { ReactNode } from "react";
+import { ruleText } from "../shared/triggers";
+import type { Proposal } from "../shared/types";
 import type { AskOf } from "./Asks";
 import { Shell } from "./AskShell";
 import { movedUnder } from "./MovePreview";
-import { SessionIcon } from "./stateIcons";
+import { BotIcon, ScheduleIcon, SessionIcon } from "./stateIcons";
+import { triggerPhrase, triggerText } from "./Triggers";
+
+/** A proposal as its card says it: its icon and question, what it'd be in a line or two, the words it'd have, and its button. */
+interface Said {
+  icon: ReactNode;
+  title: string;
+  what?: string | undefined;
+  /** When it'd run by itself. */
+  runs?: string | undefined;
+  words?: string | undefined;
+  yes: string;
+}
+
+const ICON = { size: 16, className: "asks-proposal-icon" };
+const q = (name: string) => `“${name}”`;
+
+type Of<K extends Proposal["kind"]> = Extract<Proposal, { kind: K }>;
+
+function started({ title, into, trigger, prompt }: Of<"session">): Said {
+  const icon = <SessionIcon {...ICON} />;
+  const runs = trigger && `Starts now, then ${triggerPhrase(trigger)}`;
+  if (into === null) return { icon, title: `Start new session ${q(title)}?`, runs, words: prompt, yes: "Start" };
+  return { icon, title: `Start new session ${q(title)} under ${q(into)}?`, runs, words: prompt, yes: "Start" };
+}
+
+function moved(ask: Of<"merge">): Said {
+  const under = ask.chats - 1;
+  const icon = <SessionIcon {...ICON} />;
+  if (ask.into !== null) return { icon, title: `Move ${q(ask.title)} under ${q(ask.into)}?`, what: under ? movedUnder(ask, under, { title: ask.into }) : undefined, yes: "Move" };
+  return { icon, title: `Make ${q(ask.title)} its own session?`, what: under ? `With ${under === 1 ? "its child" : "its children"} nested under it.` : undefined, yes: "Move" };
+}
+
+/** A session's schedule, an agent's to add or take off (add_trigger, remove_trigger). */
+function triggered({ remove, session, trigger }: Of<"trigger">): Said {
+  return { icon: <ScheduleIcon {...ICON} />, title: remove ? `Remove a schedule from ${q(session)}?` : `Add a schedule to ${q(session)}?`, what: triggerText(trigger), words: trigger.text, yes: remove ? "Remove" : "Add" };
+}
+
+function changedBot(ask: Of<"pr-bot">): Said {
+  const isNew = ask.bot === null;
+  return { icon: <BotIcon {...ICON} />, title: isNew ? `Add the PR bot ${q(ask.name)}?` : `Change the PR bot ${q(ask.bot ?? "")}?`, what: botSaid(ask), words: ask.instructions, yes: isNew ? "Add" : "Save" };
+}
+
+/** What each would do (docs/design.md, Asks). */
+function saidOf(ask: Proposal): Said {
+  switch (ask.kind) {
+    case "session":
+      return started(ask);
+    case "merge":
+      return moved(ask);
+    case "trigger":
+      return triggered(ask);
+    case "archive":
+      return { icon: <Archive {...ICON} />, title: `Archive ${q(ask.title)}?`, what: archived(ask.under), yes: "Archive" };
+    case "pr-bot":
+      return changedBot(ask);
+  }
+}
+
+const archived = (under: number) => (under === 0 ? "You can restore it from Settings." : `With the ${under === 1 ? "session" : `${under} sessions`} under it. You can restore them from Settings.`);
+
+function botSaid({ bot, name, rule, shared }: Of<"pr-bot">): string {
+  const renamed = bot !== null && name !== bot ? [`Renamed ${q(name)}`] : [];
+  const reviews = rule || bot === null ? [`Reviews ${rule ? ruleText(rule).replace(/^All/, "all") : "all PRs"}`] : [];
+  return [...renamed, ...reviews, ...(shared ? ["Shared with your team"] : [])].join(" · ");
+}
 
 /**
- * A new session an agent proposes under its own (propose_session), or another of the user's it proposes moving there
- * (propose_session_move), as a plugin's proposal is (docs/design.md, Asks): its icon and question, a line that names both
- * sessions (`--text-sm`, `--muted`; the user's words, Dec 23), the agent's reason, and a new session's first message as it'll
- * be sent (Code). Skip, then Start or Move, the main one last; no default submit: only a click on it starts or moves one.
+ * What an agent would do outside its own session, or to a PR bot (docs/design.md, Asks), as a plugin's is asked: its icon and question,
+ * what it'd be (`--text-sm`, `--muted`), the agent's reason, and the words it'd have (Code). Skip, then what does it, the main one last; no
+ * default submit: only a click on it does anything.
  */
-export function ProposalStep({ ask, onDone }: { ask: AskOf<"session"> | AskOf<"merge">; onDone: () => void }) {
+export function ProposalStep({ ask, onDone }: { ask: AskOf<Proposal["kind"]>; onDone: () => void }) {
   const answer = (yes: boolean) => {
     ask.answer(yes || null);
     onDone();
   };
-  const session = ask.kind === "session";
-  const verb = session ? "Start" : "Move";
+  const { icon, title, what, runs, words, yes } = saidOf(ask);
   const buttons = (
     <>
       <button type="button" className="button" onClick={() => answer(false)}>Skip</button>
-      <button type="button" className="button primary" onClick={() => answer(true)}>{verb}</button>
+      <button type="button" className="button primary" onClick={() => answer(true)}>{yes}</button>
     </>
   );
-  const title = (
-    <span className="asks-plugin-title">
-      {session ? <SessionIcon size={16} className="asks-proposal-icon" /> : <Merge size={16} className="asks-proposal-icon" />}
-      <span>{`${verb} “${ask.title}” under this session?`}</span>
-    </span>
-  );
-  const what = session ? `Start a new session “${ask.title}” under “${ask.into}”?` : movedUnder(ask, ask.chats - 1, { title: ask.into });
   return (
-    <Shell what="Permission" about={ask.about} title={title} buttons={buttons}>
+    <Shell what="Needs your permission" about={ask.about} title={<span className="asks-plugin-title">{icon}<span>{title}</span></span>} buttons={buttons}>
       <div className="asks-plugin">
-        <span className="asks-plugin-source">{what}</span>
+        {what && <span className="asks-plugin-source">{what}</span>}
+        {runs && <span className="asks-plugin-source asks-runs"><ScheduleIcon size={14} aria-hidden />{runs}</span>}
         <span>{ask.reason}</span>
-        {session && <pre className="code asks-input">{ask.prompt}</pre>}
+        {words && <pre className="code asks-input">{words}</pre>}
       </div>
     </Shell>
   );

@@ -11,6 +11,8 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { removeProvider } = require("./lib/settingsMenu");
 const { quiet } = require("./lib/quiet");
+const { interruptedLine, refusingReplies, resumeButton, whyFailed } = require("./lib/replyFailures");
+const { STATUS_FIRST } = require("../dist/shared/labels");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -73,10 +75,10 @@ async function shot(app, name) {
 }
 
 async function send(page, text) {
-  await page.fill(".composer textarea", text);
+  await page.fill(".composer [role=textbox]", text);
   // The next draft can be typed while a queued message is still saving. Enter is enabled with Send.
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor({ timeout: 5000 });
-  await page.press(".composer textarea", "Enter");
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor({ timeout: 5000 });
+  await page.press(".composer [role=textbox]", "Enter");
 }
 
 /** Waits for the reply to finish: the stop button turns back into the send button (Resume, once it's been stopped: Resume.tsx). */
@@ -91,37 +93,20 @@ function popups(page) {
   );
 }
 
-/** The popup saying the reply failed, once it shows (with why starting `words`, if given). */
-async function replyFailed(page, words) {
-  await page
-    .waitForFunction(
-      (words) =>
-        [...document.querySelectorAll('.error-popup[data-state="open"]')].some(
-          (el) => el.querySelector(".error-popup-title")?.textContent === "Couldn’t finish the reply" && (!words || el.querySelector(".error-popup-message")?.textContent.startsWith(words)),
-        ),
-      words,
-      { timeout: 10000 },
-    )
-    .catch(() => {});
-  return (await popups(page)).find((p) => p.title === "Couldn’t finish the reply") ?? null;
-}
-
 /** The error popups placed: none easing in or out (an open one's slide in, a closed one's fade before it's gone). */
 const popupsStill = (page) =>
   page
     .waitForFunction(() => !document.querySelector('.error-popup[data-state="closed"]') && !document.getAnimations().some((a) => a.playState === "running" && a.effect?.target?.closest?.(".error-popups")), null, { timeout: 5000 })
     .catch(() => {});
 
-/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
-const litIn = (page, selector) =>
-  page.evaluate((selector) => {
-    const el = document.querySelector(selector);
-    const view = document.querySelector(".settings-page");
-    if (!el || !view) return null;
-    const box = el.getBoundingClientRect();
-    const page = view.getBoundingClientRect();
-    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
-  }, selector);
+/** Settings on Providers, their list open, its search focused, nothing lit (docs/design.md, Lit): what Add provider opens. */
+const listOpen = (page) =>
+  page.evaluate(() => ({
+    chosen: document.querySelector('.settings-nav-item[aria-current="true"]')?.textContent ?? null,
+    focused: !!document.activeElement?.matches('.page.settings [data-section="providers"] .connect-list .command-input'),
+    lit: document.querySelectorAll("[data-linked]").length,
+  }));
+const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 0;
 
 (async () => {
   fs.rmSync(WORK, { recursive: true, force: true });
@@ -139,18 +124,36 @@ const litIn = (page, selector) =>
 
   let { app, page } = await launch();
 
-  // 1. A new chat with no provider: the message is saved and the reply fails: a popup says why.
+  // 1. A new chat with no provider: it isn't sent. It stays in the box, and Settings opens on Providers, their list open.
   await pickWorktree(page);
   await send(page, "Hello there");
-  const noProvider = await replyFailed(page);
-  check(noProvider?.message === "Add a provider in Settings to get replies.", "no provider: a popup says the reply failed, and why", noProvider);
+  await page.waitForSelector(".page.settings .connect-list .command-input", { timeout: 5000 }).catch(() => {});
+  const sentOpen = await until(async () => { const got = await listOpen(page); return ready(got) && got; }, 3000);
+  check(!!sentOpen, "no provider: sending opens Settings on Providers, their list open, its search focused, nothing lit", sentOpen || (await listOpen(page)));
+  check(!fs.existsSync(path.join(DATA, "threads")) || threads().length === 0, "no provider: no chat is made");
+  // Escape steps back out of the list first, then shuts Settings.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached", timeout: 5000 });
+  check((await page.locator(".composer [role=textbox]").innerText()).trim() === "Hello there", "no provider: what was typed is still in the box");
+  // One made with none all the same (its provider gone as it's sent): the message is saved and the reply fails, saying why.
+  const made = await page.evaluate(async (branch) => {
+    const [project] = (await window.api.getState()).projects;
+    const { threadId } = await window.api.createThread({ projectId: project.id, worktreePath: project.worktrees.find((w) => w.branch === branch).path, text: "Hello there" });
+    return threadId;
+  }, BRANCH);
+  await page.fill(".composer [role=textbox]", "");
+  await page.evaluate((id) => window.api.reply(id).catch(() => {}), made);
+  await page.locator(".kanban .task-row").first().click();
+  const noProvider = await whyFailed(page);
+  check(noProvider === "Add a provider in Settings to get replies.", "no provider: the chat says the reply failed, and why", noProvider);
   await shot(app, "1-no-key.png");
   check(threads().length === 1 && threads()[0].messages.length === 1, "no provider: user message saved, no reply");
   check(await page.isVisible('.composer button.pill:has-text("Add provider")'), "no provider: the reply box offers to connect one");
 
   // 2. Settings: connect, disconnect and connect providers with keys (fake encryptor), pick a model.
   await page.click('.composer button.pill:has-text("Add provider")'); // opens Settings
-  await page.waitForSelector(".page.settings .connect-list");
+  await page.waitForSelector(".page.settings .connect-list .command-input");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
     JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
@@ -158,9 +161,9 @@ const litIn = (page, selector) =>
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");
-  // With none connected, where one's connected: its list, open, its search lit (Lit).
-  const searchLit = await litIn(page, '.page.settings [data-section="providers"] .connect-list .command-input');
-  check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Add provider lights the list's search, where one's picked", searchLit);
+  // With none connected too, where one's connected: their list open, under Claude Code's and Codex's rows, its search focused.
+  const pillOpen = await until(async () => { const got = await listOpen(page); return ready(got) && got; }, 3000);
+  check(!!pillOpen, "settings: with none connected, Add provider opens their list, its search focused, nothing lit", pillOpen || (await listOpen(page)));
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
     return { section: color(".settings-page h2.settings-heading"), setting: color(".settings-page .setting-name") };
@@ -169,8 +172,17 @@ const litIn = (page, selector) =>
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
   await section("Toggles");
   const defaultModel = page.getByRole("combobox", { name: "Default model", exact: true });
-  check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "Default model stays visible and disabled without a provider");
+  check(
+    (await defaultModel.isVisible()) && (await defaultModel.isEnabled()) && (await defaultModel.innerText()) === "No provider yet",
+    "Default model stays in place without a provider, never disabled, saying there's none yet",
+  );
   await shot(app, "2-settings-empty.png");
+  // Clicked, it goes to what's missing (Mathew's call, Dec 31: "in place never disabled"): Providers, their list open, as Add
+  // provider opens it.
+  await defaultModel.click();
+  await page.waitForFunction(() => document.activeElement?.matches(".page.settings .connect-list .command-input"), null, { timeout: 5000 }).catch(() => {});
+  const toAdd = await listOpen(page);
+  check(ready(toAdd), "and clicked, it opens Providers, their list open, its search focused", toAdd);
   await section("Providers");
 
   /** Picks a provider in the list, opening it if it isn't, and types its key. */
@@ -188,18 +200,22 @@ const litIn = (page, selector) =>
   check(saved?.hint === "ABCD" && Buffer.from(saved.encrypted, "base64").toString() === anthropicKey, "save key: stored via the fake encryptor");
   check(!keysFile.includes(anthropicKey), "save key: plain key not in the file");
   await section("Toggles");
-  check((await defaultModel.isEnabled()) && (await defaultModel.innerText()).includes("Claude Opus 5.5"), "connecting a provider enables Default model with Claude Opus 5.5");
+  check((await defaultModel.isEnabled()) && (await defaultModel.innerText()).includes("Claude Opus 5.5"), "connecting a provider: Default model shows Claude Opus 5.5");
   await section("Providers");
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
   check(!pageKnows.includes(anthropicKey) && pageKnows.includes("API key ••••ABCD"), "page only learns the hint");
 
   await removeProvider(page, "Anthropic API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await page.waitForSelector(".connect-list");
+  await page.locator(".settings-page .setting:has(.provider-how)").waitFor({ state: "detached" });
   // Gone from the list at once; its key cleared as it's answered.
   check(await until(() => !("anthropic" in readJson("api-keys.json"))), "disconnect: the key removed from the file");
   await section("Toggles");
-  check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "disconnecting the last provider disables Default model in place");
+  await defaultModel.filter({ hasText: "No provider yet" }).waitFor({ timeout: 5000 }).catch(() => {});
+  check(
+    (await defaultModel.isVisible()) && (await defaultModel.isEnabled()) && (await defaultModel.innerText()) === "No provider yet",
+    "disconnecting the last provider leaves Default model in place, saying there's none yet, never disabled",
+  );
   await section("Providers");
 
   await typeKey("Anthropic", anthropicKey);
@@ -232,19 +248,23 @@ const litIn = (page, selector) =>
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await section("Toggles");
-  await page.click(".page-back", { force: true }); // force: it's aria-disabled
+  await page.click(".page-back");
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: trying to close shows the unsaved key, as typed");
   // Closing or showing Providers is one choice, as Back's asked (SettingsModal's onOpenChange), and nothing eases it shut:
   // Providers shown, it's stayed open.
   check(await page.isVisible(".page.settings"), "settings: an unsaved key keeps it open");
-  check((await page.getAttribute(".page-back", "aria-disabled")) === "true", "settings: Back is grayed out meanwhile");
+  const back = await page.evaluate(() => {
+    const el = document.querySelector(".page-nav > .page-back");
+    return { off: el.getAttribute("aria-disabled") ?? el.disabled, opacity: getComputedStyle(el).opacity };
+  });
+  check(back.off === false && back.opacity === "1", "settings: Back never dimmed or off meanwhile (pressed, it shows the unsaved sign-in)", back);
   // No × (the user's call, Dec 19: "there shouldnt be an x button in settings"): Back, pressed anyway, keeps it open, on its
   // unsaved sign-in.
   check((await page.locator(".page .dialog-close").count()) === 0, "settings: no ×, Back and Escape its ways out");
   const closeSettings = page.locator(".page-nav > .page-back");
   await section("Toggles");
-  await closeSettings.click({ force: true });
+  await closeSettings.click();
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: Back, pressed anyway, protects an unsaved sign-in");
   await page.mouse.move(4, 300); // a click closes a tooltip until the pointer comes back
@@ -259,7 +279,12 @@ const litIn = (page, selector) =>
   await page.keyboard.press("Escape");
   await page.locator('form[aria-label="Connect OpenAI API"]').waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   check((await page.isVisible(".connect-list")) && (await page.isVisible(".page.settings")), "settings: Escape goes back to the providers' list, Settings still open");
-  check((await page.getAttribute(".page-back", "aria-disabled")) === null, "settings: what was typed dropped, nothing unsaved");
+  // What was typed dropped, nothing's unsaved: Back closes it now (opened again, it's on Providers, as it was left).
+  await closeSettings.click();
+  const shut = await page.waitForSelector(".page.settings", { state: "detached", timeout: 3000 }).then(() => true, () => false);
+  check(shut, "settings: what was typed dropped, nothing unsaved: Back closes it");
+  await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
+  await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 5000 });
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await page.click('button[aria-label="Connect OpenAI API"]');
   await page.waitForSelector("text=API key ••••WXYZ");
@@ -318,10 +343,10 @@ const litIn = (page, selector) =>
   await page.click(".page-back");
 
   // 3. Reply in the existing chat: streams, renders Markdown, is saved.
-  await send(page, "Show me some *Markdown*");
+  await send(page, "Show me some *Markdown*<br>on two lines");
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   const activity = page.locator(".messages:not([hidden]) .reply-pending");
-  check(await activity.locator("canvas.void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
+  check(await activity.locator(".void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
   const reply = page.locator(".messages:not([hidden]) .messages-inner > .reply").last();
   await reply.locator(".markdown").first().waitFor();
   const length = (await reply.textContent()).length;
@@ -331,10 +356,12 @@ const litIn = (page, selector) =>
   await settled(page);
   check(!(await activity.isVisible()), "the cube disappears at the end of the reply");
   check(await page.isVisible(".markdown table"), "markdown: table");
+  check((await page.locator(".markdown td code").first().evaluate((code) => code.getClientRects().length)) === 1, "markdown: a table's short cell stays on one line");
+  check((await page.locator(".markdown blockquote br").count()) === 1 && !(await page.locator(".markdown blockquote").first().innerText()).includes("<br>"), "markdown: a <br> breaks its line");
   check(await page.isVisible(".markdown pre code"), "markdown: code block");
   check((await page.$$(".markdown li")).length === 2, "markdown: list");
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "reply from the picked model");
-  check((await popups(page)).length === 0, "the earlier failure's popup is gone", await popups(page));
+  check((await interruptedLine(page).count()) === 0, "the earlier failure isn't said any more");
   await shot(app, "4-reply.png");
   let msgs = threads()[0].messages;
   check(msgs.length === 3 && msgs[2].role === "assistant" && msgs[2].text.includes("| Provider | Model |"), "reply saved as assistant");
@@ -352,7 +379,8 @@ const litIn = (page, selector) =>
     "and the model and permissions under it at the right",
     { bar, pickerBox, permissionsBox },
   );
-  check((await page.textContent('.composer button[aria-label="Permissions"]')) === "Ask", "permissions: asks first by default");
+  // An install from before (a project on file), none picked: it asks first. A new install starts with Full access (welcome.js).
+  check((await page.textContent('.composer button[aria-label="Permissions"]')) === "Ask", "permissions: asks first, none picked on an install from before");
   check((await page.locator('.composer button[aria-label="Model"] .lucide-sparkles').count()) === 0, "the model picker has no sparkle icon");
 
   // Picking a model updates this chat and the starting model for new tasks.
@@ -446,11 +474,11 @@ const litIn = (page, selector) =>
   // the box, no Undo reset ("if stop button resets it it shouldn't say undo reset").
   await send(page, "Stop me");
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
-  await page.press(".composer textarea", "Escape"); // as the Stop button does
+  await page.press(".composer [role=textbox]", "Escape"); // as the Stop button does
   await settled(page);
-  check(!!(await until(async () => (await page.locator(".composer textarea:visible").inputValue()) === "Stop me")) && (await page.locator(".messages:not([hidden]) .reset-undo").count()) === 0,
+  check(!!(await until(async () => (await page.locator(".composer [role=textbox]:visible").textContent()) === "Stop me")) && (await page.locator(".messages:not([hidden]) .reset-undo").count()) === 0,
     "stop (Esc), the turn's one message: reset to it, its words back in the box, no Undo reset");
-  await page.fill(".composer textarea", "");
+  await page.fill(".composer [role=textbox]", "");
   // The page shows the reset before the app's made it. The box waits for that; what's sent past the box, as here, must too.
   await until(() => !threads()[0].messages.some((m) => m.text === "Stop me"));
   // A turn of two messages (sent together): Stop stops it, the partial reply kept, saved as far as it got.
@@ -459,7 +487,7 @@ const litIn = (page, selector) =>
     await Promise.all([window.api.sendSteer(chat.id, "Now this", []), window.api.sendSteer(chat.id, "Stop me", [])]);
   });
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
-  await page.press(".composer textarea", "Escape");
+  await page.press(".composer [role=textbox]", "Escape");
   await settled(page);
   // Its last save made before the page hears it's ended (ai.ts's run): there now, as far as it got.
   await until(() => threads()[0].messages.at(-1)?.role === "assistant");
@@ -471,17 +499,57 @@ const litIn = (page, selector) =>
   check((await shown()).includes("Stop me") && !(await shown()).includes("Provider"), "stop: partial reply shown");
   check((await page.$$eval(".messages:not([hidden]) .markdown strong", (els) => els.at(-1)?.textContent)) === "Claude Haiku 5.5", "chat model: replies come from it");
 
-  // 5. A failed request: a popup says the reply failed, and why, with Retry; nothing of it in the chat.
+  // 5. A failed request: the chat's Interrupted, saying why, with Resume in its empty box and the ⚠ on its row; no popup.
   await send(page, "fail");
-  const failed = await replyFailed(page, "The mock request failed.");
-  check(failed?.message === "The mock request failed.", "failed request: a popup says the reply failed, and why", failed);
-  await popupsStill(page);
+  check((await whyFailed(page, "The mock")) === "The mock request failed.", "failed request: the chat's Interrupted, and says why", await whyFailed(page));
+  await page.locator(resumeButton).waitFor({ timeout: 5000 });
+  check((await popups(page)).length === 0 && (await page.locator(".project-tasks .interrupted-icon").count()) === 1, "failed request: Resume offered, the ⚠ on its row too, no popup", await popups(page));
+  // Resume in Send's place: its 26 circle, its triangle 12 in the middle of it, at 1x too.
+  const resumeLook = await page.locator(resumeButton).evaluate((button) => {
+    const [b, icon] = [button.getBoundingClientRect(), button.querySelector("svg").getBoundingClientRect()];
+    const tenth = (n) => Math.round(n * 10) / 10;
+    // Its faint circle (--selected, as a quiet Send's), its mark the text's color: less than Send and Stop's solid ones.
+    const probe = button.parentElement.appendChild(document.createElement("i"));
+    const color = (name) => ((probe.style.color = `var(${name})`), getComputedStyle(probe).color);
+    const [selected, text] = [color("--selected"), color("--text")];
+    probe.remove();
+    const style = getComputedStyle(button);
+    return { button: [tenth(b.width), tenth(b.height)], icon: [tenth(icon.width), tenth(icon.height)], off: [tenth(icon.left + icon.width / 2 - (b.left + b.width / 2)), tenth(icon.top + icon.height / 2 - (b.top + b.height / 2))], faint: style.backgroundColor === selected && style.color === text && style.borderRadius === "50%" };
+  });
+  const resumeWell = resumeLook.button.join() === "26,26" && resumeLook.icon.join() === "12,12" && resumeLook.off.every((d) => Math.abs(d) <= 0.5) && resumeLook.faint;
+  check(resumeWell, "Resume: a faint 26 circle, its triangle 12, in its middle, in the text's color");
+  if (!resumeWell) console.log(`       got: ${JSON.stringify(resumeLook)}`);
+  check(threads()[0].failed?.why === "The mock request failed." && !threads()[0].failed.offline, "failed request: why kept with the chat", threads()[0].failed);
   await shot(app, "5-error.png");
-  // At the window's top right, 16 in and 8 under its two bars (the title bar, --title-bar, and the tab bar, --bar, each with its
-  // line): an ⚠, Retry under what failed and why, × at its top right.
+  // A long one, with a long word in it (an unreachable API's host): wrapped inside the chat's column, all of it there, its ⚠ on
+  // its first line, and its words can be selected, to copy.
+  const long = `Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`;
+  await send(page, "fail long");
+  await whyFailed(page, "Failed after 3 attempts.");
+  const line = await interruptedLine(page).evaluate((words) => {
+    const box = words.getBoundingClientRect();
+    const column = words.closest(".messages-inner").getBoundingClientRect();
+    const icon = words.previousElementSibling.getBoundingClientRect();
+    const tall = parseFloat(getComputedStyle(words).lineHeight);
+    getSelection().selectAllChildren(words);
+    const selected = getSelection().toString();
+    getSelection().removeAllRanges();
+    return { inside: box.right <= column.right + 0.5 && words.scrollWidth <= words.clientWidth, lines: Math.round(box.height / tall), icon: Math.abs(icon.top + icon.height / 2 - (box.top + tall / 2)) < 2.5, selected };
+  });
+  check(line.inside && line.lines > 1 && line.icon && line.selected === `Interrupted: ${long}`, "a long failure, a long word in it, wraps inside the chat, its ⚠ on its first line, all its words there to copy", line);
+
+  // An error popup, for what no chat can say: here a reply refused before it's begun. At the window's top right, 16 in and 8 under
+  // its two bars (the title bar, --title-bar, and the tab bar, --bar, each with its line): an ⚠, Retry under what failed and why,
+  // × at its top right.
+  await refusingReplies(app, long, async () => {
+    await send(page, "Refused");
+    await page.locator('.error-popup[data-state="open"]').waitFor({ timeout: 10000 });
+  });
+  await popupsStill(page);
   const look = await page.locator('.error-popup[data-state="open"]').evaluate((el) => {
     const box = el.getBoundingClientRect();
     return {
+      title: el.querySelector(".error-popup-title")?.textContent,
       icon: !!el.querySelector(":scope > .error-popup-icon"),
       retry: el.querySelector(".error-popup-retry")?.textContent,
       close: el.querySelector(".error-popup-close")?.getAttribute("aria-label"),
@@ -489,18 +557,14 @@ const litIn = (page, selector) =>
         Math.round(box.top) ===
           ["--title-bar", "--bar"].reduce((sum, bar) => sum + parseFloat(getComputedStyle(document.documentElement).getPropertyValue(bar)) + 1, 0) + 8 &&
         Math.round(window.innerWidth - box.right) === 16,
-      inChat: document.querySelector(".messages:not([hidden])").textContent.includes("The mock request failed."),
     };
   });
   check(
-    JSON.stringify(look) === JSON.stringify({ icon: true, retry: "Retry", close: "Close", topRight: true, inChat: false }),
-    "failed request: a popup at the window's top right, an ⚠, Retry, ×; nothing of it in the chat",
+    JSON.stringify(look) === JSON.stringify({ title: "Couldn’t finish the reply", icon: true, retry: "Retry", close: "Close", topRight: true }),
+    "an error popup: at the window's top right, an ⚠, what failed, Retry, ×",
     look,
   );
-  // A long one, with a long word in it (an unreachable API's host): it wraps inside its popup, not past it.
-  await send(page, "fail long");
-  await replyFailed(page, "Failed after 3 attempts.");
-  await popupsStill(page);
+  // Its long word wraps inside it, not past it.
   const fits = await page.evaluate(() => {
     const popup = document.querySelector('.error-popup[data-state="open"]');
     const words = popup.querySelector(".error-popup-message");
@@ -555,43 +619,44 @@ const litIn = (page, selector) =>
   );
   await page.mouse.move(700, 600);
   await page.locator(".messages:not([hidden])").waitFor();
-  // Retry asks again: the first try's connection dropped, the second goes.
+  await page.locator('.error-popup[data-state="open"] .error-popup-close').click();
+  // Resume asks again: the first try's connection dropped, the second goes.
   const savedOnce = async (holds) => {
     await until(() => holds(threads()[0].messages), 10000);
     return threads()[0].messages;
   };
-  const retry = page.locator('.error-popup[data-state="open"] .error-popup-retry');
+  const resume = page.locator(resumeButton);
   await send(page, "/fail once");
-  await replyFailed(page, "Cannot connect to API: the mock's connection dropped.");
-  await retry.click();
+  await whyFailed(page, "Cannot connect to API: the mock's connection dropped.");
+  await resume.click();
   await settled(page);
   msgs = await savedOnce((m) => m.at(-1).role === "assistant");
   check(
-    (await popups(page)).length === 0 && msgs.at(-1).text.includes("(mock) got") && /^\/fail once$/.test(msgs.at(-2).text),
-    "Retry: the reply comes, once, after the message it failed on; the popup goes",
+    (await interruptedLine(page).count()) === 0 && !threads()[0].failed && msgs.at(-1).text.includes("(mock) got") && /^\/fail once$/.test(msgs.at(-2).text),
+    "Resume: the reply comes, once, after the message it failed on; Interrupted goes",
     msgs.slice(-2).map((m) => `${m.role}: ${m.text.slice(0, 40)}`),
   );
-  // Cut off partway, after a tool call: saved as far as it got; Retry goes on from there, the call not made again.
+  // Cut off partway, after a tool call: saved as far as it got; Resume goes on from there, the call not made again.
   await send(page, '/tool glob {"pattern":"*.md"}\n/fail once');
-  await replyFailed(page);
+  await whyFailed(page);
   const cutOff = await savedOnce((m) => m.at(-1).role === "assistant" && JSON.stringify(m.at(-1).parts).includes('"tool-glob"'));
   check(cutOff.at(-1).role === "assistant" && JSON.stringify(cutOff.at(-1).parts).includes('"tool-glob"'), "cut off partway: saved as far as it got");
   // Counted once the reply's over: till then its last run is on its activity line, not yet in it.
   await page.locator(".messages:not([hidden]) .reply-pending").waitFor({ state: "detached" });
   const repliesBefore = await page.locator(".messages-inner > .reply").count();
-  await retry.click();
+  await resume.click();
   await settled(page);
   msgs = await savedOnce((m) => m.at(-1).text.includes("Tool result"));
   const globs = (m) => m.parts.filter((part) => part.type === "tool-glob").length;
   check(
     msgs.length === cutOff.length && msgs.at(-1).id === cutOff.at(-1).id && globs(msgs.at(-1)) === 1 && msgs.at(-1).text.includes("Tool result"),
-    "Retry after a cut-off: it goes on in the same reply, its tool call not made again",
+    "Resume after a cut-off: it goes on in the same reply, its tool call not made again",
     { before: cutOff.length, after: msgs.length, globs: globs(msgs.at(-1)), text: msgs.at(-1).text.slice(0, 60) },
   );
   const lastReply = page.locator(".messages-inner > .reply").last();
   check(
-    (await popups(page)).length === 0 && (await lastReply.textContent()).includes("Tool result") && (await page.locator(".messages-inner > .reply").count()) === repliesBefore,
-    "Retry after a cut-off: shown as the one reply, going on",
+    (await interruptedLine(page).count()) === 0 && (await lastReply.textContent()).includes("Tool result") && (await page.locator(".messages-inner > .reply").count()) === repliesBefore,
+    "Resume after a cut-off: shown as the one reply, going on",
     { repliesBefore, replies: await page.locator(".messages-inner > .reply").count() },
   );
 
@@ -603,7 +668,7 @@ const litIn = (page, selector) =>
     // The reply's activity line names its call as it runs ("Running sleep").
     await page.locator(".messages .tool-group-head", { hasText: /^Running / }).waitFor({ timeout: 10000 });
   };
-  const input = page.locator(".composer textarea");
+  const input = page.locator(".composer [role=textbox]");
   const attach = async (name) => {
     await input.evaluate((box, name) => {
       const dataTransfer = new DataTransfer();
@@ -612,28 +677,29 @@ const litIn = (page, selector) =>
     }, name);
     await page.locator(".composer-files .file-card-name", { hasText: name }).waitFor();
   };
-  // Sent while a command runs, a message interrupts the reply (docs/design.md, Interrupting a reply): it shows at once, full
-  // contrast, with nothing to take back; the command ends Stopped, and the message goes as the next turn, with its file.
+  // Sent while a command runs, a message goes into the reply (docs/design.md, Sending while a reply goes; the user's call, Dec
+  // 23: "it should operate like a stanard cjhat"): it shows at once, full contrast, with nothing to take back; the command runs
+  // to its end, nothing stopped, and the reply takes the message in, with its file, and answers it.
   const beforeInterrupt = msgs.length;
   // Sent once the command runs (its marker made): before the reply's first output, a send would extend its prompt instead.
-  await runTool("touch ../interrupt-started; sleep 30");
+  await runTool("touch ../interrupt-started; sleep 3");
   await until(() => fs.existsSync(path.join(WORK, "interrupt-started")), 10000);
   await attach("outline.txt");
   await send(page, "Also add a footer");
-  const sentRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });
+  const sentRow = page.locator(".messages:not([hidden]) .user-message:not(.queued)", { hasText: "Also add a footer" });
   await sentRow.waitFor({ timeout: 5000 });
   const bubble = await sentRow.evaluate((el) => ({ opacity: getComputedStyle(el.querySelector(".message")).opacity, remove: !!el.querySelector('button[aria-label="Remove"]') }));
-  check(bubble.opacity === "1" && !bubble.remove && (await input.inputValue()) === "" && (await page.locator(".thread .queued").count()) === 0,
+  check(bubble.opacity === "1" && !bubble.remove && (await input.textContent()) === "" && (await page.locator(".thread .queued").count()) === 0,
     `sent while the reply goes: a full-contrast message at once, nothing to take back or over the input box, the box emptied (${JSON.stringify(bubble)})`);
   msgs = await savedOnce((m) => m.at(-1).role === "assistant" && m.at(-1).text.includes("Also add a footer"));
   await settled(page);
   const turn = msgs.slice(beforeInterrupt);
   const sent = turn.at(-2);
   check(
-    turn.some((m) => m.parts?.some((p) => p.type === "tool-bash" && p.state === "output-error")) && sent?.role === "user" && sent.text === "Also add a footer" &&
+    turn.some((m) => m.parts?.some((p) => p.type === "tool-bash" && p.state === "output-available")) && sent?.role === "user" && sent.text === "Also add a footer" &&
       sent.parts?.filter((p) => p.type === "file").map((f) => f.filename).join() === "outline.txt" &&
       (await page.locator(".messages .message", { hasText: "Also add a footer" }).count()) === 1,
-    `the reply stops, its command ending Stopped, and the message goes as the next turn with its file, answered (${JSON.stringify(turn.map((m) => `${m.role}: ${m.text.slice(0, 40)}`))})`,
+    `the reply goes on, its command run to its end, and takes the message in with its file, answering it (${JSON.stringify(turn.map((m) => `${m.role}: ${m.text.slice(0, 40)}`))})`,
   );
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: false }), chatId);
 
@@ -646,12 +712,12 @@ const litIn = (page, selector) =>
   const rows = () => page.$$eval(".messages:not([hidden]) .messages-inner > :is(.user-message, .reply)", (els) => els.length);
   const before = await rows();
   await footerRow.locator('button[aria-label="Reset to here"]').click();
-  const box = page.locator(".composer textarea:visible");
-  const reset = await until(async () => (await box.inputValue()) === "Also add a footer" && (await footerRow.count()) === 0);
+  const box = page.locator(".composer [role=textbox]:visible");
+  const reset = await until(async () => (await box.textContent()) === "Also add a footer" && (await footerRow.count()) === 0);
   const fileBack = await page.locator(".composer-files .file-card", { hasText: "outline.txt" }).count();
   await shot(app, "5-reset.png");
   await page.locator(".messages:not([hidden]) .reset-undo button").click();
-  const undone = await until(async () => (await footerRow.count()) === 1 && (await box.inputValue()) === "" && (await rows()) === before);
+  const undone = await until(async () => (await footerRow.count()) === 1 && (await box.textContent()) === "" && (await rows()) === before);
   check(
     !!reset && fileBack === 1 && !!undone && (await page.locator(".composer-files .file-card").count()) === 0,
     `reset to a sent message: it and all after it out, its words and file back in the box; Undo reset brings them back, the box emptied (${JSON.stringify({ reset, fileBack, undone })})`,
@@ -702,18 +768,18 @@ const litIn = (page, selector) =>
   // Typing with nothing focused types into the chat's input box; on a sidebar row's button too, but for Space, which presses it.
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.type("Typed anywhere");
-  const typed = await page.evaluate(() => ({ value: document.querySelector(".composer textarea")?.value, focused: document.activeElement?.matches(".composer textarea") }));
+  const typed = await page.evaluate(() => ({ value: document.querySelector(".composer [role=textbox]")?.textContent, focused: document.activeElement?.matches(".composer [role=textbox]") }));
   check(typed.value === "Typed anywhere" && typed.focused, "typing with nothing focused types into the chat's input box", typed);
-  await page.fill(".composer textarea", "");
+  await page.fill(".composer [role=textbox]", "");
   // Its project's row.
   await projectRow.locator(".row-main").focus();
   await page.keyboard.type("x y");
   check(
-    (await page.evaluate(() => document.querySelector(".composer textarea")?.value)) === "x y",
+    (await page.evaluate(() => document.querySelector(".composer [role=textbox]")?.textContent)) === "x y",
     "and with a sidebar row focused",
-    await page.evaluate(() => document.querySelector(".composer textarea")?.value),
+    await page.evaluate(() => document.querySelector(".composer [role=textbox]")?.textContent),
   );
-  await page.fill(".composer textarea", "");
+  await page.fill(".composer [role=textbox]", "");
 
   // Switching chats mid-reply: the reply keeps streaming and is there on return. Away by the task's row on the project's Kanban
   // (its own chat, the first).
@@ -753,7 +819,7 @@ const litIn = (page, selector) =>
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     return {
       group: row.closest(".kanban-group").dataset.group,
-      first: row.firstElementChild.className,
+      last: row.lastElementChild.className,
       dot: dot?.dataset.activity ?? null,
       beacon: !!style && style.backgroundColor !== "rgba(0, 0, 0, 0)" && (reduced ? style.animationName === "none" : style.animationName === "running-pulse"),
       // Before its name: nothing (its state's in its own column).
@@ -764,7 +830,7 @@ const litIn = (page, selector) =>
   check(
     // Its dot its own chat's alone (the user's call, Dec 22: "just give each one its own state"): the reply streams in its
     // agent's tab, so not on its row; its status's still Working.
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: null, beacon: false, before: 0, spinners: 0 }),
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", last: "row-buttons task-more", dot: null, beacon: false, before: 0, spinners: 0 }),
     `status: while its agent's reply streams, its session's Working, its row's dot its own chat's (none), nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");

@@ -128,7 +128,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Work on it");
   };
   await openTask();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
 
   // ---- a chat with changes starts with its column hidden, its button not pressed: Changes opens only when it's chosen. Its
   // button opens it on a new tab; + adds another at the end.
@@ -148,6 +148,57 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     "offering, all at once, a side chat and Background, then changes and files (no Board: the board's the sidebar's), the terminal and the browser, a PR review and CI Overview",
     options,
   );
+  // Side Chat and Terminal alone have a key at their right, said to a screen reader too (the user's call, Dec 31: "should just be
+  // cmd+; is ok ^` is ok").
+  const keyed = await page.locator(".side-new-option").evaluateAll((els) =>
+    els.filter((el) => el.querySelector(".side-new-key") || el.hasAttribute("aria-keyshortcuts")).map((el) => [el.querySelector(".label").textContent, el.querySelector(".side-new-key")?.textContent ?? null, el.getAttribute("aria-keyshortcuts")]),
+  );
+  const mac = process.platform === "darwin";
+  check(same(keyed, [["Side Chat", mac ? "⌘;" : "Ctrl+;", mac ? "Meta+;" : "Control+;"], ["Terminal", mac ? "⌃`" : "Ctrl+`", "Control+`"]]), "Side Chat and Terminal alone show a key: ⌘; and ⌃`", keyed);
+  // Its choices, 280 wide with room for it; the column dragged to its narrowest (260), each still whole, Changes' lines counted: no
+  // name cut short, nothing past its row. And a shortcut (Keys) on one line, as wide as its keys, whatever it's in (here a box 10
+  // wide, its keys three times over).
+  await page.locator(".side-new-option .line-counts").waitFor({ timeout: 8000 });
+  const choices = () =>
+    page.evaluate(() => {
+      const rows = [...document.querySelectorAll(".side-new-option")];
+      const cut = rows.filter((row) => row.querySelector(".label").scrollWidth > row.querySelector(".label").clientWidth || row.scrollWidth > row.clientWidth).map((row) => row.textContent);
+      return { side: Math.round(document.querySelector(".side-body").getBoundingClientRect().width), wide: [...new Set([...document.querySelectorAll(".side-new-group")].map((g) => g.getBoundingClientRect().width))], counted: !!document.querySelector(".side-new-option .line-counts"), cut };
+    });
+  const roomy = await choices();
+  check(same(roomy.wide, [280]) && roomy.counted && roomy.cut.length === 0, "a new tab's choices are 280 wide, each whole", roomy);
+  const edge = async () => {
+    const box = await page.locator(".main-split > .split-handle").boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + 200 };
+  };
+  const dragEdge = async (to) => {
+    const from = await edge();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to, from.y, { steps: 10 });
+    await page.mouse.up();
+  };
+  const was = await edge();
+  await dragEdge(was.x + 800);
+  await until(async () => (await choices()).side <= 261);
+  const narrow = await choices();
+  check(Math.abs(narrow.side - 260) <= 1 && narrow.wide[0] < 280 && narrow.counted && narrow.cut.length === 0, "the column at its narrowest (260), each is still whole, its name, its lines and its key", narrow);
+  await dragEdge(was.x);
+  await until(async () => Math.abs((await choices()).side - roomy.side) <= 2);
+  const squeezed = await page.evaluate(() => {
+    const key = document.querySelector(".side-new-key");
+    const box = document.createElement("div");
+    box.style.cssText = "position: fixed; display: flex; width: 10px";
+    const keys = key.cloneNode(true);
+    for (const part of [...key.children, ...key.children]) keys.append(part.cloneNode(true));
+    box.append(keys);
+    document.body.append(box);
+    const typed = [...keys.querySelectorAll(".key-typed")].map((el) => Math.round(el.getBoundingClientRect().top));
+    const got = { typed: typed.length, lines: new Set(typed).size, squeezed: keys.scrollWidth > keys.clientWidth };
+    box.remove();
+    return got;
+  });
+  check(squeezed.typed >= 3 && squeezed.lines === 1 && !squeezed.squeezed, "a shortcut never wraps, nor is squeezed, in a box narrower than it is", squeezed);
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");
@@ -158,7 +209,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await choose("Terminal");
   await page.locator(".side-body .xterm").waitFor({ timeout: 10000 });
   check(same(await sideTabs(), ["Changes", "Terminal"]) && (await page.locator(".terminal-pane, #terminal").count()) === 0, "the terminal is a tab in the column, with none under the chat", await sideTabs());
-  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Side panel"]), "the header's button is the side panel's alone (no board panel's)");
+  check(same(await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))), ["Full screen", "Side panel"]), "the header's buttons are the side panel's alone, its Full screen first (no board panel's)");
   await shot("terminal");
 
   // ---- Files: the worktree's files, not ignored ones
@@ -212,9 +263,17 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await finder.click();
   await until(() => opened().length > 0, 5000);
   check(same(opened(), [`-R ${FEATURE}/src/app.ts`]), "its Open in › Finder shows that file in its folder there", opened());
+  // A folder's the same (the user's call, Dec 31: "I can't right click on folders"), its Finder opening it there.
   await node("src").click({ button: "right" });
-  await sleep(300);
-  check((await page.locator(".menu").count()) === 0, "a folder has no menu");
+  check(same(await menuItems(), FILE_MENU), "right-clicking a folder in the tree: the same menu", await menuItems());
+  await page.locator(".menu .menu-item", { hasText: /^Open in$/ }).hover();
+  const folderFinder = await finder.boundingBox();
+  await page.mouse.move(folderFinder.x + folderFinder.width / 2, folderFinder.y + folderFinder.height / 2, { steps: 12 });
+  await finder.click();
+  await until(() => opened().length > 1, 5000);
+  check(same(opened().at(-1), `${FEATURE}/src`), "a folder's Open in › Finder opens it there", opened());
+  // A click in a row's menu is the menu's alone: the folder stays open, as it was.
+  check((await nodes()).includes("src/app.ts"), "and picking from a folder's menu leaves it open", await nodes());
   await page.locator(".file-tab", { hasText: "app.ts" }).click({ button: "right" });
   check(same(await menuItems(), FILE_MENU), "nor does a file's tab differ: the same menu", await menuItems());
   await page.keyboard.press("Escape");
@@ -223,7 +282,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   // ---- no setting picks a default to open in: Settings › Toggles has no Editor
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
-  await page.locator(".settings-page .setting").first().waitFor();
+  await page.locator('.settings-page .settings-section[data-state="active"] .setting').first().waitFor();
   check((await page.locator('.settings-page button[aria-label="Editor"]').count()) === 0, "Settings › Toggles has no Editor to pick a default from");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
@@ -293,8 +352,14 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
 
   // Another file opens beside it; edits are kept while another is in front.
   await node("README.md").click();
+  // A Markdown file as it reads first, its source a click away (docs/design.md, A Markdown file).
+  const read = page.locator(".markdown-file");
+  await read.locator("h1", { hasText: /^Demo$/ }).waitFor({ timeout: 5000 });
+  check(same(await fileTabs(), ["app.ts", "README.md *"]) && (await page.locator(".code-editor").count()) === 0, "another file opens in a tab beside it, in front: a Markdown file, as it reads", await fileTabs());
+  await shot("markdown");
+  await page.locator('.file-bar button[aria-label="View source"]').click();
   await until(async () => (await editorText()).startsWith("# Demo"));
-  check(same(await fileTabs(), ["app.ts", "README.md *"]), "another file opens in a tab beside it, in front", await fileTabs());
+  check((await read.count()) === 0, "its button shows its source, to edit");
   await page.locator(".code-editor .cm-line", { hasText: "How to run it." }).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Quickly.");
@@ -303,6 +368,11 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-main").click();
   await until(async () => (await editorText()).startsWith("# Demo"));
   check((await editorText()).includes("How to run it. Quickly.") && same(await fileTabs(), ["app.ts", "README.md • *"]), "an unsaved edit is kept while another file's in front", await fileTabs());
+  await page.locator('.file-bar button[aria-label="Preview"]').click();
+  await read.waitFor({ timeout: 5000 });
+  check((await read.innerText()).includes("How to run it. Quickly.") && same(await fileTabs(), ["app.ts", "README.md • *"]), "shown as it reads again, its unsaved edit's in it", await read.innerText());
+  await page.locator('.file-bar button[aria-label="View source"]').click();
+  await until(async () => (await editorText()).startsWith("# Demo"));
   // Move keyboard focus off the tab before checking pointer-only behavior.
   await page.locator(".code-editor .cm-content").click();
   await checkTabOverlay(page, page.locator(".file-tab", { hasText: "README.md" }), check);
@@ -320,7 +390,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   // ⌘W where the files are closes the file in front, not the Files tab; asking first, as its × does, when it has unsaved edits.
   await node("README.md").click();
   await until(async () => same(await fileTabs(), ["app.ts", "README.md *"]));
-  await page.locator(".code-editor .cm-line", { hasText: "How to run it." }).click();
+  check((await read.count()) === 1, "closed and opened again, a Markdown file's as it reads");
+  await read.locator("p", { hasText: "How to run it." }).click();
   await press("W", "meta");
   await until(async () => same(await fileTabs(), ["app.ts *"]), 3000);
   check(same(await fileTabs(), ["app.ts *"]) && (await sideTabs()).includes("Files") && (await shownSideTab()) === "Files", "⌘W in the Files tab closes the file in front, and the Files tab stays", { files: await fileTabs(), side: await sideTabs() });
@@ -432,8 +503,9 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check((await shownSideTab()) === "Files" && (await marked.innerText()).includes("changed by the agent"), "which opens it in Files, at that line", await marked.innerText().catch(() => null));
   await shot("edit-from-changes");
 
-  // ---- Changes' bar, over them, all of the column's width theirs (no list beside them): which changes show (Uncommitted,
-  // at first, All changes, a commit's), its files (one picked, it's gone to), and the lines all told at its right
+  // ---- Changes' bar, over them, all of the column's width theirs (no list beside them): which changes show (All changes,
+  // its worktree's since it was made, at first; Uncommitted; a commit's), its files (one picked, it's gone to), and the lines
+  // all told at its right
   fs.writeFileSync(path.join(FEATURE, "big.txt"), `${Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join("\n")}\n`);
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   // Each file has its place there, drawn or not (only those near the view are: near.tsx).
@@ -465,8 +537,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     wide: Math.round(document.querySelector(".side .changes").getBoundingClientRect().width) === Math.round(document.querySelector(".side .review").getBoundingClientRect().width),
   }));
   check(
-    same(bar.pickers, ["Uncommitted", "4 files"]) && /^\+\d+ −\d+$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
-    "Changes: a bar over them (Uncommitted, 4 files, the lines all told at its right), nothing beside them, their width the column's",
+    same(bar.pickers, ["All changes", "4 files"]) && /^(\+[1-9]\d*( −[1-9]\d*)?|−[1-9]\d*)$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
+    "Changes: a bar over them (All changes, 4 files, the lines all told at its right), nothing beside them, their width the column's",
     bar,
   );
   const files = await menuOf("Files");
@@ -499,7 +571,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
       })(),
       folderCut: folder.scrollWidth > folder.clientWidth,
       folderEnd: last.right <= at(folder).right + 0.5 && last.left >= at(folder).left - 0.5,
-      lines: at(lines).right <= at(row).right + 0.5 && lines.textContent.replace(/\s+/g, " ") === "+1 −0",
+      // A side with none left out (docs/design.md, Line counts): its +1 alone, ending at the entry's right as a pair would.
+      lines: at(lines).right <= at(row).right + 0.5 && lines.textContent.replace(/\s+/g, " ") === "+1",
     };
   });
   await shot("files-deep");
@@ -512,7 +585,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     "a file deep in folders: the files' picker never scrolls sideways, nothing in it wider than it; its folder cut short at its start (the folder it's in shows), its name and lines whole",
     deepEntry,
   );
-  check(same(await scopes(), ["Uncommitted *", "All changes", "This turn (off)"]), "which changes show: those not committed (since the latest commit) at first, or all of them; This turn off, none having changed files; no commits yet", await scopes());
+  check(same(await scopes(), ["All changes *", "Uncommitted", "This turn (off)"]), "which changes show: all since it was made at first, or those not committed (since the latest commit); This turn off, none having changed files; no commits yet", await scopes());
   // Picking a file goes to its lines, opening them (the last can only go as far as the end).
   const bigRow = page.locator(".changes .changed-file", { has: page.locator(".changed-file-name", { hasText: /^big\.txt$/ }) });
   await bigRow.locator(".changed-file-toggle").click();
@@ -581,23 +654,23 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   const lingering = await bigRow.locator(".changed-file-header .row-button").evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
   check(lingering.length > 0 && lingering.every((o) => o === "0"), "a file's row clicked, then pointed away from: its ↗ and ⋯ don't stay", lingering);
   await shot("changes-list");
-  // A commit: listed; those not committed (shown), only what's left; all the changes still since main.
+  // A commit: listed; all the changes (shown) still since main, its too; those not committed, only what's left.
   git(FEATURE, "add", "src/app.ts", ".gitkeep");
   git(FEATURE, "commit", "-qm", "Port from the editor");
   await until(async () => (await scopes()).includes("Port from the editor"), 8000);
   const scopeEntries = await menuOf("Changes shown");
   check(
-    same(await scopes(), ["Uncommitted *", "All changes", "This turn (off)", "Port from the editor"]) && scopeEntries.includes("[Commits]") && scopeEntries.indexOf("[Pull requests]") < scopeEntries.indexOf("[Commits]"),
+    same(await scopes(), ["All changes *", "Uncommitted", "This turn (off)", "Port from the editor"]) && scopeEntries.includes("[Commits]") && scopeEntries.indexOf("[Pull requests]") < scopeEntries.indexOf("[Commits]"),
     "the branch's commit is listed, under Commits, after its pull requests (they're on top)",
     scopeEntries,
   );
   const commitDetail = scopeEntries.find((e) => e.startsWith("Port from the editor"))?.replace(/^.* · (?=[0-9a-f]{7})/, "");
   check(/^[0-9a-f]{7} · (just now|\dm ago)$/.test(commitDetail ?? ""), "with its short hash and when (not its author: the branch's are the user's own)", commitDetail);
-  await until(async () => same(await listed(), ["big.txt", "notes.txt"]), 5000);
-  check(same(await listed(), ["big.txt", "notes.txt"]), "Uncommitted, as shown: only what's not committed since", await listed());
-  await pick("Changes shown", "All changes");
   await until(async () => same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), 5000);
-  check(same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]) && same(await scopes(), ["Uncommitted", "All changes *", "This turn (off)", "Port from the editor"]), "All changes: still those since main", await listed());
+  check(same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "All changes, as shown: still those since main, the commit's too", await listed());
+  await pick("Changes shown", "Uncommitted");
+  await until(async () => same(await listed(), ["big.txt", "notes.txt"]), 5000);
+  check(same(await listed(), ["big.txt", "notes.txt"]) && same(await scopes(), ["All changes", "Uncommitted *", "This turn (off)", "Port from the editor"]), "Uncommitted: only what's not committed since", await listed());
   await pick("Changes shown", "Port from the editor");
   await until(async () => same(await listed(), [".gitkeep", "app.ts"]), 5000);
   check(same(await listed(), [".gitkeep", "app.ts"]) && (await page.locator('.side .review-bar button[aria-label="Changes shown"] .pill-label').textContent()) === "Port from the editor", "a commit: only its own changes, its subject on the picker", await listed());

@@ -17,6 +17,8 @@ export interface ThreadInfo extends ThreadHead {
   asked: string | null;
   /** It has steers waiting to be taken in (Thread.steers). */
   steering: boolean;
+  /** Its file's long to read (main/store.ts LONG): the page never waits on it. */
+  long?: true;
 }
 
 /** A chat's messages and steers as a page has them, as of `version` (main/store.ts): the chats it shows, keeps or reads ahead. */

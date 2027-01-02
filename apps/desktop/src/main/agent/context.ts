@@ -5,8 +5,10 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MergeProposal, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review, SessionProposal } from "../../shared/types";
+
+import type { BotLearning, EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, ProjectSkill, Proposal, QuestionRequest, RequestAnswer, Review, ReviewedPr, Trigger } from "../../shared/types";
 import type { HarnessTurnPlan } from "../harnesses";
+
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -24,11 +26,10 @@ export interface PromptContext {
   memories?: MemoryPrompt | null;
   /** Its project's skills (agent/skills.ts): its folder, and the list of them the system prompt has. */
   skills?: SkillsPrompt | null;
-  /**
-   * A task's Main agent's: its project's review bots, each with the branch the user would have it run before work's merged
-   * into (reviewAsks.ts botsOf). Only told: nothing runs them but the Main agent (run_reviewers).
-   */
-  bots?: { name: string; branch: string | null }[] | null;
+  /** Its project's PR bots, by name: told of, as they comment on its pull requests by themselves. */
+  bots?: string[] | null;
+  /** What sends it messages (docs/design.md, Triggers), so it knows what a message from one is. */
+  triggers?: Trigger[] | null;
   /** The group the user put its task in (agent/groups.ts), its agents' theirs: the system prompt says which. None, null. */
   group?: Label | null;
   /** The user's plugins whose tools it looks up as it needs them (plugins/hub.ts forReply), by the name use_plugin takes. */
@@ -37,10 +38,11 @@ export interface PromptContext {
   harness?: HarnessTurnPlan | undefined;
 }
 
-/** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */
+/** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac), their index for its prompt, and each whole, for a message that calls one (withSkill). */
 export interface SkillsPrompt {
   scope: MemoryScope;
   index: string;
+  list: ProjectSkill[];
 }
 
 /** Its memories' index; whose they are, the team's (`teamId`, signed in to `accountId`) or this Mac's (both null). */
@@ -59,10 +61,9 @@ export interface TeamPrompt {
 
 /** Roles constrain tools, not the shared system prompt. */
 export interface Capabilities {
-  /** It's its session's own chat (Main), in a repository or not: who proposes new sessions (agent/sessions.ts). */
+  /** It's its session's own chat (Main), in a repository or not: told of its project's PR bots, whose settings it can propose changing (agent/prBots.ts). */
   main: boolean;
   lead: TaskLead | null;
-  branch: boolean;
   background: { readOnly: boolean } | null;
 }
 
@@ -72,13 +73,17 @@ export interface ToolContext extends PromptContext, Capabilities {
   /** Private copies requested by this reply for use in commands. Removed when the reply ends. */
   attachmentDir?: Promise<string>;
   /** A hidden chat waits for permission in the visible chat that started it. */
-  requestTarget: { threadId: string; reviewer?: string };
+  requestTarget: { threadId: string };
   model: ProviderModel;
   signal: AbortSignal;
+  /** What a call ends with if it's stopped now, by its ID, where that isn't only that it was (a message on its way: messageChat.ts). */
+  ends?: Map<string, () => unknown>;
+  /** Those cut off and what each ended with, as it did (index.ts stoppable), for an agent that goes on without their answers (cli-agents/reply.ts). */
+  cutOff?: { input: unknown; output: unknown }[];
   /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string, outside?: OutsideUse) => Promise<boolean>;
-  /** A message, questions, a proposal (a plugin, a session, a move), a reply in their own words or a secret, waited for even with Full access. */
-  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | PluginRequest | SessionProposal | MergeProposal | EnvRequest) => Promise<RequestAnswer>;
+  /** A message, questions, a proposal (a plugin, or what's outside its own session: reach.ts), a reply in their own words or a secret, waited for even with Full access. */
+  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | PluginRequest | Proposal | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;
@@ -86,7 +91,7 @@ export interface ToolContext extends PromptContext, Capabilities {
   notify: (what: string) => void;
   /** Whether the user's sent the chat messages its reply hasn't taken in yet (steers waiting): written without seeing what it's said since. */
   unread?: () => Promise<boolean>;
-  /** The models a chat can be on, every one the user has (start_agent's and start_background_agent's model). */
+  /** The models a chat can be on, every one the user has (start_session's and start_background_agent's model). */
   chatModels: ModelChoice[];
 }
 
@@ -94,8 +99,8 @@ export interface ToolContext extends PromptContext, Capabilities {
 export type ModelChoice = { id: string; label: string };
 
 /**
- * The session a main agent leads (its own chat: lead.ts): where it works (`task`), in its project's repository, and the model
- * its tabs' chats get; each tab it starts works on a branch of its own off `task`, linked to it by its `taskId`.
+ * The agents a chat leads (lead.ts: a session's own chat or an agent alike), where it works (`task`), in its project's
+ * repository, and the model the agents it starts get; each works on a branch of its own off `task`, under it (`parentId`).
  */
 export interface TaskLead {
   repo: string;
@@ -106,11 +111,15 @@ export interface TaskLead {
   teamId?: string;
 }
 
-/** A PR reviewer's review of a `commit` (prReviews.ts): it tests in a worktree of its own, checked out at it (`cwd`), and records its verdict. */
+/** A PR bot's review of a pull request (prBotRuns.ts): it reads it in a worktree of its own at its newest commit (`cwd`), and gives its verdict. */
 export interface ReviewAccess {
   cwd: string;
+  bot: { id: string; name: string };
   instructions: string;
-  commit: { sha: string; subject: string };
+  pr: ReviewedPr;
+  /** What the pull request changes: from where its work starts, to its newest commit. */
+  range: { from: string; to: string };
+  learnings: BotLearning[];
   record: (verdict: Review) => Promise<void>;
 }
 
@@ -136,6 +145,9 @@ export function tool<INPUT, OUTPUT>(definition: Tool<INPUT, OUTPUT>): Tool<INPUT
 }
 
 export type WorktreeContext = ToolContext & { cwd: string };
+
+/** What a tool that asks the user says of it: not that they're asked, as with Full access nobody is. */
+export const ASKS = "Void asks the user for permission when it needs to.";
 
 /** Throws (so the model sees why) unless the user allows it. */
 export async function approve(ctx: ToolContext, toolCallId: string, tool: string, summary: string): Promise<void> {

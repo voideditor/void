@@ -1,12 +1,14 @@
 import clsx from "clsx";
-import { Plus, Search, SearchCheck, SearchSlash, SearchX, type LucideIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useMemo, useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from "react";
-import type { AgentThread, Review } from "../shared/types";
+import { useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type RefObject } from "react";
+import type { AgentThread } from "../shared/types";
 import { LineCounts } from "./LineCounts";
-import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type Dragged, type DropTarget } from "./sessionDrag";
+import { NameInput } from "./NameInput";
+import { ariaKeys, NEW_AGENT_KEYS } from "./sideKeys";
+import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type BarTab, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
-import { ActivityDot, IconIn, markOf } from "./stateIcons";
+import { IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -17,7 +19,10 @@ export const NEW_TAB = "new";
 
 export const agentKey = (thread: AgentThread) => `${thread.agent}:${thread.id}`;
 
-/** Omit the × on tabs without a close action. Pass null for a disabled × on hover. */
+/**
+ * A tab's ×: none without a close action, null or undefined (a teammate's session's tabs: theirs to close), its room its
+ * state's, kept, so the tab's as wide either way; never a × that can't close (the user's call, Dec 31).
+ */
 type CloseAction = (() => void) | null | undefined;
 
 /** A task's agent, as its tab in the task's header: picked, it shows the agent's chat; its × deletes its branch, asking first. */
@@ -30,10 +35,12 @@ export interface AgentTab {
   onPick: () => void;
   /** Only the owner can close an agent on a shared task. */
   onClose?: CloseAction;
-  /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
+  /** Its worktree's lines not committed yet: at its end, while there are any. */
   lines?: Lines | undefined;
   /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its chat's messages: readAhead). */
   read?: (() => void) | undefined;
+  /** Its chat renamed, double-clicked (taskTabs.ts renameOf): a chat of yours; none, not renamed here. */
+  onRename?: ((title: string) => void) | undefined;
   /**
    * Dragged (sessionDrag.tsx): along its bar, its place among its tabs; out to the sidebar, a session of its own; onto another
    * session, that one's tab. The session's own tab's, the whole session's. None on one that isn't yours.
@@ -46,32 +53,18 @@ type Lines = { added: number; removed: number };
 export const agentTabValue = (key: string) => `agent:${key}`;
 
 /**
- * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
- * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
- * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
- * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), the dot fades out over it.
- */
-const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
-export function reviewerIcon(review: Review | undefined) {
-  const verdict = review?.state ?? "none";
-  if (verdict === "running") return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} shows={verdict} icon={<ActivityDot activity="running" />} />;
-  const [Icon, label] = VERDICTS[verdict];
-  return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} role={label ? "img" : undefined} aria-label={label} shows={verdict} icon={<Icon size={14} aria-hidden />} />;
-}
-
-/**
  * Across the chat's header: the session's own tab, first, named as the session is (`label`), then its other tabs, each named
- * as its chat is, then + for another (⌘T).
+ * as its chat is, then + for another (⌘T), always in sight: however many tabs there are, only they scroll.
  */
-export function MainTabs({ view, label, state, lines, read, onChange, onClose, agents = [], onAddAgent, into, drag }: {
+export function MainTabs({ view, label, state, lines, read, onChange, onClose, onRename, agents = [], onAddAgent, into, drag }: {
   /**
-   * The session shown, its own chat's, yours: another session dropped on the bar merges into it, another's tab joins it, one
-   * of its tabs goes where it's let go among them (sessionDrag.tsx).
+   * The bar's own chat (`over`), yours: another chat dropped on the bar goes under it, one of its tabs goes where it's let go
+   * among them (sessionDrag.tsx).
    */
-  into?: { session: string; projectId: string | null } | undefined;
-  /** The session's own tab dragged: the whole session (its row's drag). */
+  into?: Onto | undefined;
+  /** The bar's own tab dragged: its chat, the agents under it with it (its row's drag). */
   drag?: Dragged | null | undefined;
-  /** The session's own tab's name: its title, as its row has it. */
+  /** The bar's own tab's name: its chat's title, as its row has it. */
   label: string;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
@@ -83,6 +76,8 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
   onChange: () => void;
   /** The owner can archive the session after confirming. */
   onClose?: CloseAction;
+  /** The bar's own chat renamed, its tab double-clicked (AgentTab's). */
+  onRename?: ((title: string) => void) | undefined;
   agents?: AgentTab[] | undefined;
   onAddAgent?: (() => void) | undefined;
 }) {
@@ -90,7 +85,7 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: "chat", value: "chat", label, state, onPick: onChange, lines, read, onClose, drag },
+    { key: "chat", value: "chat", label, state, onPick: onChange, lines, read, onClose, onRename, drag },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   const drop = useDropTarget("tabs", useTabBar(into, agents, list));
@@ -98,20 +93,21 @@ export function MainTabs({ view, label, state, lines, read, onChange, onClose, a
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()} {...drop}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach, drag: dragged }, i) => {
+        {tabs.map(({ key, value, label, state: doing, onPick, onClose, onRename: rename, lines: counts, read: reach, drag: dragged }, i) => {
           // Its status, as its row in the sidebar has it (the user's call, Dec 22: "the state should be reflected in the tab too").
           const icon = <IconIn className="tab-mark" {...markOf(doing ?? null)} />;
           // Its place's name (the session's own, then 1 on), for the checks that pick a tab by its place: never shown.
           const place = i === 0 ? "Main agent" : `Agent ${i}`;
-          return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
+          return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} onRename={rename} lines={counts} onPointerEnter={reach} onFocus={reach} data-place={place} data-insert={insertAt(spot, i, tabs.length)} {...dragFrom(dragged ? { ...dragged, icon } : null)} />;
         })}
-        {onAddAgent && (
-          <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>} side="bottom">
-            <button type="button" className="icon-button small main-tab-add" aria-label="New agent" onClick={onAddAgent}><Plus size={14} /></button>
-          </Tip>
-        )}
       </Tabs.List>
       {scrollbar.bar}
+      {/* Outside what scrolls, as the column's + is: right after the last tab while they fit, at the bar's end while they scroll. */}
+      {onAddAgent && (
+        <Tip label={<>New agent<Keys keys={NEW_AGENT_KEYS} className="tip-keys" /></>} side="bottom">
+          <button type="button" className="icon-button small main-tab-add" aria-label="New agent" aria-keyshortcuts={ariaKeys(NEW_AGENT_KEYS)} onClick={onAddAgent}><Plus size={14} /></button>
+        </Tip>
+      )}
     </Tabs.Root>
   );
 }
@@ -123,47 +119,77 @@ function insertAt(spot: number | null, i: number, count: number): "before" | "af
 }
 
 /**
- * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): the session shown's, yours (`into`), its tabs after its own
- * in their order (`agents`' chats), as the bar draws them (`list`'s).
+ * The bar as a place a drag ends (sessionDrag.tsx tabBarTarget): its own chat's, yours (`into`), its tabs after its own in their
+ * order, each with the chat it reports to (`agents`' chats: every agent of its session's), as the bar draws them (`list`'s).
  */
-function useTabBar(into: { session: string; projectId: string | null } | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
-  const { session, projectId = null } = into ?? {};
-  const order = agents.flatMap((a) => (a.drag ? [a.drag.id] : []));
-  const key = order.join(",");
-  return useMemo(
-    () => (session ? tabBarTarget(session, projectId, { order: key ? key.split(",") : [], tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] }) : null),
-    [session, projectId, key, list],
-  );
+function useTabBar(into: Onto | undefined, agents: readonly AgentTab[], list: RefObject<HTMLDivElement | null>): DropTarget | null {
+  const { chat, projectId = null, over = null } = into ?? {};
+  const family = agents.flatMap((a) => (a.drag ? [`${a.drag.id}>${a.drag.over ?? ""}`] : []));
+  const key = family.join(",");
+  return useMemo(() => {
+    if (!chat) return null;
+    const tabs = (key ? key.split(",") : []).map((tab): BarTab => {
+      const [id = "", by = ""] = tab.split(">");
+      return { id, over: by || null };
+    });
+    return tabBarTarget({ chat, projectId, over }, { family: tabs, tabs: () => [...(list.current?.querySelectorAll(".main-tab-item") ?? [])] });
+  }, [chat, projectId, over, key, list]);
 }
 
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   value: string;
   label: string;
-  /** Before its words: an icon (MainTabs': its state's, `.tab-mark`). */
+  /** At its end, after its words and lines: an icon (MainTabs': its state's, `.tab-mark`), its × over it as it's pointed at. */
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;
   onClose?: CloseAction;
-  /** Its lines (AgentTab's): at its end, where its × is, which takes their place while it's pointed at. */
+  /** Its chat renamed (AgentTab's): double-clicked, its words a field of their own, in place. */
+  onRename?: ((title: string) => void) | undefined;
+  /** Its lines (AgentTab's): 8 after its words, before its state. */
   lines?: Lines | undefined;
 }
 
-/** Picked when clicked, not when pressed (as a Radix tab is). A bot's page's tabs are these too (BotPage). */
-export function TabItem({ value, label, icon, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
+/**
+ * Picked when clicked, not when pressed (as a Radix tab is). Double-clicked, one that can be renamed (`onRename`) has its words
+ * typed over in place, as a sidebar row's are (the user's call, Dec 26: "add double click on tab to rename"): its name picked,
+ * Enter or a click away keeps what's typed, Escape leaves it as it was; its lines and state where they were. What's pressed in
+ * its field is the field's alone: no tab picked, dragged or renamed again.
+ */
+export function TabItem({ value, label, icon, selected, onPick, onClose, onRename, lines, ...trigger }: TabItemProps) {
+  const [renaming, setRenaming] = useState(false);
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {
     if (!(e.target instanceof Element && e.target.closest(".main-tab-close"))) onPick();
   };
   return (
     <div {...trigger} className={clsx("main-tab-item", selected && "selected")} onAuxClick={(e) => e.button === 1 && onClose?.()}>
-      <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>
-        {icon}
-        <span className="label">{label}</span>
-      </Tabs.Trigger>
-      {(onClose !== undefined || lines) && (
-        <span className="main-tab-end" role="presentation" onClick={pick}>
+      {renaming && onRename ? (
+        <span className="main-tab renaming" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          <NameInput
+            className="row-input main-tab-input"
+            label="Name"
+            value={label}
+            onDone={(next) => {
+              setRenaming(false);
+              if (next) onRename(next);
+            }}
+          />
           {lines && <LineCounts className="main-tab-lines" lines={lines} />}
-          {onClose !== undefined && <TabClose kind="main" label={label} onClose={onClose} />}
+          {icon}
+        </span>
+      ) : (
+        <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick} onDoubleClick={onRename && (() => setRenaming(true))}>
+          <span className="label">{label}</span>
+          {lines && <LineCounts className="main-tab-lines" lines={lines} />}
+          {/* Its state at its end, where its × shows as it's pointed at (the user's calls, Dec 24: "the status indicator dot should go
+              on right side of tabs not left"; Dec 26, again), as a sidebar row's status is where its ⋯ shows. */}
+          {icon}
+        </Tabs.Trigger>
+      )}
+      {onClose && (
+        <span className="main-tab-end" role="presentation" onClick={pick}>
+          <TabClose kind="main" label={label} onClose={onClose} />
         </span>
       )}
     </div>

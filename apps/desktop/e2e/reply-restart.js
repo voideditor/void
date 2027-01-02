@@ -1,10 +1,12 @@
 // Quit a hidden desktop during a reply, then open the same profile and continue from the partial reply: by itself after a
-// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash. What's typed and pasted in the input boxes, not
+// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash. Lose the connection during one: by itself once
+// it's back (main/backOnline.ts). What's typed and pasted in the input boxes, not
 // sent, is there again too (main/composerDrafts.ts).
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { once } = require("node:events");
 const fs = require("node:fs");
+const http = require("node:http");
 const path = require("node:path");
 const { test } = require("node:test");
 const { setTimeout: delay, setImmediate: turn } = require("node:timers/promises");
@@ -19,7 +21,7 @@ const partial = "I found a rounding error.";
 const latest = " It affects refunds.";
 const continuation = "The refund tests now pass.";
 const resumeButton = '.thread-composer .send[aria-label="Resume"]';
-const resumeWords = "Continue from where you stopped.";
+const resumeWords = "Continue from where you were interrupted.";
 
 // Hold the stream open in the first process. Only the next process can finish the work. Given to a relaunch (folderless's
 // `setup`), it's there before the window is, and so before the chats the last quit cut off go on.
@@ -36,7 +38,10 @@ function agent(app, hold) {
       if (!hold || control.prompts.length > 1) return say(continuation);
       control.say = say;
       if (hold !== "silent") say(partial);
-      await new Promise((resolve) => turn.signal.addEventListener("abort", resolve, { once: true }));
+      await new Promise((resolve, reject) => {
+        control.fail = (why) => reject(new Error(why));
+        turn.signal.addEventListener("abort", resolve, { once: true });
+      });
       // Slow to end its turn once stopped, as a real agent can be: till the test lets it.
       await control.ending?.promise;
     };
@@ -96,13 +101,88 @@ async function cancelUpdate(app) {
   });
 }
 
+/** The internet, for the apps launched from here on: a site that answers, to take down and bring back (main/connection.ts). */
+async function internet(t) {
+  let server;
+  let port = 0;
+  const up = async () => {
+    server = http.createServer((_, res) => res.end()).listen(port, "127.0.0.1");
+    await once(server, "listening");
+    ({ port } = server.address());
+  };
+  const down = async () => {
+    const closed = once(server, "close");
+    server.close();
+    server.closeAllConnections();
+    await closed;
+  };
+  await up();
+  Object.assign(process.env, { VOID_ONLINE_SITES: `http://127.0.0.1:${port}`, VOID_ONLINE_EVERY_MS: "50" });
+  t.after(() => {
+    delete process.env.VOID_ONLINE_SITES;
+    delete process.env.VOID_ONLINE_EVERY_MS;
+    server.close();
+  });
+  return { up, down };
+}
+
+for (const restart of [false, true]) test(`a reply the connection cuts off goes on by itself, in the same reply, once it's back${restart ? ", Void restarted meanwhile" : ""}`, async (t) => {
+  const net = await internet(t);
+  const first = await folderless(t);
+  const live = await agent(first.app, true);
+  const input = first.page.locator(".new-chat [role=textbox]");
+  await input.fill(question);
+  await input.press("Enter");
+  await first.page.getByText(partial, { exact: true }).waitFor();
+  const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const saved = () => JSON.parse(fs.readFileSync(path.join(first.data, "threads", id + ".json"), "utf8"));
+  await net.down();
+  // In its agent's words, which don't say the connection's lost (Cursor's).
+  await live.evaluate((c) => c.fail("Internal error"));
+  let { app, page, errors } = first;
+  let now = live;
+  const said = () => page.locator(".messages:not([hidden]) .interrupted-why");
+  await said().waitFor();
+  assert.equal(await said().textContent(), "Interrupted: connection lost");
+  await page.locator(resumeButton).waitFor();
+  // On its sidebar row too, though under its ⋯ while it's the session shown.
+  await page.locator(".project-tasks .interrupted-icon").waitFor({ state: "attached" });
+  assert.equal(await page.locator(".error-popup").count(), 0);
+  const cut = saved();
+  assert.deepEqual([cut.failed.why, cut.failed.offline, cut.stopped], ["Internal error", true, undefined]);
+  assert.deepEqual(cut.messages.map((m) => [m.role, m.text, !!m.finished]), [["user", question, false], ["assistant", partial, false]]);
+  if (restart) {
+    await app.close();
+    ({ app, page, errors, prepared: now } = await first.relaunch((app) => agent(app, false)));
+    await page.locator(".kanban .task-row").getByRole("img", { name: "Interrupted" }).waitFor();
+    await page.locator(".kanban .task-row").click();
+    await said().waitFor();
+  }
+  const before = await now.evaluate((c) => c.prompts.length);
+  await delay(600);
+  assert.equal(await now.evaluate((c) => c.prompts.length), before, "nothing's asked of its agent till it's back");
+  await net.up();
+  const done = await finishedOnDisk(saved);
+  assert.deepEqual(done.messages.map((m) => [m.role, m.id, m.text]), [["user", cut.messages[0].id, question], ["assistant", cut.messages[1].id, `${partial}\n\n${continuation}`]]);
+  assert.equal(done.failed, undefined);
+  const prompts = await now.evaluate((c) => c.prompts);
+  assert.equal(prompts.length, before + 1);
+  assert.ok(prompts.at(-1).includes(partial) && prompts.at(-1).endsWith("Go on from where you stopped."));
+  // The one reply all along, its beginning never shown twice.
+  await page.getByText(continuation, { exact: true }).waitFor();
+  assert.equal(await page.locator(".messages:not([hidden])").getByText(partial, { exact: true }).count(), 1);
+  await page.locator(".interrupted-icon").first().waitFor({ state: "detached" });
+  assert.equal(await said().count(), 0);
+  assert.deepEqual(errors, []);
+});
+
 for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`resume an interrupted reply after ${scenario}`, async (t) => {
   const crash = scenario === "a process kill";
   const first = await folderless(t);
   const live = await agent(first.app, true);
-  const input = first.page.locator(".new-chat textarea");
+  const input = first.page.locator(".new-chat [role=textbox]");
   await input.fill(question);
-  await first.page.locator('.new-chat button[aria-label="Send"]:enabled').waitFor();
+  await first.page.locator('.new-chat button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await first.page.getByText(partial, { exact: true }).waitFor();
   const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
@@ -165,7 +245,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   assert.equal(fs.existsSync(draft), false);
   const row = page.locator(".kanban .task-row");
   await row.getByRole("img", { name: "Interrupted" }).waitFor();
-  // The hover button has its own status icon. Only the interruption should show in the row itself.
+  // The hover button has its own status icon. Only the interruption should show in the row itself, no dot by it.
   assert.equal(await row.locator(".task-state > :is(.activity-dot, .state-icon)").count(), 0);
   await row.click();
   const resume = page.locator(resumeButton);
@@ -175,7 +255,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   await resume.waitFor();
   assert.equal(await log.locator(".ran-out .lucide-triangle-alert").count(), 1);
   assert.equal(await log.getByRole("button", { name: "Resume" }).count(), 0);
-  assert.equal(await resume.locator(".lucide-circle-play").count(), 1);
+  assert.equal(await resume.locator(".lucide-play").count(), 1);
   assert.equal(await resume.count(), 1);
   assert.deepEqual(await next.evaluate((c) => c.prompts), []);
   const prefix = shotPrefix();
@@ -206,9 +286,9 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
 for (const how of ["quit", "crash"]) test(`a chat interrupted before its first words goes on ${how === "quit" ? "by itself after a quit" : "with Resume after a crash"}`, async (t) => {
   const first = await folderless(t);
   const live = await agent(first.app, "silent");
-  const input = first.page.locator(".new-chat textarea");
+  const input = first.page.locator(".new-chat [role=textbox]");
   await input.fill(question);
-  await first.page.locator('.new-chat button[aria-label="Send"]:enabled').waitFor();
+  await first.page.locator('.new-chat button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await live.evaluate((c) => c.started.promise);
   if (how === "quit") await first.app.close();
@@ -244,12 +324,12 @@ for (const how of ["quit", "crash"]) test(`a chat interrupted before its first w
 for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume after ${how} with the empty composer`, async (t) => {
   const { app, page, errors } = await folderless(t);
   const live = await agent(app, hold);
-  const initial = page.locator(".new-chat textarea");
+  const initial = page.locator(".new-chat [role=textbox]");
   await initial.fill(question);
   await initial.press("Enter");
   const sentAt = Date.now();
   await live.evaluate((c) => c.started.promise);
-  const input = page.locator(".thread-composer textarea");
+  const input = page.locator(".thread-composer [role=textbox]");
   const stop = page.locator('.thread-composer .send[aria-label="Stop"]');
   const resume = page.locator(resumeButton);
   const send = page.locator('.thread-composer .send[aria-label="Send"]');
@@ -268,7 +348,7 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   await resume.waitFor();
   assert.equal(await page.locator(".messages:not([hidden]) .user-message").count(), 1);
   assert.equal(await page.locator(".thread-composer .send .spin").count(), 0);
-  assert.equal(await input.inputValue(), "");
+  assert.equal(await input.textContent(), "");
   await live.evaluate((c) => c.ending.resolve());
   // Saved so too.
   await page.waitForFunction(async () => (await window.api.getState()).threads[0]?.stopped?.by === "you");
@@ -282,7 +362,7 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   await input.press("Enter");
   await input.fill("A different request");
   await send.waitFor();
-  assert.ok(await send.isEnabled());
+  assert.equal(await send.getAttribute("data-ready"), "true");
   assert.equal(await resume.count(), 0);
   await input.fill("");
   await resume.waitFor();
@@ -292,7 +372,7 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
     box.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
   });
   await send.waitFor();
-  assert.ok(await send.isEnabled());
+  assert.equal(await send.getAttribute("data-ready"), "true");
   await page.locator(".composer-files .file-card").hover();
   await page.locator(".composer-files .file-card-remove").click();
   await resume.waitFor();
@@ -301,7 +381,7 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   await page.getByText(continuation, { exact: true }).waitFor();
   await send.waitFor();
   assert.equal(await resume.count(), 0);
-  assert.ok(await send.isDisabled());
+  assert.equal(await send.getAttribute("data-ready"), null);
   const after = await chat();
   assert.equal(after.stopped, undefined);
   assert.equal(after.messages.filter((m) => m.text === question).length, 1);
@@ -332,10 +412,10 @@ test("Stop shows the chat as it leaves it from the frame it's pressed, however s
     };
     return control;
   });
-  const input = page.locator(".thread-composer textarea");
+  const input = page.locator(".thread-composer [role=textbox]");
   const log = page.locator(".messages:not([hidden])");
-  await page.fill(".new-chat textarea", question);
-  await page.press(".new-chat textarea", "Enter");
+  await page.fill(".new-chat [role=textbox]", question);
+  await page.press(".new-chat [role=textbox]", "Enter");
   await log.getByText("Answered turn 1", { exact: true }).waitFor();
   // A turn of two messages (sent together, before its reply starts), so Stop stops it, never resets to one.
   const id = await page.locator(".thread").getAttribute("data-chat");
@@ -388,7 +468,7 @@ test("Stop as a chat's first reply starts, its agent throwing as it's stopped: r
     };
     return control;
   });
-  const initial = page.locator(".new-chat textarea");
+  const initial = page.locator(".new-chat [role=textbox]");
   await initial.fill(question);
   await initial.press("Enter");
   await live.evaluate((c) => c.asked.promise);
@@ -396,7 +476,7 @@ test("Stop as a chat's first reply starts, its agent throwing as it's stopped: r
   await live.evaluate((c, args) => c.report(...args), [id, report]);
   // Within 5 s of its send, Stop resets to it (the user's call, Dec 23): its words back in the box, no Undo reset.
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
-  await page.waitForFunction((words) => document.querySelector(".thread-composer textarea")?.value === words, question);
+  await page.waitForFunction((words) => document.querySelector(".thread-composer [role=textbox]")?.textContent === words, question);
   await untilIdle(page);
   await delay(500);
   assert.equal(await page.locator(".messages:not([hidden]) .user-message").count(), 0);
@@ -409,10 +489,10 @@ test("Stop as a chat's first reply starts, its agent throwing as it's stopped: r
 test("Stop withdraws a reply the page hasn't started yet: its one message reset to, never sent to the agent", async (t) => {
   const { app, page, errors } = await folderless(t);
   const live = await agent(app, false);
-  await page.fill(".new-chat textarea", question);
-  await page.press(".new-chat textarea", "Enter");
+  await page.fill(".new-chat [role=textbox]", question);
+  await page.press(".new-chat [role=textbox]", "Enter");
   await page.getByText(continuation, { exact: true }).waitFor();
-  await page.locator('.thread-composer .send[aria-label="Send"]:disabled').waitFor();
+  await page.locator('.thread-composer .send[aria-label="Send"]:not([data-ready])').waitFor();
   const id = await page.locator(".thread").getAttribute("data-chat");
   // Hold the page's response to chat:reply until Stop lands in the main process.
   const pending = await app.evaluateHandle(({ app, BrowserWindow }) => {
@@ -432,8 +512,8 @@ test("Stop withdraws a reply the page hasn't started yet: its one message reset 
   // page hadn't started withdrawn; its words back in the box, no Undo reset.
   await page.locator(".messages:not([hidden]) .user-message", { hasText: "Check tax too" }).waitFor();
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
-  const input = page.locator(".thread-composer textarea");
-  await page.waitForFunction(() => document.querySelector(".thread-composer textarea")?.value === "Check tax too");
+  const input = page.locator(".thread-composer [role=textbox]");
+  await page.waitForFunction(() => document.querySelector(".thread-composer [role=textbox]")?.textContent === "Check tax too");
   assert.equal(await page.locator(".messages:not([hidden]) .user-message", { hasText: "Check tax too" }).count(), 0);
   assert.equal(await page.locator(".messages:not([hidden]) .reset-undo").count(), 0);
   await pending.evaluate((c) => c.release.resolve());
@@ -441,7 +521,7 @@ test("Stop withdraws a reply the page hasn't started yet: its one message reset 
   assert.equal(await live.evaluate((c) => c.prompts.length), 1);
   await input.fill("Focus on shipping instead");
   await input.press("Enter");
-  await page.locator('.thread-composer .send[aria-label="Send"]:disabled').waitFor();
+  await page.locator('.thread-composer .send[aria-label="Send"]:not([data-ready])').waitFor();
   const saved = await page.evaluate(async () => {
     const [info] = (await window.api.getState()).threads;
     return { ...info, ...(await window.api.readChat(info.id)) };
@@ -463,7 +543,7 @@ test("the task warning leads to the interrupted agent and clears when it resumes
     createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false, messages: [],
   };
   const child = {
-    ...task, id: randomUUID(), title: "Check refunds", taskId: task.id, role: "agent", createdAt: at + 1,
+    ...task, id: randomUUID(), title: "Check refunds", parentId: task.id, createdAt: at + 1,
     stopped: { at, by: "quit" }, messages: [{ id: randomUUID(), role: "user", text: question, createdAt: at }],
   };
   const canceled = { ...task, id: randomUUID(), title: "Canceled task", canceledAt: at };
@@ -483,6 +563,8 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   await page.locator('.project-tasks .row.sub[data-title="Check refunds"] .interrupted-icon').waitFor({ state: "attached" });
   await tab.locator(".main-tab").click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
+  // Pointed at, a tab's × takes its state's place (docs/design.md, Tabs): looked at with the pointer away.
+  await page.mouse.move(0, 400);
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();
   const resume = page.locator(resumeButton);
   await resume.hover();
@@ -558,7 +640,7 @@ test("a background agent cut off as Void quits goes on by itself, its report rea
   await mockModel(first.app);
   // Quoted word by word, 40 ms a word: twelve seconds of reply, time to quit partway.
   const prompt = Array.from({ length: 300 }, (_, i) => `word${i}`).join(" ");
-  const input = first.page.locator(".new-chat textarea");
+  const input = first.page.locator(".new-chat [role=textbox]");
   await input.fill(`/tool start_background_agent ${JSON.stringify({ title: "Slow one", prompt })}`);
   await input.press("Enter");
   const chats = () => savedChats(first.data);
@@ -574,10 +656,56 @@ test("a background agent cut off as Void quits goes on by itself, its report rea
   assert.deepEqual([done.messages[2].text, done.messages[2].app], [resumeWords, true]);
 });
 
+test("a chat the connection cut off whose model isn't there once it's back is left Interrupted, saying why, for Resume", async (t) => {
+  await internet(t);
+  const first = await folderless(t);
+  await first.app.close();
+  const at = Date.now();
+  const chat = {
+    id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Review changes", createdAt: at, updatedAt: at, model: "codex/gone", autoApprove: false,
+    messages: [{ id: randomUUID(), role: "user", text: question, createdAt: at }], failed: { at, why: "Internal error", offline: true },
+  };
+  fs.mkdirSync(path.join(first.data, "threads"), { recursive: true });
+  fs.writeFileSync(path.join(first.data, "threads", chat.id + ".json"), JSON.stringify(chat));
+  const { page, prepared: live, errors } = await first.relaunch((app) => agent(app, false));
+  await page.locator(".kanban .task-row").click();
+  await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: "Interrupted: Internal error" }).waitFor();
+  await page.locator(resumeButton).waitFor();
+  const [saved] = savedChats(first.data);
+  assert.deepEqual([saved.failed, saved.messages.length], [{ at, why: "Internal error" }, 1]);
+  assert.deepEqual(await live.evaluate((c) => c.prompts), [], "never sent to another model");
+  assert.deepEqual(errors, []);
+});
+
+test("a background agent the connection cuts off still owes its parent its report, which comes once it's back and done", async (t) => {
+  const net = await internet(t);
+  const { app, page, data, errors } = await folderless(t);
+  await mockModel(app);
+  const chats = () => savedChats(data);
+  await page.locator(".new-chat [role=textbox]").fill("Hello");
+  await page.locator(".new-chat [role=textbox]").press("Enter");
+  const parent = await polled(() => chats().find((c) => c.messages.at(-1)?.finished), "The chat never answered");
+  await net.down();
+  const input = page.locator(".thread-composer [role=textbox]");
+  await input.fill(`/tool start_background_agent ${JSON.stringify({ title: "Cut one", prompt: "Look at the totals\n/fail once" })}`);
+  await input.press("Enter");
+  const child = () => chats().find((c) => c.role === "background");
+  const main = () => chats().find((c) => c.id === parent.id);
+  await polled(() => child()?.failed && main().messages.length === 4 && main().messages.at(-1).finished, "The agent never failed");
+  await delay(600);
+  assert.deepEqual([child().failed.offline, child().owed], [true, true]);
+  assert.equal(main().messages.length, 4, "its parent's told nothing yet");
+  await net.up();
+  const report = await polled(() => main().messages.find((m) => m.text.startsWith("[agent report] ")), "No report", 30000);
+  assert.match(report.text, /^\[agent report\] Background agent Cut one finished/);
+  assert.deepEqual([child().messages.map((m) => m.role), child().failed, child().owed], [["user", "assistant"], undefined, undefined]);
+  assert.deepEqual(errors, []);
+});
+
 test("a chat whose model isn't there as Void starts again waits for Resume: never sent to another model by itself", async (t) => {
   const first = await folderless(t);
   await agent(first.app, true);
-  const input = first.page.locator(".new-chat textarea");
+  const input = first.page.locator(".new-chat [role=textbox]");
   await input.fill(question);
   await input.press("Enter");
   await first.page.getByText(partial, { exact: true }).waitFor();
@@ -616,7 +744,7 @@ const paste = (field, color) => field.evaluate(async (el, color) => {
   clipboardData.items.add(new File([png], "Screenshot.png", { type: "image/png" }));
   el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
 }, color);
-const boxNow = (composer) => composer.evaluate((box) => ({ text: box.querySelector("textarea").value, images: [...box.querySelectorAll(".file-card img")].map((img) => img.src) }));
+const boxNow = (composer) => composer.evaluate((box) => ({ text: box.querySelector("[role=textbox]").textContent, images: [...box.querySelectorAll(".file-card img")].map((img) => img.src) }));
 
 test("what's typed and pasted in a chat's box and the board's, not sent, is there after a restart, till it's sent", async (t) => {
   const first = await folderless(t);
@@ -624,17 +752,18 @@ test("what's typed and pasted in a chat's box and the board's, not sent, is ther
   const { page } = first;
   const board = page.locator(".new-chat .composer");
   const chat = page.locator(".thread-composer .composer");
-  await board.locator("textarea").fill(question);
-  await board.locator("textarea").press("Enter");
+  await board.locator("[role=textbox]").fill(question);
+  await board.locator("[role=textbox]").press("Enter");
   await page.getByText(continuation, { exact: true }).waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
-  await chat.locator("textarea").fill("Fix the totals on this screen");
-  await paste(chat.locator("textarea"), "#238baf");
+  await chat.locator("[role=textbox]").fill("Fix the totals on this screen");
+  await paste(chat.locator("[role=textbox]"), "#238baf");
   await chat.locator(".file-card img").waitFor();
   const inChat = await boxNow(chat);
-  await page.locator(".page-title .crumb").click();
-  await board.locator("textarea").fill("Plan the refund flow like this");
-  await paste(board.locator("textarea"), "#d9480f");
+  // Its project's board (started from All projects, as the app opens with no projects: its first crumb).
+  await page.locator(".page-title .crumb").last().click();
+  await board.locator("[role=textbox]").fill("Plan the refund flow like this");
+  await paste(board.locator("[role=textbox]"), "#d9480f");
   await board.locator(".file-card img").waitFor();
   const onBoard = await boxNow(board);
   await first.app.close();
@@ -645,7 +774,7 @@ test("what's typed and pasted in a chat's box and the board's, not sent, is ther
   await nextChat.locator(".file-card img").waitFor();
   assert.deepEqual(await boxNow(nextChat), inChat);
   // Sent: gone from its box, and from the disk, so it doesn't come back.
-  await nextChat.locator("textarea").press("Enter");
+  await nextChat.locator("[role=textbox]").press("Enter");
   assert.deepEqual(await boxNow(nextChat), { text: "", images: [] });
   await polled(() => !fs.existsSync(path.join(first.data, "composer-drafts", id + ".json")), "The chat's draft stayed after it was sent");
   assert.deepEqual(errors, []);
@@ -654,7 +783,7 @@ test("what's typed and pasted in a chat's box and the board's, not sent, is ther
 test("a chat waiting on the user's answer as Void quits is theirs to go on with, not resumed by itself", async (t) => {
   const first = await folderless(t);
   await mockModel(first.app);
-  const input = first.page.locator(".new-chat textarea");
+  const input = first.page.locator(".new-chat [role=textbox]");
   await input.fill('/tool ask_user_text {"question":"What tax rate should I use?"}');
   await input.press("Enter");
   await first.page.locator(".messages .asks .question-other").waitFor();
@@ -673,7 +802,7 @@ test("Resume after the step limit continues the same reply with a pause icon, an
     Providers.prototype.agentFor = async () => null;
     Providers.prototype.languageModel = load("./providers/mock").mockModel;
   });
-  const input = page.locator(".new-chat textarea");
+  const input = page.locator(".new-chat [role=textbox]");
   const steps = ["Check totals", "Check tax", "Check refunds"];
   await input.fill(steps.map((content) => "/tool todo_write " + JSON.stringify({ todos: [{ content, status: "completed" }] })).join("\n"));
   await input.press("Enter");
@@ -682,13 +811,13 @@ test("Resume after the step limit continues the same reply with a pause icon, an
   await page.locator(".ran-out .lucide-circle-pause").waitFor();
   assert.equal(await page.locator(".interrupted-icon").count(), 0);
   await resume.click();
-  const send = page.locator('.thread-composer .send[aria-label="Send"]:disabled');
+  const send = page.locator('.thread-composer .send[aria-label="Send"]:not([data-ready])');
   await send.waitFor();
   const { messages } = await page.evaluate(async () => window.api.readChat((await window.api.getState()).threads[0].id));
   assert.deepEqual(messages.map((m) => m.role), ["user", "assistant"]);
   assert.equal(messages[1].finished, true);
   assert.equal(messages[1].parts.filter((p) => p.type === "tool-todo_write").length, 3);
-  const composer = page.locator(".thread-composer textarea");
+  const composer = page.locator(".thread-composer [role=textbox]");
   await composer.fill('/tool ask_user_text {"question":"What tax rate should I use?"}');
   await composer.press("Enter");
   // The reply waits on its answer, given in the question box: no Resume meanwhile, nor once it's gone on with it.

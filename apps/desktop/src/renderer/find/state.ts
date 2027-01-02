@@ -52,7 +52,8 @@ const anchorIn = (area: Element | null | undefined) => area?.querySelector(".fin
 
 /**
  * The place the user's in (userAt.ts): a browser tab's page having the focus (`inBrowser`), that tab's; in the column beside the
- * chat, their half's (gone since, its top's); anywhere else, the main area's.
+ * chat, their half's (gone since, its top's); anywhere else, the main area's; with none (the column
+ * full screen), its.
  */
 function placeAt(inBrowser: boolean): Element | null {
   // Only the front dialog (the last portal) can answer. Settings pages have a find; other dialogs block it.
@@ -61,7 +62,8 @@ function placeAt(inBrowser: boolean): Element | null {
   if (dialogs.length) return anchorIn(dialogs[dialogs.length - 1]);
   if (inBrowser) return anchorIn(document.querySelector(".browser-viewport[data-page]")?.closest(".side-body"));
   const low = userAt() === "low" && document.querySelector('.side-body[data-place="low"]');
-  return anchorIn(low || (userAt() && document.querySelector('[data-pane="side"]'))) ?? document.querySelector('.find-place[data-region="main"]');
+  const side = document.querySelector('[data-pane="side"]');
+  return anchorIn(low || (userAt() && side)) ?? document.querySelector('.find-place[data-region="main"]') ?? anchorIn(side);
 }
 
 /** ⌘F: the find where the user is, open, its field ready to type in; ⌘G and ⇧⌘G: on to its next match, or back. */

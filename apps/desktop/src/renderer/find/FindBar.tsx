@@ -151,7 +151,7 @@ function StepButton({ label, keys, off, onPointerDown, onClick, children }: { la
 }
 
 /** Bars over a place's own content (Changes', a pull request's parts, Files' open files, a run's): its bar goes under them. */
-const BARS = ".bar, .tab-bar, .review-bar, .file-tabs";
+const BARS = ".bar, .tab-bar, .review-bar, .file-bar";
 
 /** How far under the anchor's place the bars over its content (a tab's own) end: the anchor's moved down that far. */
 function underBars(anchor: HTMLElement): number {

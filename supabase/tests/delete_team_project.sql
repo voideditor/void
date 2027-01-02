@@ -15,7 +15,7 @@ declare
   secret_ids uuid[];
 begin
   if has_function_privilege('anon', 'public.delete_team_project(uuid,uuid)', 'execute')
-    or has_function_privilege('anon', 'void_access.delete_team_project(uuid,uuid)', 'execute')
+    or has_function_privilege('anon', 'void_private.delete_team_project(uuid,uuid)', 'execute')
     or (select prosecdef from pg_proc where oid = 'public.delete_team_project(uuid,uuid)'::regprocedure)
     or has_table_privilege('authenticated', 'public.projects', 'delete')
     or has_column_privilege('authenticated', 'public.projects', 'deleted_before', 'insert,update') then
@@ -54,7 +54,7 @@ begin
   exception when insufficient_privilege then null; end;
   perform public.save_project_key(team, project, 'MEMBER_TOKEN', 'fourth', null);
   reset role;
-  select array_agg(vault_id) into secret_ids from void_access.project_keys where project_id = project;
+  select array_agg(vault_id) into secret_ids from void_private.project_keys where project_id = project;
   if cardinality(secret_ids) is distinct from 2 then raise exception 'Expected two fixture keys'; end if;
 
   -- A member can delete a project even when someone else created it.
@@ -67,7 +67,7 @@ begin
     or exists (select from public.messages where chat_id = chat)
     or exists (select from public.memories where project_id = project)
     or exists (select from public.pr_bots where project_id = project)
-    or exists (select from void_access.project_keys where project_id = project)
+    or exists (select from void_private.project_keys where project_id = project)
     or exists (select from vault.secrets where id = any(secret_ids)) then
     raise exception 'Deleted project data remains';
   end if;

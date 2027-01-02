@@ -47,7 +47,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], repoReviewers: [], reviewRuns: [] };
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
@@ -66,22 +66,28 @@ function bridge() {
 
 const IN_LINE = ":scope > :is(.tool-group-head, .tool-call-head) > .tool-lines";
 
-/** What's in each of `rows`' lines: [added, removed] as it reads, or null. */
+/**
+ * What's in each of `rows`' lines: [added, removed] as it reads, or null. A side with none isn't drawn (docs/design.md, Line
+ * counts: +3 alone, never +3 −0), so one not there reads 0, and one drawn as 0 reads NaN, which matches nothing.
+ */
 const countsOf = (rows) => rows.evaluateAll((els, inLine) => els.map((el) => {
   const counts = el.querySelector(inLine);
   if (!counts) return null;
-  return [".added", ".removed"].map((side) => Number(counts.querySelector(side).textContent.replace(/^[+−]/, "")));
+  return [".added", ".removed"].map((side) => {
+    const said = counts.querySelector(side)?.textContent;
+    return said === undefined ? 0 : Number(said.replace(/^[+−]/, "")) || NaN;
+  });
 }), IN_LINE);
 
 /**
  * Each one's counts in its line, 8 after its words, on its words' baseline (not at the right, and in its fold button: the user's
- * calls, Dec 22); its caret (where it has one) close after them, its box 2 on: 6 to the chevron shut, counting the 4 of its 12
- * at its left (the user's call, Dec 22: "> often has way too much space to its left").
+ * calls, Dec 22); its caret (where it has one) after them, its box 5 on, as in every line that folds
+ * (the user's call, Dec 28: "the left and right padding on the dropdown arrows is not consistent").
  */
 async function aligned(rows) {
   const offsets = await rows.locator(IN_LINE).evaluateAll((counts) => counts.map((el) => {
     const words = el.parentElement.querySelector(".tool-group-title, .tool-call-title");
-    const caret = el.nextElementSibling?.matches(".tool-call-chevron") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 2;
+    const caret = el.nextElementSibling?.matches(".caret") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 5;
     // Where its words sit: a box with no height put on their baseline.
     const baseline = (line) => {
       const probe = document.createElement("span");
@@ -91,10 +97,68 @@ async function aligned(rows) {
       probe.remove();
       return at;
     };
-    return { gap: el.getBoundingClientRect().left - words.getBoundingClientRect().right, caret, baseline: baseline(el.querySelector(".added")) - baseline(words) };
+    return { gap: el.getBoundingClientRect().left - words.getBoundingClientRect().right, caret, baseline: baseline(el.firstElementChild) - baseline(words) };
   }));
-  const fits = ({ gap, caret, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(caret - 2) <= 0.5 && Math.abs(baseline) <= 0.5;
+  const fits = ({ gap, caret, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(caret - 5) <= 0.5 && Math.abs(baseline) <= 0.5;
   assert.ok(offsets.length && offsets.every(fits), JSON.stringify(offsets));
+}
+
+/**
+ * At the chat's end, `toggle`'s run opened: the chat's no longer kept there, as when it's scrolled up (the user's call, Jan 1:
+ * "when i am scrolled down to bottom of session it locks the scroll to bottom so when i expand a long menu it brings me to
+ * bottom instead of keeping me where i was"). Its line where it was in every frame, the one it opens in too, what it opens
+ * growing down from it, the ↓ (Scrolled up) there in that frame; what comes at the chat's end after (a reply going on: `last`
+ * grown here) leaves it where it is. Back at its end by the ↓, it's kept there again as it grows. Left open, at its end.
+ */
+async function openedAtTheEnd(page, toggle, last) {
+  const place = () => toggle.evaluate((line) => {
+    const chat = line.closest(".messages");
+    return { top: chat.scrollTop, gap: chat.scrollHeight - chat.clientHeight - chat.scrollTop, down: !!chat.closest(".thread").querySelector(".scroll-down.shown") };
+  });
+  const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.ok((await place()).gap <= 1, "at the chat's end first");
+  // Each frame once laid out (as lib/frames.js has it: an observer made in the frame runs after the app's own).
+  await toggle.evaluate((line) => {
+    const chat = line.closest(".messages");
+    const probe = document.body.appendChild(document.createElement("div"));
+    window.seen = [];
+    window.unseen = () => (probe.remove(), window.seen);
+    const look = () => {
+      if (!probe.isConnected) return;
+      const observer = new ResizeObserver(() => {
+        observer.disconnect();
+        const down = !!chat.closest(".thread").querySelector(".scroll-down.shown");
+        window.seen.push({ line: line.getBoundingClientRect().top, top: chat.scrollTop, open: line.getAttribute("aria-expanded"), down });
+      });
+      observer.observe(probe);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  // A few frames of it shut first, then the click.
+  await page.waitForFunction(() => window.seen.length >= 3);
+  const words = await toggle.locator(".tool-group-title").boundingBox();
+  await page.mouse.click(words.x + words.width / 2, words.y + words.height / 2);
+  await page.waitForFunction(() => window.seen.filter((f) => f.open === "true").length >= 5);
+  const seen = await page.evaluate(() => window.unseen());
+  const opened = seen.findIndex((f) => f.open === "true");
+  assert.ok(opened > 0 && seen.every((f) => f.line === seen[0].line && f.top === seen[0].top), `opened, its line and the chat where they were in every frame: ${JSON.stringify(seen)}`);
+  assert.ok(seen.every((f, i) => f.down === i >= opened), `the ↓ there from the frame it opens in: ${JSON.stringify(seen)}`);
+  const away = await place();
+  assert.ok(away.gap > 70, JSON.stringify(away));
+  await last.evaluate((el) => (el.style.paddingBottom = "60px"));
+  await frames();
+  const after = await place();
+  assert.ok(after.top === away.top && after.gap > away.gap + 50, `what comes at its end after leaves it where it is: ${JSON.stringify({ away, after })}`);
+  await page.locator(".scroll-down.shown").click();
+  const back = await place();
+  assert.ok(back.gap <= 1 && !back.down, `back at its end by the ↓: ${JSON.stringify(back)}`);
+  await last.evaluate((el) => (el.style.paddingBottom = "120px"));
+  await frames();
+  const kept = await place();
+  assert.ok(kept.gap <= 1 && !kept.down, `kept at its end again as it grows: ${JSON.stringify(kept)}`);
+  await last.evaluate((el) => (el.style.paddingBottom = ""));
+  await page.mouse.move(0, 0);
 }
 
 async function check(page) {
@@ -146,22 +210,78 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, it stays as it is: no background, nor a new color (a line of the reply, not a button: the user's call, Dec 22);
-  // the arrow over it, and its words not text to select (the app's, not text: Dec 22).
-  const drawn = () => toggle.evaluate((el) => [el, el.querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e, "::before").content]));
+  // Pointed at, the pointing hand alone: nothing behind it, its words and its counts in the colors they had (Andrew's and Mathew's
+  // latest call, Jan 1: "just cursor pointer, no brightening. And no background"); its words not text to select (the app's: Dec 22).
+  const drawn = () => toggle.evaluate((el) => {
+    const both = [el, el.querySelector(".tool-group-title")];
+    const before = getComputedStyle(el, "::before");
+    return {
+      behind: before.content === "none" ? null : before.backgroundColor,
+      counts: [".added", ".removed"].map((c) => getComputedStyle(el.querySelector(c)).color),
+      words: both.map((e) => getComputedStyle(e).color),
+    };
+  });
   const rest = await drawn();
   await counts.hover();
-  assert.deepEqual(await drawn(), rest);
-  assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
+  const pointed = await drawn();
+  assert.deepEqual([pointed.words, pointed.counts], [rest.words, rest.counts]);
+  assert.deepEqual([rest.behind, pointed.behind], [null, null]);
+  assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["pointer", "none"], ["pointer", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);
   await capture("folded");
+  // What it lights a click, and no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
+  // click not whole row"): it goes 6 past its words and caret, a click 5 past the caret opens it, one 8 past does nothing, and
+  // one 5 before its words shuts it. Where the line is, each time, brought into view.
+  const edge = async () => {
+    await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    return toggle.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, y: r.top + r.height / 2 };
+    });
+  };
+  let at = await edge();
+  await page.mouse.click(at.right + 8, at.y);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click past it does nothing");
+  at = await edge();
+  await page.mouse.click(at.right + 5, at.y);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true", "a click just past its caret opens it");
+  at = await edge();
+  await page.mouse.click(at.left - 5, at.y);
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false", "a click just before its words shuts it");
+  await page.mouse.move(0, 0);
+  await openedAtTheEnd(page, toggle, replies.last());
 
   // Opened, each call's own; none for a read, nor a failed edit.
-  await toggle.click();
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
+  // As a line outside it is: pointed at, the hand alone, nothing behind it, its words as they were: the first of its lines that
+  // opens (the failed edit's, its error to open), a button, as one with nothing to open never takes the hover at all.
+  const row = calls.locator("button.tool-call-head").first();
+  const behind = (el) => ((b) => [el.tagName, b.content === "none" ? null : b.backgroundColor, getComputedStyle(el).color, getComputedStyle(el).cursor])(getComputedStyle(el, "::before"));
+  const still = await row.evaluate(behind);
+  assert.deepEqual(still.slice(0, 2), ["BUTTON", null], "the opened run's line pointed at is one that opens, nothing behind it at rest");
+  await row.hover();
+  const lit = await row.evaluate(behind);
+  assert.deepEqual(lit, [...still.slice(0, 3), "pointer"]);
+  // And its click reaches as far past its words, as outside: 5 past its words opens it, 8 past does nothing (the user's call, Dec 31: "just fix
+  // the hitbox since it was broken and u need to be precise click not whole row").
+  const rowEdge = () => row.evaluate((el) => ((r) => ({ right: r.right, y: r.top + r.height / 2 }))(el.getBoundingClientRect()));
+  const rowOpen = () => row.getAttribute("aria-expanded");
+  const shut = await rowOpen();
+  let spot = await rowEdge();
+  await page.mouse.click(spot.right + 8, spot.y);
+  assert.equal(await rowOpen(), shut, "in a run, a click well past a line does nothing");
+  spot = await rowEdge();
+  await page.mouse.click(spot.right + 5, spot.y);
+  assert.notEqual(await rowOpen(), shut, "in a run, a click just past a line's words opens it");
+  spot = await rowEdge();
+  await page.mouse.click(spot.right + 5, spot.y);
+  assert.equal(await rowOpen(), shut, "and again shuts it");
+  await page.mouse.move(0, 0);
+  // Its click 6 past its words, the run never scrolls sideways for it: nothing in it does (what's opened wraps).
+  assert.deepEqual(await group.locator(".tool-group-body").evaluate((el) => [getComputedStyle(el).overflowX, el.scrollWidth <= el.clientWidth]), ["hidden", true]);
   await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");

@@ -56,8 +56,15 @@ function put(popup: Omit<Popup, "open">) {
 const dismiss = (id: string) => popups.some((p) => p.id === id && p.open) && close([id]);
 
 export function showError(title: string, error: unknown) {
+  showErrorTill(title, error);
+}
+
+/** One whose reason can be over before the user closes it: what it returns closes it. */
+export function showErrorTill(title: string, error: unknown): () => void {
   const message = errorMessage(error);
-  put({ id: `${title}\n${message}`, title, message, retry: null, onClose: null });
+  const id = `${title}\n${message}`;
+  put({ id, title, message, retry: null, onClose: null });
+  return () => void dismiss(id);
 }
 
 /** What failed, logged, and shown unless it was called off (an abort). */
@@ -95,7 +102,7 @@ export function useErrorPopup(error: unknown, title: string, retry?: () => void,
  * Why it failed, its words that send the user to a place in Settings a link there ("Sign in again in Settings › Providers.":
  * the agent's Sign in), as any link into Settings goes (docs/design.md, Lit). The popup stays, for Retry once that's done.
  */
-function Said({ message }: { message: string }) {
+export function Said({ message }: { message: string }) {
   const to = settingsWordsIn(message);
   if (!to) return message;
   return (

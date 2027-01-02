@@ -102,6 +102,19 @@ async function run(app, page) {
   await page.locator(`${MAIN} .find-input`).fill("nothing like this");
   check(await countIs(MAIN, "0/0"), "none found: 0/0", await count(MAIN));
   check(await page.locator(`${MAIN} .find-bar button[aria-label="Next match"]`).isDisabled(), "Next is off with none");
+
+  // From the chat's end to a match far up it: the button back down is there in the first frame that shows it, not one later.
+  await page.locator(`${MAIN} .messages`).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.locator(`${MAIN} .scroll-down.shown`).waitFor({ state: "detached", timeout: 5000 });
+  const jumped = await page.locator(`${MAIN} .find-input`).evaluate(async (input, main) => {
+    const scroll = document.querySelector(`${main} .messages`);
+    const from = scroll.scrollTop;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Looking into part 0");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    return { up: from - scroll.scrollTop, button: !!document.querySelector(`${main} .scroll-down.shown`) };
+  }, MAIN);
+  check(jumped.up > 70 && jumped.button, "a match far up the chat: the button back down comes in the same frame", jumped);
   await page.locator(`${MAIN} .find-input`).fill("Looking into part");
   await page.keyboard.press("Enter");
   const mainWas = await count(MAIN);
@@ -163,11 +176,15 @@ async function run(app, page) {
   const project = ".page.project-settings";
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(settings).waitFor();
+  // Its sections each a page of their own: it finds in the one shown, never one out of sight.
+  await page.locator(`${settings} .settings-nav-item`, { hasText: "About" }).click();
   await command("find");
   await page.locator(`${settings} .find-input`).waitFor({ timeout: 5000 });
   check(await focusedIn(settings), "⌘F in Settings: its field ready to type in");
   await page.keyboard.insertText("Void version");
-  check(await countIs(settings, "1/1") && (await lit(settings)).inSight, "Settings: finds and scrolls to a setting in About");
+  check(await countIs(settings, "1/1") && (await lit(settings)).inSight, "Settings: finds a setting on the page shown, About");
+  await page.locator(`${settings} .settings-nav-item`, { hasText: "Account" }).click();
+  check(await countIs(settings, "0/0"), "another page shown: what's out of sight isn't found", await count(settings));
   await page.locator(`${settings} .settings-nav-item`, { hasText: "Team" }).click();
   await page.getByRole("button", { name: "Open shop settings", exact: true }).click();
   await page.locator(project).waitFor();
@@ -183,7 +200,8 @@ async function run(app, page) {
   check(await page.locator(project).isVisible(), "Escape in Find leaves Project settings open");
   await page.keyboard.press("Escape");
   await page.locator(project).waitFor({ state: "detached" });
-  check((await lit(settings)).current === "Void version", "Settings kept its own match");
+  await page.locator(`${settings} .settings-nav-item`, { hasText: "About" }).click();
+  check((await countIs(settings, "1/1")) && (await lit(settings)).current === "Void version", "Settings kept its own find: About shown again, its match found again", await count(settings));
   await command("find");
   await page.locator(`${settings} .find-input:focus`).waitFor();
   await page.keyboard.press("Escape");
@@ -223,6 +241,13 @@ async function run(app, page) {
     return current?.textContent === "value11" && at && box && at.top >= box.top && at.bottom <= box.bottom;
   }, null, { timeout: 5000 }).then(() => true, () => false);
   check(far, "the last, far down the file, scrolled to and lit");
+  // A Markdown file as it reads: in its words, not the files' names beside it.
+  await page.locator(`${SIDE} .file-node[data-path="README.md"]`).click();
+  await page.locator(`${SIDE} .markdown-file h1`).waitFor();
+  await page.locator(`${SIDE} .find-input`).fill("storefront");
+  check(await countIs(SIDE, "1/1"), "a Markdown file, as it reads: its words", await count(SIDE));
+  await page.locator(`${SIDE} .find-input`).fill("README.md");
+  check(await countIs(SIDE, "0/0"), "and only its own", await count(SIDE));
 
   // ---- the terminal: what it printed
   await page.click('.side-tabs button[aria-label="New tab"]');
@@ -253,7 +278,10 @@ async function run(app, page) {
     const at = (el) => document.querySelector(`${w} ${el}`).getBoundingClientRect();
     return { toolbar: at(".browser-bar").bottom, top: at(".find-bar").top, bottom: at(".find-bar").bottom };
   }, SIDE);
-  rows.page = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().y);
+  // In the window once it's painted (main/browserPaint.ts).
+  const pageTop = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).getBounds().y);
+  rows.page = await pageTop();
+  for (const end = Date.now() + 5000; rows.page < 0 && Date.now() < end; ) rows.page = await pageTop();
   check(rows.toolbar <= rows.top && rows.bottom <= rows.page, "its bar between its toolbar and its page", rows);
   await page.keyboard.press("Enter");
   check(await countIs(SIDE, "2/2"), "↩: on to the next in the page", await count(SIDE));

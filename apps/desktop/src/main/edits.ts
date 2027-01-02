@@ -1,13 +1,15 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
+import { cutOffOf } from "../shared/cutOff";
 import { extendPrompt, putBackOf, savedFiles, unansweredPrompt } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { interrupt, replyTo, sendSteers } from "./ai";
+import { goOnOnceOnline } from "./backOnline";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { currentSender } from "./origin";
-import { failed, isBusy, replies, withdrawPrompt } from "./replies";
+import { isBusy, replies, withdrawPrompt } from "./replies";
 import { pendingRequests } from "./requests";
 import { loadState, stateChanged } from "./state";
 
@@ -66,6 +68,7 @@ export async function revisePrompt(threadId: string, id: string, next?: Steer): 
     // The CLI may have remembered the withdrawn prompt even though no answer arrived.
     delete saved.agentSession;
     saved.messages.pop();
+    delete saved.failed;
     if (next) {
       const combined = extendPrompt(last, next);
       saved.messages.push(combined);
@@ -75,7 +78,6 @@ export async function revisePrompt(threadId: string, id: string, next?: Steer): 
     return true;
   });
   if (changed) {
-    failed.delete(threadId);
     if (next) replyTo(threadId);
     else emit("chat:saved", threadId);
   } else await sendSteers(threadId);
@@ -106,7 +108,7 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
       const previous = saved.messages.slice(at).filter((m) => !since.includes(m));
       const stopped = saved.stopped ?? (stopping ? { at: Date.now(), by: "you" as const } : undefined);
       // Stop's has no Undo reset (the user's call, Dec 23: "if stop button resets it it shouldn't say undo reset").
-      if (undoable) saved.reset = { previous, at, ...(saved.agentSession && { agentSession: saved.agentSession }), ...(stopped && { stopped }) };
+      if (undoable) saved.reset = { previous, at, ...(saved.agentSession && { agentSession: saved.agentSession }), ...cutOffOf({ ...saved, ...(stopped && { stopped }) }) };
       else delete saved.reset;
       saved.messages = [...saved.messages.slice(0, at), ...since];
       if (queued.length < steers.length) saved.steers = steers.filter((s) => !own(s));
@@ -114,10 +116,10 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
       // Its agent's conversation has what's taken out: the next turn starts one afresh, the chat so far quoted (cli-agents/reply.ts).
       delete saved.agentSession;
       delete saved.stopped;
+      delete saved.failed;
       saved.updatedAt = Date.now();
       return { message, queued };
     });
-    failed.delete(threadId);
     emit("chat:saved", threadId);
     stateChanged();
     return { state: await loadState(), ...putBackOf(taken.message, taken.queued) };
@@ -129,11 +131,11 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
       if (!made || saved.messages.length !== made.at) throw new Error("There's no reset to undo: the chat's gone on since.");
       saved.messages = [...saved.messages, ...made.previous];
       if (made.agentSession) saved.agentSession = made.agentSession;
-      if (made.stopped) saved.stopped = made.stopped;
+      Object.assign(saved, cutOffOf(made));
       delete saved.reset;
       saved.updatedAt = Date.now();
     });
-    failed.delete(threadId);
+    goOnOnceOnline(store);
     emit("chat:saved", threadId);
     stateChanged();
     return loadState();
@@ -167,6 +169,7 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
     if (!made) throw new Error("There's no edit to undo.");
     await store.update(threadId, (saved) => {
       saved.messages = [...saved.messages.slice(0, placeOf(saved, messageId)), ...made.previous];
+      delete saved.failed;
     });
     emit("chat:saved", threadId);
     // What was sent as the stopped reply went, after the chat brought back: sent now, as Stop would have.

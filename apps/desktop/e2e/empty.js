@@ -83,8 +83,8 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const newTask = async () => {
     await page.locator(".sidebar-top .row-main", { has: page.locator('.label:text-is("New")') }).click();
-    await page.waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 3000 }).catch(() => {});
-    return { ...(await board()), focused: await page.evaluate(() => document.activeElement?.matches(".kanban .new-chat textarea") ?? false) };
+    await page.waitForFunction(() => document.activeElement?.matches(".kanban .new-chat [role=textbox]"), null, { timeout: 3000 }).catch(() => {});
+    return { ...(await board()), focused: await page.evaluate(() => document.activeElement?.matches(".kanban .new-chat [role=textbox]") ?? false) };
   };
 
   // ---- at first, a blank project list and the All projects board
@@ -126,8 +126,8 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   check(same(fromNone, { ...allProjects, focused: true }), "New, with no projects: All projects, its box ready to type in", fromNone);
 
   // ---- sending from All projects while no project is picked reveals No project
-  await page.fill(".kanban .new-chat textarea", "Plan the week");
-  await page.press(".kanban .new-chat textarea", "Enter");
+  await page.fill(".kanban .new-chat [role=textbox]", "Plan the week");
+  await page.press(".kanban .new-chat [role=textbox]", "Enter");
   const threadsDir = path.join(DATA, "threads");
   let sent = null;
   for (let i = 0; i < 150 && !sent; i++) {

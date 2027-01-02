@@ -27,15 +27,15 @@ export interface TurnStart {
 
 /**
  * The edits a turn goes on from: those of the reply before it, where only reports came after it (the turn went on with no
- * one's words: reportOnly). One message, one card: they're counted with its own, on its reply, theirs taken off.
+ * one's words: reportOnly), or of the one it goes on in (cut off partway). One message, one card: they're counted with its own,
+ * on its reply, theirs taken off.
  */
 function carriedInto(thread: Thread): Carried | null {
   let index = thread.messages.length - 1;
   let before = thread.messages[index];
   while (before && reportOnly(before)) before = thread.messages[--index];
   const edits = before?.role === "assistant" ? before.edits : undefined;
-  if (index === thread.messages.length - 1 || !before || !edits) return null;
-  return { id: before.id, edits };
+  return before && edits ? { id: before.id, edits } : null;
 }
 
 /** A turn begun in `thread`'s worktree, its files as they were then the checkpoint `from`; none, with neither. */

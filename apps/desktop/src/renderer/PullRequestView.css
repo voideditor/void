@@ -37,7 +37,8 @@
   font-weight: var(--weight-medium);
 }
 
-.pr-state .pr-icon {
+/* Its icon in its words' color, on its state's own (an svg's rule, so it outweighs the icon's own state color, green on green till then). */
+.pr-state svg.pr-icon {
   color: inherit;
 }
 
@@ -63,12 +64,18 @@
   font-weight: var(--weight-medium);
 }
 
-.pr-branches code,
 .pr-comment code {
   padding: 1px 5px;
   border-radius: var(--radius-xs);
   background: var(--bubble);
   font-size: var(--text-xs);
+}
+
+/* Its branches, on --bubble as a branch's chip is (Chips), in the line's own font and size: a branch is a name, never mono. */
+.pr-branch {
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--bubble);
 }
 
 .pr-counts {
@@ -303,11 +310,31 @@
   gap: 6px;
 }
 
+.pr-choose-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .pr-choose-input {
   flex: 1;
   min-width: 0;
   height: var(--control-md);
   padding: 0 10px;
+}
+
+/* The one typed taking a moment to read: a spinner inside the field at its right, as a search's is, the words short of it. */
+.pr-choose-field > .spin {
+  position: absolute;
+  top: calc((var(--control-md) - 14px) / 2);
+  right: calc((var(--control-md) - 14px) / 2);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.pr-choose-field:has(> .spin) > .pr-choose-input {
+  padding-right: var(--control-md);
 }
 
 .pr-list {

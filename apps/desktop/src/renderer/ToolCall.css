@@ -12,6 +12,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  --fold-gap: 7px;
   max-width: 100%;
   padding: 1px 0;
   color: var(--muted);
@@ -19,6 +20,7 @@
   text-align: left;
 }
 
+/* A layer of its own: a message's toggle has its hit area behind the line's words and caret (styles.css .chat-message-toggle::after). */
 button:is(.tool-call-head, .tool-group-head),
 .chat-message-head:has(.chat-message-toggle) {
   position: relative;
@@ -27,8 +29,9 @@ button:is(.tool-call-head, .tool-group-head),
 
 /*
  * A tool's line is the app's, not text (the user's call, Dec 22: "dont want the normal plain toolcalls to appear as
- * selectable text ... cursor default"): the arrow over it, never the hand nor the text cursor, and a drag picks out none of
- * its words. Its right-click menu copies its input and output. What it opens to (a command's output, a report) is text.
+ * selectable text ... cursor default"): never the text cursor over it, and a drag picks out none of
+ * its words. Its right-click menu copies its input and output. What it opens to (a command's output, a report, a plan's
+ * steps) is text.
  */
 .tool-call-head,
 .tool-group-head {
@@ -37,9 +40,43 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Pointed at, a line that opens stays as it is, no background nor a new color: it's a line of the reply, not a button (the
- * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens.
+ * Pointed at, a line a click does something on shows the pointing hand, and nothing else: no background, its words, icons and caret
+ * as they were (Andrew's and Mathew's latest call, Jan 1: "just cursor pointer, no brightening. And no background"; a --hover box
+ * behind it for an evening, Mathew's, and its words brighter for a day before, Andrew's). What takes the click, and shows the hand,
+ * goes 6 past its words and 1 over and under, no more (::after; a message's, its toggle's): never anywhere else on its line (the
+ * user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise click not whole row"). One with nothing
+ * to open keeps the arrow.
  */
+button:is(.tool-call-head, .tool-group-head):not(:disabled),
+.chat-message-head:has(.chat-message-toggle),
+.chat-message-toggle {
+  cursor: pointer;
+}
+
+button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::after,
+.tool-group-body button.tool-call-button::after {
+  content: "";
+  position: absolute;
+  inset: -1px -6px;
+  z-index: -1;
+}
+
+/*
+ * A background agent's or command's line, and the one that counts those running, go to the Background tab: a button's, filled
+ * as it's pointed at (Andrew's call, Dec 27: "show bg color in the bg when hovered like a button"). Its words stay where every
+ * line's are: the fill goes 6 past them and 1 over and under, all a reply's box draws (styles.css).
+ */
+.tool-call-button {
+  max-width: calc(100% + 12px);
+  margin: -1px -6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.tool-call-button:hover {
+  background: var(--hover);
+}
+
 :is(.tool-call-head, .tool-group-head):focus-visible > :is(.tool-call-title, .tool-group-title),
 .chat-message-toggle:focus-visible {
   text-decoration: underline;
@@ -54,16 +91,48 @@ button:is(.tool-call-head, .tool-group-head),
   margin-block: -1.5px 1.5px;
 }
 
+/*
+ * Text to drag across and copy: a call's result, its error, and a plan's steps, the current one's and an earlier one's (Mathew's
+ * call, Dec 25: "make it so things in the plan checklist thing are hilightable"; the app's, not text, from Dec 22 till then). A
+ * drag can start anywhere in a plan's box, an icon too: only words are picked out.
+ */
 .tool-call-body,
-.tool-call-error {
+.tool-call-error,
+.todo-list {
   cursor: auto;
   user-select: text;
 }
 
-/* Its caret close after what's before it (the user's call, Dec 22: "> often has way too much space to its left"): 6 between
-   shut, 5 open, counting the room the chevron has in its own box (4 of its 12 at its left; turned down, 3). */
-:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-chevron, .caret) {
-  margin-left: -5px;
+/* Its caret as in every line that folds (ui.css .caret); the arrow of one that goes elsewhere (12, less room in its box) as far after its words. */
+:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-away, .caret) {
+  color: inherit;
+}
+
+.tool-call-head > .tool-call-away {
+  margin-left: -3px;
+}
+
+/*
+ * Why a chat's last reply failed, after "Interrupted: " (docs/design.md, Interrupted): all of it, however long, wrapped, to read,
+ * select and copy as an error popup's words are (up to 8 lines, then it scrolls), its ⚠ (13) in the middle of its first line.
+ */
+.interrupted-why {
+  min-width: 0;
+  max-height: calc(8 * var(--leading-md));
+  margin-block: -1.5px 1.5px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+.tool-call-head:has(> .interrupted-why) {
+  align-items: flex-start;
+}
+
+.tool-call-head > .interrupted-icon:has(+ .interrupted-why) {
+  margin-top: calc((var(--leading-md) - 13px) / 2);
 }
 
 /* How a line's turn ended, after its words ("failed", "stopped"), as they are. */
@@ -122,10 +191,10 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 .tool-thumbnail {
-  height: var(--control-sm);
-  border-radius: var(--radius-sm);
+  height: var(--thumbnail);
+  border-radius: var(--radius-md);
   cursor: zoom-in;
-  width: var(--control-sm);
+  width: var(--thumbnail);
   overflow: hidden;
   border: 1px solid var(--border);
   background: var(--bubble);
@@ -144,46 +213,40 @@ button:is(.tool-call-head, .tool-group-head),
 
 /*
  * An opened run of calls in a box, never along a rule (the user's calls, Dec 22: "for dropdown subitems never use quote lines |;
- * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): a row each, 4 in from its edge, one
- * that opens filled across as it's pointed at ("rows to collapsible boxes ... should have bg hover effect"); what it opens to,
- * under it, in as far as its words.
+ * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): in it, whatever draws one (a call's line, an
+ * earlier plan's, a report's, a message's), each as it is in a reply, as far from the next, and as it is outside it pointed at: the
+ * hand, nothing behind it (Andrew's call, Dec 29: "the sub tool items should not get a bg when hovered"), what takes its click 6
+ * past its words and no more. 12 in at both sides, the scrollbar's room in its right; nothing in it scrolls sideways (what's
+ * opened wraps).
  */
 .tool-group-body {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   max-height: min(360px, 50vh);
+  overflow-x: hidden;
   overflow-y: auto;
   margin: 4px 0 2px;
-  padding: 4px;
+  padding: 8px calc(12px - var(--scrollbar-size)) 8px 12px;
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);
 }
 
-/*
- * Its rows alike, whatever draws one (a call's line, an earlier plan's, a report's, a message's) and however deep its line is
- * in it (the user's call, Dec 23: "check all rows behave similarly ... do it in general"): what a row opens to in as far as its
- * words, 4 under that before the next; its line across the whole row, all of it a click, filled as it's pointed at.
- */
 .tool-group-body > * {
   flex: none;
-  padding-inline: 8px;
 }
 
-.tool-group-body > :has(:is(.tool-call-head, .chat-message-head) ~ *) {
-  padding-bottom: 4px;
+
+/* In a run, a Background tab's line where its other lines' words are, no room of its own round them: its click, 6 past its words,
+   is the ::after every line there has. */
+.tool-group-body .tool-call-button {
+  max-width: 100%;
+  margin: 0;
+  padding: 1px 0;
 }
 
-.tool-group-body :is(.tool-call-head, .chat-message-head) {
-  width: calc(100% + 16px);
-  max-width: none;
-  min-height: var(--control-md);
-  margin-inline: -8px;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-}
-
-.tool-group-body :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
-  background: var(--hover);
+.tool-group-body .tool-call-button:hover {
+  background: none;
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */

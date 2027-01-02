@@ -7,8 +7,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("./fakes/cloud");
+const { typedIn } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
-const { checkTabOverlay } = require("./lib/tabOverlay");
 const { quiet } = require("./lib/quiet");
 const { flashOf } = require("./lib/flash");
 
@@ -64,7 +64,7 @@ function setup(cloud, who) {
     return;
   }
   write("threads/" + task, { ...common, id: task, visibility: "shared", title: "Review checkout", createdAt: at, messages: messages("Review checkout") });
-  write("threads/" + agent, { ...common, id: agent, taskId: task, title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
+  write("threads/" + agent, { ...common, id: agent, parentId: task, title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
   const restored = uuid();
   write("threads/" + restored, { ...common, id: restored, deviceId: uuid(), visibility: "shared", title: "Receipt layout", createdAt: at, messages: [] });
 }
@@ -75,10 +75,15 @@ async function launch(cloud, who) {
     executablePath: require("electron"), args: [path.join(__dirname, ".."), "--hidden", "--mock-ai"],
     env: {
       ...process.env, HOME: data, PATH: path.join(data, "bin") + ":" + process.env.PATH, VOID_DATA_DIR: data,
-      VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_SHARE_EVERY_MS: "150", VOID_INBOX_EVERY_MS: "120000",
+      VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_SHARE_EVERY_MS: "150", VOID_INBOX_EVERY_MS: "120000", VOID_NOTIFICATIONS: "1",
     },
   });
   apps.set(who, app);
+  // Notifications are kept here, not shown, as if the app weren't in front (its window stays hidden).
+  await app.evaluate(({ Notification }) => {
+    globalThis.notes = [];
+    Notification.prototype.show = function () { globalThis.notes.push(this); };
+  });
   quiet(app.process().stderr).on("data", (d) => {
     if (!/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set|Test connection failure|Lost response/.test(String(d))) console.error(String(d));
   });
@@ -127,14 +132,16 @@ async function checkCopy(page, item, text) {
 
 async function checkRemoteMainClose(page, selected) {
   const tab = page.locator(`.remote-task .main-tab-item[data-place="Main agent"]`);
-  const close = tab.locator("button.main-tab-close");
-  await close.waitFor();
-  assert.ok(await close.isDisabled(), "a teammate's Main agent × is disabled");
-  await checkTabOverlay(page, tab, assert.ok);
-  // Click the actual location to catch clicks falling through to the tab behind the disabled button.
-  const { x, y, width, height } = await close.boundingBox();
-  await page.mouse.click(x + width / 2, y + height / 2);
-  assert.equal(await page.getByRole("dialog").count(), 0);
+  await tab.waitFor();
+  // No × on a tab that can't close (a teammate's: theirs to close), pointed at or not; its state's room kept, so its width
+  // never changes (the user's call, Dec 31: a × that couldn't close showed the hand).
+  const width = () => tab.evaluate((el) => el.getBoundingClientRect().width);
+  const resting = await width();
+  const mark = await tab.locator(".tab-mark").boundingBox();
+  await page.mouse.move(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  assert.equal(await tab.locator(".main-tab-close").count(), 0, "a teammate's Main agent has no ×");
+  assert.equal(await width(), resting, "its tab as wide pointed at");
+  await page.mouse.move(0, 0);
   // By its place (ChatTabs data-place), as each's named after its session now.
   assert.equal(await page.locator('.remote-task .main-tab-item:has(> .main-tab[data-state="active"])').getAttribute("data-place"), selected);
 }
@@ -162,7 +169,7 @@ async function checkRemoteMenus(page) {
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
   };
-  assert.equal(await board.locator(".task-person .avatar").innerText(), "SR");
+  assert.equal(await board.locator(".task-title > .task-avatar .avatar").innerText(), "SR");
   await check(board, true, [note]);
   const info = menu.getByRole("menuitem", { name: note });
   assert.ok(await info.isDisabled());
@@ -175,7 +182,7 @@ async function checkRemoteMenus(page) {
   await check(withPr, true, ["Open pull request"]);
   await closeMenu();
   await page.locator(".sidebar-head-label").click();
-  await page.getByText("All projects", { exact: true }).first().waitFor();
+  await page.locator(".kanban .board-title", { hasText: "All projects" }).waitFor();
   await check(withPr, false, ["View on board", "Open pull request"]);
   await closeMenu();
   await check(board, true, ["View on board"]);
@@ -245,6 +252,41 @@ async function checkAgentAvatar(item) {
   assert.deepEqual(line, { order: ["avatar", "words", "caret"], apart: true }, "agent avatar first, then its name, the caret last: no icon before them");
 }
 
+// A request's Decline and Accept, 8 under its message, lined up with its right edge, the main one last, as an ask's are at its
+// box's (the user's calls, Dec 23, and Dec 26: "revoke nonstandard ui changes", after a day with Accept first from its left
+// edge). Its message is where it'll be once it's accepted: a person's at the column's right (`side`), their agent's line at its
+// left. A person's narrower than the buttons, they end where it does, never past the column.
+async function checkDecision(item, side) {
+  const { usual, short, buttons } = await item.evaluate((el) => {
+    const message = el.querySelector(".message, .chat-message");
+    const words = message.querySelector(".message-text").firstChild;
+    const look = () => {
+      const [column, box, actions] = [el.closest(".messages-inner"), message, el.querySelector(".chat-request-actions")].map((node) => node.getBoundingClientRect());
+      return Object.fromEntries(Object.entries({
+        left: box.left - column.left, right: column.right - box.right, under: actions.top - box.bottom, start: actions.left - box.left, end: box.right - actions.right,
+      }).map(([name, gap]) => [name, Math.round(gap) || 0]));
+    };
+    const usual = look();
+    // The same with a word for its message, put back before it's drawn.
+    const { data } = words;
+    words.data = "ok?";
+    const short = look();
+    words.data = data;
+    return { usual, short, buttons: [...el.querySelectorAll(".chat-request-actions button")].map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")) };
+  });
+  const seen = JSON.stringify({ usual, short });
+  assert.deepEqual(buttons, ["Decline", "Accept (filled)"]);
+  assert.deepEqual([usual[side], usual.under, usual.end], [0, 8, 0], "under its message, lined up with its right edge: " + seen);
+  if (side === "left") assert.deepEqual([short.left, short.under, short.end], [0, 8, 0], "an agent's short one, the same: " + seen);
+  else assert.ok(short.right === 0 && short.under === 8 && short.start < 0 && short.end === 0, "a message narrower than its buttons, they end where it does: " + seen);
+}
+
+/** How far each of `selectors` in `item` starts from its chat's column. */
+const across = (item, ...selectors) => item.evaluate((el, all) => {
+  const column = el.closest(".messages-inner").getBoundingClientRect().left;
+  return all.map((s) => Math.round(el.querySelector(s).getBoundingClientRect().left - column) || 0);
+}, selectors);
+
 async function checkReceipt(outgoing, status) {
   const label = { sent: "Sent a message to", declined: "Declined ·", revoked: "Revoked ·" }[status];
   await until(async () => await outgoing.getAttribute("data-status") === status, "sender sees " + status);
@@ -269,25 +311,50 @@ async function caller(cloud, page, who) {
   const thread = page.locator(".thread[data-chat]:visible");
   await thread.locator('[aria-label="Permissions"]', { hasText: who === sender ? "Full access" : "Ask" }).waitFor();
   const id = await thread.getAttribute("data-chat");
-  const box = thread.locator(".thread-composer textarea");
+  const box = thread.locator(".thread-composer [role=textbox]");
   const send = '.thread-composer button[aria-label="Send"]';
-  const ask = thread.getByRole("group", { name: "Send message to Sam Rivera’s agent Review totals", exact: true });
+  const ask = thread.getByRole("group", { name: /^(Send|Replace) message to Sam Rivera’s agent Review totals$/ });
   const attempts = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
-  return async (message, answer, beforeAnswer) => {
-    const sent = attempts();
-    const outgoingRows = thread.locator(".messages:visible .chat-message.outgoing");
-    const next = await outgoingRows.count();
-    const text = "/tool message_chat " + JSON.stringify({ id: agent, message });
+  const settled = (tool, text, before, unasked) => until(async () => {
+    const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
+    if (unasked) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
+    if (!state.replying.length && log.length >= before + 2 && log.at(-2)?.text === text && log.at(-1).finished) {
+      return log.at(-1).parts.find((p) => p.type === "tool-" + tool);
+    }
+  }, tool + " result");
+  const length = async () => (await page.evaluate((chat) => window.api.readChat(chat), id)).messages.length;
+  const check = async (inboxId) => {
+    const text = "/tool check_message " + JSON.stringify({ inboxId });
+    const before = await length();
     await box.fill(text);
     await thread.locator(send + ":enabled").waitFor();
     await box.press("Enter");
+    const { output, errorText } = await settled("check_message", text, before, true);
+    await thread.locator(send).waitFor();
+    if (!output) return errorText;
+    // Its line says what it found.
+    const found = { requested: "still waiting", sent: "sent", declined: "declined", revoked: "revoked" }[output.status];
+    const line = thread.locator(".messages:visible .tool-call-title", { hasText: "Checked on a message" }).last();
+    await until(async () => await line.textContent() === "Checked on a message: " + found, "the check's line: " + found);
+    return output;
+  };
+  const call = async (message, answer, beforeAnswer, replaces, { stopped = false } = {}) => {
+    const sent = attempts();
+    const outgoingRows = thread.locator(".messages:visible .chat-message.outgoing");
+    const next = await outgoingRows.count();
+    const text = "/tool send_message " + JSON.stringify({ to: agent, message, ...(replaces && { replaces }) });
+    // How long its chat is before: the same message sent again, its result's the new one's, never the last one's.
+    const before = await length();
+    await box.fill(text);
+    await thread.locator(send + "[data-ready]").waitFor();
+    await box.press("Enter");
     if (answer) {
       const link = await linkedChat(ask, "Review totals");
-      assert.equal(await ask.locator(".chat-message-route").textContent(), "Send a message to Sam Rivera’s agent Review totals");
+      assert.equal(await ask.locator(".chat-message-route").textContent(), (replaces ? "Replace the waiting message to" : "Send a message to") + " Sam Rivera’s agent Review totals");
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
-      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, the orange dot and
-      // Message permission; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
+      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, Needs your permission
+      // and its orange dot; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
       // "needs an answer should not be part of that box but floating above it freely", "the <n of N> should go in last row,
       // skip/select on right in that row").
       const shown = await ask.evaluate((el) => {
@@ -298,13 +365,20 @@ async function caller(cloud, page, who) {
         const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
         return {
           head: head?.textContent,
-          dot: !!head?.querySelector('.activity-dot[data-activity="asking"]'),
+          // Its words first, at the box's left edge, the dot right after them, 7 on (Mathew's call, Jan 1: "make orange dot goto
+          // immediate right of text, not to left"; first, before them, from Andrew's call of Dec 31).
+          dot: (() => {
+            const [words, dot] = [head?.firstElementChild, head?.lastElementChild];
+            if (!words || words === dot || !dot?.matches('.activity-dot[data-activity="asking"]')) return false;
+            const [w, d] = [words.getBoundingClientRect(), dot.getBoundingClientRect()];
+            return Math.abs(w.left - box.left) < 1 && Math.abs(d.left - w.right - 7) < 1;
+          })(),
           over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
           buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),
           atRight: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && box.right - last.right < 20,
         };
       });
-      assert.deepEqual(shown, { head: "Message permission", dot: true, over: true, buttons: ["Reject", "Approve (filled)"], atRight: true }, JSON.stringify(shown));
+      assert.deepEqual(shown, { head: "Needs your permission", dot: true, over: true, buttons: ["Reject", "Approve (filled)"], atRight: true }, JSON.stringify(shown));
       assert.equal(await outgoingRows.count(), next + 1, "one approval card, no extra Waiting for you call");
       // Alone in the box: no "‹ 1 of 3 ›", no options to pick.
       assert.equal(await thread.locator(".asks:visible").count(), 1);
@@ -312,18 +386,15 @@ async function caller(cloud, page, who) {
       assert.equal(await thread.getByRole("button", { name: "Submit", exact: true }).count(), 0);
       assert.equal(attempts(), sent, "nothing sent before approval");
       await beforeAnswer?.(link, ask);
-      await ask.getByRole("button", { name: answer, exact: true }).click();
+      // Gone: taken down by itself, as what it was to replace is answered.
+      if (answer !== "Gone") await ask.getByRole("button", { name: answer, exact: true }).click();
       await ask.waitFor({ state: "hidden" });
     }
-    const call = await until(async () => {
-      const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
-      if (!answer) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
-      if (!state.replying.length && log.at(-2)?.text === text && log.at(-1).finished) {
-        return log.at(-1).parts.find((p) => p.type === "tool-message_chat");
-      }
-    }, "message_chat result");
+    // Stopped partway, what it came to is its caller's to check.
+    if (stopped) return until(async () => !(await page.evaluate(async () => (await window.api.getState()).replying.length)) && (await length()) > before, "the turn stopped");
+    const call = await settled("send_message", text, before, !answer);
     await thread.locator(send).waitFor();
-    const status = call.state === "output-error" ? "failed" : call.output.status;
+    const status = call.state === "output-error" ? "failed" : { unconfirmed: "unknown" }[call.output.status] ?? call.output.status;
     const outgoing = outgoingRows.nth(next);
     // An automatic delivery can finish before the sender sees the original tool result.
     const automatic = status === "requested" && cloud.db.chat_inbox.at(-1).auto_send;
@@ -344,6 +415,18 @@ async function caller(cloud, page, who) {
     if (answer === "Reject") assert.equal(attempts(), sent, "reject never calls the RPC");
     return call;
   };
+  // Two in a turn, the second a while after the first: the line meanwhile says what it's doing, never what it found.
+  const checkTwice = async (one, other) => {
+    const text = [`/tool check_message ${JSON.stringify({ inboxId: one })}`, `/tool@2500 check_message ${JSON.stringify({ inboxId: other })}`].join("\n");
+    const before = await length();
+    await box.fill(text);
+    await thread.locator(send + "[data-ready]").waitFor();
+    await box.press("Enter");
+    await thread.getByText("Checking on a message", { exact: true }).waitFor();
+    await settled("check_message", text, before, true);
+    await thread.locator(".messages:visible .tool-group-title", { hasText: /^Checked on messages$/ }).waitFor();
+  };
+  return Object.assign(call, { check, checkTwice });
 }
 
 const preferences = (page) => page.evaluate(() => Promise.all([
@@ -373,7 +456,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   target.conversation_id = conversation;
   assert.equal(stale.state, "output-error");
   assert.equal(db.chat_inbox.length, before);
-  console.log("ok   message_chat asks even with Full access and never sends on reject or to a replacement chat");
+  console.log("ok   send_message asks even with Full access and never sends on reject or to a replacement chat");
 
   const text = "Check the tax on returns.";
   const sent = await call(text, "Approve", async (_link, ask) => {
@@ -403,6 +486,14 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.equal(await item.locator("button.chat-message-toggle").getAttribute("aria-expanded"), "true");
   assert.equal(await item.locator(".chat-message-body:visible").innerText(), text);
   await checkPermissionBody(item);
+  await checkDecision(item, "left");
+  // Folded, its line and its buttons stay where they are across the chat; accepted, its line does.
+  const waitingAt = await across(item, ".chat-message-head", ".button.primary");
+  await item.locator("button.chat-message-toggle").click();
+  await item.locator(".chat-message-body").waitFor({ state: "hidden" });
+  assert.deepEqual(await across(item, ".chat-message-head", ".button.primary"), waitingAt, "folding a request moves nothing across the chat");
+  await item.locator("button.chat-message-toggle").click();
+  await item.locator(".chat-message-body").waitFor();
   const incoming = await host.evaluate(async () => (await window.api.getState()).teammateRequests);
   assert.deepEqual(incoming.map((r) => [r.id, r.senderName, r.viaChat]), [[request.id, "Priya Shah", true]]);
   const remote = (page) => page.evaluate(async ([task, agent]) => (await window.api.remoteTask(task)).find((c) => c.id === agent), [task, agent]);
@@ -439,6 +530,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     "Received a message from Sam Rivera’s agent", "Received a message from Priya Shah’s agent",
   ]);
   assert.equal(await rows.locator(".chat-link").count(), 0);
+  assert.deepEqual(await across(rows.nth(1), ".chat-message-head"), waitingAt.slice(0, 1), "accepted, an agent's message stays where it waited");
   await openRemoteMessage(rows.nth(0), note);
   await openRemoteMessage(rows.nth(1), text);
   await checkCopy(host, rows.nth(1), text);
@@ -448,7 +540,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     [self.id, "Sam Rivera", note, true], [request.id, "Priya Shah", text, true],
   ]);
   assert.equal(db.chat_inbox.length, before + 2);
-  console.log("ok   message_chat auto-delivers on another device; teammates use Ask, attributed in the queue and shared transcript");
+  console.log("ok   send_message auto-delivers on another device; teammates use Ask, attributed in the queue and shared transcript");
 
   // Priya can let her AI send without Full access. Sam still decides whether to accept it.
   const access = viewer.locator(".thread[data-chat]:visible").getByRole("combobox", { name: "Permissions" });
@@ -513,6 +605,362 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.equal(await outgoingRows.count(), next + 2);
   console.log("ok   sender tracks acceptance, decline and revocation independently for identical messages");
 
+  // Its agent checks a message still waiting, and changes it: the first withdrawn, the second asked of Sam on its own.
+  await apps.get(owner).evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].isFocused = () => false; });
+  const notes = () => apps.get(owner).evaluate(() => globalThis.notes.length);
+  const announced = (await notes()) + 1;
+  const first = (await call("Check the refund on gift cards.")).output.inboxId;
+  assert.deepEqual(await call.check(first), { id: agent, status: "requested" });
+  await item.locator(".chat-message-body", { hasText: "gift cards" }).waitFor();
+  const fuller = "Check the refund on vouchers instead.";
+  // Its card stays where it is as it changes, never gone for a frame, nor announced as a new one. Accept pressed as its words
+  // change was meant for those before: it accepts neither.
+  assert.equal(await notes(), announced, "a new request is announced");
+  // Folded, it opens again for the new words: nothing's accepted that was never shown.
+  await item.locator("button.chat-message-toggle").click();
+  await item.locator(".chat-message-body").waitFor({ state: "hidden" });
+  await item.evaluate((card, words) => {
+    window.edit = { card, gone: false, clicked: false };
+    new MutationObserver(() => {
+      if (!card.isConnected || !card.getClientRects().length) window.edit.gone = true;
+      if (window.edit.clicked || !card.textContent.includes(words)) return;
+      window.edit.clicked = true;
+      card.querySelector(".button.primary").click();
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  }, fuller);
+  const second = (await call(fuller, undefined, undefined, first)).output.inboxId;
+  await item.locator(".chat-message-body", { hasText: fuller }).waitFor();
+  assert.deepEqual(await item.evaluate((card) => ({ gone: window.edit.gone, clicked: window.edit.clicked, same: card === window.edit.card, head: card.querySelector(".asks-head").innerText.split("\n") })),
+    { gone: false, clicked: true, same: true, head: ["Chat request", "Edited just now"] });
+  assert.equal(await notes(), announced, "an edit isn't announced");
+  // The notification of the one it was at first opens it as it is now.
+  await apps.get(owner).evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:review", id), first);
+  await until(() => item.evaluate((card) => card === document.activeElement), "the edited request focused by the first one's notification");
+  assert.notEqual(second, first);
+  await checkReceipt(outgoingRows.nth(next + 2), "revoked");
+  assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status, r.text]), [[first, "revoked", ""], [second, "pending", fuller]]);
+  const [was, edited] = db.chat_inbox.slice(-2);
+  assert.deepEqual([edited.original_id, edited.created_at], [first, was.created_at], "in the place of the one it's an edit of");
+  assert.deepEqual(await call.check(first), { id: agent, status: "revoked" });
+  // Past the moment in which a click is still one for the words before (ChatRequests CHANGED_MS).
+  await sleep(750);
+  await accept.click();
+  await item.waitFor({ state: "hidden" });
+  await delivered(db.chat_inbox.at(-1), agent);
+  assert.deepEqual(await call.check(second), { id: agent, status: "sent" });
+  // By its first ID, it's the same message: the one in its place is what's looked at, and that's been accepted.
+  const lateByFirst = await call("Too late.", undefined, undefined, first);
+  assert.match(lateByFirst.errorText, /already sent/);
+  const late = await call("Too late.", undefined, undefined, second);
+  assert.equal(late.state, "output-error");
+  assert.match(late.errorText, /already sent/);
+  assert.equal(db.chat_inbox.at(-1).id, second, "one already accepted is left as it is, and nothing new is sent");
+  console.log("ok   an agent checks its message, and changes it only while it's waiting");
+
+  // What goes wrong as one's replaced: to another chat, nothing changes; at a free team's limit, the old one's left waiting;
+  // the new one refused once the old one's revoked, it's told so.
+  const kept = (await call("Check the exchange rate.")).output.inboxId;
+  const original = db.chat_inbox.at(-1);
+  const refused = async (why, left) => {
+    const count = db.chat_inbox.length;
+    const { state, errorText } = await call("Check both exchange rates.", undefined, undefined, kept);
+    assert.equal(state, "output-error");
+    assert.match(errorText, why);
+    assert.deepEqual([original.status, db.chat_inbox.length], [left, count]);
+  };
+  original.chat_id = task;
+  await refused(/sent to a different chat/, "pending");
+  original.chat_id = agent;
+  cloud.answering["rpc/team_sync_limit"] = 3;
+  await refused(/used its free messages.*still waiting/, "pending");
+  delete cloud.answering["rpc/team_sync_limit"];
+  cloud.refusing["rpc/replace_chat_message"] = "Test connection failure";
+  await refused(/wasn’t replaced. It’s still waiting. Test connection failure/, "pending");
+  delete cloud.refusing["rpc/replace_chat_message"];
+  // A database from before edits: revoked, then sent, so a send that fails leaves neither. Said so.
+  cloud.missing.add("replace_chat_message");
+  cloud.refusing["rpc/send_chat_message"] = "Test connection failure";
+  await refused(/earlier message was revoked, but this one wasn’t sent.*Test connection failure/, "revoked");
+  delete cloud.refusing["rpc/send_chat_message"];
+  const before1 = (await call("Check the tips.")).output.inboxId;
+  const plain = (await call("Check the tips and fees.", undefined, undefined, before1)).output.inboxId;
+  assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status, r.edited_at]), [[before1, "revoked", undefined], [plain, "pending", undefined]]);
+  await item.locator(".chat-message-body", { hasText: "tips and fees" }).waitFor();
+  assert.equal(await item.locator(".asks-head").innerText(), "Chat request", "nothing says it was edited, as nothing knows");
+  // The team's limit reached as the card's up: looked at again before the old one's revoked.
+  await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
+  const atLimit = await call("Check the tips twice.", "Approve", () => { cloud.answering["rpc/team_sync_limit"] = 3; }, plain);
+  delete cloud.answering["rpc/team_sync_limit"];
+  await viewer.evaluate(() => window.api.setTeammateMessages("immediate", "outgoing"));
+  assert.match(atLimit.errorText, /used its free messages/);
+  assert.deepEqual([db.chat_inbox.at(-1).id, db.chat_inbox.at(-1).status], [plain, "pending"]);
+  // It knows of no edits either: one that's been revoked is just that.
+  cloud.missing.add("chat_inbox.original_id");
+  assert.match((await call("Check the tips again.", undefined, undefined, before1)).errorText, /already revoked\. Send this one as a new message/);
+  cloud.missing.delete("chat_inbox.original_id");
+  cloud.missing.delete("replace_chat_message");
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+
+  // An ordinary one's answer lost on the way back: asked again as the same request, it's one message, and nobody's told it failed.
+  const asks = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
+  const [askedBefore, sentBefore] = [asks(), db.chat_inbox.length];
+  cloud.refusing["after rpc/send_chat_message"] = "Lost response";
+  // Nor can it be looked for yet: unconfirmed, till it can.
+  // By its row in the chat, and by what keeps what became of it there (main/sentFate.ts).
+  const looks = ["GET chat_inbox.id,request_id,chat_id,status", "GET chat_inbox.id,owner_id"];
+  const hide = () => looks.forEach((read) => { cloud.refusing[read] = "Test connection failure"; });
+  const unhide = () => looks.forEach((read) => { delete cloud.refusing[read]; });
+  hide();
+  const maybe = await call("Check the change.");
+  delete cloud.refusing["after rpc/send_chat_message"];
+  const unsureRow = outgoingRows.last();
+  assert.equal(maybe.output.status, "unconfirmed");
+  assert.match(maybe.output.note, /may or may not have gone.*check_message/);
+  assert.equal(maybe.output.inboxId, db.chat_inbox.at(-1).request_id, "known by its request's own ID");
+  assert.match(await unsureRow.locator(".chat-message-route").textContent(), /^Delivery unconfirmed · Sam Rivera’s agent/);
+  unhide();
+  assert.deepEqual(await call.check(maybe.output.inboxId), { id: agent, status: "requested" });
+  await until(async () => await unsureRow.getAttribute("data-status") === "requested", "found, it says it's waiting");
+  assert.deepEqual([asks() - askedBefore, db.chat_inbox.length - sentBefore], [2, 1], "asked twice, sent once");
+  await item.locator(".chat-message-body", { hasText: "Check the change." }).waitFor();
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+  await checkReceipt(unsureRow, "declined");
+
+  // One that never left isn't in doubt, and can go again. Stopped as the first try hangs, there's no second.
+  const network = (act, rpc = "send_chat_message") => apps.get(sender).evaluate((_, [what, rpc]) => {
+    globalThis.realFetch ??= globalThis.fetch;
+    if (what === "back") globalThis.fetch = globalThis.realFetch;
+    if (what === "drop") globalThis.dropIt();
+    if (["gone", "hangs", "lost", "unreached"].includes(what)) globalThis.fetch = async (input, init) => {
+      if (!String(input?.url ?? input).includes(`/rpc/${rpc}`)) return globalThis.realFetch(input, init);
+      if (what === "gone") throw Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" }) });
+      // It arrives, its answer never does; or ("lost") it doesn't; or ("unreached") it never left.
+      if (what === "hangs") await globalThis.realFetch(input, init);
+      globalThis.hanging = true;
+      await new Promise((resolve) => { globalThis.dropIt = resolve; });
+      globalThis.hanging = false;
+      // As it's on an open connection, the network going down says nothing of whether the request had gone.
+      const [code, said] = what === "unreached" ? ["ENETUNREACH", "connect ENETUNREACH 127.0.0.1:443"] : ["ENETDOWN", "read ENETDOWN"];
+      throw Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(said), { code }) });
+    };
+    return globalThis.hanging === true;
+  }, [act, rpc]);
+  const nothingSent = db.chat_inbox.length;
+  await network("gone");
+  const unsent = await call("Check the float.");
+  assert.equal(unsent.state, "output-error");
+  assert.match(unsent.errorText, /couldn’t reach its servers, so this wasn’t sent\. It’s safe to send again\./);
+  assert.equal(db.chat_inbox.length, nothingSent);
+  const replacedOffline = async () => {
+    // Nor is the one it was to replace in doubt.
+    await network("gone", "replace_chat_message");
+    const waitingOne = (await call("Check the drawer.")).output.inboxId;
+    assert.match((await call("Check both drawers.", undefined, undefined, waitingOne)).errorText, /wasn’t replaced\. It’s still waiting\./);
+    assert.equal(db.chat_inbox.at(-1).status, "pending");
+    await item.getByRole("button", { name: "Decline", exact: true }).click();
+    await item.waitFor({ state: "hidden" });
+  };
+  await replacedOffline();
+  assert.match(await call.check(uuid()), /If it came back unconfirmed in the last few minutes, it was never sent/);
+  // Stopped as it's on its way, its row says what became of it, never Declined, and its agent's told the same (what its chat keeps).
+  const checkNow = (id) => apps.get(sender).evaluate(async ({ app }, id) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    return load("./chatInbox").checkSent(id).then(({ status }) => status, (err) => err.message);
+  }, id);
+  const stopIt = async (how, text, replaces) => {
+    const rpc = replaces ? "replace_chat_message" : "send_chat_message";
+    const tried = () => cloud.requests.filter((r) => r === `POST rpc/${rpc}`).length;
+    await network(how, rpc);
+    const [tries, sentSoFar] = [tried(), db.chat_inbox.length];
+    const stopping = call(text, undefined, undefined, replaces, { stopped: true });
+    await until(() => network("look"), "the first try hangs");
+    hide(); // Not looked for till it's read as Stop left it.
+    const chat = await viewer.locator(".thread[data-chat]:visible").getAttribute("data-chat");
+    // As a Stop past the first 5 s is: before, a message alone goes back in the box.
+    await viewer.evaluate((id) => window.api.stopReply(id), chat);
+    await stopping;
+    const kept = async () => (await viewer.evaluate((id) => window.api.readChat(id), chat)).messages.at(-1).parts?.find((p) => p.type === "tool-send_message");
+    const atStop = await kept();
+    // Its agent asks as it's still going.
+    const checked = await checkNow(atStop.output.inboxId);
+    unhide();
+    await network("drop");
+    await sleep(1500);
+    await network("back");
+    return { kept, atStop, checked, row: outgoingRows.last(), tries: tried() - tries, sent: db.chat_inbox.length - sentSoFar };
+  };
+  const arrived = await stopIt("hangs", "Check the float again.");
+  const there = db.chat_inbox.at(-1);
+  assert.deepEqual([arrived.tries, arrived.sent, arrived.checked], [1, 1, "requested"], "the second try never goes");
+  assert.equal(arrived.atStop.state, "output-available");
+  assert.deepEqual([arrived.atStop.output.status, arrived.atStop.output.inboxId], ["unconfirmed", there.request_id]);
+  assert.match(arrived.atStop.output.note, /^The user stopped this\. It had already left.*check_message/);
+  await until(async () => (await arrived.kept()).output.status === "requested", "its chat keeps what became of it");
+  assert.deepEqual((await arrived.kept()).output, { id: agent, title: "Review totals", by: "Sam Rivera", status: "requested", inboxId: there.id });
+  await until(async () => await arrived.row.getAttribute("data-status") === "requested", "its row says it's asked of Sam");
+  assert.match(await arrived.row.locator(".chat-message-route").textContent(), /^Requested · Send a message to Sam Rivera’s agent Review totals/);
+  assert.deepEqual(await call.check(there.id), { id: agent, status: "requested" });
+  const notSent = async ({ kept, row, sent }, why) => {
+    await until(async () => (await kept())?.output?.status === "not-sent", "its chat keeps that it wasn't sent");
+    const { output } = await kept();
+    assert.deepEqual([output.inboxId, output.by, sent], [undefined, "Sam Rivera", 0]);
+    assert.match(output.note, why);
+    await until(async () => await row.getAttribute("data-status") === "unsent", "its row says it wasn't sent");
+    assert.match(await row.locator(".chat-message-route").textContent(), /^Not sent · Sam Rivera’s agent Review totals/);
+  };
+  await notSent(await stopIt("unreached", "Check the float at noon."), /wasn’t sent/);
+  // Its answer lost as it was stopped, it's looked for till it's sure it never arrived.
+  const lostRow = await stopIt("lost", "Check the float at one.");
+  assert.equal(lostRow.atStop.output.status, "unconfirmed");
+  assert.match(lostRow.checked, /may still be on its way, so Void can’t tell yet/);
+  await notSent(lostRow, /never reached Void’s servers, so it’s safe to send again\.$/);
+  assert.match(await checkNow(lostRow.atStop.output.inboxId), /it was never sent/);
+  // One that was to replace another: lost, that one's still waiting, and it says so; arrived, it's in its place.
+  const statusOf = (id) => db.chat_inbox.find((r) => r.id === id).status;
+  const lostSwap = await stopIt("lost", "Check the float by six.", there.id);
+  assert.deepEqual([lostSwap.atStop.output.status, lostSwap.atStop.output.replaces], ["unconfirmed", there.id]);
+  await notSent(lostSwap, /never reached Void’s servers.*The message it was to replace hasn’t been changed/);
+  assert.equal(statusOf(there.id), "pending");
+  const tookItsPlace = await stopIt("hangs", "Check the float by seven.", there.id);
+  const newer = db.chat_inbox.at(-1);
+  assert.deepEqual([tookItsPlace.tries, tookItsPlace.sent, statusOf(there.id), newer.status], [1, 1, "revoked", "pending"]);
+  await until(async () => (await tookItsPlace.kept()).output.status === "requested", "its chat keeps that it's in the other's place");
+  assert.deepEqual((await tookItsPlace.kept()).output, { id: agent, title: "Review totals", by: "Sam Rivera", status: "requested", inboxId: newer.id });
+  // Stopped before it leaves, its card up: nothing's sent.
+  await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
+  const beforeIt = [asks(), db.chat_inbox.length];
+  const chatHere = await viewer.locator(".thread[data-chat]:visible").getAttribute("data-chat");
+  const asking = call("Check the float at two.", undefined, undefined, undefined, { stopped: true });
+  await viewer.getByRole("group", { name: "Send message to Sam Rivera’s agent Review totals", exact: true }).waitFor();
+  await viewer.evaluate((id) => window.api.stopReply(id), chatHere);
+  await asking;
+  const unasked = async () => (await viewer.evaluate((id) => window.api.readChat(id), chatHere)).messages.at(-1).parts?.find((p) => p.type === "tool-send_message");
+  await notSent({ kept: unasked, row: outgoingRows.last(), sent: db.chat_inbox.length - beforeIt[1] }, /^The user stopped this\. It wasn’t sent\./);
+  assert.equal(asks(), beforeIt[0]);
+  await viewer.evaluate(() => window.api.setTeammateMessages("immediate", "outgoing"));
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+
+  // A replacement's answer lost on the way back, it's asked again as the same request, and is the same one. Edited before one sent after it, it
+  // keeps its place; when, as it was told.
+  const [early, after] = [(await call("Check the deposits.")).output.inboxId, (await call("Check the payouts.")).output.inboxId];
+  const held = db.chat_inbox.length;
+  cloud.refusing["after rpc/replace_chat_message"] = "Lost response";
+  hide();
+  const unsure = await call("Check the deposits in May.", undefined, undefined, early);
+  delete cloud.refusing["after rpc/replace_chat_message"];
+  unhide();
+  assert.equal(unsure.output.status, "unconfirmed");
+  assert.equal(db.chat_inbox.length, held + 1, "asked twice, replaced once");
+  let inMay = db.chat_inbox.at(-1);
+  const cards = host.locator(".chat-request.pending-request:visible");
+  await cards.filter({ hasText: "in May" }).waitFor();
+  assert.deepEqual(await cards.locator(".chat-message-body").allTextContents(), ["Check the deposits in May.", "Check the payouts."]);
+  cloud.realtime.writing(() => { inMay.edited_at = new Date(Date.now() - 370_000).toISOString(); });
+  await cards.first().getByText("Edited 6m ago", { exact: true }).waitFor();
+  await until(async () => await outgoingRows.last().getAttribute("data-status") === "requested", "the replacement found by its request, once it can be looked for");
+  assert.deepEqual(await cards.locator(".asks-head").evaluateAll((heads) => heads.map((h) => h.innerText.split("\n"))), [["Chat request", "Edited 6m ago"], ["Chat request"]]);
+  await capture(host, "edited-request", cards.first());
+  // The sender's own view of that chat says so too, and has it in its place.
+  const sourceChat = await viewer.locator(".thread[data-chat]:visible").getAttribute("data-chat");
+  await (await linkedChat(outgoingRows.last(), "Review totals")).click();
+  await outbox.nth(1).waitFor();
+  assert.deepEqual(await outbox.locator(".outgoing-actions .field-about").allTextContents(), ["Pending · Edited 6m ago", "Pending"]);
+  assert.deepEqual(await outbox.locator(".chat-message-route").count(), 2);
+  await capture(viewer, "edited-outbox", outbox.first());
+  // Edited as it's shown there, open: the same row, still open, with its new words.
+  await outbox.first().locator("button.chat-message-toggle").click();
+  await outbox.first().locator(".chat-message-body", { hasText: "in May" }).waitFor();
+  await outbox.first().evaluate((el) => { window.sentRow = el; });
+  const again = { ...inMay, id: uuid(), request_id: uuid(), text: "Check the deposits in May, by week.", edited_at: new Date().toISOString() };
+  cloud.realtime.writing(() => {
+    Object.assign(inMay, { status: "revoked", text: "" });
+    db.chat_inbox.push(again);
+  });
+  await outbox.first().locator(".chat-message-body", { hasText: "by week" }).waitFor();
+  assert.ok(await outbox.first().evaluate((el) => el === window.sentRow), "the same row through an edit");
+  inMay = again;
+  await cards.filter({ hasText: "by week" }).waitFor();
+  await sleep(750);
+  await row(viewer, "Coordinate receipts").click();
+  await viewer.locator(`.thread[data-chat="${sourceChat}"]:visible`).waitFor();
+  // Answered as it's edited, before its recipient's app has heard: neither words are accepted, and it says why.
+  const inJune = { ...inMay, id: uuid(), request_id: uuid(), text: "Check the deposits in June.", edited_at: new Date().toISOString() };
+  Object.assign(inMay, { status: "revoked", text: "" });
+  db.chat_inbox.push(inJune);
+  await cards.first().getByRole("button", { name: "Accept", exact: true }).click();
+  const popup = host.locator(".error-popup", { hasText: "Couldn’t answer this request" });
+  assert.match(await popup.innerText(), /The request was edited\. Read the new words, then answer\./);
+  await cards.filter({ hasText: "in June" }).waitFor();
+  assert.deepEqual([inMay.status, inJune.status, await cards.count()], ["revoked", "pending", 2]);
+  await sleep(750);
+  // Edited by the ID its agent first had, two edits on: the latest is what's replaced, still in its place.
+  const inJuly = await call("Check the deposits in July.", undefined, undefined, early);
+  assert.equal(inJuly.output.status, "requested");
+  assert.deepEqual([inJune.status, db.chat_inbox.at(-1).original_id, db.chat_inbox.at(-1).id], ["revoked", early, inJuly.output.inboxId]);
+  await cards.filter({ hasText: "in July" }).waitFor();
+  assert.deepEqual(await cards.locator(".chat-message-body").allTextContents(), ["Check the deposits in July.", "Check the payouts."]);
+  await sleep(750);
+  for (const id of [inJuly.output.inboxId, after]) {
+    await cards.first().getByRole("button", { name: "Decline", exact: true }).click();
+    await until(() => db.chat_inbox.find((r) => r.id === id).status === "declined", "declined, the edited one first");
+    await popup.waitFor({ state: "hidden" }); // It was of the one edited: answered, it's over.
+  }
+  await cards.first().waitFor({ state: "hidden" });
+  console.log("ok   an edited request keeps its place and says when; older databases revoke, then send");
+
+  // Replaced on Ask, its card says which; accepted as another card waits, that card goes, and it's the one that stays.
+  await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
+  const raced = (await call("Check the invoice dates.", "Approve")).output.inboxId;
+  const waitingNow = db.chat_inbox.at(-1);
+  const before2 = db.chat_inbox.length;
+  // Rejected, it's heard at once, with nothing asked of the server; the team's limit reached as its card's up, nothing's revoked.
+  const reading = "GET chat_inbox.id,chat_id,status,text";
+  const no = await call("Check the invoice years.", "Reject", () => { cloud.refusing[reading] = "Test connection failure"; }, raced);
+  delete cloud.refusing[reading];
+  assert.equal(no.output.status, "declined");
+  const full = await call("Check the invoice years.", "Approve", () => { cloud.answering["rpc/team_sync_limit"] = 3; }, raced);
+  delete cloud.answering["rpc/team_sync_limit"];
+  assert.match(full.errorText, /used its free messages/);
+  assert.deepEqual([waitingNow.status, db.chat_inbox.length], ["pending", before2]);
+  const lost = await call("Check the invoice numbers.", "Gone", async (_link, ask) => {
+    assert.equal(await ask.locator(".asks-about").textContent(), "Waiting now: “Check the invoice dates.”");
+    await item.locator(".chat-message-body", { hasText: "invoice dates" }).waitFor();
+    await accept.click();
+    await delivered(db.chat_inbox.at(-1), agent);
+  }, raced);
+  assert.equal(lost.state, "output-error");
+  assert.match(lost.errorText, /already sent/);
+  assert.equal(db.chat_inbox.length, before2);
+  // Approved, it goes, and the one it's in place of is revoked.
+  const old = (await call("Check the invoice fees.", "Approve")).output.inboxId;
+  // The one waiting is in sight however long the new one is, all of it shown and scrolled to its end.
+  const long = "Check the invoice taxes, then every line under them. ".repeat(90).trim();
+  const swapped = await call(long, "Approve", async (_link, ask) => {
+    await ask.getByRole("button", { name: "See more", exact: true }).click();
+    const seen = await ask.evaluate((el) => {
+      const body = el.querySelector(".asks-body");
+      body.scrollTop = body.scrollHeight;
+      const [box, line, words] = [el.querySelector(".asks-box"), el.querySelector(".asks-about"), body].map((n) => n.getBoundingClientRect());
+      const on = document.elementFromPoint(line.left + 20, line.top + line.height - 4);
+      return { scrolls: body.scrollTop > 0, whole: line.height >= el.querySelector(".asks-about").scrollHeight - 1 && line.height > 14, inside: line.top >= box.top && line.bottom <= words.top + 1, drawn: !!on?.closest(".asks-about") };
+    });
+    assert.deepEqual(seen, { scrolls: true, whole: true, inside: true, drawn: true });
+    await capture(viewer, "replace-long", ask);
+  }, old);
+  assert.equal(swapped.output.status, "requested");
+  assert.deepEqual(db.chat_inbox.slice(-2).map((r) => [r.id, r.status]), [[old, "revoked"], [swapped.output.inboxId, "pending"]]);
+  await item.locator(".chat-message-body", { hasText: "invoice taxes" }).waitFor();
+  await sleep(750);
+  await item.getByRole("button", { name: "Decline", exact: true }).click();
+  await item.waitFor({ state: "hidden" });
+  await until(() => db.chat_inbox.at(-1).status === "declined", "the replacement declined");
+  await call.checkTwice(old, swapped.output.inboxId);
+  await viewer.evaluate(() => window.api.setTeammateMessages("immediate", "outgoing"));
+  console.log("ok   a replacement that can't go leaves one message, or says neither did, and its card says it replaces one");
+
   // Sam’s Allow also works on a server that accepts agent sends but lacks source links.
   await host.evaluate(() => window.api.setTeammateMessages("immediate", "incoming"));
   const followUp = "Confirm the refund total.";
@@ -546,7 +994,55 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   assert.equal((await call("Ask again.", "Reject")).output.status, "declined");
-  assert.equal(db.chat_inbox.length, before + 6);
+  assert.equal(db.chat_inbox.length, before + 24);
+
+  // To one's own chat on another computer, nobody's asked: found, it's queued for that one, then sent.
+  cloud.refusing["after rpc/send_chat_message"] = "Lost response";
+  hide();
+  const mine = await own("Check the float at close.");
+  delete cloud.refusing["after rpc/send_chat_message"];
+  assert.equal(mine.output.status, "unconfirmed");
+  const mineRow = db.chat_inbox.at(-1);
+  await delivered(mineRow, agent, owner);
+  mineRow.status = "pending"; // As it is till that computer's on.
+  unhide();
+  assert.deepEqual(await own.check(mine.output.inboxId), { id: agent, status: "requested" });
+  const ownRow = laptop.locator(".thread[data-chat]:visible .messages:visible .chat-message.outgoing").last();
+  await until(async () => await ownRow.getAttribute("data-status") === "queued", "queued for one's own computer");
+  cloud.realtime.writing(() => { mineRow.status = "delivered"; });
+  await until(async () => await ownRow.getAttribute("data-status") === "sent", "then sent");
+  // Left in doubt as the app quits, it's found out once its row's shown again.
+  cloud.refusing["after rpc/send_chat_message"] = "Lost response";
+  hide();
+  assert.equal((await own("Check the float tomorrow.")).output.status, "unconfirmed");
+  delete cloud.refusing["after rpc/send_chat_message"];
+  const left = db.chat_inbox.at(-1);
+  const chatOf = await laptop.locator(".thread[data-chat]:visible").getAttribute("data-chat");
+  await delivered(left, agent, owner);
+  await apps.get("laptop").close();
+  unhide();
+  const reopened = await launch(cloud, "laptop");
+  await row(reopened, "Demo").click();
+  await reopened.locator('.kanban .task-row[data-title="Coordinate receipts"]').click();
+  await reopened.locator(`.thread[data-chat="${chatOf}"]:visible .chat-message.outgoing >> nth=-1`).and(reopened.locator('[data-status="sent"]')).waitFor();
+  await until(async () => (await reopened.evaluate((id) => window.api.readChat(id), chatOf)).messages.at(-1).parts.find((p) => p.type === "tool-send_message").output.inboxId === left.id, "kept by the server's ID");
+  // Not there, one just sent never arrived; one from an hour ago could have, its session archived since: that stays in doubt.
+  const calls = async () => (await reopened.evaluate((id) => window.api.readChat(id), chatOf)).messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-send_message").slice(-2);
+  await apps.get("laptop").evaluate(async ({ app }, [chat, ids, requests]) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    await load("./data").store.update(chat, (thread) => {
+      for (const message of thread.messages) for (const part of message.parts ?? []) {
+        const n = ids.indexOf(part.toolCallId);
+        if (n === -1) continue;
+        part.output = { ...part.output, status: "unconfirmed", inboxId: requests[n] };
+        message.createdAt = Date.now() - (n === 0 ? 3_600_000 : 0);
+      }
+      return true;
+    });
+    for (const id of ids) await load("./sentFate").sentHandlers.followSent(chat, id);
+  }, [chatOf, (await calls()).map((p) => p.toolCallId), [uuid(), uuid()]]);
+  await until(async () => (await calls())[1].output.status === "not-sent", "one just sent, and not there, never arrived");
+  assert.equal((await calls())[0].output.status, "unconfirmed", "an old one could have");
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 
@@ -565,7 +1061,7 @@ async function checkRemoteThinking({ db, realtime }, viewer) {
   await row(viewer, "Demo").click();
   await viewer.locator('.task-row[data-title="Review shipping"]').click();
   const chat = viewer.locator(".remote-task");
-  const cube = chat.getByRole("status", { name: "Thinking" }).locator("canvas.void-braille");
+  const cube = chat.getByRole("status", { name: "Thinking" }).locator(".void-braille");
   await cube.waitFor();
   await until(() => realtime.joined(sender, "task_chats", "task_id=eq." + id), "remote chat subscription");
   const child = uuid();
@@ -610,18 +1106,20 @@ async function exercise(cloud) {
     await viewer.locator(`.kanban .task-row[data-remote][data-title="${title}"]`).click();
     await viewer.getByText(title === "Review receipts" ? "Review the receipt layout." : "Nothing shared yet", { exact: true }).first().waitFor();
     await setupNotice.getByText("Folder disconnected", { exact: true }).waitFor();
-    assert.equal(await viewer.locator(".remote-task textarea:visible").count(), 0);
-    await setupNotice.getByRole("button", { name: "Default location" }).waitFor();
+    assert.equal(await viewer.locator(".remote-task [role=textbox]:visible").count(), 0);
+    await setupNotice.getByRole("button", { name: "Clone", exact: true }).waitFor();
     await setupNotice.getByRole("button", { name: "Project folder options" }).click();
-    await viewer.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
-    await viewer.getByRole("menuitem", { name: "Clone in custom folder" }).waitFor();
+    await viewer.getByRole("menuitem", { name: "Choose existing folder…" }).waitFor();
+    await viewer.getByRole("menuitem", { name: "Clone to folder…" }).waitFor();
     await viewer.keyboard.press("Escape");
     await viewer.mouse.move(0, 0);
     await capture(viewer, title === "Review receipts" ? "folder-disconnected" : "folder-empty");
-    await row(viewer, "Demo").click();
+    // ⌘W, as its shortcut sends it: none of its tabs is ours to close, so its project's board.
+    await apps.get(sender).evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "close-tab", false));
+    await viewer.locator(".kanban .board-title", { hasText: "Demo" }).waitFor();
   }
   await checkRemoteMenus(viewer);
-  const box = viewer.locator(".remote-task .thread-composer textarea:visible");
+  const box = viewer.locator(".remote-task .thread-composer [role=textbox]:visible");
   await box.waitFor();
   assert.equal(await setupNotice.count(), 0, "a disconnected folder doesn't block messaging a teammate");
   console.log("ok   remote session menus, avatar placement and folder setup for read-only or empty sessions");
@@ -631,7 +1129,7 @@ async function exercise(cloud) {
     await box.fill(text);
     await box.press("Enter");
     const request = await until(() => db.chat_inbox.find((r) => r.text === text), "message in inbox");
-    await until(async () => await box.inputValue() === "", "sender composer ready");
+    await until(async () => await typedIn(box) === "", "sender composer ready");
     return request;
   };
   const queued = (request) => host.locator(".messages:visible .chat-request.pending-request", { hasText: request.text });
@@ -691,6 +1189,8 @@ async function exercise(cloud) {
   await host.locator(".main-tab " + dot).waitFor();
   // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
   await host.locator(".sidebar .row-mark " + dot).waitFor({ state: "attached" });
+  await queued(first).waitFor();
+  await checkDecision(queued(first), "right");
   await review(first, "Accept");
   await delivered(first, task);
   const avatar = viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Priya Shah"]').first();
@@ -722,21 +1222,27 @@ async function exercise(cloud) {
   await box.fill(retry);
   await box.press("Enter");
   await viewer.getByText("Test connection failure", { exact: false }).first().waitFor();
-  assert.equal(await box.inputValue(), retry);
+  assert.equal(await typedIn(box), retry);
   assert.equal(db.chat_inbox.length, 1);
   delete cloud.refusing["rpc/send_chat_message"];
-  const draft = host.locator(".thread-composer textarea:visible").first();
+  const draft = host.locator(".thread-composer [role=textbox]:visible").first();
   await draft.fill("Keep this local draft");
   const held = await send(retry);
   await row(host, "Chat requests").waitFor();
   await queued(held).waitFor();
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   assert.ok(await draft.evaluate((el) => el === document.activeElement));
   const another = await send("Review the shipping fees too.");
   await host.locator(".sidebar .count[role=status]", { hasText: /^2$/ }).first().waitFor();
+  // Its chat behind its column, full screen: the request's chat shows all the same.
+  await host.click('.panel-toggles button[aria-label="Side panel"]');
+  await host.click('.panel-toggles button[aria-label="Full screen"]');
+  await host.locator(".main-pane").waitFor({ state: "detached" });
   // Simulate the notification's click event in the hidden app without posting a system notification.
   await apps.get(owner).evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:review", id), another.id);
   await until(() => queued(another).evaluate((el) => el === document.activeElement), "notification focusing its request");
+  await host.click('.panel-toggles button[aria-label="Side panel"]');
+  await host.locator(".side").waitFor({ state: "detached" });
   assert.equal(await host.locator(".chat-request:visible").count(), 2);
   await host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first().click();
   await queued(another).waitFor({ state: "hidden" });
@@ -768,7 +1274,9 @@ async function exercise(cloud) {
   for (const request of [held, another, withdrawn]) {
     assert.equal(await observer.locator(".messages:visible").getByText(request.text, { exact: true }).count(), 0);
   }
-  await checkCopy(host, queued(withdrawn), withdrawn.text);
+  // A chat request has Accept and Decline alone, no Copy (the user's call, Dec 24: "chat request shouldnt have copy button").
+  await queued(withdrawn).getByRole("button", { name: "Accept", exact: true }).waitFor();
+  assert.equal(await queued(withdrawn).getByRole("button", { name: "Copy", exact: true }).count(), 0, "a chat request has no Copy");
   await outgoing.locator(".message-text").hover();
   assert.equal(await pending.getByRole("button", { name: "Copy", exact: true }).count(), 0);
   for (const item of await pending.all()) {
@@ -783,7 +1291,7 @@ async function exercise(cloud) {
   await outgoing.getByRole("button", { name: "Revoke" }).click();
   await viewer.locator(".error-popup", { hasText: "Test connection failure" }).getByRole("button", { name: "Close" }).click();
   assert.equal(stored.status, "pending");
-  assert.equal(await box.inputValue(), "Keep this sender draft");
+  assert.equal(await typedIn(box), "Keep this sender draft");
   delete cloud.refusing["rpc/revoke_chat_message"];
   await outgoing.locator(".message-text").hover();
   cloud.refusing["after rpc/revoke_chat_message"] = "Lost response";
@@ -797,8 +1305,8 @@ async function exercise(cloud) {
   await outgoing.getByRole("button", { name: "Retry" }).click();
   await outgoing.waitFor({ state: "hidden" });
   const restored = withdrawn.text + "\nKeep this updated sender draft";
-  await until(async () => await box.inputValue() === restored, "revoked message above sender draft");
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  await until(async () => await typedIn(box) === restored, "revoked message above sender draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   assert.equal(await pending.count(), 2);
   await host.locator(".sidebar .count[role=status]", { hasText: /^2$/ }).first().waitFor();
   assert.ok(!read(task).some((message) => message.inboxId === withdrawn.id));
@@ -836,7 +1344,7 @@ async function exercise(cloud) {
   const outgoingLabel = "My AI can message teammates";
   const incomingLabel = "Teammates can message my AI";
   for (const [tabName, label, text, shot] of [
-    ["Toggles", "Interrupt review bots", "Should we cancel old review bots?", "review-info"],
+    ["Toggles", "Interrupt PR bots", "Should we cancel old PR reviews?", "review-info"],
     ["Team", outgoingLabel, "Ask before your AI sends a message to a teammate’s chat.", "outgoing-info"],
     ["Team", incomingLabel, "Ask before your AI accepts a message from a teammate or their AI.", "teammate-info"],
   ]) {
@@ -885,11 +1393,11 @@ async function exercise(cloud) {
   await row(host, "Chat requests").click();
   await review(held, "Decline");
   await row(host, "Chat requests").waitFor({ state: "hidden" });
-  assert.equal(await draft.inputValue(), "Keep this local draft");
+  assert.equal(await typedIn(draft), "Keep this local draft");
   await until(() => held.status === "declined", "decline");
   await viewer.locator('.remote-task .main-tab-item[data-place="Main agent"] .main-tab').first().click();
   await until(async () => (await viewer.getByText("Declined", { exact: true }).count()) === 2, "both declined statuses");
-  assert.equal(await box.inputValue(), restored);
+  assert.equal(await typedIn(box), restored);
   await declined(observer, held);
   await declined(host, held);
   await capture(viewer, "declined");
@@ -913,6 +1421,22 @@ async function exercise(cloud) {
   await declined(host, held);
   assert.equal(await host.locator(".main-tab " + dot).count(), 0);
   console.log("ok   offline catch-up on the owning device with no duplicate prompts");
+
+  // A window that's loading takes no message, and it still says it is as its load finishes. One read then waits only till it's
+  // stopped, with nothing else to wake it (the check every VOID_INBOX_EVERY_MS is two minutes away).
+  const hostWindow = (act) => apps.get(owner).evaluate(({ BrowserWindow }, what) => {
+    const { webContents } = BrowserWindow.getAllWindows()[0];
+    if (what === "loads") webContents.isLoadingMainFrame = () => { globalThis.askedLoading = true; return true; };
+    if (what === "stops") { delete webContents.isLoadingMainFrame; webContents.emit("did-stop-loading"); }
+    return globalThis.askedLoading === true;
+  }, act);
+  await hostWindow("loads");
+  const early = await send("Round the shipping too (quiet)");
+  await until(() => hostWindow("asked"), "the message read while the window loads");
+  assert.equal(early.status, "pending");
+  await hostWindow("stops");
+  await delivered(early, agent);
+  console.log("ok   a message read as the window finishes loading goes once it's stopped");
 
   await checkMessageChat(cloud, host, viewer, observer, delivered);
   await checkRemoteThinking(cloud, viewer);

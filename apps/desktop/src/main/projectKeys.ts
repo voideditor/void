@@ -10,7 +10,7 @@ import { rowOf, teamProjects } from "./teamProjects";
 
 const CHANGED = "The account, team or project changed. Open the project and try again.";
 const UNAVAILABLE = "Couldn’t reach the team’s keys. Check your connection and try again.";
-const CONFLICT = "This key changed or already exists. Check Environment variables in Project settings and try again.";
+const CONFLICT = "This key changed or already exists. Check Environment in Project settings and try again.";
 const write = oneAtATime();
 /** Finish any in-flight save or scope change before discarding a deleted project's local variables. */
 export const clearProjectKeys = (local: EnvVars, id: string) => write(() => local.clear(id));

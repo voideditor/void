@@ -1,6 +1,6 @@
-// A board's header and its empty line (docs/design.md, The board; Empty): every board has its filter (Filter by creator,
-// Everyone's E at least; none of who sees them), No project's too, as tall with a project's ⋯ as without, so every board's
-// tasks start as high; with no tasks, nothing written in it (the user's call, Dec 20). A task is shared only in a project on
+// A board's header, its lists and its empty line (docs/design.md, The board; Empty): every board's lists start as high, a
+// project's, All projects' or No project's; a board has its one filter, in its title bar, once there's something on it; with
+// no tasks, nothing written on it (the user's call, Dec 20). A task is shared only in a project on
 // GitHub: in one that isn't (or in no project), its row says nothing; every board's ⋯ has Just me. The task box's New project
 // (on every project's board)
 // opens New project's menu beside it, as Projects' + has it, and what's chosen there is done as from the +.
@@ -81,29 +81,30 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     await page.mouse.move(5, 700);
     await sleep(300);
   };
-  const header = () => page.evaluate(() => ({ tools: !!document.querySelector(".kanban .board-filter-bar"), e: !!document.querySelector(".kanban .board-filters .facepile"), seen: [...document.querySelectorAll(".kanban .segmented button")].map((b) => b.getAttribute("aria-label")), tip: document.querySelector(".kanban .facepile")?.getAttribute("aria-label") }));
+  const lists = () => page.evaluate(() => {
+    const top = Math.round(document.querySelector(".kanban-tasks").getBoundingClientRect().top - document.querySelector(".kanban .board-bar").getBoundingClientRect().bottom);
+    const line = document.querySelector(".kanban .empty-state, .kanban .kanban-empty")?.textContent ?? null;
+    return {
+      top, line,
+      filter: document.querySelector(".kanban .board-bar .filter-button")?.getAttribute("aria-label") ?? null,
+      headingFilters: document.querySelectorAll(".kanban .heading-tools [aria-label^='Filter']").length,
+      lists: [...document.querySelectorAll(".kanban .kanban-group")].map((g) => [g.querySelector(".kanban-heading > .label").textContent, g.querySelector(".kanban-count").textContent]),
+    };
+  });
   const starts = {};
   for (const name of ["shop", "blog", "No project", "All"]) {
     await open(name);
-    starts[name] = await page.evaluate(() => ({ tools: document.querySelector(".board-filter-bar").getBoundingClientRect().height, tasks: document.querySelector(".kanban-tasks").getBoundingClientRect().top, e: Math.round(document.querySelector(".facepile").getBoundingClientRect().top) }));
+    starts[name] = await lists();
   }
-  check(new Set(Object.values(starts).map((s) => JSON.stringify(s))).size === 1, "every board's header as tall, its tasks starting as high, its E in one place (a project's, with its ⋯; All projects' and No project's, without)", starts);
-  await open("shop");
-  const full = await page.evaluate(() => {
-    const h = document.querySelector(".kanban .kanban-heading").getBoundingClientRect();
-    const name = document.querySelector(".kanban .kanban-heading .label").getBoundingClientRect();
-    return { top: h.top, height: h.height, left: name.left, tools: document.querySelector(".board-filter-bar").getBoundingClientRect().bottom };
-  });
-  const shopHead = await header();
-  await open("blog");
-  const empty = await page.evaluate(() => ({
-    text: document.querySelector(".kanban .empty-state, .kanban .kanban-empty")?.textContent ?? null,
-    tools: document.querySelector(".board-filter-bar").getBoundingClientRect().bottom,
-  }));
-  const blogHead = await header();
-  check(empty.text === null && empty.tools === full.tools, "an empty board: no line in it, its header as high", { full, empty });
-  check(blogHead.tools && blogHead.e, "an empty board keeps its header: its filters, the E", blogHead);
-  check(shopHead.seen.length === 0 && shopHead.tip === "Filter by creator", "its filter: Filter by creator alone (none of who sees them)", shopHead);
+  check(Object.values(starts).every((s) => s.top === 8), "every board's lists start as high, 8 under its title bar's line (a project's, All projects', No project's)", starts);
+  check(starts.blog.line === null && JSON.stringify(starts.blog.lists) === JSON.stringify([["PR bots", "0"]]) && starts.blog.filter === null, "a board with nothing on it: PR bots, where one can be made, no filter, and no line written", starts.blog);
+  const some = (name) => starts[name].lists.map(([list, count]) => [list, count !== "0"]);
+  check(
+    JSON.stringify(some("shop")) === JSON.stringify([["PR bots", false], ["Sessions", true], ["Team", true]]) &&
+      ["shop", "No project", "All"].every((name) => starts[name].filter === "Filter" && starts[name].headingFilters === 0),
+    "a board with something on it has its one filter in its title bar, on every board, No project's and All projects' too; none at a list's heading",
+    starts,
+  );
   // Shared only on GitHub: shop's rows say who sees them, docs' say nothing (its task's only yours); every board's ⋯ has
   // Just me; on All projects, each row as on its own board.
   const sharing = async (name) => {
@@ -138,9 +139,6 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     "All projects preserves private and team indicators for GitHub projects and leaves local projects unmarked",
     all.labels,
   );
-  await open("No project");
-  const noneHead = await header();
-  check(noneHead.tools && noneHead.e && noneHead.seen.length === 0, "No project's board has the filter too (Filter by creator)", noneHead);
   await open("All");
   const pill = page.locator('.kanban .composer button[aria-label="Project"]');
   {

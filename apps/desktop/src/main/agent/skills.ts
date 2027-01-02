@@ -1,5 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { appOutput } from "../../shared/messages";
+import { skillCalls } from "../../shared/skillCall";
 import { NO_PROJECT, type MemoryScope, type Thread } from "../../shared/types";
 import { cloudSession } from "../cloud";
 import { sharesWith } from "../sharesWith";
@@ -12,6 +14,8 @@ import { tool, type PromptContext, type SkillsPrompt, type ToolContext } from ".
 const INDEX_CHARS = 4000;
 /** How long a reply waits on a slow server for them: read by then, they're in its prompt (and cached for the next). */
 const INDEX_MS = 1500;
+/** And in a chat with a message that calls one (/name): that's nothing without what the skill says. */
+const CALL_MS = 10_000;
 
 /** One line each, its name and when to use it, markup and line breaks kept out; as many as fit. */
 function indexOf(skills: { name: string; description: string }[]): string {
@@ -46,15 +50,16 @@ async function scopeOf(thread: Thread, store: Store): Promise<MemoryScope | null
 export async function skillsPrompt(thread: Thread, store: Store): Promise<SkillsPrompt | null> {
   const scope = await scopeOf(thread, store);
   if (!scope) return null;
-  const skills = await Promise.race([skillsFor(scope), delay(INDEX_MS, null, { ref: false })]).catch(() => null);
-  return skills?.length ? { scope, index: indexOf(skills) } : null;
+  const wait = thread.messages.some((m) => m.role === "user" && !appOutput(m) && skillCalls(m.text).length > 0) ? CALL_MS : INDEX_MS;
+  const skills = await Promise.race([skillsFor(scope), delay(wait, null, { ref: false })]).catch(() => null);
+  return skills?.length ? { scope, index: indexOf(skills), list: skills } : null;
 }
 
 export function skillLines(ctx: PromptContext): string[] {
   const skills = ctx.skills;
   if (!skills?.index) return [];
   return [
-    "The project's skills (Project settings › Skills), each how to do something in it: when what you're doing matches one, read it with read_skill and follow it.",
+    "This project has skills, which explain how to do particular things in it. When one matches what you're doing, read it with read_skill and follow it.",
     `<project_skills>\n${skills.index}\n</project_skills>`,
   ];
 }
@@ -64,8 +69,8 @@ export function skillTools(ctx: ToolContext) {
   if (!skills) return {};
   return {
     read_skill: tool({
-      description: "Read one of the project's skills (listed in your instructions) by its name: what it says to do.",
-      inputSchema: z.strictObject({ name: z.string().min(1).describe("The skill's name, as listed") }),
+      description: "Read one of this project's skills, which explain how to do particular things in it. Your instructions list them by name.",
+      inputSchema: z.strictObject({ name: z.string().min(1).describe("The skill's name, as it's listed.") }),
       execute: async ({ name }) => {
         const skill = (await skillsFor(skills.scope)).find((s) => s.name === name);
         ctx.signal.throwIfAborted();

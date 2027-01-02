@@ -1,7 +1,7 @@
-// Settings as one page, in the built app, hidden, with a mock model (--mock-ai): every section one under the other, 24
-// apart, each its name in a divider over its rows; the one at the page's top chosen in its sidebar as it
-// scrolls (and at its end, the last), and one chosen there scrolled to and kept
-// chosen, then shown again as Settings opens again. About shows the Void version and Check for updates
+// Settings, in the built app, hidden, with a mock model (--mock-ai): a page for each section, the one chosen in its sidebar
+// shown alone, each its name in a heading over its rows, each scrolled on its own (where it was left as it's chosen again),
+// the one last shown shown again as Settings opens again; a project's own settings opened at once from its menus. About
+// shows the Void version and Check for updates
 // (Update once one's known). Internal prompts'
 // read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived sessions naming
 // their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
@@ -50,7 +50,7 @@ for (const dir of [path.join(DATA, "threads"), BIN, OUT]) fs.mkdirSync(dir, { re
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-// No plugins listed: with them all, Plugins is taller than the window, and only About, under it, can't reach the page's top.
+// No plugins listed: Plugins' page short.
 const CURATED = path.join(DATA, "curated.json");
 fs.writeFileSync(CURATED, "[]");
 const env = { ...process.env, VOID_CURATED_PLUGINS: CURATED, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
@@ -106,7 +106,7 @@ const notes = "aaaaaaaa-0000-4000-8000-000000000009";
 const helper = "aaaaaaaa-0000-4000-8000-000000000010";
 const helperTree = worktree(SHOP, "helper", path.join(DATA, "background-worktrees", helper));
 thread(checkout, "Improve checkout", "p-shop", SHOP_WT[1], "checkout", []);
-thread("aaaaaaaa-0000-4000-8000-000000000008", "Find a product", "p-shop", SHOP_WT[2], "search", [], { role: "agent", taskId: checkout, parentId: checkout });
+thread("aaaaaaaa-0000-4000-8000-000000000008", "Find a product", "p-shop", SHOP_WT[2], "search", [], { parentId: checkout });
 thread(notes, "Checkout notes", "p-shop", SHOP_WT[1], "checkout", [], { role: "side", sideOf: checkout, archivedAt: at + 2 });
 thread(helper, "Checkout helper", "p-shop", helperTree, "helper", [], { role: "background", parentId: notes, archivedAt: at + 1 });
 // The blog's drafts worktree's chat: a task on the blog's Kanban, whose menu archives the worktree.
@@ -134,54 +134,48 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await projectRow(project).locator(".row-main").click();
     await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
   };
-  // Where each section's top is in the page (0: at its top), how tall it is and how far down what's in it goes, the name in
-  // the divider it starts with, the sidebar's names, and which one the sidebar has chosen.
+  // The page shown: where it's scrolled to, how tall it is, its sections shown (each its top, 0 at the page's top, how tall it
+  // is and how far down what's in it goes, its heading and how many it has) and those out of sight; the sidebar's names, and
+  // which one the sidebar has chosen.
   const layout = () =>
     page.evaluate(() => {
       const view = document.querySelector(".page.settings .settings-page");
       const top = view.getBoundingClientRect().top;
+      const all = [...view.querySelectorAll(".settings-section")];
       return {
         view: view.clientHeight,
         scrolled: view.scrollTop,
-        // How far down its top fade goes now (none at its top, 24 once scrolled 24), and where what's scrolled to stops.
-        fade: parseFloat(getComputedStyle(view).getPropertyValue("--fade-start")) || 0,
-        padding: parseFloat(getComputedStyle(view).scrollPaddingTop) || 0,
-        end: view.scrollTop >= view.scrollHeight - view.clientHeight - 1,
-        sections: [...view.querySelectorAll(".settings-section")].map((s) => ({
+        tall: view.scrollHeight,
+        // Where a page's section starts: under the page's own room at its top.
+        pad: parseFloat(getComputedStyle(view).paddingTop) || 0,
+        ids: all.map((s) => s.dataset.section),
+        headings: all.map((s) => (s.firstElementChild.matches(".settings-heading") ? s.firstElementChild.textContent : null)),
+        sections: all.filter((s) => !s.hidden).map((s) => ({
           id: s.dataset.section,
-          top: Math.round(s.getBoundingClientRect().top - top),
+          top: Math.round(s.getBoundingClientRect().top - top + view.scrollTop),
           exact: s.getBoundingClientRect().top - top,
           height: Math.round(s.getBoundingClientRect().height),
           filled: Math.round(s.lastElementChild.getBoundingClientRect().bottom - s.getBoundingClientRect().top),
-          name: s.firstElementChild.matches(".settings-heading") ? s.firstElementChild.textContent : null,
-          // Its divider: how far in from its left its name starts, and which sides of the name have a line.
-          lead: (() => {
-            const words = document.createRange();
-            words.selectNodeContents(s.firstElementChild);
-            return Math.round(words.getBoundingClientRect().left - s.firstElementChild.getBoundingClientRect().left);
-          })(),
-          lines: ["::before", "::after"].filter((side) => getComputedStyle(s.firstElementChild, side).content !== "none"),
           dividers: s.querySelectorAll(".settings-heading").length,
+          lines: ["::before", "::after"].filter((side) => getComputedStyle(s.firstElementChild, side).content !== "none"),
         })),
+        hidden: all.filter((s) => s.hidden).map((s) => s.dataset.section),
         names: [...document.querySelectorAll(".page.settings .settings-nav-item")].map((n) => n.textContent),
         chosen: [...document.querySelectorAll('.page.settings .settings-nav-item[data-state="active"]')].map((n) => n.textContent),
       };
     });
-  const sectionOf = (got, id) => got.sections.find((s) => s.id === id);
-  // In view from its top: where one of the last few is, scrolled to (they can't reach the page's top).
-  const inView = (got, id) => {
-    const s = sectionOf(got, id);
-    return !!s && s.top >= 0 && s.top < got.view;
-  };
-  // At the page's top, as far as it goes: just under its top fade (the page's scroll padding, 24 down), none of it faded; the
-  // first at the very top, with nothing over it, so no fade.
-  const atTop = async (id, label) => until(async () => {
+  const NAV = ["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"];
+  const IDS = ["account", "share", "projects", "providers", "configurations", "internal-prompts", "sessions", "archived", "plugins", "about"];
+  const choose = (label) => page.locator(".page.settings .settings-nav-item", { hasText: new RegExp(`^${label}$`) }).click();
+  /** `id` the page shown, alone, from the page's top unless `scrolled`, `label` chosen in the sidebar. */
+  const shownAlone = (id, label, scrolled = 0) => until(async () => {
     const got = await layout();
-    const s = sectionOf(got, id);
-    return !!s && s.top === (got.scrolled === 0 ? 0 : got.padding) && s.top >= got.fade && same(got.chosen, [label]) && got;
+    return got.sections.length === 1 && got.sections[0].id === id && got.sections[0].top === got.pad && got.scrolled === scrolled && same(got.chosen, [label]) && got;
   }, 4000);
 
-  // ---- S highlights the corresponding link in Settings › Team
+  // ---- the board's and the sidebar's Project settings (S): Settings › Team, the project's row ringed, its link opening its
+  // settings over Settings (Mathew's call, Dec 31: "it should do what it did before with shwing the outline on the project in
+  // settings"; that day, for a while, they opened alone)
   for (const name of ["shop", "blog"]) {
     await projectRow(name).click({ button: "right" });
     await page.locator('[role="menu"]').waitFor();
@@ -191,49 +185,40 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     check(title === name && (await modal.count()) === 1, `Project settings (S) highlights ${name} and its link opens that project's page`, title);
     const sections = await repo.locator(".settings-section").evaluateAll((items) => items.map((el) => el.dataset.section));
     // Delete project last, its own card under no title (a project but No project).
-    check(same(sections.filter((s) => s !== "delete"), ["general", "env-vars", "memories", "skills"]) && [-1, sections.length - 1].includes(sections.indexOf("delete")), "Project settings lists General, Environment variables, Memories and Skills", sections);
-    await repo.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
-    const variables = repo.locator('[data-section="env-vars"][data-state="active"] [data-setting="Environment variables"]');
-    const heading = repo.locator(".settings-page").getByText("Environment variables", { exact: true });
-    check(await until(async () => (await variables.count()) === 1 && (await heading.count()) === 1), "Environment variables has one heading and no duplicate row label");
+    check(same(sections.filter((s) => s !== "delete"), ["general", "env-vars", "memories", "skills"]) && [-1, sections.length - 1].includes(sections.indexOf("delete")), "Project settings lists General, Environment, Memories and Skills", sections);
+    await repo.locator(".settings-nav").getByRole("button", { name: "Environment", exact: true }).click();
+    const variables = repo.locator('[data-section="env-vars"][data-state="active"] [data-setting="Environment"]');
+    const heading = repo.locator(".settings-page").getByText("Environment", { exact: true });
+    check(await until(async () => (await variables.count()) === 1 && (await heading.count()) === 1), "Environment (never Environment variables) has one heading and no duplicate row label");
     await page.keyboard.press("Escape");
     await closeSettingsAfterProject(page);
+    check((await modal.count()) === 0 && (await page.locator(".kanban").count()) === 1, `Escape from ${name}'s settings, then from Settings, goes back to where the user was`);
   }
 
-  // ---- one page: every section, each its name in a divider over its rows, as tall as they are, the next 24 under it
+  // ---- a page for each section (the user's call, Dec 31: "each of these tabs should be its own thing. It shouldn't just be one
+  // scrollable page"): the one chosen in the sidebar shown alone, the others there but out of sight
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   await modal.waitFor();
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
-  let got = (await atTop("account", "Account")) || (await layout());
+  await choose("Account");
+  let got = (await shownAlone("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "configurations", "internal-prompts", "sessions", "archived", "plugins", "about"]),
+    same(got.ids, IDS) && same(got.names, NAV),
     "Team contains the project links and is followed by New projects and Providers; Plugins is last, right above About",
-    got.sections.map((s) => s.id),
+    { ids: got.ids, names: got.names },
   );
+  check(same(got.headings, got.names), "each its name in a heading over it, as the sidebar has it", { headings: got.headings, sidebar: got.names });
   check(
-    same(got.sections.map((s) => s.name), got.names),
-    "each its name in a heading over it, as the sidebar has it",
-    { sections: got.sections.map((s) => s.name), sidebar: got.names },
+    got.sections.length === 1 && got.hidden.length === IDS.length - 1 && got.sections.every((s) => s.dividers === 1 && same(s.lines, []) && s.height === s.filled && Math.abs(s.exact - Math.round(s.exact)) < 0.01),
+    "Account alone on its page, the rest out of sight; its heading at its left, no line beside it, as tall as what's in it, on a whole pixel",
+    got,
   );
-  check(
-    // No line after it (the user's call, Dec 20, of the redesign's; a divider's line till then).
-    got.sections.every((s) => s.lead === 0 && same(s.lines, [])),
-    "each heading's name at its left, no line on either side of it",
-    got.sections.map(({ id, lead, lines }) => ({ id, lead, lines })),
-  );
-  check(
-    got.sections.every((s) => s.dividers === 1),
-    "a heading names a section and nothing in it: a group within one (Plugins' Added, All plugins) has a section label",
-    got.sections.map(({ id, dividers }) => ({ id, dividers })),
-  );
-  check(
-    got.sections.every((s, i) => s.height === s.filled && (i === 0 || s.top === got.sections[i - 1].top + got.sections[i - 1].height + 40)),
-    "each as tall as what's in it, the next 40 under it: no room under one with little in it, and the same between each",
-    got.sections.map(({ id, top, height, filled }) => ({ id, top, height, filled })),
-  );
-  check(got.sections.every((s) => Math.abs(s.exact - Math.round(s.exact)) < 0.01), "each on a whole pixel", got.sections.map((s) => s.exact));
-  check(got.scrolled === 0 && same(got.chosen, ["Account"]), "chosen there, Account, the first, is at the page's top", got);
-  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR reviewers go by): its @login with More → Disconnect GitHub,
+  for (const [i, label] of NAV.entries()) {
+    await choose(label);
+    const alone = await shownAlone(IDS[i], label);
+    check(!!alone, `${label}, chosen in the sidebar: its page alone, from its top, chosen`, alone || (await layout()));
+  }
+  await choose("Account");
+  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR bots' comments go by): its @login with More → Disconnect GitHub,
   // which asks first; then Not connected, with Connect (the CLI signed in already, only Void authorized on GitHub: the checks'
   // stand-in at once), its @login again.
   const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-name:text-is("GitHub")') });
@@ -250,25 +235,34 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
   check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect GitHub"] }) && (await page.getByRole("alertdialog").count()) === 0, "Reconnecting restores the login and Disconnect GitHub", await gitHubShown());
-  // No GitHub Access (void-swarm's repositories): it was for PR reviewers in the cloud, out of the app for now.
+  // No GitHub Access (void-swarm's repositories): it was for PR bots in the cloud, before they ran on members' computers.
   const accountRows = await page.locator('.page.settings [data-section="account"] .setting .setting-name').allInnerTexts();
-  check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: the cloud's reviewers are out of the app)", accountRows);
+  check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: PR bots run on your computer)", accountRows);
   await shot("providers");
 
-  // ---- chosen in the sidebar: scrolled to its top, and chosen
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Toggles$/ }).click();
-  got = await atTop("configurations", "Toggles");
-  check(!!got, "choosing a section in the sidebar scrolls it to the page's top, and chooses it", got || (await layout()));
-  // The fade follows the scroll a frame later: once it has, all of it over the section's divider.
-  const faded = await until(async () => {
-    const now = await layout();
-    return now.fade === 24 && now;
-  }, 2000);
+  // ---- a folder's path (New projects' two, a project's): its words selectable, the text cursor over them, all of it by a
+  // double click (the user's call, Dec 31: "should be able to select it and copy it"); right-clicked with none of them selected,
+  // its own menu, as the Files tree's: Open in, then Copy path (selected, text's: text-menu.js)
+  await choose("New projects");
+  const folderPath = page.locator('.page.settings [data-section="projects"] .folder-path').first();
+  const whole = await folderPath.textContent();
+  const pathLook = await folderPath.evaluate((el) => ({ select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
+  await folderPath.dblclick();
+  const selected = await page.evaluate(() => window.getSelection()?.toString());
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+  await folderPath.click({ button: "right" });
+  const pathMenu = await page.locator('[role="menu"] [role="menuitem"]').evaluateAll((items) => items.map((i) => i.querySelector(".label")?.textContent));
+  await page.keyboard.press("Escape");
   check(
-    !!faded && faded.padding === 24 && sectionOf(faded, "configurations").top === 24 && sectionOf(faded, "configurations").top >= faded.fade,
-    "scrolled to just under the page's top fade, its divider clear of it: 24 down, where the fade (24) ends",
-    faded && { padding: faded.padding, fade: faded.fade, top: sectionOf(faded, "configurations").top },
+    same(pathLook, { select: "text", cursor: "text" }) && !!whole && selected === whole && same(pathMenu, ["Open in", "Copy path"]),
+    "a folder's path: selectable, the text cursor over it, all of it on a double click; right-clicked, Open in and Copy path",
+    { pathLook, whole, selected, pathMenu },
   );
+
+  // ---- Toggles
+  await choose("Toggles");
+  got = await shownAlone("configurations", "Toggles");
+  check(!!got, "choosing a section in the sidebar shows its page, from its top, and chooses it", got || (await layout()));
   await shot("configurations");
   const worktreeLabel = page.locator('.settings-section[data-section="configurations"] .setting-name:text-is("New worktree mode")');
   check(await worktreeLabel.evaluate((el) => el.scrollWidth <= el.clientWidth), "New worktree mode is visible in full in Toggles");
@@ -292,24 +286,24 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     .map((row) => [row.querySelector(".setting-name").textContent, row.querySelector(".switch").getAttribute("data-state"), row.querySelector(".switch").getBoundingClientRect().right === row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight)]));
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
-    same(switches, [["Interrupt review bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
+    same(switches, [["Interrupt PR bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
       // Theme first, at the top of the block (the user's call, Dec 21: "toggle for light mode should go at top of that block").
       same(pickers.map(([label]) => label), ["Theme", "Default model", "Permissions", "New worktree mode", "While agents are running", "Search engine"]) &&
       same([setTo.Permissions, setTo["While agents are running"]], ["Full access", "Caffeinate"]),
-    "Review interruption, commit credit and analytics default on with switches at the right of their rows",
+    "PR bot interruption, commit credit and analytics default on with switches at the right of their rows",
     { switches, pickers },
   );
   check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
 
   // What a setting's for, under its label, the same way on every one (the user's call, Dec 20: "nonuniform way of doing text
   // and descriptions"; an (i) to point at till then).
-  const reviewAbout = await page.locator('.page.settings [data-section="configurations"] .setting:has(.setting-name:text-is("Interrupt review bots")) .setting-label > .setting-about').textContent().catch(() => null);
-  check(!!reviewAbout && reviewAbout.length > 10, "Interrupt review bots says what it's for under its label", reviewAbout);
+  const reviewAbout = await page.locator('.page.settings [data-section="configurations"] .setting:has(.setting-name:text-is("Interrupt PR bots")) .setting-label > .setting-about').textContent().catch(() => null);
+  check(!!reviewAbout && reviewAbout.length > 10, "Interrupt PR bots says what it's for under its label", reviewAbout);
 
   // ---- About shows the Void version and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place
   const VERSION = JSON.parse(fs.readFileSync(path.join(APP, "package.json"), "utf8")).version;
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^About$/ }).click();
+  await choose("About");
   const versionRow = page.locator('.page.settings [data-section="about"][data-state="active"] .setting');
   const version = async () => ({
     label: await versionRow.locator(".setting-name").innerText(),
@@ -329,16 +323,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · Up to date` && same(shownVersion.buttons, ["Check for updates"]), "Check for updates: none newer (run from source, there's none to find), so Up to date", shownVersion);
   // On its way: how much has downloaded, then (a Mac) preparing it. Update's offered, here and in the sidebar, only once it's
-  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting.
-  const updateRow = page.locator(".sidebar-bottom .update-row");
+  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting, never dimmed, a
+  // click doing nothing more (no Checking…).
+  const updateRow = page.locator(".sidebar-bottom .update-card");
   const checkButton = versionRow.getByRole("button", { name: "Check for updates" });
   for (const [update, words] of [[{ progress: 42 }, "Downloading 9.9.9… 42%"], [{ preparing: true }, "Preparing 9.9.9…"]]) {
     await app.evaluate(({ BrowserWindow }, update) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: false, ...update }), update);
     await versionRow.locator(".setting-value", { hasText: words }).waitFor({ timeout: 5000 }).catch(() => {});
+    const live = !(await checkButton.isDisabled());
+    await checkButton.click();
+    const checking = await versionRow.locator(".setting-value", { hasText: "Checking" }).waitFor({ timeout: 500 }).then(() => true, () => false);
     shownVersion = await version();
     check(
-      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && (await checkButton.isDisabled()) && (await updateRow.count()) === 0,
-      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting`,
+      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && live && !checking && (await updateRow.count()) === 0,
+      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting (never dimmed, a click doing nothing more)`,
       shownVersion,
     );
   }
@@ -346,81 +344,56 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await versionRow.getByRole("button", { name: "Update", exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · 9.9.9 is ready` && same(shownVersion.buttons, ["Update"]), "a newer version known, downloaded: it's ready, Update in Check for updates' place", shownVersion);
-  // In the sidebar, a row of its own, the first of its bottom rows: Download latest updates, its round button at its right, its
-  // version in its tooltip (the user's call, Dec 22: "it sohuld be a box/row not a button Download latest updates and download
-  // button on right"). Under Settings here, so read where it is; pointed at once Settings closes, below.
+  // In the sidebar, a notification card, the first at its bottom: Download latest updates over its version, its round button at its
+  // right (the user's calls, Dec 22: "Download latest updates and download button on right"; Dec 23: "more of a nofitication
+  // tab"). Under Settings here, so read where it is; pointed at once Settings closes, below.
   await updateRow.waitFor({ timeout: 5000 }).catch(() => {});
   const offered = await updateRow.evaluate((row) => {
-    const label = row.querySelector(":scope > .label");
+    const label = row.querySelector(".label");
     const [box, name, button] = [row, label, row.querySelector(":scope > .update-button")].map((el) => el?.getBoundingClientRect());
-    return { first: row.parentElement.firstElementChild === row, words: label?.textContent, atRight: !!name && !!button && name.right <= button.left && box.right - button.right < 8 };
+    return { first: row.parentElement.firstElementChild === row, words: label?.textContent, atRight: !!name && !!button && name.right <= button.left && box.right - button.right < 16 };
   }, null, { timeout: 5000 }).catch(() => null);
   check(same(offered, { first: true, words: "Download latest updates", atRight: true }), "ready, the sidebar offers it: its first row at the bottom, Download latest updates, its round button at its right", offered);
   await shot("version");
 
-  // ---- scrolled by hand: the one across the line a divider's height down the page (SettingsModal's LINE) is chosen
-  const scrollTo = (id, offset) =>
-    page.evaluate(
-      ([id, offset]) => {
-        const view = document.querySelector(".page.settings .settings-page");
-        const section = view.querySelector(`[data-section="${id}"]`);
-        const line = 36;
-        view.scrollTop += section.getBoundingClientRect().top - view.getBoundingClientRect().top + offset * line;
-      },
-      [id, offset],
-    );
-  await scrollTo("configurations", -1.1);
-  const chosen = async (label) => until(async () => same((await layout()).chosen, [label]), 3000);
-  check(await chosen("Providers"), "scrolled to where a section's top is just below the line: the one above it's chosen", await layout());
-  await scrollTo("configurations", -0.9);
-  check(await chosen("Toggles"), "and where it's just above it: that one", await layout());
-  await page.mouse.move(900, 500);
-  await page.evaluate(() => (document.querySelector(".page.settings .settings-page").scrollTop = 0));
-  check(await chosen("Account"), "scrolled back to the page's top: the first", await layout());
-  await scrollTo("configurations", 0);
-  check(await chosen("Toggles"), "scrolled onto the next: chosen", await layout());
-
-  // ---- shown again as it opens again
-  await page.keyboard.press("Escape");
-  await modal.waitFor({ state: "detached" });
-  // (On the way, Settings closed, the update row pointed at: its version in its tooltip.)
-  await updateRow.hover({ timeout: 5000 }).catch(() => {});
-  const updateTip = await page.getByRole("tooltip", { name: "Update to 9.9.9" }).waitFor({ timeout: 5000 }).then(() => true, () => false);
-  check(updateTip, "and pointed at, its version in its tooltip: Update to 9.9.9", await page.locator(".tooltip").allInnerTexts());
-  await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
-  await modal.waitFor();
-  check(!!(await atTop("configurations", "Toggles")), "opened again, it's at the section last in view", await layout());
-
-  // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so.
-  // A window a little taller here: the last internal prompt's in view at the page's end, over the last few sections (Archived sessions on).
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 1040));
+  // ---- each page scrolled on its own: left scrolled, it's where it was left as it's chosen again; chosen again while it's
+  // shown, its top. A window shorter here, the System prompt opened, so Internal prompts is taller than its page.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 480));
   await sleep(300);
-  await page.evaluate(() => {
+  await choose("Internal prompts");
+  const systemPrompt = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
+  await systemPrompt.locator(".internal-prompt-trigger").click();
+  await systemPrompt.locator("textarea").waitFor({ timeout: 5000 });
+  await page.mouse.move(900, 500);
+  const scrolledTo = await page.evaluate(() => {
     const view = document.querySelector(".page.settings .settings-page");
-    view.scrollTop = view.scrollHeight;
+    view.scrollTop = Math.min(120, view.scrollHeight - view.clientHeight);
+    return view.scrollTop;
   });
-  check(await chosen("About"), "scrolled by hand to the page's end: the last section's chosen", await layout());
-  // (Providers: far enough up the page that its top can be the page's.)
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Providers$/ }).click();
-  check(!!(await atTop("providers", "Providers")), "chosen in the sidebar again, back up the page");
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived sidebar items$/ }).click();
-  await sleep(500);
-  got = await layout();
-  check(got.end && inView(got, "archived") && same(got.chosen, ["Archived sidebar items"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
-  // something done in the page then, an internal prompt opened over it: nothing moves but the prompt
-  const prompted = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
-  const was = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
-  await prompted.locator(".internal-prompt-trigger").click();
-  await prompted.locator("textarea").waitFor({ timeout: 5000 });
-  await sleep(400);
-  const now = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
-  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Archived sidebar items"]), "an internal prompt opened over it there: it stays where it was, not scrolled away to Archived sidebar items, which stays chosen", { was, now, chosen: (await layout()).chosen });
-  await prompted.locator(".internal-prompt-trigger").click();
-  await until(async () => (await prompted.locator("textarea").count()) === 0, 3000);
-  await scrollTo("providers", -0.9);
-  check(await chosen("Providers"), "scrolled from there by hand: the one across the line chosen again", await layout());
+  await choose("About");
+  const aboutTop = await shownAlone("about", "About");
+  await choose("Internal prompts");
+  const kept = await shownAlone("internal-prompts", "Internal prompts", scrolledTo);
+  await choose("Internal prompts");
+  const topAgain = await shownAlone("internal-prompts", "Internal prompts");
+  check(scrolledTo > 0 && !!aboutTop && !!kept && !!topAgain, "each page scrolled on its own: About from its top, Internal prompts where it was left, chosen again while shown, its top", { scrolledTo, aboutTop: !!aboutTop, kept: !!kept, topAgain: !!topAgain, now: await layout() });
+  await systemPrompt.locator(".internal-prompt-trigger").click();
+  await until(async () => (await systemPrompt.locator("textarea").count()) === 0, 3000);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   await sleep(300);
+
+  // ---- shown again as it opens again: the page last shown
+  await choose("Toggles");
+  await page.keyboard.press("Escape");
+  await modal.waitFor({ state: "detached" });
+  // (On the way, Settings closed, the update card pointed at: its version on it, under its words, no tooltip saying it again.)
+  await updateRow.hover({ timeout: 5000 }).catch(() => {});
+  const shownOn = await updateRow.locator(".update-version").innerText({ timeout: 5000 }).catch(() => null);
+  const tips = await page.locator(".tooltip").count();
+  check(shownOn === "Update to 9.9.9" && tips === 0, "and pointed at, its version on the card itself (Update to 9.9.9), no tooltip", { shownOn, tips });
+  await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
+  await modal.waitFor();
+  check(!!(await shownAlone("configurations", "Toggles")), "opened again, it's on the page last shown", await layout());
 
   // ---- Internal prompts' System prompt: the app's own part of each agent's, to read
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Internal prompts$/ }).click();
@@ -430,14 +403,14 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await field.waitFor({ timeout: 5000 });
   const prompt = await field.inputValue();
   check(
-    prompt.includes("You are a coding agent in Void") && prompt.includes("You work in the git worktree at <worktree> (<branch>).") && prompt.trimEnd().endsWith("Be concise."),
+    prompt.includes("You're a coding agent in Void") && prompt.includes("Yours is at <worktree> (<branch>).") && prompt.trimEnd().endsWith("If you find nothing, don't mention it."),
     "Internal prompts has the System prompt: the app's own part, its worktree as placeholders",
     prompt.slice(0, 300),
   );
   // Check for overlap in it, in a team or not (the user's call, Dec 19: "check for overlap should just go in the system
   // prompt always, dont multiplex if user is in a team or not"), its project a placeholder; no team's part out of one.
   check(
-    prompt.includes("check that no teammate is already on it: list_chats with who others, kind task and project <project>") && !prompt.includes("read them with the user's own"),
+    prompt.includes('check that no teammate is already on it. Use list_chats with who "others", kind "task" and project "<project>"') && !prompt.includes("The user is in a team on Void"),
     "and Check for overlap, out of a team all the same (no team's part)",
     prompt.slice(-900),
   );
@@ -505,8 +478,10 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     return { was, now, back: await shown() };
   };
   const PICKERS = ["Default model", "Permissions", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
-  // Each switch, clicked: off at once and saved so; clicked again, on.
-  for (const [label, read, on] of [["Interrupt review bots", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
+  // Each switch, clicked: off at once and saved so; clicked again, on. Each on its section's page (Team's two pickers; the rest Toggles').
+  const TEAMS = ["My AI can message teammates", "Teammates can message my AI"];
+  await choose("Toggles");
+  for (const [label, read, on] of [["Interrupt PR bots", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
     const toggle = page.locator(`.page.settings button.switch[aria-label="${label}"]`);
     const state = async () => ({ on: (await toggle.getAttribute("data-state")) === "checked", saved: await page.evaluate((name) => window.api[name](), read) });
     const first = await state();
@@ -521,6 +496,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const atFirst = {};
   const marked = [];
   for (const label of PICKERS) {
+    await choose(TEAMS.includes(label) ? "Team" : "Toggles");
     const picker = page.locator(`.page.settings button.pill[aria-label="${label}"]`);
     const shown = () => picker.locator(".pill-label").innerText();
     const first = await shown();
@@ -561,8 +537,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const TALK = "aaaaaaaa-0000-4000-8000-000000000002";
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), TALK);
   const talk = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TALK}.json`), "utf8"));
-  await page.fill(".thread-composer textarea", "/system");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/system");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await until(replying, 3000);
   await until(async () => !(await replying()) && talk().messages.at(-1).role === "assistant", 20000);
   const modelGot = talk().messages.at(-1).text;

@@ -1,49 +1,37 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { OwnSettings } from "./chatSettings";
+import type { CutOff } from "./cutOff";
 import type { WorkState } from "./kanban";
 import type { LabelsState } from "./labels";
 import type { Review, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
+import type { NewTrigger, PrRule, Trigger } from "./triggers";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { MergeProposal, QuestionRequest, SessionProposal } from "./questions";
-export { answersTaken, isActionQuestion, type MergeProposal, type Question, type QuestionRequest, type SessionProposal } from "./questions";
+import type { ProviderStatus } from "./providers";
+import type { Proposal, QuestionRequest } from "./questions";
+export { answersTaken, type PrBotProposal, type Proposal, type Question, type QuestionRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
+import type { Worktree } from "./worktrees";
 
 /** The calls the page makes, the events it hears, the bridge between, and what a page holds and is sent (shared/api.ts). */
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
 /** A chat as the app lists it, and a chat's messages as a page holds them (shared/threadInfo.ts). */
 export type { ChatMessages, ThreadInfo } from "./threadInfo";
-/** A PR reviewer's review of a commit, and its verdict (shared/reviewRuns.ts). */
-export type { Review, ReviewRun } from "./reviewRuns";
+/** Providers: how one's signed in to, how it's doing, and how much of its account's plan is used (shared/providers.ts). */
+export type { ConnectField, ConnectMethod, ConnectOption, Off, ProviderChoice, ProviderStatus, SignInWay, UsageLimit } from "./providers";
+/** A PR bot's review of a pull request's commit, and its verdict (shared/reviewRuns.ts). */
+export type { Review, ReviewedPr, ReviewRun, Verdict } from "./reviewRuns";
+/** What sends a session messages, and sets off a PR bot (shared/triggers.ts). */
+export type { NewTrigger, PrRule, Trigger } from "./triggers";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
+/** A project's worktrees, and where each one's work starts (shared/worktrees.ts). */
+export type { Fork, Worktree } from "./worktrees";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
 export type { CloudState, MemoryScope, MessagePermission, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
-
-export interface Worktree {
-  path: string;
-  /** Branch name, or the folder name for a detached HEAD. */
-  label: string;
-  /** null for a detached HEAD (or a worktree git no longer knows). */
-  branch: string | null;
-  /** The repository's own checkout, which the app doesn't show: it shows only the worktrees. */
-  isMain: boolean;
-  /**
-   * Made by the app off another of the project's worktrees (a tab's branch, an agent's: main's `layout.branches`): that one's
-   * path, what its work's compared with. Never whose session a chat working in it is: each chat says that (shared/sessions.ts).
-   */
-  from?: string;
-  /** Made by Void: in a folder it makes worktrees in. Only these can be archived; other apps' are theirs to put away. */
-  own?: boolean;
-  /**
-   * The branches it was on before this one, oldest first: a task written to again after its pull request merged goes on
-   * on a branch of its own off the default branch (main/taskLife.ts), its earlier pull requests those branches'.
-   */
-  past?: string[];
-}
 
 /** A worktree's merge state and pull requests (shared/pullRequests.ts). */
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
@@ -115,8 +103,6 @@ export interface Project {
   git: boolean;
   /** Current base for comparisons. Null if no base is available. */
   defaultBranch: string | null;
-  /** A local merge target saved by earlier versions. */
-  mergeInto?: string;
   /** The linked project on the team shown. A local checkout can belong to several teams. */
   teamScope?: TeamProjectScope;
   /** Its checkout's label: branch or folder name; null with no folder or its folder gone. */
@@ -130,6 +116,11 @@ export interface Project {
   repo: string | null;
   /** New sessions need a checkout or folder first. Existing sessions and project settings remain available. */
   needsSetup: boolean;
+  /**
+   * Needing setup, a checkout of its repository already in the default project location (main/state.ts foundCheckout): Set up
+   * offers Reconnect, and connects it by itself (`auto`) unless the folder was disconnected on purpose.
+   */
+  found?: { folder: string; auto: boolean };
   /** Its folder's other worktrees: the repository's own checkout isn't one of them. */
   worktrees: Worktree[];
   /** Worktrees archived out of the sidebar, their folders moved out of the way (into .archived, beside where they were) until restored. */
@@ -163,7 +154,7 @@ export interface Message {
   /** Sender within this task. The first message also tells the model its assignment context. */
   fromAgent?: { id: string; name: string; background?: true; assignment?: string };
   /**
-   * Sent by another chat's agent (message_chat). Only local delivery keeps the source title, and marks an answer: sent to the
+   * Sent by another chat's agent (send_message). Only local delivery keeps the source title, and marks an answer: sent to the
    * chat whose message it answers, which can't answer it in turn (shared/messages.ts answerable).
    */
   viaChat?: TeammateSource | { id: string; title: string; answer?: true };
@@ -171,7 +162,7 @@ export interface Message {
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
   text: string;
-  /** A task's first message: the name typed for the task with it, shown atop it and sent to the agent with it. */
+  /** A task's first message: the name typed for the task with it, shown atop it and sent to the agent with it; a bot's run's, when it ran (shared/bots.ts runName). */
   title?: string;
   /** In order, as the AI SDK has them: a reply's text and tool calls, or the files sent and the text. Just `text` when missing. */
   parts?: UIMessage["parts"];
@@ -191,8 +182,10 @@ export interface Message {
   edits?: TurnEdits;
   /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
   steered?: true;
-  /** Sent by the app (what a review round found, a recurring task's words again), not typed by the user. */
+  /** Sent by the app (what a review round found, a recurring task's words again, a bot's schedule's message), not typed by the user. */
   app?: true;
+  /** The app's, telling the chat something that asks for nothing (a session moved: main/sessionMoves.ts): no turn starts for it. */
+  quiet?: true;
   createdAt: number;
 }
 
@@ -211,17 +204,23 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /** It asks for nothing (Message.quiet): taken in at the reply's next step or by the next one, none started or kept going for it. */
+  quiet?: true;
+  /** What its message has atop it (Message.title). */
+  title?: string;
   /**
    * Which of the user's queues it waits in (the user's call, Dec 23): "now", sent 10 s after the newest of them came (never shown),
-   * the reply going interrupted for them; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an
-   * agent's, the app's), taken in at the reply's next step.
+   * into the reply going; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an agent's, the app's),
+   * taken in at the reply's next step.
    */
   queue?: "now" | "later";
   /**
-   * Being sent (main/queues.ts flushNow): its queue's wait over, its send pressed, or written as the agent waited on the user's
-   * answer. Shown sent, the reply stopping for it, nothing to take back.
+   * Being sent (main/queues.ts): its queue's wait over, its Send now pressed (`atOnce`), or written as the agent waited on the
+   * user's answer. Shown sent, nothing to take back.
    */
   sending?: true;
+  /** Sent now (Send now, or Stop with it queued): what the agent's doing is cut for it, shown so from the frame it's pressed. */
+  atOnce?: true;
   createdAt: number;
 }
 
@@ -243,11 +242,11 @@ export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: st
 export type OutsideUse = { verb: string; path: string };
 
 /**
- * A tool call waiting for the user to approve it, answer questions, add a plugin, provide a secret for project commands, or
- * start a new session or move another under its own.
+ * A tool call waiting for the user to approve it, answer questions, add a plugin, provide a secret for project commands, start
+ * a new session or move another under its own, add a trigger to its session, or change a PR bot.
  */
-export type UserRequest = { id: string; threadId: string; reviewer?: string } &
-  ({ kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse } | MessagePermission | QuestionRequest | EnvRequest | PluginRequest | SessionProposal | MergeProposal);
+export type UserRequest = { id: string; threadId: string } &
+  ({ kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse } | MessagePermission | QuestionRequest | EnvRequest | PluginRequest | Proposal);
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -264,6 +263,10 @@ export interface BrowserState {
   url: string;
   title: string;
   loading: boolean;
+  /** Its page is on its way, or still to paint: it isn't over its box yet (main/browserPaint.ts). */
+  waiting: boolean;
+  /** A picture of its page, about to be over its box. */
+  still?: string;
   canGoBack: boolean;
   canGoForward: boolean;
 }
@@ -332,12 +335,15 @@ export type CodeKind = "signup" | "recovery";
 export type Editor = { id: string; name: string };
 
 /** What a keyboard shortcut asks the app to do. */
-export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats";
+export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats" | SideCommand;
+
+/** The column beside a chat's keys (renderer/sideKeys.ts): a new tab at its end, or a side chat in one. */
+export type SideCommand = "new-side-tab" | "side-chat";
 
 /** A chat's own fields, without its messages and steers: what a chat listed (ThreadInfo) and a chat read whole (Thread) share. */
 import type { HarnessId } from "./harnesses";
 
-export interface ThreadHead {
+export interface ThreadHead extends CutOff {
   id: string;
   /** One whose Main agent was replaced, in a version that kept the chat's id (none does now). A queued prompt belongs to just one conversation. */
   conversationId?: string;
@@ -394,10 +400,12 @@ export interface ThreadHead {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
-  /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
+  /** Its label (Label's id): its group's look (a tag or a status symbol) before its title on its rows; unset, or a label since deleted, none. */
   labelId?: string;
-  /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
-  recurringId?: string;
+  /** What sends it messages (docs/design.md, Triggers): its schedules, its project's pull requests; none, only you and its agents do. */
+  triggers?: Trigger[];
+  /** It archived itself (archive_self), its work done: Settings' Archived sessions says so. */
+  selfArchived?: true;
   /**
    * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,
    * not dragged yet (it shows over those that have been, newest first). A shared task's is its team's, in the cloud too.
@@ -416,25 +424,26 @@ export interface ThreadHead {
   /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
   pendingTeamSends?: { id: string; at: number; reserved?: true }[];
   /**
-   * A tab's session: its own chat's ID (shared/sessions.ts), wherever each works (the user's call, Dec 22: where they work
-   * "should be completely independent and unrelated"). None: a session's own chat, a side chat or a background agent (in the
-   * session of the chat it's beside or helping).
-   */
-  taskId?: string;
-  /**
-   * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
-   * any chat, for a background agent (start_background_agent). Sending messages doesn't transfer ownership.
+   * Whom it reports to, its one link (shared/sessions.ts; docs/design.md, Agents): an agent's, the chat it's a tab under, any
+   * chat but a side chat or a background agent, at any depth (the user's call, Dec 24: "nothing special about swarm manager
+   * except for the fact that it owns agents which should report to it as a result of its hierarchy, and this may continue
+   * recursively"), set as it's started (start_session, +) or moved there; a background agent's, the chat it helps. None: a
+   * session's own chat (or a side chat: `sideOf`). Never where it works (the user's call, Dec 22). Sending messages doesn't
+   * transfer it.
    */
   parentId?: string;
-  /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
-  owed?: true;
   /**
-   * Its tab's place among its session's (byTabOrder), the session's own always first: where the user dragged it (its place in
-   * the bar, from 0), or when it joined from elsewhere (main/sessions.ts: after those there then); none, by when it was made.
+   * The turn it's at owes its result to the parent (kept so a restart can say it was cut off): one the parent began, and waits
+   * on; or (`moved`) one it was at as the user put it under that one (main/sessionMoves.ts; the user's call, Dec 25), which only
+   * hears how it ended: no other's report held for it, and new to the user as it ends, being their own.
+   */
+  owed?: true | "moved";
+  /**
+   * Its tab's place among those under the chat it reports to (byTabOrder), that one's own always first: where the user dragged
+   * it (its place in the bar, from 0), or when it moved there (main/sessionMoves.ts: after those there then); none, by when
+   * it was made.
    */
   tabOrder?: number;
-  /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
-  stopped?: { at: number; by: StopBy };
   /** A background agent's: it only reads and searches (start_background_agent's read_only). */
   readOnly?: true;
   /** A background agent's: the call that started it, whose line in its parent's reply opens its page. */
@@ -442,22 +451,20 @@ export interface ThreadHead {
   /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Background tab's list. */
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
-  agentSession?: { agent: string; id: string; harness?: HarnessId };
+  agentSession?: { agent: string; id: string;has?: string[]; harness?: HarnessId };
   /**
    * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
    * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
    */
-  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"]; stopped?: Thread["stopped"] };
+  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"] } & CutOff;
   /** What it is in its task (unset: a session's own chat, its main agent; or, linked to one, a tab a board's box made beside it). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
-  /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prReviews.ts). */
+  /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prBotRuns.ts). */
   review?: Review;
-  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
+  /** A PR reviewer's review chat (main/prBotRuns.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a PR review's Runs'). */
   reviewRun?: string;
-  /** Visible Main agent chat for this review's permission requests. */
-  reviewFor?: string;
 }
 
 /** A chat whole, as its file has it: its own fields, its messages, and its steers (what the user sent while its reply went). */
@@ -470,11 +477,11 @@ export type SeenUpTo = { message: string; parts: number };
 export type Priority = "urgent" | "high" | "medium" | "low";
 export const PRIORITIES: readonly Priority[] = ["urgent", "high", "medium", "low"];
 
-/** How often a recurring task is asked again: every so many minutes, hours, days, weeks or months (its Schedule says when in them). */
+/** How often a schedule runs: every so many minutes, hours, days, weeks or months (its Schedule says when in them). */
 export type Every = "minute" | "hour" | "day" | "week" | "month";
 
 /**
- * When a recurring task's asked again, as a calendar's repeat is (RFC 5545's RRULE: FREQ, INTERVAL, BYMINUTE, BYHOUR, BYDAY,
+ * When a trigger's schedule runs, as a calendar's repeat is (RFC 5545's RRULE: FREQ, INTERVAL, BYMINUTE, BYHOUR, BYDAY,
  * BYMONTHDAY): every `interval` (missing, 1) `every`s, counted from `from` (when it was set; missing, now); an hour's at
  * `minute` past it; a day's, a week's and a month's at `hour`:`minute` too (0 to 23, this computer's clock); a week's on
  * `days` (0 Sunday to 6 Saturday, one at least); a month's on its `date` (1 to 31; a shorter month, its last day; missing,
@@ -491,39 +498,22 @@ export interface Schedule {
   from?: number;
 }
 
-/** A task made again and again in its project, on its schedule: each time, its task asked its words again (made, if it's gone). */
-export interface Recurring extends Schedule {
-  id: string;
-  projectId: string;
-  title: string;
-  text: string;
-  priority?: Priority;
-  /** Where its task starts on its board, made (the box's Status); In progress (Repeats) if not given. */
-  status?: WorkState;
-  visibility: Visibility;
-  /** When it's next asked (ms since the epoch). */
-  nextAt: number;
-}
-
 /**
- * A chat's part in its task (Thread.role): an agent (a tab: a plain chat linked to its session, `taskId`, on a branch of its
- * own as a rule); a side chat (a plain chat in
+ * A chat's part in its task (Thread.role), past what every chat is (a session's, or an agent under the chat it reports to,
+ * `parentId`: shared/sessions.ts): a side chat (a plain chat in
  * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
  * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats; closed on its own, in
  * Settings' Archived sidebar items, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those (its
  * project's PR reviewers are its reviewers now), kept as it was but never shown (isHiddenChat).
  */
-export type Role = "agent" | "reviewer" | "side" | "background";
+export type Role = "reviewer" | "side" | "background";
 
 /**
- * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Archived sidebar items lists it with the
+ * A background agent closed on its own (its parent's archive_agent), its parent open: Settings' Archived sidebar items lists it with the
  * chats closed, to restore (its card back in its parent's Background tab) or delete. One closed with its parent (its task
  * archived) isn't listed: it comes back with its parent.
  */
 export type ClosedBackgroundAgent = Pick<Thread, "id" | "title" | "projectId" | "worktreeLabel"> & { archivedAt: number };
-
-/** Who stopped an agent's turn: you (its Stop, its card's), its parent (interrupt_agent, kill_agent), or the app quitting. */
-export type StopBy = "you" | "parent" | "quit";
 
 /** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent's from before (Role). */
 export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
@@ -538,21 +528,21 @@ export const ownsSession = (thread: Pick<Thread, "creator">, userId: string | un
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
 
 /**
- * A project's PR reviewer (docs/design.md, PR reviewers): it reviews each commit in its project's tasks, a pull request or
- * not, here, in a worktree of its own (local); or every pull request in the team's cloud (pr: its bot), which is off for now
- * (none's made, those made before are listed).
+ * A project's PR bot (docs/design.md, PR bots): it reviews the project's pull requests, as its trigger (`rule`) says, on the
+ * computer of whoever's session opened each, and comments what it found. The team's, once the project's on a team's list (`teamId`:
+ * main/teamPrBots.ts); till then this computer's.
  */
 export interface RepoReviewer {
   id: string;
   projectId: string;
   name: string;
   instructions: string;
-  runs: { kind: "local" } | { kind: "pr"; bot: string };
-  /**
-   * One saved from a task's reviewer agent (its Save to project, while tasks had those), when that reviewed: kept as it was,
-   * but never run (main/repoReviewers.ts localOf) nor shown (state.ts). None: a PR reviewer, reviewing every commit.
-   */
-  when?: "done" | "pr";
+  /** Which pull requests it reviews, and when. */
+  rule: PrRule;
+  /** When it was made (ms since the epoch): it's told of nothing opened before. None, from before that was kept. */
+  since?: number;
+  /** The team whose it is; none, this computer's own. */
+  teamId?: string;
   /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
   priority?: Priority;
   /** The model its reviews reply with (picked on its page, or the box's it was made in); none (made before bots had their own), your default chat model. */
@@ -560,22 +550,14 @@ export interface RepoReviewer {
   /** That model's effort and fast mode for its reviews; none, the model's own. */
   effort?: Effort;
   fast?: true;
-  /** The Main agent is asked to run this bot before merging into this branch (unset: the project default). Not an automatic trigger. */
-  mergeInto?: string;
 }
 
 /** A PR reviewer's color: its robot's, its badges', and its comments' tag ("[red-bot]: …"), one bot to a color in a project. */
 export const BOT_COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type BotColor = (typeof BOT_COLORS)[number];
 
-/** A project's PR reviewer (the team's, in the cloud): it reviews every pull request its members open in the project's repository. */
-export interface PrBot {
-  id: string;
-  name: string;
-  color: BotColor;
-  systemPrompt: string;
-  enabled: boolean;
-}
+/** Something a PR bot has learned (docs/design.md, PR bots): its own memory, apart from the project's, which only it and its page have. */
+export interface BotLearning { id: string; content: string; updatedAt: number }
 
 /** How a new project's made: its folder and a private repository on the user's GitHub; or its folder only (local). */
 export type NewProjectKind = "github" | "local";
@@ -610,6 +592,11 @@ export interface AppState extends LabelsState {
   replying: string[];
   /** Those of them whose reply's been stopped and hasn't ended yet: Stop's a spinner meanwhile. */
   stopping: string[];
+  /**
+   * Those of them whose agent takes the user's messages as it goes (its loop's next step, a tool's result, or at once): what's
+   * sent goes into it, never stopping it (main/queues.ts flushNow).
+   */
+  steering: string[];
   /** When each of those replies began (ms since the epoch), by chat. */
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
@@ -622,11 +609,9 @@ export interface AppState extends LabelsState {
   cloud: CloudState;
   /** Tasks shared with the team picked from elsewhere, to show (read only) on their projects' Kanbans. */
   remoteTasks: RemoteTask[];
-  /** The projects' recurring tasks. */
-  recurring: Recurring[];
-  /** The projects' PR reviewers that run here. */
+  /** The projects' PR bots. */
   repoReviewers: RepoReviewer[];
-  /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
+  /** The PR bots' reviews, this computer's and the team's, oldest first. */
   reviewRuns: ReviewRun[];
 }
 
@@ -670,66 +655,16 @@ export interface CreateThreadInput extends OwnSettings {
   files?: FileUIPart[];
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
   visibility?: Visibility;
+  /** The team it's in, if it isn't the one shown now: an agent's session's (start_session). */
+  teamId?: string;
   /** Its name; else its message's first line. */
   title?: string;
   priority?: Priority;
   /** Where it starts on its board (the box's Status, opened out): In progress if not given. */
   status?: WorkState;
-  /** The recurring task making it. */
-  recurringId?: string;
+  /** What sends it messages from then on, set in its box. */
+  triggers?: NewTrigger[];
 }
-
-/**
- * How the user signs in to a provider:
- * - key: an API key (and whatever its address needs, like an account ID)
- * - aws-profile: Amazon Bedrock, through a profile in ~/.aws (SSO or a named profile)
- * - aws-keys: Amazon Bedrock, with AWS access keys
- * - gcloud: Google Vertex AI, with Google Cloud credentials (gcloud auth, or the environment)
- * - azure-cli: Azure, with Microsoft Entra ID through the Azure CLI
- * - custom: any OpenAI-compatible API, at an address of the user's
- * - cli: a coding agent run as its own program, signed in to in it (Claude Code, Codex, an ACP agent)
- */
-export type ConnectMethod = "key" | "aws-profile" | "aws-keys" | "gcloud" | "azure-cli" | "custom" | "cli";
-
-/** Something to fill in to sign in. */
-export interface ConnectField {
-  name: string;
-  label: string;
-  /** Kept encrypted, and typed into a hidden field. */
-  secret?: boolean;
-  optional?: boolean;
-  placeholder?: string;
-  /** What it starts as: found in the environment or the provider's own config, say. */
-  value?: string | undefined;
-  /** To pick from (AWS profiles, say); anything else can be typed too. */
-  options?: string[];
-}
-
-/** One way to sign in to a provider, with what it takes. */
-export interface ConnectOption {
-  method: ConnectMethod;
-  label: string;
-  fields: ConnectField[];
-}
-
-/** How a coding agent's own sign-in goes on, run by the app: in the browser (its page opened), or in a terminal Settings shows. */
-export type SignInWay = "browser" | "terminal";
-
-/** A provider that can be connected: models.dev's catalog (as OpenCode uses it), and any OpenAI-compatible API. */
-export interface ProviderChoice {
-  id: string;
-  name: string;
-  /** Listed first. */
-  popular?: boolean;
-  /** A coding agent run as its own program, on the user's own plan (Claude Code, Codex, an ACP agent): listed with those. */
-  agent?: true;
-  /** Recommended (Claude Code, Codex): its tag after its name in the list. */
-  recommended?: true;
-  methods: [ConnectOption, ...ConnectOption[]];
-}
-
-/** A provider replies can come from now, and `how` it's signed in: "API key ••••1234", "AWS profile work · us-west-2", "$OPENROUTER_API_KEY", "Running on this computer". */
-export type ProviderStatus = { id: string; name: string; how: string };
 
 /** How hard a model thinks before it answers: not at all ("none", for models that can skip it) up to its most ("max"). */
 export type Effort = "none" | "low" | "medium" | "high" | "xhigh" | "max";
@@ -746,6 +681,8 @@ export interface ModelOption {
   defaultEffort?: Effort;
   /** It has a fast mode: its replies come faster, for more of the user's plan or money. Off unless turned on. */
   fast?: true;
+  /** Its provider was connected and can't be used now (ProviderStatus.off): it's shown disabled, and never replies. */
+  off?: true;
 }
 
 /** The latest picked for a kind of chat (shared/chatSettings.ts), which a new one of its kind starts with. */
@@ -767,7 +704,7 @@ export interface ChatDefaults {
  * task's chats (its Main agent's, its agents'), the task box's and Settings' too, which a new one starts with.
  */
 export interface AiSettings extends ChatDefaults {
-  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer. */
+  /** Where replies can come from: providers connected in Settings, found in the environment, or running on this computer; and those lost since (`off`). */
   providers: ProviderStatus[];
   /** Their models, in their order; the first is the default. */
   models: ModelOption[];
@@ -807,11 +744,8 @@ export type RegistryServer = {
   listing?: string;
 } & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
 
-export interface RegistryPage {
-  servers: RegistryServer[];
-  /** Where the next page starts; null at the last. */
-  next: string | null;
-}
+/** `next`: where the next page starts; null at the last. */
+export interface RegistryPage { servers: RegistryServer[]; next: string | null }
 
 /** Whether a plugin's tool runs without asking ("allow"), or asks the user each time. */
 export type ToolPermission = "allow" | "ask";

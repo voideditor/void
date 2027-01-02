@@ -26,7 +26,11 @@ export function watchTranscript(client: Cloud, taskId: string, chatIds: string[]
     known.add(payload.new.id);
     notify();
   };
-  for (const id of chatIds) channel.on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `chat_id=eq.${id}` }, update);
+  for (const id of chatIds) {
+    channel.on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `chat_id=eq.${id}` }, update);
+    // One that moves to another task is no match for this task's filter below: Postgres sends an update by the row as it is now.
+    channel.on("postgres_changes", { event: "UPDATE", schema: "public", table: "task_chats", filter: `id=eq.${id}` }, update);
+  }
   for (const table of ["task_chats", "chat_inbox"]) {
     channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `task_id=eq.${taskId}` }, update);
   }

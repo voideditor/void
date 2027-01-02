@@ -20,15 +20,15 @@ declare
   sub text := 'sub_' || gen_random_uuid();
 begin
   if exists (select from unnest(array['anon','authenticated','service_role']) caller
-      where has_table_privilege(caller,'void_plan_private.team_trials','select,insert,update,delete,truncate,trigger,references')
-        or has_column_privilege(caller,'void_plan_private.team_trials','started_at','update')
-        or has_column_privilege(caller,'void_plan_private.team_trials','upgraded','update')
-        or has_function_privilege(caller,'void_plan_private.has_two_senders(uuid)','execute')
-        or has_function_privilege(caller,'void_plan_private.start_team_trial()','execute')
-        or has_function_privilege(caller,'void_plan_private.consume_team_trial()','execute')
-        or has_function_privilege(caller,'void_plan_private.free_sends_left(uuid)','execute')
-        or has_function_privilege(caller,'void_plan_private.remaining_sends(uuid)','execute'))
-    or not (select relrowsecurity from pg_class where oid = 'void_plan_private.team_trials'::regclass) then
+      where has_table_privilege(caller,'void_private.team_trials','select,insert,update,delete,truncate,trigger,references')
+        or has_column_privilege(caller,'void_private.team_trials','started_at','update')
+        or has_column_privilege(caller,'void_private.team_trials','upgraded','update')
+        or has_function_privilege(caller,'void_private.has_two_senders(uuid)','execute')
+        or has_function_privilege(caller,'void_private.start_team_trial()','execute')
+        or has_function_privilege(caller,'void_private.consume_team_trial()','execute')
+        or has_function_privilege(caller,'void_private.free_sends_left(uuid)','execute')
+        or has_function_privilege(caller,'void_private.remaining_sends(uuid)','execute'))
+    or not (select relrowsecurity from pg_class where oid = 'void_private.team_trials'::regclass) then
     raise exception 'Unexpected trial permissions'; end if;
 
   insert into auth.users (id) values (owner_id),(peer_id),(reader_id);
@@ -48,7 +48,7 @@ begin
   select * into strict batch from public.reserve_team_messages(team,array(select 'solo-'||i from generate_series(1,100)i));
   if batch.accepted <> 100 or batch.seats <> 0 then raise exception 'Solo sender limited'; end if;
   reset role;
-  if exists (select from void_plan_private.team_trials where org_id = team) then
+  if exists (select from void_private.team_trials where org_id = team) then
     raise exception 'A reader or solo usage started a trial'; end if;
   set local role service_role;
   if not (public.billing_teams(owner_id)->0) @> '{"trialEndsAt":null,"freeMessagesLeft":null}' then
@@ -62,13 +62,13 @@ begin
     raise sqlstate 'T0001' using message = 'Roll back the first attempt';
   exception when sqlstate 'T0001' then null; end;
   reset role;
-  if exists (select from void_plan_private.team_trials where org_id = team) then
+  if exists (select from void_private.team_trials where org_id = team) then
     raise exception 'Rolled back send started the trial'; end if;
   set local role authenticated;
   select * into strict batch from public.reserve_team_messages(team,array(select 'peer-'||i from generate_series(1,100)i));
   if batch.accepted <> 100 or batch.seats <> 0 then raise exception 'Second sender batch truncated'; end if;
   reset role;
-  select started_at into strict started from void_plan_private.team_trials where org_id = team;
+  select started_at into strict started from void_private.team_trials where org_id = team;
   if started not between now() and clock_timestamp() then raise exception 'Unexpected trial start'; end if;
   set local role service_role;
   summary := public.billing_teams(owner_id)->0;
@@ -82,7 +82,7 @@ begin
     raise exception 'Abandoning checkout spent the trial'; end if;
 
   reset role;
-  update void_plan_private.team_trials set started_at = now() - interval '167 hours 59 minutes'
+  update void_private.team_trials set started_at = now() - interval '167 hours 59 minutes'
     where org_id = team returning started_at into strict started;
   set local role authenticated;
   select * into strict batch from public.reserve_team_messages(team,array['peer-1','peer-101']);
@@ -93,13 +93,13 @@ begin
     raise exception 'Former member could read trial access';
   exception when insufficient_privilege then null; end;
   reset role;
-  if (select started_at from void_plan_private.team_trials where org_id = team) is distinct from started
-    or (select count(*) from void_plan_private.team_sends where org_id = team) <> 201 then
+  if (select started_at from void_private.team_trials where org_id = team) is distinct from started
+    or (select count(*) from void_private.team_sends where org_id = team) <> 201 then
     raise exception 'Retry, new send or departure changed trial history'; end if;
 
   -- At exactly 168 hours, the original sends still count. Rejoining and a
   -- third person joining cannot restart the trial or reset the allowance.
-  update void_plan_private.team_trials set started_at = now() - interval '168 hours'
+  update void_private.team_trials set started_at = now() - interval '168 hours'
     where org_id = team returning started_at into strict started;
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
@@ -117,7 +117,7 @@ begin
   perform public.accept_invite(invitation);
   if public.reserve_team_message(team,'reader') <> 3 then raise exception 'New member restarted trial'; end if;
   reset role;
-  if (select started_at from void_plan_private.team_trials where org_id = team) is distinct from started then
+  if (select started_at from void_private.team_trials where org_id = team) is distinct from started then
     raise exception 'Trial start moved after expiry'; end if;
   set local role service_role;
   if not (public.billing_teams(owner_id)->0) @> '{"trialEndsAt":null,"freeMessagesLeft":0}' then

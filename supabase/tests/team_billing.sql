@@ -21,16 +21,16 @@ begin
   if exists (select from pg_proc f where f.pronamespace = 'public'::regnamespace and f.proname like 'billing_%'
       and (has_function_privilege('anon',f.oid,'execute') or has_function_privilege('authenticated',f.oid,'execute')
         or not has_function_privilege('service_role',f.oid,'execute')))
-    or exists (select from pg_class c where c.relnamespace = 'void_plan_private'::regnamespace
+    or exists (select from pg_class c where c.relnamespace = 'void_private'::regnamespace
       and c.relname in ('team_billing','team_requests','billing_state')
       and (has_table_privilege('anon',c.oid,'select,insert,update,delete')
         or has_table_privilege('authenticated',c.oid,'select,insert,update,delete')))
-    or has_function_privilege('authenticated','void_plan_private.guard_billed_team()','execute')
-    or has_function_privilege('authenticated','void_plan_private.revoke_team_request()','execute')
-    or has_function_privilege('authenticated','void_plan_private.lock_billing(uuid)','execute')
+    or has_function_privilege('authenticated','void_private.guard_billed_team()','execute')
+    or has_function_privilege('authenticated','void_private.revoke_team_request()','execute')
+    or has_function_privilege('authenticated','void_private.lock_billing(uuid)','execute')
     then raise exception 'Unexpected billing permissions'; end if;
 
-  if exists (select from generate_series(1, 101) n where void_plan_private.billing_units(n) <> n - 1) then
+  if exists (select from generate_series(1, 101) n where void_private.billing_units(n) <> n - 1) then
     raise exception 'Each team must have one free seat'; end if;
 
   insert into auth.users (id) values (payer),(peer),(guest),(other);
@@ -257,7 +257,7 @@ begin
     or public.billing_apply(team,attempt,0,session_key,customer,sub,'active',1) then
     raise exception 'Old checkout resurrected'; end if;
   reset role;
-  update void_plan_private.team_billing set next_check_at = now() - interval '1 minute' where org_id = team;
+  update void_private.team_billing set next_check_at = now() - interval '1 minute' where org_id = team;
   set local role service_role;
   if not public.billing_due() ? team::text
     or not public.billing_apply(team,(state->>'attempt_id')::uuid,0,null,null,null,'ended',0) then

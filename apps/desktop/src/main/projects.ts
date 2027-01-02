@@ -7,6 +7,7 @@ import { shareNext } from "../shared/shareNext";
 import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup } from "../shared/types";
 import { track } from "./analytics";
 import { clearProjectEnv } from "./ai";
+import { intoBranches, originBranches, repoDefaultBranch } from "./branches";
 import { findAgentThreads, readAgentThread } from "./chats";
 import { ciConfigs } from "./ci";
 import { cloudSession, cloudState, projectsChanged } from "./cloud";
@@ -17,9 +18,10 @@ import { failing, git, projectRoot } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized, sharePending } from "./layout";
+import { projectTrustHandlers } from "./projectTrust";
 import { archiveFolderOf, deleteFolder, folderDeletion } from "./sessionLife";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees } from "./state";
-import { branchCommits, defaultBranchOf, intoBranches, isCommit, originBranches, projectStatus, reviewDiff } from "./status";
+import { branchCommits, isCommit, madeOff, projectStatus, reviewDiff, startOf, type Start } from "./status";
 import type { StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
 import { attachFolder, checkoutFor, deleteFromTeam, joinTeam, listedIn, renameInTeam, setUpHere, type ProjectLocation } from "./teamProjects";
@@ -92,15 +94,15 @@ async function archive(projectId: string, worktreePath: string, archived: boolea
   await archiveFolderOf(project, worktreePath, archived);
 }
 
-/** The branch a worktree's work started from: the one's it was made off, for a branch the app made; else its repository's default one. */
-async function baseBranchOf(worktreePath: string): Promise<string | null> {
+/** Where a worktree's work starts (status.ts startOf), as its project has it. */
+async function startAt(worktreePath: string): Promise<Start | null> {
   for (const project of await store.projects()) {
     if (!project.path || project.removedAt) continue;
     const worktrees = await shownWorktrees(project);
     const worktree = worktrees.find((w) => w.path === worktreePath);
     if (!worktree) continue;
-    const from = worktrees.find((w) => w.path === worktree.from);
-    return from ? from.branch : defaultBranchOf(project.path);
+    const defaultBranch = await repoDefaultBranch(project.path);
+    return startOf(worktreePath, { fork: worktree.fork, off: madeOff(worktree, worktrees, defaultBranch), defaultBranch, branch: worktree.branch });
   }
   return null;
 }
@@ -189,6 +191,7 @@ async function shownFolders(): Promise<string[]> {
 }
 
 export const projectHandlers = {
+  ...projectTrustHandlers,
   getState: () => loadState(),
   teamProjects: async (team) => {
     const { me, teams, shared } = cloudState();
@@ -346,9 +349,9 @@ export const projectHandlers = {
   readAgentThread,
   getDiff: async (worktreePath, scope = "uncommitted") => {
     if (!(scope === "all" || scope === "uncommitted" || isCommit(scope))) throw new Error("No such changes.");
-    return reviewDiff(worktreePath, scope, scope === "all" ? await baseBranchOf(worktreePath) : null);
+    return reviewDiff(worktreePath, scope, scope === "all" ? await startAt(worktreePath) : null);
   },
-  branchCommits: async (worktreePath) => branchCommits(worktreePath, await baseBranchOf(worktreePath)),
+  branchCommits: async (worktreePath) => branchCommits(worktreePath, await startAt(worktreePath)),
   ciConfigs,
   findFiles: (worktreePath, paths) => findFiles(worktreePath, paths.filter((p) => p.length > 0 && p.length < 1024)),
   fileContents,

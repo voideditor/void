@@ -1,7 +1,8 @@
 import { shell } from "electron";
 import os from "node:os";
 import { spawn, type IPty } from "node-pty";
-import type { AiSettings } from "../shared/types";
+import { baseProvider } from "../shared/providers";
+import type { AiSettings, SignInWay } from "../shared/types";
 import { providerOf, track } from "./analytics";
 import { stopped, type SignIn } from "./cli-agents/types";
 import { adopt, release } from "./children";
@@ -10,30 +11,34 @@ import type { Providers } from "./providers";
 import { guarded } from "./terminal";
 
 /**
- * Settings › Providers' Sign in for a coding agent: its own sign-in, run here (cli-agents' `signIn`), one at a time, another
- * begun or Cancel stopping the one going; its page opened in the browser, or it run in a terminal Settings shows.
+ * Settings › Providers' Sign in for a coding agent: its own sign-in, run here (cli-agents' `signIn`), one at a time for each
+ * agent (whichever its account), another begun or Cancel stopping the one going; its page opened in the browser, or it run in a
+ * terminal Settings shows.
  */
 export function providerSignIn(providers: Providers, settings: () => Promise<AiSettings>) {
-  let going: AbortController | null = null;
+  const going = new Map<string, AbortController>();
   return {
-    signInProvider: async (id) => {
-      going?.abort();
-      const controller = (going = new AbortController());
+    signInProvider: async (id, another) => {
+      const agent = baseProvider(id);
+      going.get(agent)?.abort();
+      const controller = new AbortController();
+      going.set(agent, controller);
       const { signal } = controller;
+      const signIn = {
+        signal,
+        going: (way: SignInWay) => emit("provider:sign-in", id, way),
+        open: (url: string) => shell.openExternal(url),
+        terminal: (run: Parameters<SignIn["terminal"]>[0]) => runSignInTerminal(run, signal),
+      };
       try {
-        await providers.signInAgent(id, {
-          signal,
-          going: (way) => emit("provider:sign-in", id, way),
-          open: (url) => shell.openExternal(url),
-          terminal: (run) => runSignInTerminal(run, signal),
-        });
+        await providers.signInAgent(id, signIn, another);
       } finally {
-        if (going === controller) going = null;
+        if (going.get(agent) === controller) going.delete(agent);
       }
       track("provider_connected", { provider: providerOf(id), method: "cli" });
       return settings();
     },
-    cancelProviderSignIn: async () => going?.abort(),
+    cancelProviderSignIn: async (id) => going.get(baseProvider(id))?.abort(),
     providerSignInInput: async (data) => toShown((pty) => pty.write(data)),
     providerSignInResize: async (cols, rows) => toShown((pty) => pty.resize(cols, rows)),
   } satisfies Partial<Handlers>;

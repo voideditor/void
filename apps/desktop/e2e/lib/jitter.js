@@ -1,5 +1,5 @@
 // The sweep e2e/jitter-*.js run, each over a part of the app: on every screen of it (each board, a task's chat, its
-// agents, each tab beside the chat, every section of Settings, a bot's page, the first run's Welcome), every control
+// agents, each tab beside the chat, every section of Settings, the first run's Welcome), every control
 // (crawl.js finds them: whatever the app handles a click on) pointed at, clicked, clicked again to put it back,
 // right-clicked or double-clicked as it takes it, its menu's every item picked and its dialog cancelled, typed in; the
 // shortcuts, each and its undoing; the panes' edges, a tab and a board's row dragged; with every frame watched (frames.js):
@@ -48,13 +48,16 @@ function sharedBoard() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work (a task's Status picked In progress, its key after
-// it: an unstarted one's agent starts). And a menu's Session (New › Session, Makes' Session): its
-// words are the box's pill's once it's picked, so the menu shutting as the box eases open reads as the words gone a moment
-// (the same opening as Repeats', which is swept); and the projects' Existing folder and New folder, which make one. Nor New
-// review bot (Bots' +, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling
-// as it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it.
-// A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message.
-const DENY = "^(session$|new review bot|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
+// it: an unstarted one's agent starts), as a PR bot's Run does. And a menu's Session (New › Session): the
+// board's box focused, nothing drawn to see; and the projects' Existing folder and New folder, which make one. Nor a new PR bot
+// (PR bots' +, New ›, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling as
+// it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it. The
+// box's schedule is taken off again (Remove schedule): that's its undoing. A session's schedule's Never takes it off, its mark
+// gone with it, which nothing here puts back as it was.
+// A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message. A chat scrolled up's Scroll to bottom
+// (ScrollDown): it takes the chat to its end, which nothing here scrolls back up; kept-tabs.js does it. An entry's name is its words alone, its key left out (lib/crawl.js), so one named whole ends where its
+// words do, and one that asks first ends in … (picked, then its question shut).
+const DENY = "^(session$|new pr bot|pr bot$|send|stop|connect|delete|remove(?! schedule)|never|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign in|add another account|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to|scroll to bottom)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -86,6 +89,12 @@ async function sweep(part, names, only = []) {
     cloud?.close();
     cloud = null;
     const world = seed(`jitter-${part}`);
+    // Two skills of shop's, so a / typed in its boxes (crawl.js type) opens their menu. Not over Settings, which would sweep their rows.
+    if (part !== "settings") {
+      const skill = (name, description) => ({ id: `local-${name}`, name, description, content: "For the checks.", version: 1, updatedAt: 1 });
+      fs.mkdirSync(path.join(world.DATA, "local"), { recursive: true });
+      fs.writeFileSync(path.join(world.DATA, "local", "skills.json"), JSON.stringify({ "p-shop": [skill("release-notes", "Writing the release notes"), skill("ui-review", "Reviewing a change to the app's UI")] }));
+    }
     let extra = {};
     if (teams) {
       cloud = await fakeCloud(teams === "shared" ? sharedBoard() : TEAMS);
@@ -118,7 +127,11 @@ async function sweep(part, names, only = []) {
   const task = async (title) => {
     await board("shop");
     await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
-    await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread"), title);
+    await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
+    // Left full screen (its button, gone over), its column's beside it again.
+    const full = page.locator('.panel-toggles button[aria-label="Exit full screen"]');
+    if ((await full.count()) > 0) await full.click();
+    await page.waitForFunction(() => !!document.querySelector(".conversation .thread"));
   };
   const side = async (open) => {
     if ((await page.locator(".side").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -148,7 +161,7 @@ async function sweep(part, names, only = []) {
   // A screen's `here`, a function and its argument, as page.waitForFunction takes them.
   const screen = (name, enter, [here, arg], roots, extra = {}) => ({ name, enter, here: () => page.evaluate(here, arg), roots, deny: DENY, ...extra });
   const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", "internal-prompts": "Internal prompts", sessions: "Archived sessions", archived: "Archived sidebar items", about: "About" };
-  const PROJECT_SECTIONS = { general: "General", "env-vars": "Environment variables", memories: "Memories", skills: "Skills" };
+  const PROJECT_SECTIONS = { general: "General", "env-vars": "Environment", memories: "Memories", skills: "Skills" };
   // Their groups, about as long as each other (Toggles' the longest), by a section's id: one in none is the rest's.
   const SECTION_GROUPS = { account: "Settings: Account and Team", share: "Settings: Account and Team", configurations: "Settings: Toggles" };
   const settingsScreens = (name, root, sections) => Object.entries(sections).map(([id, label]) => {
@@ -180,17 +193,22 @@ async function sweep(part, names, only = []) {
     });
   });
 
-  // The checkout has changes. Keep watching the new tab until Git has counted them on its branch, before hovering its end.
-  // Its two stops (its tab and chat; its branch made, the box's its own) however short: a fast Mac counts within 50ms.
+  // The checkout has changes, copied into a new agent's branch but not its work, so its tab says no lines (docs/design.md,
+  // Line counts). Keep watching the new tab till its branch is made (the box's its own: its Branch no longer the checkout's,
+  // checkout-flow), before hovering its end. Its two stops (its tab and chat; its branch made) however short.
   const newAgent = {
-    wait: () => page.locator('.main-tab-item.selected:has([data-view^="agent:"]) .main-tab-lines').waitFor({ timeout: 30000 }),
+    wait: () => page.waitForFunction(() => {
+      const shown = document.querySelector('.main-tab-item.selected:has([data-view^="agent:"])');
+      const branch = [...document.querySelectorAll('.thread-composer button[aria-label="Branch"]')].find((b) => b.checkVisibility());
+      return !!shown && !!branch && branch.textContent.trim() !== "checkout-flow";
+    }, null, { timeout: 30000 }),
     stops: 2,
     minStop: 0,
   };
   const SCREENS = [
     // The sidebar, over a board.
     screen("sidebar", () => board("shop"), boardHere("shop"), [".sidebar"]),
-    // Each board: a project's (its groups of tasks, its bots, its box), All projects', a project without a folder's, No project's.
+    // Each board: a project's (its PR bots, its sessions, its box), All projects', a project without a folder's, No project's.
     screen("board", () => board("shop"), boardHere("shop"), [".kanban"], { group: "the boards" }),
     screen("all projects", () => board("All projects"), boardHere("All projects"), [".kanban"], { group: "the boards" }),
     screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards" }),
@@ -223,25 +241,23 @@ async function sweep(part, names, only = []) {
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.
     { ...screen("welcome", async () => {}, [() => !!document.querySelector(".welcome"), null], [".welcome"]), empty: true, deny: `${DENY.slice(0, -3)}|continue with google|send code|continue)\\b` },
-    // A bot's page: its tabs, its runs (its Instructions picked, Runs again after: left there, the runs would never be done).
+    // A PR bot's page: its tabs, its runs (its Instructions picked, Runs again after: left there, the runs would never be done).
     screen("a bot's page", async () => {
       await board("shop");
-      await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+      await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
       await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     }, [() => document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent === "Runs" && !document.querySelector(".page.settings"), null], [".bot-page"], { group: "a bot" }),
-    // A run's Transcript, open at a bot's page's right (its × before Jump to session: done on the page above, it closes it
-    // there): Jump to session, what it shows of the run. Come back to, the page is as it was left, the Transcript open; closed,
-    // opened again.
+    // A run's pull request, open at a PR bot's page's right (its × before Jump to session: done on the page above, it closes it
+    // there): Jump to session, what it shows of the pull request. Come back to, the page is as it was left, the pull request open
+    // (on its Instructions, as every bot opened is: its Runs picked again); closed, opened again.
     screen("a bot's run", async () => {
       await board("shop");
-      await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+      await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
       await page.locator(".bot-page").waitFor();
-      if ((await page.locator(".bot-page .bot-transcript").count()) === 0) {
-        await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
-        await page.locator(".bot-page .running-row").first().click();
-      }
-      await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
-    }, [() => !!document.querySelector(".bot-page .bot-transcript .run-view .message") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"], { group: "a bot" }),
+      await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
+      if ((await page.locator(".bot-page .bot-transcript").count()) === 0) await page.locator(".bot-page .running-row").first().click();
+      await page.locator(".bot-page .bot-transcript .pr-conversation").waitFor();
+    }, [() => !!document.querySelector(".bot-page .bot-transcript .pr") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"], { group: "a bot" }),
   ];
   // ---- the shortcuts, each and its undoing, as a real key press (before-input-event) does them
   const shortcut = (keyCode, ...modifiers) =>
@@ -294,7 +310,7 @@ async function sweep(part, names, only = []) {
   const working = async () => {
     await task("Add the checkout flow");
     await side(false);
-    const input = page.locator(".thread-composer textarea");
+    const input = page.locator(".thread-composer [role=textbox]");
     const todos = [{ content: "Read the cart", status: "completed" }, { content: "Check the totals", status: "in_progress" }];
     // As in flicker.js: once the plan shows, only the long-running command can still be active.
     await input.fill(`/tool bash {"command":"echo one"}\n/tool todo_write ${JSON.stringify({ todos })}\n/tool bash {"command":"sleep 120"}`);
@@ -352,9 +368,9 @@ async function sweep(part, names, only = []) {
     await watched("⌘G: on to the next match", () => shortcut("G", "meta"));
     await watched("⇧⌘G: back to the one before", () => shortcut("G", "meta", "shift"));
     await watched("Escape: the find bar closes", () => page.keyboard.press("Escape"));
-    // Watched till its branch is made (half a second or so): its tab and chat whole at once, its tab's lines none till its
-    // branch is made and its status read (taskTabs.ts), then there (a stop for each), its column as it was.
-    await watched("⌘T: a new agent, its tab and chat, then its tab's lines once its branch is read", () => shortcut("T", "meta").then(newAgent.wait), { stops: newAgent.stops, minStop: newAgent.minStop });
+    // Watched till its branch is made (half a second or so): its tab and chat whole at once, then its branch made, the box's
+    // its own (a stop for each), no lines on its tab (what it was copied with isn't its: taskTabs.ts), its column as it was.
+    await watched("⌘T: a new agent, its tab and chat, then its branch made", () => shortcut("T", "meta").then(newAgent.wait), { stops: newAgent.stops, minStop: newAgent.minStop });
     // As the tab in front's × does: the new agent's, asking first; Escape keeps it.
     await watched("⌘W: the tab in front's ×, its asking first", () => shortcut("W", "meta"));
     await watched("Escape: the tab's kept", () => page.keyboard.press("Escape"));

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { agentIdentity } from "../identity";
-import { ARGS, TOKEN_VAR } from "./codex-tools";
+import { appServer, TOKEN_VAR } from "./codex-tools";
 import { RpcProcess, within, type Json } from "./rpc";
 import { agentEnv, signInAgain, type AgentTurn, type Found } from "./types";
 
@@ -26,8 +26,10 @@ const Login = z.object({ type: z.enum(["chatgptAuthTokens", "apiKey"]) });
 type Access = { type: "chatgptAuthTokens"; accessToken: string; chatgptAccountId: string } | { type: "apiKey"; apiKey: string };
 const fingerprint = (accessToken: string) => createHash("sha256").update(accessToken).digest("hex");
 
-export function codexEnv(env: Record<string, string>): Record<string, string> {
-  return { ...agentEnv(env, DROP), ...(env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {}) };
+/** The user's environment for their own Codex, or (`home`) for another account's, in a folder of its own. */
+export function codexEnv(env: Record<string, string>, home?: string): Record<string, string> {
+  const own = home ?? env.CODEX_HOME;
+  return { ...agentEnv(env, DROP), ...(own && { CODEX_HOME: own }) };
 }
 
 export async function initialize(codex: RpcProcess): Promise<void> {
@@ -66,8 +68,8 @@ export class CodexHome {
     this.signal = turn.signal;
     this.separate = !turn.ephemeral && (!turn.session || turn.session.startsWith(PREFIX));
     this.session = this.separate && turn.session ? turn.session.slice(PREFIX.length) : turn.session;
-    const original = codexEnv(turn.env);
-    this.source = { name: "Codex", file: found.path, args: ARGS, cwd: os.homedir(), env: original };
+    const original = codexEnv(turn.env, found.home);
+    this.source = { name: "Codex", file: found.path, args: appServer(false), cwd: os.homedir(), env: original };
     const env = { ...original };
     if (turn.mcp) env[TOKEN_VAR] = turn.mcp.token;
     if (this.separate) {
@@ -77,7 +79,7 @@ export class CodexHome {
       env.CODEX_HOME = home;
       env.CODEX_SQLITE_HOME = home;
     }
-    const args = this.separate ? [...ARGS, "-c", 'cli_auth_credentials_store="ephemeral"'] : ARGS;
+    const args = [...appServer(!!turn.mcp), ...(this.separate ? ["-c", 'cli_auth_credentials_store="ephemeral"'] : [])];
     this.codex = new RpcProcess({ ...this.source, args, cwd: turn.cwd, env });
   }
 

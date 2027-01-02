@@ -8,18 +8,23 @@ import { api } from "./api";
 import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { PageLoading } from "./ui/PageLoading";
+import { useLate } from "./ui/useLate";
 import { FileDiff } from "./diff/FileDiff";
+import { usePrFileMenu } from "./fileMenu";
 import { spotsOf, type Notes } from "./diff/Lines";
 import { colorAhead, useKnown } from "./diff/read";
 import { roomFor, rowsOf, startsOpen, wordsOf, type ChangedFile, type Line } from "./diff/text";
 import "./DiffView.css";
 import { Kept, useDrawn, useShown } from "./kept";
+import { flash, whenDrawn } from "./moved";
 import { Near, NearList, NearView } from "./near";
 import type { PrPart } from "./sideTabs";
 import { ago } from "./time";
 import { Markdown } from "./Markdown";
 import { PullRequestIcon, pullRequestState } from "./PullRequestIcon";
 import { prQuery, prsQuery, readPr, readWithFiles, usePendingComments, useReadChoice, useSubmitReview } from "./queries";
+import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import "./PullRequestView.css";
 
@@ -27,6 +32,8 @@ interface PullRequestViewProps {
   url: string | null;
   /** Its part in front (Conversation, Files changed), as its tab has it; picked, `onPart`. */
   part: PrPart;
+  /** A comment in its conversation to go to (openPrLink's). */
+  reveal?: { comment: string } | undefined;
   projectId: string | null;
   onChoose: (url: string) => void;
   onPart: (part: PrPart) => void;
@@ -36,13 +43,13 @@ interface PullRequestViewProps {
  * A pull request's tab: choosing one, then the pull request much as GitHub shows it, with comments to write on its lines. GitHub
  * isn't connected (the GitHub CLI reads them): asked for in its place.
  */
-export function PullRequestView({ url, part, projectId, onChoose, onPart }: PullRequestViewProps) {
+export function PullRequestView({ url, part, reveal, projectId, onChoose, onPart }: PullRequestViewProps) {
   const { cli } = useGitHub();
   const connect = useConnectGitHub();
   if (cli && !cli.signedIn) {
     return <EmptyState action={<button type="button" className="button primary" onClick={() => void connect()}>Connect GitHub</button>}>Connect GitHub to see this session’s pull requests</EmptyState>;
   }
-  return url ? <PullRequestPage url={url} part={part} projectId={projectId} onPart={onPart} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
+  return url ? <PullRequestPage url={url} part={part} reveal={reveal} projectId={projectId} onPart={onPart} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
 }
 
 /** The newest 30 of a project's pull requests, as the PR tab lists them. */
@@ -51,11 +58,12 @@ const newest = (prs: PullRequestSummary[]) => prs.slice(0, 30);
 /** A pull request by its number or URL, or one of the project's newest. */
 function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; onChoose: (url: string) => void }) {
   const client = useQueryClient();
-  const prs = useQuery({ ...prsQuery(projectId), enabled: projectId !== null, select: newest }).data;
+  const { data: prs, isLoading: listing } = useQuery({ ...prsQuery(projectId), enabled: projectId !== null, select: newest });
   const [ref, setRef] = useState("");
   const choice = useReadChoice();
   const prefetch = (url: string) => void readPr(url, projectId).catch(() => {});
   const open = useMutation({ mutationFn: () => readWithFiles(ref, projectId) });
+  const reading = useLate(open.isPending);
   // A new choice supersedes both a typed lookup and a list pick, even if the first one finishes last.
   const cancel = () => {
     open.reset();
@@ -76,9 +84,13 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
           if (ref.trim() && !open.isPending) open.mutate(undefined, { onSuccess: choose });
         }}
       >
-        <input className="pr-choose-input" aria-label="Pull request" placeholder="PR number or URL" value={ref} spellCheck={false} autoFocus onChange={(e) => { cancel(); setRef(e.target.value); }} />
+        <div className="pr-choose-field">
+          <input className="pr-choose-input" aria-label="Pull request" placeholder="PR number or URL" value={ref} spellCheck={false} autoFocus onChange={(e) => { cancel(); setRef(e.target.value); }} />
+          {reading && <LoaderCircle size={14} className="spin" aria-label="Loading" />}
+        </div>
         <button type="submit" className="button" disabled={!ref.trim() || open.isPending}>Open</button>
       </form>
+      {listing && <PageLoading label="Reading the pull requests" />}
       {!!prs?.length && (
         <ul className="pr-list" aria-label="Pull requests">
           {prs.map((pr) => (
@@ -107,16 +119,29 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
   );
 }
 
-function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewProps, "url" | "onChoose"> & { url: string }) {
+/** Those gone to: each once, not again as its tab's shown again. */
+const revealed = new WeakSet();
+
+function PullRequestPage({ url, part, reveal, projectId, onPart }: Omit<PullRequestViewProps, "url" | "onChoose"> & { url: string }) {
   // Read again as the window's focused, while it's shown: kept out of sight, once it's shown again.
   const { data: pr, error, refetch } = useQuery({ ...prQuery(url, projectId), refetchOnWindowFocus: true, enabled: useShown() });
+  // The pull request's read again, as a bot writes over its one comment: at once where the comment's here, else once it is.
+  useEffect(() => {
+    if (!reveal || revealed.has(reveal)) return;
+    revealed.add(reveal);
+    const go = () => whenDrawn(`.pr-comment[data-comment="${CSS.escape(reveal.comment)}"]`, (el) => void flash(el, "itself"));
+    const here = pr?.conversation.some((c) => c.anchor === reveal.comment);
+    if (here) go();
+    void refetch().then(() => here || go());
+  }, [reveal, pr, refetch]);
   const files = useKnown(pr?.diff ?? "");
   const parts = useDrawn(part);
   useErrorPopup(error, "Couldn’t load the pull request", () => void refetch());
-  if (!pr) return error ? null : <div className="page-loading" role="status" aria-label="Reading pull request"><LoaderCircle size={14} className="spin" /></div>;
+  if (!pr) return error ? null : <PageLoading label="Reading pull request" />;
   const { state, label } = pullRequestState(pr);
   return (
-    <div className="pr">
+    // Which it is, so a link in it to itself opens on GitHub (shellActions.ts openUrl).
+    <div className="pr" data-pull-request={pr.url}>
       <header className="pr-header">
         {/* Its title a link to it on GitHub, as a link looks pointed at; View on GitHub right after it (the user's call, Dec 17). */}
         <h2 className="pr-title">
@@ -129,8 +154,16 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
         </h2>
         <div className="pr-meta">
           <span className={clsx("pr-state", state)}><PullRequestIcon pr={pr} size={13} />{label}</span>
-          <span className="pr-branches"><b>{pr.author}</b> · <code>{pr.headRefName}</code> → <code>{pr.baseRefName}</code></span>
-          <span className="pr-counts"><span className="added">+{pr.additions}</span> <span className="removed">−{pr.deletions}</span></span>
+          {/* Its branches in the words' own font, never mono (Mathew's call, Dec 31: "the branches shouldn't be in mono font"), each on --bubble as a branch's chip is. */}
+          <span className="pr-branches"><b>{pr.author}</b> · <span className="pr-branch">{pr.headRefName}</span> → <span className="pr-branch">{pr.baseRefName}</span></span>
+          {/* Its lines, a side with none left out, the one left where the pair was; none, nothing (docs/design.md, Line counts). */}
+          {pr.additions + pr.deletions > 0 && (
+            <span className="pr-counts">
+              {pr.additions > 0 && <span className="added">+{pr.additions}</span>}
+              {pr.additions > 0 && pr.deletions > 0 && " "}
+              {pr.deletions > 0 && <span className="removed">−{pr.deletions}</span>}
+            </span>
+          )}
         </div>
       </header>
       {/* Where a review happens, as on GitHub: the files, with their comments; at first. */}
@@ -145,7 +178,7 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
           shown={part}
           view={(shown) => (
             <Tabs.Content value={shown} forceMount className="pr-tab-content">
-              {shown === "conversation" ? <Conversation pr={pr} /> : <FilesChanged pr={pr} files={files ?? NO_FILES} />}
+              {shown === "conversation" ? <Conversation pr={pr} /> : <FilesChanged pr={pr} files={files ?? NO_FILES} projectId={projectId} />}
             </Tabs.Content>
           )}
         />
@@ -171,9 +204,9 @@ const VERDICTS: Record<NonNullable<PullRequestComment["review"]>, string> = {
   DISMISSED: "reviewed",
 };
 
-function Comment({ author, createdAt, body, review, empty }: { author: string; createdAt: number; body: string; review?: PullRequestComment["review"]; empty?: string }) {
+function Comment({ anchor, author, createdAt, body, review, empty }: { anchor?: string | undefined; author: string; createdAt: number; body: string; review?: PullRequestComment["review"]; empty?: string }) {
   return (
-    <article className="pr-comment">
+    <article className="pr-comment" data-comment={anchor}>
       <div className="pr-comment-head">
         <b>{author}</b>
         {review && <span className={clsx("pr-verdict", review.toLowerCase())}>{VERDICTS[review]}</span>}
@@ -207,12 +240,17 @@ function byPath<T extends { path: string }>(items: T[]): Map<string, T[]> {
 }
 
 const NO_FILES: ChangedFile[] = [];
+const NO_MENU: MenuEntry[] = [];
 const NO_REVIEW_COMMENTS: ReviewComment[] = [];
 const NO_PENDING: PendingComment[] = [];
 
-/** Its files' changes, with the comments on their lines; clicking a line's number writes one, pending until the review's submitted. */
-function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: ChangedFile[] }) {
+/**
+ * Its files' changes, with the comments on their lines; clicking a line's number writes one, pending until the review's submitted.
+ * Right-clicked, a file this computer has gets its menu, as in Changes (usePrFileMenu).
+ */
+function FilesChanged({ pr, files, projectId }: { pr: PullRequestDetails; files: ChangedFile[]; projectId: string | null }) {
   const pending = usePendingComments(pr.url);
+  const menuOf = usePrFileMenu(projectId, pr.headRefName);
   const submit = useSubmitReview(pr.url);
   useErrorPopup(submit.error, "Couldn’t submit the review");
   useErrorPopup(pr.diffError, "Couldn’t load the changes");
@@ -238,7 +276,7 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: ChangedFil
         <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))} wordsOf={(file) => wordsOf(file, isOpen(file))}>
           {(file) => {
             const { key, path } = file;
-            const props = { file, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null, open: isOpen(file), setOpen, onToggled: near.look };
+            const props = { file, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null, open: isOpen(file), setOpen, onToggled: near.look, menuOf };
             return <PullRequestFile key={key} {...props} comments={comments.get(path) ?? NO_REVIEW_COMMENTS} pending={pendingByPath.get(path) ?? NO_PENDING} />;
           }}
         </NearList>
@@ -259,6 +297,8 @@ interface PullRequestFileProps {
   open: boolean;
   setOpen: (key: string, open: boolean) => void;
   onToggled: () => void;
+  /** Its menu, where this computer has it. */
+  menuOf: (path: string) => MenuEntry[] | null;
 }
 
 /** A pull request's file, drawn once it's near the view. */
@@ -267,7 +307,7 @@ const PullRequestFile = memo(function PullRequestFile(props: PullRequestFileProp
   return <Near id={file} room={roomFor(file, open)} words={() => wordsOf(file, open)} path={file.path}>{() => <PullRequestChanges {...props} />}</Near>;
 });
 
-function PullRequestChanges({ file, url, comments, pending, draft, onDraft, open, setOpen, onToggled }: PullRequestFileProps) {
+function PullRequestChanges({ file, url, comments, pending, draft, onDraft, open, setOpen, onToggled, menuOf }: PullRequestFileProps) {
   const lineClick = useCallback((line: Line) => onDraft(spotOf(file.path, line)), [onDraft, file]);
   const { notes, outdated } = useMemo(() => {
     const places = comments.length + pending.length > 0 ? placesIn(file) : new Set<string>();
@@ -291,7 +331,10 @@ function PullRequestChanges({ file, url, comments, pending, draft, onDraft, open
       {outdated}
     </div>
   );
-  return <FileDiff file={file} notes={notes} onLineClick={lineClick} footer={footer} open={open} onOpenChange={(to) => setOpen(file.key, to)} onToggled={onToggled} />;
+  const diff = <FileDiff file={file} notes={notes} onLineClick={lineClick} footer={footer} open={open} onOpenChange={(to) => setOpen(file.key, to)} onToggled={onToggled} />;
+  // Always in its box, a menu or not, so it isn't drawn anew as the folder's files are read.
+  const menu = menuOf(file.path);
+  return <RightClickMenu entries={menu ?? NO_MENU} disabled={!menu}><div>{diff}</div></RightClickMenu>;
 }
 
 /** Changes the pull request's pending comments: once changed, those left. */

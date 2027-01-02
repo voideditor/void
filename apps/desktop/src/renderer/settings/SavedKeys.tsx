@@ -62,7 +62,7 @@ function readOnly(label: string, reason: string) {
 }
 
 function RemoveKeyMenu({ pending, remove }: { pending: boolean; remove: () => void }) {
-  return <IconAction label="Remove key" disabled={pending} onClick={remove}><Trash2 size={14} /></IconAction>;
+  return <IconAction label="Remove key" busy={pending} onClick={remove}><Trash2 size={14} /></IconAction>;
 }
 
 function KeyScope({ item, project, team, collision, change }: {
@@ -77,7 +77,7 @@ function KeyScope({ item, project, team, collision, change }: {
   return (
     <>
       {collision || project.remote ? readOnly(shared ? "Shared" : "Local", reason) : (
-        <Picker label={`Scope of ${name} in ${project.name}`} options={scopes} value={shared ? "shared" : "local"} onChange={move} disabled={change.pending} align="end" />
+        <Picker label={`Scope of ${name} in ${project.name}`} options={scopes} value={shared ? "shared" : "local"} onChange={move} waiting={change.pending} align="end" />
       )}
       {shared && (
         <RemoveKeyMenu
@@ -148,7 +148,7 @@ export function ProjectKeys({ project, cloud }: { project: Project; cloud: Cloud
   const empty = local.isPending ? "" : "None";
   return (
     <>
-      <div className={entries.length ? "setting list-setting" : "setting"} data-setting="Environment variables" aria-disabled={!entries.length}>
+      <div className={entries.length ? "setting list-setting" : "setting"} data-setting="Environment">
         {entries.length ? (
           <ul className="setting-list">
             {entries.sort((a, b) => a.name.localeCompare(b.name)).map((item) => (

@@ -19,7 +19,8 @@
 // its opacity); while one grows something (a tool call opening), what's drawn may be between where it was and where it
 // goes, nothing new in it, and what fades as it grows (the task box's title and choices, easing in from nothing) is what
 // before or after draws, however it looks. A view transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
-// the pointer stops) and the macOS scrollbar aren't looked at.
+// the pointer stops), a page's loader (once that's taken a while: docs/design.md, Page loading) and the macOS scrollbar aren't
+// looked at.
 // Where a check says so: a stop on the way, whole and kept (a submenu opening a moment after its item's pointed at, as
 // Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where what was under the
 // still pointer is gone (a menu picked from or shut, a page a click opened), the browser's :hover moving a frame after (a
@@ -39,7 +40,7 @@ function recorder() {
   // What an animation moves: the page's layout (something grows), where its own thing is (it turns, slides), or how it looks.
   const LAYOUT = /^(height|width|min-|max-|margin|padding|top|left|right|bottom|inset|flex|grid|gap|font|line-height|letter-spacing|word-spacing|border-(top-|right-|bottom-|left-)?width|white-space|display)/;
   const MOTION = /^(transform|translate|scale|rotate|offset)/;
-  const NEVER = "[data-frames-probe], .tooltip, [role=tooltip]";
+  const NEVER = "[data-frames-probe], .tooltip, [role=tooltip], .page-loading-mark";
   let ignore = NEVER;
   // Looking at each frame; and keeping what they draw, for a watch (start to stop).
   let on = false;

@@ -38,6 +38,7 @@ async function receive(rows, kind = "manager") {
 
 const hidden = [
   tool("read_chat", { query: "PRIVATE other task" }), tool("message_chat", { id: "PRIVATE target", message: "PRIVATE sent text" }),
+  tool("send_message", { to: "PRIVATE recipient", message: "PRIVATE sent text" }), tool("check_message", { inboxId: "PRIVATE inbox" }),
   tool("run_terminal", { command: "PRIVATE" }),
   tool("show_widget", { html: "<script>PRIVATE</script>" }), tool("ask_user_env_var", { name: "PRIVATE" }),
   { ...text("PRIVATE migrated prose"), localOnly: true }, { ...tool("ask_user_text", { message: "PRIVATE question" }), localOnly: true },

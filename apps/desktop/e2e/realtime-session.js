@@ -35,7 +35,7 @@ function fixture(t, cached = false) {
     cloudClient: () => client, currentAccount: async () => state.account && { id: state.account },
     ok: (response) => response.data, onAccountChange: (notify) => { state.notify = notify; },
   });
-  replace("analytics", { installId: () => "installation" });
+  replace("analytics", { installId: () => "installation", trackJoined: noop });
   replace("chatInbox", { followInbox: noop, registerInbox: () => ({}) });
   replace("data", { store: { dir, threads: async () => [] } });
   replace("ipc", { emit: noop });

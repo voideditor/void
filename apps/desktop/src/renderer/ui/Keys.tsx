@@ -1,12 +1,18 @@
-import { ArrowBigUp, Command, CornerDownLeft, Option, type LucideIcon } from "lucide-react";
-
-/** The keys drawn, not typed: a font's ↩ sits high (and its ⌘ low), and isn't every font's. */
-const DRAWN: Partial<Record<string, LucideIcon>> = { "⌘": Command, "⇧": ArrowBigUp, "⌥": Option, "↩": CornerDownLeft };
+import { ArrowBigUp, ArrowLeft, ArrowRight, ChevronUp, Command, CornerDownLeft, createLucideIcon, Option, type LucideIcon } from "lucide-react";
 
 /**
- * A shortcut, as a menu's item or a tooltip shows it (docs/design.md, Keys): ⌘, ⇧, ⌥ and ↩ lucide's (12), centered on the
- * words beside them; the rest as typed. A drawn key's character is still its words (a screen reader's, the page's text),
- * unseen. `hidden`, where what it's on says its keys otherwise (a menu item's `aria-keyshortcuts`).
+ * A backtick (Terminal's ⌃`), drawn: a font's is a speck at a key's size, two pixels beside the drawn ⌃ (Dec 31: "barely
+ * legible"). A grave's stroke, down to the right, high on the line where the character sits, as long as ⌃'s arm and as heavy.
+ */
+const Grave = createLucideIcon("Grave", [["path", { d: "M9 4.5 14.5 10", key: "stroke" }]]);
+
+/** The keys drawn, not typed: a font's ↩, ⌃ and arrows sit high (and its ⌘ low), and aren't every font's; its ` is a speck. */
+const DRAWN: Partial<Record<string, LucideIcon>> = { "⌘": Command, "⇧": ArrowBigUp, "⌥": Option, "⌃": ChevronUp, "↩": CornerDownLeft, "←": ArrowLeft, "→": ArrowRight, "`": Grave };
+
+/**
+ * A shortcut, as a menu's item or a tooltip shows it (docs/design.md, Keys): ⌘, ⇧, ⌥, ⌃, ↩, ← and → lucide's, ` our own (12),
+ * centered on the words beside them; the rest as typed. A drawn key's character is still its words (a screen reader's, the
+ * page's text), unseen. `hidden`, where what it's on says its keys otherwise (a menu item's `aria-keyshortcuts`).
  */
 export function Keys({ keys, className, hidden = false }: { keys: string; className: string; hidden?: boolean }) {
   return (

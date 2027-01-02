@@ -8,6 +8,8 @@ const mod = process.platform === "darwin" ? "meta" : "ctrl";
  * Claude's desktop shortcuts, for what this app has, and ⌘J for the terminal as in VS Code; ⌥⌘B shows the column beside the
  * chat, as VS Code's secondary side bar (no board beside a chat: ⌘B is nothing here). By physical key, so they
  * work on any keyboard layout; "mod" is ⌘ on macOS, Ctrl elsewhere; modifiers in the order ctrl, meta, alt, shift.
+ * The column's own (renderer/sideKeys.ts shows them): ⌥⌘T a new tab at its end, wherever the focus is (⌘T is always the chat's),
+ * and ⌘; a side chat; its other kinds have none (the user's call, Dec 31: "should just be cmd+; is ok ^` is ok").
  */
 const SHORTCUTS = new Map<string, AppCommand>(
   Object.entries({
@@ -30,6 +32,8 @@ const SHORTCUTS = new Map<string, AppCommand>(
     "mod+shift+KeyG": "find-previous",
     // Search the chats, as Claude's and Codex's ⌘K do.
     "mod+KeyK": "search-chats",
+    "mod+alt+KeyT": "new-side-tab",
+    "mod+Semicolon": "side-chat",
   } satisfies Record<string, AppCommand>).map(([keys, command]) => [keys.replace("mod", mod), command]),
 );
 

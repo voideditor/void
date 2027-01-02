@@ -1,17 +1,19 @@
 // Teams, signed in to a stand-in for the cloud (e2e/fakes/cloud.js): the team switcher's menu and Projects' tooltip at their
 // rows' right ends; Invite people… (the team shown's settings, its invite link copied on a click, nothing picked out,
 // no name editor or Add a member, New team a link to Settings › Team, its New
-// team lit in the middle of the page); Settings › Team, every team the account's in (one it owns and one it was invited
-// to), what only owners can do there for that team's owners alone, all of it there as it opens: a name typed over only once
-// Edit's pressed, in place, Escape putting it back, Enter or a click away saving it (shown at once); Add a member lighting
-// its team's invite link, brought to the page's middle if it's out of sight; New team's field and Create team, nothing made
-// with nothing typed, a name typed making it; each team's projects listed under that team.
+// team's field open, focused, in the middle of the page); Settings › Team, every team the account's in (one it owns and one
+// it was invited to), what only owners can do there for that team's owners alone, all of it there as it opens: a name typed
+// over in place, Escape putting it back, Enter or a click away saving it (shown at once); Add a member, its card's whole row,
+// focusing its team's invite link, brought to the page's middle if it's out of sight; New team's field and Create team, nothing made
+// with nothing typed, a name typed making it; each team's projects listed under that team. Usage data (to a stand-in for
+// PostHog): a team joined, made or shared with and a link copied, once each, with no team's name or ID.
 // Usage: node e2e/teams.js
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
 const path = require("node:path");
 const { settingsAction } = require("./lib/settingsMenu");
 const { fakeCloud } = require("./fakes/cloud");
+const { fakePostHog } = require("./fakes/posthog");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -109,9 +111,9 @@ function saysOf([selector, ms]) {
 }
 
 /**
- * In the page: Settings' `selector` (a team's invite link) as Add a member shows it: lit (data-linked, its "linked" animation
- * running), how many things are, whether it's all in sight (clear of the page's fades), how far its middle is from the page's,
- * and how far the page's scrolled.
+ * In the page: Settings' `selector` (a team's invite link) as Add a member shows it: focused, its outline --accent (as every
+ * field's is while it has the focus), how many things are lit (none: docs/design.md, Lit), whether it's all in sight (clear of
+ * the page's fades), how far its middle is from the page's, and how far the page's scrolled.
  */
 function shownLink(selector) {
   const el = document.querySelector(selector);
@@ -120,8 +122,12 @@ function shownLink(selector) {
   const fade = parseFloat(getComputedStyle(view).scrollPaddingTop) || 0;
   const box = el.getBoundingClientRect();
   const port = view.getBoundingClientRect();
+  const probe = document.body.appendChild(document.createElement("i"));
+  probe.style.color = "var(--accent)";
+  const accent = getComputedStyle(probe).color;
+  probe.remove();
   return {
-    lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked" && el.getAnimations().some((a) => a.animationName === "linked" && a.playState === "running"),
+    focused: document.activeElement === el && getComputedStyle(el).borderTopColor === accent,
     litCount: document.querySelectorAll("[data-linked]").length,
     inSight: box.top >= port.top + fade && box.bottom <= port.bottom - fade,
     off: Math.round(box.top + box.height / 2 - (port.top + port.height / 2)),
@@ -133,16 +139,6 @@ function shownLink(selector) {
 /** Its middle at the page's middle (to a pixel or two), or the page as far as it scrolls that way. */
 const centered = (at) => Math.abs(at.off) <= 2 || (at.off < 0 && at.scrolled <= 1) || (at.off > 0 && at.scrolled >= at.max - 1);
 
-/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
-const litIn = (page, selector) =>
-  page.evaluate((selector) => {
-    const el = document.querySelector(selector);
-    const view = document.querySelector(".settings-page");
-    if (!el || !view) return null;
-    const box = el.getBoundingClientRect();
-    const page = view.getBoundingClientRect();
-    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
-  }, selector);
 
 /** --muted as the page has it, rgb(…): an icon's color. */
 const mutedNow = (page) => page.evaluate(() => {
@@ -157,13 +153,16 @@ const mutedNow = (page) => page.evaluate(() => {
 (async () => {
   const cloud = await fakeCloud(SEED);
   cloud.signIn(DATA, ME);
+  const posthog = fakePostHog();
+  await new Promise((r) => posthog.server.listen(0, "127.0.0.1", r));
   const errors = [];
-  const app = await electron.launch({
+  const launch = () => electron.launch({
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
-    env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
+    env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_ANALYTICS: "1", VOID_ANALYTICS_HOST: `http://127.0.0.1:${posthog.server.address().port}` },
     timeout: 30000,
   });
+  const app = await launch();
   quiet(app.process().stderr).on("data", (d) => /error|exception/i.test(String(d)) && !/Debugger|task_policy_set/.test(String(d)) && errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
@@ -173,12 +172,14 @@ const mutedNow = (page) => page.evaluate(() => {
   // Every team's members read once the teams are known: by now, as the user would open them.
   await sleep(1500);
 
-  // ---- the team switcher's menu: under its row, its right edge at the row's, where its up/down arrows are (the user's call, Dec 17)
+  // ---- the team switcher's menu: under its row, its left edge at the row's, its arrow after its name (Andrew's call, Dec 28)
   await page.locator(".team-switcher").click();
   await page.locator(".team-menu").waitFor();
   await sleep(200);
   let at = await page.evaluate(boxes, { row: ".team-switcher", menu: ".team-menu" });
-  check(near(at.menu.r, at.row.r) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its right edge at the row's (its up/down arrows')", at);
+  check(near(at.menu.x, at.row.x) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its left edge at the row's", at);
+  const arrowAfter = await page.locator(".team-switcher").evaluate((el) => el.querySelector(".team-switcher-chevron").getBoundingClientRect().left - el.querySelector(".label").getBoundingClientRect().right);
+  check(arrowAfter >= 0 && arrowAfter <= 8, "its arrow right after the team's name", arrowAfter);
   const teams = await page.locator(".team-menu .menu-item .label").allTextContents();
   check(same(teams.slice(0, 2), ["Acme", "Side project"]), "its teams: the one it owns and the one it's in", teams);
 
@@ -205,6 +206,30 @@ const mutedNow = (page) => page.evaluate(() => {
   check(onClick.start === onClick.end && onClick.length > 0 && said === "Copied", "its invite link, clicked: copied (Copy says so), nothing picked out", { ...onClick, said });
   const copiedColor = { check: await dialog.locator(".copy-field .icon-button").evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
   check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green)", copiedColor);
+  // The hand over all of it, edge to edge, Copy too, and a click anywhere on it copies (Mathew's call, Jan 1: "this whole
+  // field should get cursor pointer").
+  const notHand = await dialog.locator(".copy-field").evaluate((field) => {
+    const box = field.getBoundingClientRect();
+    const off = [];
+    for (let y = Math.ceil(box.top) + 0.5; y < box.bottom; y += 2) {
+      for (let x = Math.ceil(box.left) + 0.5; x < box.right; x += 2) {
+        const el = document.elementFromPoint(x, y);
+        if (!el || !field.contains(el) || getComputedStyle(el).cursor !== "pointer") off.push([Math.round(x - box.left), Math.round(y - box.top), el?.className]);
+      }
+    }
+    return off.slice(0, 5);
+  });
+  check(notHand.length === 0, "the hand all over its invite link's field, its edges and Copy too", notHand);
+  await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") !== "Copied", null, { timeout: 5000 }).catch(() => {});
+  // Copy in the field's middle: 2 in from its top, bottom and end, square (never hung past its edge, as a small icon button's 24 was).
+  const copyFit = await dialog.locator(".copy-field").evaluate((field) => {
+    const [input, copy] = [field.querySelector(".input"), field.querySelector(".icon-button")].map((el) => el.getBoundingClientRect());
+    return { size: [copy.width, copy.height], top: copy.top - input.top, bottom: input.bottom - copy.bottom, end: input.right - copy.right };
+  });
+  check(copyFit.size[0] === copyFit.size[1] && [copyFit.top, copyFit.bottom, copyFit.end].every((d) => Math.abs(d - 2) < 0.5), "Copy in the field's middle: square, 2 in from its top, bottom and end", copyFit);
+  await dialog.locator(".copy-field").click({ position: { x: 1, y: 1 } });
+  const cornerCopies = await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") === "Copied", null, { timeout: 3000 }).then(() => true, () => false);
+  check(cornerCopies, "clicked at its very corner, it copies too");
 
   const checkAccessPrompt = async (row, action, title, description) => {
     await settingsAction(page, row, action);
@@ -212,9 +237,9 @@ const mutedNow = (page) => page.evaluate(() => {
     await alert.waitFor();
     const prompt = [await alert.locator(".alert-title").textContent(), await alert.locator(".alert-description").textContent()];
     check(same(prompt, [title, description]), `${action} explains whose access will end`, prompt);
-    const cancel = alert.getByRole("button", { name: "Cancel" });
-    check(await cancel.evaluate(ring), `${action} opens over the invite dialog with its own ring on Cancel`);
-    await cancel.click();
+    const primary = alert.locator(".alert-buttons :is(.primary, .danger)");
+    check(await primary.evaluate(ring), `${action} opens over the invite dialog with its own ring on the main action`);
+    await alert.getByRole("button", { name: "Cancel" }).click();
     await alert.waitFor({ state: "detached" });
   };
   const originalLink = await field.inputValue();
@@ -222,7 +247,8 @@ const mutedNow = (page) => page.evaluate(() => {
   await checkAccessPrompt(dialog.locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
   check(await dialog.isVisible() && (await field.inputValue()) === originalLink && await dialog.locator(".share-member", { hasText: "Sam Rivera" }).isVisible(), "Cancel returns to Invite people with the link and member unchanged");
 
-  // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team, its button in the middle, lit
+  // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team, its New team's field open, focused, in
+  // the middle of the page, nothing lit (docs/design.md, Lit)
   at = await page.evaluate(boxes, { dialog: ".alert.invite", link: ".alert.invite .alert-aside", done: ".alert.invite .alert-buttons .button.primary", title: ".alert.invite .alert-title" });
   const linkText = await dialog.locator(".alert-aside").textContent();
   check(
@@ -238,15 +264,19 @@ const mutedNow = (page) => page.evaluate(() => {
   const shown = await page.evaluate(() => {
     const view = document.querySelector(".settings-page");
     const fade = parseFloat(getComputedStyle(view).scrollPaddingTop) || 0;
-    const button = document.querySelector('.settings-section[data-section="share"] .share-new .button').getBoundingClientRect();
+    const field = document.querySelector('.settings-section[data-section="share"] .share-new .share-new-form .input');
+    const at = field?.getBoundingClientRect();
     const page = view.getBoundingClientRect();
-    return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, top: button.top, bottom: button.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
+    return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, focused: !!field && document.activeElement === field, lit: document.querySelectorAll("[data-linked]").length, top: at?.top, bottom: at?.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop, max: view.scrollHeight - view.clientHeight };
   });
-  const newTeamLit = await litIn(page, '.settings-section[data-section="share"] .share-new .button');
-  check(!!newTeamLit?.lit && newTeamLit.text === "New team", "what it links to lit (Lit): Team's New team", newTeamLit);
-  const middle = Math.abs((shown.top + shown.bottom) / 2 - (shown.pageTop + shown.pageBottom) / 2) <= 2;
-  check(shown.chosen === "Team" && middle && shown.scrolled > 0, "it opens Settings on Team, its New team in the middle of the page", shown);
+  // In the page's middle, or as near as it scrolls: at the page's end, where New team is, the page scrolled as far as it goes.
+  const off = (shown.top + shown.bottom) / 2 - (shown.pageTop + shown.pageBottom) / 2;
+  const middle = Math.abs(off) <= 2 || (off > 0 && shown.scrolled >= shown.max - 1);
+  check(shown.chosen === "Team" && shown.focused && shown.lit === 0 && middle && shown.scrolled > 0, "it opens Settings on Team, its New team's field open and focused in the middle of the page, nothing lit", shown);
   check(!(await page.locator(".connect-list :focus").count()), "the provider picker leaves the focus in the requested settings");
+  // Escape, nothing typed: New team back, Settings still open.
+  await page.keyboard.press("Escape");
+  await settings.locator(".share-new").getByRole("button", { name: "New team", exact: true }).waitFor({ timeout: 3000 });
 
   // ---- Settings › Team: every team the account's in, as the switcher lists them; owners' controls on the one it owns alone
   const team = (teamId) => page.locator(`.team-settings[data-team="${teamId}"]`);
@@ -262,7 +292,7 @@ const mutedNow = (page) => page.evaluate(() => {
     actions: await buttonsOf(teamName(teamId)),
     linkActions: await buttonsOf(team(teamId).locator(".setting:has(.copy-field)")),
     removes: await team(teamId).locator(".share-member").getByRole("button", { name: "Remove member", exact: true }).count(),
-    addMember: await team(teamId).locator(".share-add .button").allTextContents(),
+    addMember: await team(teamId).locator(".share-add > button").allTextContents(),
   });
   const owned = await controls(ACME);
   check(
@@ -282,19 +312,30 @@ const mutedNow = (page) => page.evaluate(() => {
   );
   await checkAccessPrompt(team(ACME).locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
   await checkAccessPrompt(team(SIDE).locator(".share-add"), "Leave team", "Leave Side project?", "You’ll lose access to Side project. Are you sure you want to continue?");
-  // Add a member, its + where the avatars start, a row of its own under the last member (40 tall, its button in its middle);
-  // Delete team at that row's right, every box of the card ending where it does (the user's rules, Dec 20).
+  // Add a member, its + where the avatars start, a row of its own under the last member (40 tall), the card's whole row (the
+  // user's call, Dec 31: "the whole row should light up except if you're over the leave team"); Delete team at that row's right,
+  // a button of its own over it, every box of the card ending where it does (the user's rules, Dec 20).
   at = await team(ACME).evaluate((el) => {
     const box = (e) => e.getBoundingClientRect();
-    const [plus, add, last, person, end] = [el.querySelector(".share-add .button svg"), el.querySelector(".share-add .button"), [...el.querySelectorAll(".share-member")].at(-1), el.querySelector(".share-person"), el.querySelector(".share-add .share-end")].map(box);
+    const [plus, add, last, person, end] = [el.querySelector(".share-add .add-row svg"), el.querySelector(".share-add .add-row"), [...el.querySelectorAll(".share-member")].at(-1), el.querySelector(".share-person"), el.querySelector(".share-add .share-end")].map(box);
     const rights = [el.querySelector(".setting-field"), el.querySelector(".copy-field"), el.querySelector(".share-end")].map((e) => Math.round(box(e).right));
-    return { plusX: plus.x, personX: person.x, addMiddle: add.top + add.height / 2, lastBottom: last.bottom, endRight: Math.round(end.right), rights };
+    return { plusX: plus.x, personX: person.x, addMiddle: add.top + add.height / 2, lastBottom: last.bottom, wide: Math.round(add.width) === el.clientWidth, endRight: Math.round(end.right), rights };
   });
   check(
-    near(at.plusX, at.personX) && near(at.addMiddle, at.lastBottom + 20) && new Set(at.rights).size === 1,
-    "Add a member sits under the last member, its + where the avatars start; Delete team at its row's right, the name, the invite link and it ending on one edge",
+    near(at.plusX, at.personX) && near(at.addMiddle, at.lastBottom + 20) && at.wide && new Set(at.rights).size === 1,
+    "Add a member sits under the last member, the card's whole row, its + where the avatars start; Delete team at its row's right, the name, the invite link and it ending on one edge",
     at,
   );
+  // Pointed at anywhere but Delete team, the whole row's lit; at Delete team, Delete team alone.
+  const lastRow = team(ACME).locator(".share-add");
+  const rowAt = await lastRow.boundingBox();
+  const endAt = await lastRow.locator(".share-end").boundingBox();
+  const lit = () => lastRow.evaluate((row) => ({ row: getComputedStyle(row.querySelector(".add-row")).backgroundColor !== "rgba(0, 0, 0, 0)", end: row.querySelector(".share-end").matches(":hover") }));
+  await page.mouse.move(endAt.x - 40, rowAt.y + rowAt.height / 2);
+  const overRow = await lit();
+  await page.mouse.move(endAt.x + endAt.width / 2, endAt.y + endAt.height / 2);
+  const overEnd = await lit();
+  check(overRow.row && !overRow.end && !overEnd.row && overEnd.end, "Add a member's row lit wherever it's pointed at, not while Delete team is", { overRow, overEnd });
 
   // ---- Lock link: right beside its owners' invite link (the user's call, Dec 20: "a lock symbol next to the invite link"),
   // Reset link at its left; a click locks it on the team at once (lock_invite), the same link still there, and unlocks it.
@@ -404,22 +445,23 @@ const mutedNow = (page) => page.evaluate(() => {
   const away = { name: await nameField.inputValue(), saved: cloud.db.orgs.find((o) => o.id === ACME).name };
   check(same(away, { name: "Acme", saved: "Acme" }), "a click away saves it too", away);
 
-  // ---- Add a member: its team's invite link lit (Lit); out of sight, brought to the page's middle first (Side project's, its
-  // button scrolled to the page's top); in sight, lit where it is, nothing scrolled (Acme's, its button at the page's foot),
-  // the one lit before out at once.
+  // ---- Add a member: its team's invite link focused, its outline saying so (never a ring: docs/design.md, Lit); out of sight,
+  // brought to the page's middle first (Acme's, its row scrolled to the page's top, its members between it and its link); in
+  // sight, focused where it is, nothing scrolled (Side project's, its row at the page's foot, its two members over it). The
+  // ring a project's row had on the way back from its settings, above, out first.
+  await page.waitForFunction(() => !document.querySelector("[data-linked]"), null, { timeout: 5000 }).catch(() => {});
   const addMember = (teamId) => team(teamId).locator(".share-add .add-row");
   const INVITE = (teamId) => `.team-settings[data-team="${teamId}"] .copy-field > .input`;
-  await addMember(SIDE).evaluate((el) => el.scrollIntoView({ block: "start" }));
-  const hidden = await page.evaluate(shownLink, INVITE(SIDE));
-  await addMember(SIDE).click();
-  const brought = await page.evaluate(shownLink, INVITE(SIDE));
-  check(!hidden.inSight && brought.lit && brought.litCount === 1 && brought.inSight && centered(brought), "Add a member: its team's invite link, out of sight, brought to the page's middle and lit", { hidden, brought });
-  await addMember(ACME).evaluate((el) => el.scrollIntoView({ block: "end" }));
-  const there = await page.evaluate(shownLink, INVITE(ACME));
+  await addMember(ACME).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  const hidden = await page.evaluate(shownLink, INVITE(ACME));
   await addMember(ACME).click();
-  const litThere = await page.evaluate(shownLink, INVITE(ACME));
-  const sideOut = await page.evaluate((s) => !document.querySelector(s).hasAttribute("data-linked"), INVITE(SIDE));
-  check(there.inSight && litThere.lit && litThere.litCount === 1 && litThere.scrolled === there.scrolled && sideOut, "in sight: lit where it is, nothing scrolled; the one lit before out", { there, litThere, sideOut });
+  const brought = await page.evaluate(shownLink, INVITE(ACME));
+  check(!hidden.inSight && brought.focused && brought.litCount === 0 && brought.inSight && centered(brought), "Add a member: its team's invite link, out of sight, brought to the page's middle and focused", { hidden, brought });
+  await addMember(SIDE).evaluate((el) => el.scrollIntoView({ block: "end" }));
+  const there = await page.evaluate(shownLink, INVITE(SIDE));
+  await addMember(SIDE).click();
+  const focusedThere = await page.evaluate(shownLink, INVITE(SIDE));
+  check(there.inSight && focusedThere.focused && focusedThere.litCount === 0 && focusedThere.scrolled === there.scrolled, "in sight: focused where it is, nothing scrolled", { there, focusedThere });
 
   // ---- Settings opens whole: Team as tall from its first frame (every team's members read already)
   await page.keyboard.press("Escape");
@@ -452,6 +494,7 @@ const mutedNow = (page) => page.evaluate(() => {
   const asked = [await ask.locator(".alert-title").textContent(), await ask.locator(".alert-description").textContent()];
   // As GitHub has it: Delete's off till the team's name is typed, exactly.
   const typing = ask.getByRole("textbox");
+  check(await typing.evaluate(ring), "Delete Acme? starts with the ring on the field for the team's name");
   const offAtFirst = await ask.getByRole("button", { name: "Delete" }).isDisabled();
   await typing.fill("Acm");
   const offPartway = await ask.getByRole("button", { name: "Delete" }).isDisabled();
@@ -465,7 +508,7 @@ const mutedNow = (page) => page.evaluate(() => {
     gone: !cloud.db.orgs.some((o) => o.id === ACME),
     listed: await page.locator(".team-settings").evaluateAll((els) => els.map((el) => el.dataset.team)),
     shown: await page.locator(".team-switcher .label").textContent(),
-    lastRow: await team(SIDE).locator(".share-add .button").allTextContents(),
+    lastRow: await team(SIDE).locator(".share-add > button").allTextContents(),
     renamable: await teamName(SIDE).locator(".setting-field").count(),
   };
   check(
@@ -537,8 +580,33 @@ const mutedNow = (page) => page.evaluate(() => {
   check(same(refreshed, ["Andrew", PEOPLE[0].display_name]), "the owner sees an updated member list without a change in seat count", refreshed);
   check(await page.locator(".team-switcher .label").textContent() === "Design", "joined: the selected team");
 
+  // The team made here, shared with as its invite link's made (the Share dialog).
+  await team(made.id).getByRole("button", { name: "Create link…", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Share your work with Side B?" }).getByRole("button", { name: "Share", exact: true }).click();
+  await team(made.id).locator(".copy-field").waitFor({ timeout: 10_000 });
+
   check(errors.length === 0, "no errors in the console", errors);
   await app.close();
+
+  // ---- Usage data: each once, in order (Side project's joined as the app first saw it, Design's as it was approved), and
+  // nothing of the teams'; the link copied twice, as it was (by Copy, then at the field's very corner). Opened again, the teams
+  // it's in aren't joined again.
+  const teamEvents = () => posthog.events.map((e) => e.event).filter((name) => /team|invite/.test(name));
+  const sent = teamEvents();
+  check(same(sent, ["team_joined", "invite_link_copied", "invite_link_copied", "team_created", "team_joined", "team_sharing_on"]), "usage data: teams joined, a link copied (twice, as it was), a team made and shared with, once each", sent);
+  const reads = () => cloud.requests.filter((r) => r === "POST rpc/my_orgs").length;
+  const readBefore = reads();
+  const again = await launch();
+  await (await again.firstWindow()).waitForSelector(".team-switcher", { timeout: 20000 });
+  for (let i = 0; i < 200 && reads() === readBefore; i++) await sleep(50);
+  await sleep(500);
+  await again.close();
+  const opens = posthog.events.filter((e) => e.event === "app_opened").length;
+  check(reads() > readBefore && opens === 2 && same(teamEvents(), sent), "opened again, its teams read again: none counted as joined twice", { opens, events: teamEvents() });
+  const all = posthog.bodies.map((b) => b.text).join("\n");
+  const leaks = [ACME, SIDE, accepted, made.id, "Acme", "Side project", "Side B", "/join/"].filter((s) => all.includes(s));
+  check(leaks.length === 0, "no team's name, ID or link in anything sent", leaks);
+  posthog.server.close();
   cloud.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");
   process.exit(failures ? 1 : 0);

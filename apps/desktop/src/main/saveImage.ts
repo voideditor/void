@@ -1,6 +1,9 @@
 import { dialog } from "electron";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { CHAT_IMAGE } from "../shared/chatImages";
+import { chatImage } from "./chatImages";
+import { store } from "./data";
 import { appWindow } from "./ipc";
 
 // The name can be a path, a web address or a plugin's label. Only use its last part and supply the extension ourselves.
@@ -13,14 +16,20 @@ function imageName(name: string, format: string): string {
   return base + "." + extension;
 }
 
+/** A data URL's bytes and type. */
+function fromData(url: string): { bytes: Buffer; type: string } | null {
+  const header = /^data:(image\/[^;,]+);base64,/i.exec(url);
+  return header?.[1] ? { bytes: Buffer.from(url.slice(header[0].length), "base64"), type: header[1] } : null;
+}
+
 /** Save exactly what the chat kept. Only the native dialog supplies the destination. */
 export async function saveImage(name: string, url: string): Promise<void> {
   const win = appWindow();
   if (!win) return;
-  const header = /^data:image\/(png|jpe?g|gif|webp|avif|bmp);base64,/i.exec(url);
-  if (!header?.[1]) throw new Error("Unsupported image format.");
-  const format = header[1].toLowerCase();
-  const bytes = Buffer.from(url.slice(header[0].length), "base64");
+  const image = url.startsWith(`${CHAT_IMAGE}:`) ? await chatImage(url, (id) => store.whole(id)) : fromData(url);
+  const format = /^image\/(png|jpe?g|gif|webp|avif|bmp)$/i.exec(image?.type ?? "")?.[1]?.toLowerCase();
+  if (!image || !format) throw new Error("Unsupported image format.");
+  const { bytes } = image;
   if (!bytes.length) throw new Error("The image is empty.");
   const choice = await dialog.showSaveDialog(win, {
     title: "Save image",

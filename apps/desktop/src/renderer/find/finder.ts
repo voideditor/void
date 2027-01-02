@@ -93,7 +93,7 @@ export function placeFinder(root: Element, anchor: Element, found: (found: Found
       refresh();
     }, wait);
   });
-  watch.observe(root, { childList: true, subtree: true, characterData: true });
+  watch.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
   return {
     search: (next, from, scroll) => {
       query = next;

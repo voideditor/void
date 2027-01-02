@@ -1,19 +1,21 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
-import { ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useMemo } from "react";
 import { asTyped } from "../shared/instructions";
+import { reviewSaid } from "../shared/reviewRuns";
 import type { Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
-import { reviewerIcon } from "./ChatTabs";
+import { reviewerIcon } from "./reviewIcons";
 import { Markdown } from "./Markdown";
 import { queryClient, useAppState } from "./queries";
 import { RunView } from "./RunView";
 import { MessageList } from "./ThreadView";
+import { Caret } from "./ui/Caret";
+import { Said } from "./ui/ErrorPopups";
 
-/** A review's chat as saved: read again once it's done (its verdict in, its reply saved), as it stays from then on. */
-const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state], queryFn: () => api.reviewChat(run.id) });
+/** A review's chat as saved: read again as it's stopped, and once it's done (its verdict in, its reply saved), as it stays from then on. */
+const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state, run.ending === true], queryFn: () => api.reviewChat(run.id) });
 /** A review's chat read before its page shows (its card reached, then clicked), so it shows whole. */
 export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery(run));
 
@@ -24,8 +26,8 @@ export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery
  */
 export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string | null; onOpenFile: (file: string, line: number | null) => void }) {
   const run = useAppState()?.reviewRuns.find((r) => r.id === id);
-  const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run });
-  // Its first message is the app's own to its bot (prReviews.ts begin): drawn apart, as Void's (SentByVoid); the rest as a chat's.
+  const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run, placeholderData: keepPreviousData });
+  // Its first message is the app's own to its bot (prBotRuns.ts begin): drawn apart, as Void's (SentByVoid); the rest as a chat's.
   const { asked, messages } = useMemo(() => {
     const all = (data ?? []).map((m): UIMessage => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] }));
     const first = all[0];
@@ -59,11 +61,14 @@ function SentByVoid({ run, asked }: { run: ReviewRun; asked: string }) {
     <div className="void-message">
       <div className="message void-message-said">
         <span className="void-message-ask">
-          Review Commit: {run.commit.sha.slice(0, 7)}, “{run.commit.subject}”, against your instructions.
+          Review {run.pr ? `#${run.pr.number}, “${run.pr.title}”, at ` : "Commit: "}{run.commit.sha.slice(0, 7)}, against your instructions.
         </span>
         {changed && (
           <span className="void-message-files">
-            {changed.name} <span className="void-message-added">+{changed.added}</span> <span className="void-message-removed">−{changed.removed}</span>
+            {/* Its lines after it, a side with none left out (docs/design.md, Line counts). */}
+            {changed.name}
+            {changed.added > 0 && <> <span className="void-message-added">+{changed.added}</span></>}
+            {changed.removed > 0 && <> <span className="void-message-removed">−{changed.removed}</span></>}
           </span>
         )}
         {instructions && <InstructionsFile text={instructions} />}
@@ -83,7 +88,7 @@ function InstructionsFile({ text }: { text: string }) {
     <Collapsible.Root className="tool-call void-message-instructions">
       <Collapsible.Trigger className="tool-call-head">
         <span className="tool-call-title">Instructions.md</span>
-        <ChevronRight size={12} className="tool-call-chevron" />
+        <Caret />
       </Collapsible.Trigger>
       <Collapsible.Content className="tool-call-body">
         <p className="void-message-instructions-text">{text}</p>
@@ -105,32 +110,35 @@ function changedOf(asked: string): { name: string; added: number; removed: numbe
 }
 
 /** For a run that's gone (its task deleted): a query that's never made. */
-const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: "", commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
+const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: null, commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
 
 /** How each verdict came out, as its block says it. */
-const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled" };
+const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", warned: "Warning", failed: "Failed", canceled: "Canceled", none: "None" };
 
 /**
  * Its verdict, at the end of its chat, where the review ends (the user's call, Dec 17: "indicate it is the verdict"): a block
  * saying so (its verdict's magnifier, Verdict, and how it came out in its color), then what it found, a fail's all of it;
- * canceled, why. Still reviewing, nothing yet.
+ * canceled, or failed before it gave one, why. Still reviewing, or ended with nothing to say, nothing.
  */
 function Verdict({ review }: { review: Review }) {
   const outcome = OUTCOME[review.state];
-  if (!outcome) return null;
-  const said = review.state === "passed" || review.state === "failed" ? review.summary : "Canceled due to a newer commit";
+  if (!outcome || (review.state === "none" && !review.why)) return null;
+  const canceled = review.state === "canceled" && review.by === "you" ? "Canceled by you" : "Canceled due to a newer commit";
+  const said = review.state === "canceled" ? canceled : reviewSaid(review);
   return (
     <section className="review-verdict" data-verdict={review.state} aria-label="Verdict">
-      {/* "Verdict:", then how it came out: its icon and word together, as a status is everywhere (the user's call, Dec 18). */}
+      {/* "Verdict:", then how it came out: its word and icon together, as a status is everywhere (the user's call, Dec 18), its
+          icon after it, rightmost (Dec 24: "status indicator dot everywhere should ALWAYS be on rhs rightmost part"). */}
       <div className="review-verdict-head">
         <span className="review-verdict-label">Verdict:</span>
         <span className="review-verdict-outcome">
-          {reviewerIcon(review)}
           {outcome}
+          {reviewerIcon(review)}
         </span>
       </div>
-      {said && <p className="review-verdict-said">{said}</p>}
-      {review.state === "failed" && review.critique && <Markdown text={review.critique} />}
+      {/* Why there's none as a chat says why its reply failed: whole, where in Settings it sends you a link (Resume.tsx). */}
+      {said && (review.state === "none" ? <p className="review-verdict-said why"><Said message={said} /></p> : <p className="review-verdict-said">{said}</p>)}
+      {"critique" in review && review.critique && <Markdown text={review.critique} />}
     </section>
   );
 }

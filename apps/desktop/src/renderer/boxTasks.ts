@@ -6,12 +6,13 @@ import { ownsSession, type AppState, type CreateThreadInput, type RepoReviewer }
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
+import { unfoldOnBoard } from "./foldedSessions";
 import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { openProject } from "./openProjects";
-import { chatOriginQuery, putState, queryClient, stateKey, updateState } from "./queries";
-import { taskRootOf, type Box, type Shell } from "./shell";
+import { chatOriginQuery, putState, queryClient, stateKey } from "./queries";
+import { chainOf, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -49,9 +50,12 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
   const shown = listed(chat);
-  const root = taskRootOf({ ...s.state, threads: [...s.state.threads, shown] }, shown);
+  const withIt = { ...s.state, threads: [...s.state.threads, shown] };
+  const root = taskRootOf(withIt, shown);
   if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
-  if (!stay) {
+  // The board stays, its row in sight there: in a worktree a session works in, it's one of that one's (making.ts), under its row.
+  if (stay) unfoldOnBoard(chainOf(withIt, shown).map((t) => t.id));
+  else {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, with no tabs).
     const owner = root.id;
@@ -98,29 +102,15 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
 }
 
 /** What a box makes, of what's typed and attached in it: on every project's board, in the project picked in it (or none). */
-export async function makeTask(s: Shell, { target }: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
+export function makeTask(s: Shell, { target }: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): void {
   const { text, files, task, stay = false } = sent;
-  const made = { title: task.title, visibility: task.visibility };
+  const made = { title: task.title, visibility: task.visibility, ...(task.trigger && { triggers: [task.trigger] }) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
-  switch (task.kind) {
-    case "run":
-      startChat(s, target, input, stay);
-      return;
-    // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
-    case "recurring": {
-      if (!target.projectId) throw new Error("Repeating sessions are a project's: make one on its board.");
-      const { state: next, threadId } = await api.addRecurring({ projectId: target.projectId, text, ...task.schedule, ...made });
-      putState(next);
-      if (threadId) {
-        openProject(target.projectId);
-        if (!stay) s.openThread(threadId);
-      }
-    }
-  }
+  startChat(s, target, input, stay);
 }
 
-/** `name`, or with the next number free, one none of `taken` is: a project's bots are asked for by name (main/reviewAsks.ts). */
+/** `name`, or with the next number free, one none of `taken` is: a project's PR bots are told apart by name. */
 function freeName(name: string, taken: string[]): string {
   const has = new Set(taken.map((t) => t.toLowerCase()));
   let free = name;
@@ -129,27 +119,22 @@ function freeName(name: string, taken: string[]): string {
 }
 
 /**
- * A review bot in a project, as its onboarding makes it (BotOnboard: the board's Bots' +), in its board's Bots: it reviews
- * its project's tasks on this computer (none's made in the cloud: that's out of the app for now), with the model a new
- * session starts with, and that model's effort and fast mode. Given back as it's saved.
+ * A PR bot in a project, as its onboarding makes it (ReviewOnboard: the board's PR bots' +): on any of its pull requests but drafts till its
+ * trigger's changed, with the model a new session starts with, and that model's effort and fast mode. Given back as it's saved.
  */
-export async function makeBot(s: Shell, projectId: string, bot: { name: string; instructions: string }): Promise<RepoReviewer> {
-  const botsNow = () => (queryClient.getQueryData<AppState>(stateKey) ?? s.state).repoReviewers.filter((r) => r.projectId === projectId);
-  const before = botsNow();
-  const had = new Set(before.map((r) => r.id));
+export async function makeReview(s: Shell, projectId: string, bot: { name: string; instructions: string }): Promise<RepoReviewer> {
+  const taken = s.state.repoReviewers.filter((r) => r.projectId === projectId).map((r) => r.name);
   const settings = s.aiSettings && newSettings(s.aiSettings, "main");
-  await updateState(() =>
-    api.addRepoReviewer({
-      projectId,
-      name: freeName(bot.name, before.map((r) => r.name)),
-      instructions: bot.instructions,
-      runs: "local",
-      ...some("model", settings?.model),
-      ...some("effort", settings?.effort),
-      ...(settings?.fast && { fast: true }),
-    }),
-  );
-  const made = botsNow().find((r) => !had.has(r.id));
-  if (!made) throw new Error("Couldn’t make the bot.");
+  const { state, id } = await api.addRepoReviewer({
+    projectId,
+    name: freeName(bot.name, taken),
+    instructions: bot.instructions,
+    ...some("model", settings?.model),
+    ...some("effort", settings?.effort),
+    ...(settings?.fast && { fast: true }),
+  });
+  putState(state);
+  const made = state.repoReviewers.find((r) => r.id === id);
+  if (!made) throw new Error("Couldn’t make the PR bot.");
   return made;
 }

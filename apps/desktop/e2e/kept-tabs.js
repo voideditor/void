@@ -5,10 +5,11 @@
 // same, dragged to the column's bottom half too; at its top, at its top still as a file over its first changes. Files: a
 // folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another file's tab and back
 // (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and back. Both halves of a
-// split column, with a slow CI read finishing behind another tab. A bot's page: Runs with a run's Transcript open,
-// Instructions and back, the board and back (its row again): on Runs, the Transcript open.
+// split column, with a slow CI read finishing behind another tab. A long chat left partway up, more chats shown since than
+// are kept: at the same message; and behind its column, full screen, then beside it again.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
@@ -26,6 +27,11 @@ const world = seed("kept-tabs");
 // Its pull request's files long enough to scroll: three, forty lines of each changed.
 const changed = (name) => `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1,40 +1,40 @@\n${Array.from({ length: 40 }, (_, i) => `-export const was${i} = ${i};\n+export const now${i} = ${i};`).join("\n")}\n`;
 fs.writeFileSync(path.join(world.WORK, "pr.diff"), ["src/cart.ts", "src/checkout.ts", "src/tax.ts"].map(changed).join(""));
+// A long chat, its replies a line to a screen tall.
+const said = (i) => Array.from({ length: [1, 9, 24][i % 3] }, (_, k) => `Line ${k} of reply ${i}, with some words in it to read.`).join("\n\n");
+const talk = randomUUID();
+const messages = Array.from({ length: 60 }, (_, i) => ({ id: randomUUID(), role: i % 2 ? "assistant" : "user", text: i % 2 ? said((i - 1) / 2) : `Question ${i / 2}?`, createdAt: 1000 + i }));
+fs.writeFileSync(path.join(world.DATA, "threads", `${talk}.json`), JSON.stringify({ id: talk, projectId: "p-shop", worktreePath: null, worktreeLabel: "", title: "Long talk", createdAt: 1000, updatedAt: 2000, readAt: Date.now(), messages }));
 
 async function run(page, app) {
   const shop = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
@@ -55,14 +61,20 @@ async function run(page, app) {
     check(frames.problems.length === 0 && same(now, was), `${what}: as it was left, from the frame it shows`, { now, was, frames: describe(frames) });
   };
 
-  // ---- a task's column: Changes (its button, then Changes in its new tab), scrolled, a file folded
+  // ---- a background command run and ended first, for the Background tab's Past; then a task's column: Changes (its button,
+  // then Changes in its new tab), scrolled, a file folded
   await openTask("Add the checkout flow");
+  await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "echo tested", "run_in_background": true}');
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.api.getState().then((s) => !s.replying.length && Object.values(s.work).flat().some((w) => w.background && w.endedAt !== null)));
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side-body .review .changes .changed-file").first().waitFor();
   // At its top as a file over the first changes: at its top still, that file in view.
   fs.writeFileSync(path.join(world.CHECKOUT, "README.md"), "# Shop, open\n");
   await page.locator('.side-body .changes [data-path="README.md"]').waitFor({ timeout: 15000 });
+  // Its tab's line counts, read on their own time, have it too: they'd change in a frame looked at below.
+  await page.locator(".main-tab-item.selected", { hasText: "+21" }).waitFor({ timeout: 30000 });
   check((await page.locator(".side-body .changes").evaluate((el) => el.scrollTop)) === 0, "Changes at its top, a file over the first changed: at its top still");
   // Far down, it's drawn as it's scrolled to (near.tsx).
   await page.locator('.side-body .changes [data-path="src/receipt.ts"]').evaluate((el) => el.scrollIntoView());
@@ -183,7 +195,7 @@ async function run(page, app) {
   const runningWas = await runningPlace();
   await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().click();
   await page.locator(".side-body .running-item").waitFor();
-  await back("a run's page, then Back", page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)"), runningPlace, runningWas);
+  await back("a run's page, then Back", page.locator(".side-body .sub-bar > .crumb:not(.go-to)"), runningPlace, runningWas);
   await sideTab("Changes").click();
   await back("Background again, after another tab", sideTab("Background"), runningPlace, runningWas);
 
@@ -246,7 +258,7 @@ async function run(page, app) {
     await sideTab(label).waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
     return { low: await lowTabs(), halves: await halves() };
   };
-  await page.locator(".conversation .thread-composer textarea").click();
+  await page.locator(".conversation .thread-composer [role=textbox]").click();
   await page.evaluate((url) => window.dispatchEvent(new CustomEvent("void:open-link", { detail: { url, outside: false } })), "https://github.com/acme/shop/pull/12");
   await page.locator('.side-tabs[data-place="low"] .side-tab.selected', { hasText: "PR 12" }).waitFor();
   const linked = await closeTab("PR 12");
@@ -256,27 +268,163 @@ async function run(page, app) {
   const moved = await closeTab("Changes");
   check(same(moved, { low: ["Background", "CI"], halves: ["files", "ci"] }), "a tab dragged to the bottom half: ⌘W closes it, not the top half's", moved);
 
-  // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
+  // ---- a PR bot's page: Runs, a run's pull request open; Instructions and back; the board and its row again, on its Instructions
+  // as every bot opened is (Mathew's call, Dec 31: "when you click on a PR bot it should take you to instructions as the first
+  // thing"), the run's pull request still open beside them, as it stays while the tabs change; its Runs, out of the page while
+  // Instructions shows (kept.tsx: nothing in them to read then), as they were left, the run still picked
   await showBoard();
-  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+  await page.locator('.kanban .review-row[data-bot="Code quality"]').click();
   await page.locator(".bot-page").waitFor();
   const botTab = (name) => page.locator(".bot-page .main-header .main-tab", { hasText: name });
   await botTab("Runs").click();
   await page.locator(".bot-page .running-row").first().click();
-  await page.locator(".bot-page .bot-transcript").waitFor();
+  await page.locator(".bot-page .bot-transcript .pr-conversation").waitFor();
   const botPlace = () =>
     page.evaluate(() => ({
       tab: document.querySelector(".bot-page .main-tab[data-state=active] .label")?.textContent ?? null,
-      transcript: !!document.querySelector(".bot-page .bot-transcript"),
+      pr: document.querySelector(".bot-page .bot-transcript .pr-title-link")?.textContent ?? null,
       picked: document.querySelector(".bot-page .running-row.selected")?.dataset.running ?? null,
     }));
   const botWas = await botPlace();
-  check(botWas.tab === "Runs" && botWas.transcript && botWas.picked !== null, "a bot's Runs, a run's Transcript open beside them", botWas);
+  check(botWas.tab === "Runs" && botWas.pr === "Round totals to cents #12" && botWas.picked !== null, "a PR bot's Runs, a run's pull request open beside them", botWas);
   await botTab("Instructions").click();
   await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
   await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
   await showBoard();
-  await back("the board, then its row again", page.locator('.kanban .bot-row[data-bot="Code quality"]'), botPlace, botWas);
+  await back("the board, then its row again: on its Instructions, the pull request still open", page.locator('.kanban .review-row[data-bot="Code quality"]'), botPlace, { ...botWas, tab: "Instructions", picked: null });
+  await back("then its Runs", botTab("Runs"), botPlace, botWas);
+
+  // ---- a chat left partway up, then more chats shown than are kept (KeptChats.tsx): drawn anew, at the message it was left at
+  await openTask("Long talk");
+  const chat = page.locator(".chat-place .messages:not([hidden])");
+  const chatPlace = () =>
+    chat.evaluate((el) => {
+      const { top } = el.getBoundingClientRect();
+      const first = [...el.querySelectorAll(".messages-inner > [data-message]")].find((m) => m.getBoundingClientRect().bottom > top);
+      return { kept: el.matches("[data-was]"), message: first.dataset.message, down: Math.round(first.getBoundingClientRect().top - top) };
+    });
+  const under = await chat.evaluate(async (el) => {
+    el.scrollTop = 1200;
+    // What's near there is laid out as it comes near.
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    return el.scrollHeight - el.clientHeight - el.scrollTop;
+  });
+  const chatWas = await chatPlace();
+  check(under > 1000, "a long chat partway up", { under, ...chatWas });
+  await chat.evaluate((el) => (el.dataset.was = ""));
+  for (const title of ["Fix totals", "Add a receipt page", "Write the docs", "Set up the repo", "Add the checkout flow"]) await openTask(title);
+  await showBoard();
+  await page.evaluate(() => {
+    window.downFaded = false;
+    document.addEventListener("transitionrun", (e) => e.target.matches?.(".scroll-down") && (window.downFaded = true));
+  });
+  await back("more chats shown since than are kept, then it again", page.locator('.kanban .task-row[data-title="Long talk"]'), chatPlace, chatWas);
+  check((await chat.evaluate((el) => !!el.closest(".thread").querySelector(".scroll-down.shown"))) && !(await page.evaluate(() => window.downFaded)), "its button back down there as it opens, no fade");
+
+  // Partway up, a round button 8 over its box, in its middle (docs/design.md, Scrolled up), there from the frame it shows (above);
+  // clicked, the chat's at its end at once, the button fading from the next frame already, never a slow scroll (the user's
+  // call, Jan 1: "when click on downarrow make it happen instantly not slow scroll").
+  const thread = page.locator(".chat-place .thread:visible");
+  const down = thread.locator(".scroll-down.shown");
+  const [button, field] = await Promise.all([down.boundingBox(), thread.locator(".composer-box").boundingBox()]);
+  check(!!button && !!field && Math.abs(button.y + button.height + 8 - field.y) <= 1 && Math.abs(button.x + button.width / 2 - (field.x + field.width / 2)) <= 1, "partway up, a round button 8 over the box, in its middle", { button, field });
+  // Whether the button fades is heard as it starts, not looked for after: a slow Mac is done fading by then.
+  const clickDown = async () => {
+    await thread.locator(".scroll-down").evaluate((el) => {
+      window.downFaded = false;
+      el.addEventListener("transitionrun", (e) => e.propertyName === "opacity" && (window.downFaded = true));
+    });
+    await down.click();
+    return page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = document.querySelector(".chat-place .messages:not([hidden])");
+      const button = el?.closest(".thread")?.querySelector(".scroll-down");
+      done({ left: el ? Math.round(el.scrollHeight - el.clientHeight - el.scrollTop) : null, shown: !!button?.matches(".shown"), faded: window.downFaded, hidden: !!button && getComputedStyle(button).visibility === "hidden" });
+    }))));
+  };
+  const ended = await clickDown();
+  check(ended.left !== null && ended.left <= 2 && !ended.shown && ended.faded, "clicked, the chat at its end at once, no slow scroll, and the button fading out", ended);
+  await thread.locator(".scroll-down").waitFor({ state: "hidden", timeout: 5000 });
+  // Scrolled up again, it fades in.
+  const words = await thread.locator(".messages").boundingBox();
+  await page.mouse.move(words.x + words.width / 2, words.y + words.height / 2);
+  await page.evaluate(() => (window.downFaded = false));
+  await page.mouse.wheel(0, -900);
+  await down.waitFor();
+  check(await page.waitForFunction(() => window.downFaded, null, { timeout: 5000 }).then(() => true, () => false), "scrolled up, the button fades in");
+  await clickDown();
+  await thread.locator(".scroll-down").waitFor({ state: "hidden", timeout: 5000 });
+  // With reduced motion, no fade: gone at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(words.x + words.width / 2, words.y + words.height / 2);
+  await page.mouse.wheel(0, -900);
+  await down.waitFor();
+  const still = await clickDown();
+  check(still.left !== null && still.left <= 2 && !still.faded && still.hidden, "with reduced motion, the button's gone at once, no fade", still);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  // ---- the column full screen (docs/design.md, The side column): all of the chat's room, the chat put away; then beside it
+  // again, the chat where it was scrolled, in the frame it's clicked, another task shown between or not
+  await toggle.click();
+  await page.locator(".side-body .side-new-option").first().waitFor();
+  const full = page.locator('.side-tabs .panel-toggles button[aria-label="Full screen"]');
+  const exit = page.locator('.side-tabs .panel-toggles button[aria-label="Exit full screen"]');
+  const rowPlace = () =>
+    page.evaluate(() => {
+      const box = (selector) => {
+        const r = document.querySelector(selector)?.getBoundingClientRect();
+        return r ? [Math.round(r.left), Math.round(r.right)] : null;
+      };
+      return { row: box(".main-split"), chat: box(".main-pane"), side: box('[data-pane="side"]'), buttons: [...document.querySelectorAll(".panel-toggles button")].map((b) => b.getAttribute("aria-label")) };
+    });
+  const split = await rowPlace();
+  await chat.evaluate(async (el) => {
+    el.scrollTop = 1200;
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+  });
+  const besideWas = await chatPlace();
+  check(same(split.buttons, ["Full screen", "Side panel"]) && !!split.chat, "Full screen, at the side panel's button's left", split);
+  const whole = { row: split.row, chat: null, side: split.row, buttons: ["Exit full screen", "Side panel"] };
+  await back("Full screen: the column all of the row, the chat gone", full, rowPlace, whole);
+  await back("out of it: the chat where it was scrolled", exit, chatPlace, besideWas);
+  check(same(await rowPlace(), split), "each as wide as it was", await rowPlace());
+  await full.click();
+  await openTask("Fix totals");
+  await openTask("Long talk");
+  check(same(await rowPlace(), whole), "another task, then this one again: full screen still", await rowPlace());
+  await back("then out of it: the chat where it was scrolled still", exit, chatPlace, besideWas);
+  // Hidden from full screen, it's beside the chat as it's shown again.
+  await full.click();
+  await toggle.click();
+  await page.locator(".side-body").waitFor({ state: "detached" });
+  await toggle.click();
+  await page.locator(".side-body").waitFor();
+  check(same(await rowPlace(), split), "hidden, then shown again: beside the chat", await rowPlace());
+  // A notification's chat shows, full screen or not.
+  await full.click();
+  await exit.waitFor();
+  await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:open", id), talk);
+  await full.waitFor();
+  check(same(await rowPlace(), split), "its notification clicked: the chat beside it again", await rowPlace());
+  // A reply that ended behind it isn't seen, a command of its still running: gone to from another task, its chat shows.
+  await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "sleep 90", "run_in_background": true}\n/tool bash {"command": "sleep 2"}');
+  await page.keyboard.press("Enter");
+  await page.locator('.conversation .thread-composer button[aria-label="Stop"]').waitFor();
+  await full.click();
+  await exit.waitFor();
+  const unseen = () =>
+    page.evaluate(async (id) => {
+      const { threads, replying } = await window.api.getState();
+      const t = threads.find((t) => t.id === id);
+      return !replying.includes(id) && (t?.finishedAt ?? 0) > (t?.seenAt ?? 0);
+    }, talk);
+  let isNew = false;
+  for (let i = 0; i < 100 && !isNew; i++) {
+    await sleep(100);
+    isNew = await unseen();
+  }
+  await openTask("Fix totals");
+  await openTask("Long talk");
+  check(isNew && same(await rowPlace(), split), "a reply ended behind it is new to you: its row shows the chat", { isNew, now: await rowPlace() });
 }
 
 (async () => {

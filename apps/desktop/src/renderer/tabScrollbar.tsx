@@ -26,9 +26,6 @@ function placeThumb(list: HTMLElement, now = false): void {
   bar.style.width = `${(clientWidth / scrollWidth) * clientWidth}px`;
 }
 
-/** Where the app scrolled a list to itself (the tab shown kept in sight): that scroll isn't the user's, and shows no thumb. */
-const revealedTo = new WeakMap<HTMLElement, number>();
-
 /**
  * A bar's tabs' scrollbar, as VS Code's: the list's own hidden (it scrolls sideways, a wheel turned up or down too), a thin
  * thumb floating over the bar's bottom edge in its place, taking no room, fading in as the tabs are pointed at or scrolled,
@@ -63,12 +60,9 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
     if (!over.current) fading.current = window.setTimeout(hide, LINGER_MS);
   };
   const events = {
-    onScroll: (e: UIEvent<HTMLElement>) => {
-      const el = e.currentTarget;
-      const to = revealedTo.get(el);
-      revealedTo.delete(el);
-      if (to === undefined || Math.abs(to - el.scrollLeft) > 0.5) show();
-    },
+    // It shows for the user's wheel, not for a scroll alone: the app's (the tab shown kept in sight), or the browser's, with
+    // less to scroll (the bar wider, a tab's name shorter).
+    onScroll: (e: UIEvent<HTMLElement>) => placeThumb(e.currentTarget),
     onPointerEnter: () => {
       over.current = true;
       show();
@@ -80,6 +74,7 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
       hide();
     },
     onWheel: (e: WheelEvent<HTMLElement>) => {
+      show();
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
     },
   };
@@ -87,11 +82,13 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
   return { events, bar };
 }
 
-/** Room kept in sight round the tab shown (CSS pixels): a generous bit of what's before it, a bit of what's after (the + after the last). */
+/** Room kept in sight round the tab shown (CSS pixels): a generous bit of what's before it, a bit of what's after (the next tab's start). */
 const BEFORE = 64;
 const AFTER = 32;
+/** What an edge with more past it fades (panels.css): the tab's end, its × there, stays clear of it. */
+const FADE = 24;
 
-/** Where its list's to scroll to for the tab shown to be whole in sight, with room round it: no further than it must, the room before it first. */
+/** Where its list's to scroll to for the tab shown to be whole in sight, with room round it: no further than it must, the room before it first, but never at the cost of its end. */
 function revealed(el: HTMLElement): number | null {
   const tab = el.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
   const whole = tab?.closest<HTMLElement>(".main-tab-item, .side-tab") ?? tab;
@@ -99,7 +96,7 @@ function revealed(el: HTMLElement): number | null {
   const [list, at] = [el.getBoundingClientRect(), whole.getBoundingClientRect()];
   const [left, right] = [at.left - list.left + el.scrollLeft, at.right - list.left + el.scrollLeft];
   const after = Math.max(el.scrollLeft, right + AFTER - el.clientWidth);
-  return Math.max(0, Math.min(after, left - BEFORE, el.scrollWidth - el.clientWidth));
+  return Math.max(0, Math.min(Math.max(Math.min(after, left - BEFORE), Math.min(right + FADE - el.clientWidth, left)), el.scrollWidth - el.clientWidth));
 }
 
 /**
@@ -116,7 +113,6 @@ export function useShownTabInView(list: RefObject<HTMLElement | null>, shown: st
     const reveal = () => {
       const to = revealed(el);
       if (to === null || Math.abs(to - el.scrollLeft) <= 0.5) return;
-      revealedTo.set(el, to);
       el.scrollTo({ left: to, behavior: "instant" });
       // Its thumb with it, in this frame (its scroll event comes in the next).
       placeThumb(el);

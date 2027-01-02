@@ -42,7 +42,7 @@ extraResources:
   - from: claude-code/${arch}
     to: claude-code
   # The Codex CLI the app comes with (src/main/cli-agents/codex.ts), likewise (scripts/codex.mjs puts each chip's in codex/),
-  # with its license and notice.
+  # with the program its web search runs in, its license and its notice.
   - from: codex/${arch}
     to: codex
 mac:

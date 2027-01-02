@@ -13,7 +13,7 @@ import WorktreeRace from "./worktree-race";
 
 export const metadata = {
   alternates: { canonical: siteUrl },
-  description: "Void is an open source IDE that brings the power of swarms and shared memory to your coding team.",
+  description: "Void is an open source IDE. Bring any model for free, use swarms, and access shared team memories and cloud sessions.",
 };
 
 export default async function Home() {

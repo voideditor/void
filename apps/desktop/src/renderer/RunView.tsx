@@ -1,18 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, CircleX, LoaderCircle } from "lucide-react";
+import { CircleCheck, CircleX } from "lucide-react";
 import { isToolUIPart, type UIMessage } from "ai";
 import type { ReactNode } from "react";
 import type { WorkItem } from "../shared/types";
 import { api } from "./api";
-import { useChatScroll } from "./chatScroll";
+import { InitialChatTop, useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
 import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
-import { ChatPane, MessageList } from "./ThreadView";
+import { ChatPane } from "./ChatPane";
+import { MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
+import { PageLoading } from "./ui/PageLoading";
 
 type OpenFile = (file: string, line: number | null) => void;
+const AT_TOP = { top: 0 };
 
 /**
  * A run's page in the side column's Background tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
@@ -26,13 +29,9 @@ export function RunView({ head, cwd, onOpenFile, loading, fromTop = false, child
     <div className="thread run-view">
       <ChatPane scroll={scroll} worktree={cwd} onOpenFile={onOpenFile}>
         {head !== undefined && <div className="run-head">{head}</div>}
-        {children}
+        <InitialChatTop.Provider value={fromTop ? AT_TOP : undefined}>{children}</InitialChatTop.Provider>
       </ChatPane>
-      {loading && (
-        <div className="page-loading" role="status" aria-label="Reading it">
-          <LoaderCircle size={14} className="spin" />
-        </div>
-      )}
+      {loading && <PageLoading label="Reading it" />}
     </div>
   );
 }
@@ -49,7 +48,7 @@ function standing(item: WorkItem): string {
 /**
  * A background run's state in its row and on its page, changing in place (IconIn). Keep the words (including a command's
  * exit code) in the tooltip. At it, the at-work dot a session's row has (the user's call, Dec 22: "can we use the same
- * pulsing loader for in-progress items that we use in the left sidebar"), fading out as that dot as it ends.
+ * pulsing loader for in-progress items that we use in the left sidebar"), gone at once as it ends.
  */
 export function StateIcon({ item }: { item: WorkItem }) {
   const label = standing(item);
@@ -68,13 +67,13 @@ function runState(item: WorkItem): { shows: string; icon: ReactNode } {
   return { shows: "failed", icon: <CircleX size={14} className="run-state" data-ok="false" aria-hidden /> };
 }
 
-/** Under the crumb: its state and how long (Stop is on its row, in the Background tab's list). */
+/** Under the crumb: how long, then its state, rightmost as every status is (Stop is on its row, in the Background tab's list). */
 function WorkHead({ item }: { item: WorkItem }) {
   const going = item.endedAt === null;
   return (
     <>
-      <StateIcon item={item} />
       {going ? <Stopwatch since={item.startedAt} className="list-time" /> : <span className="list-time">{elapsed((item.endedAt ?? item.startedAt) - item.startedAt)}</span>}
+      <StateIcon item={item} />
     </>
   );
 }

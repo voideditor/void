@@ -1,7 +1,7 @@
 // Projects per team (main/teamProjects.ts), signed in to a stand-in for the cloud (e2e/fakes/cloud.js): the projects here
 // sorted into teams the first time, each into the teams its tasks are in (else the team shown), one on GitHub put on each's
 // list in the cloud (not one a list took off); each team's sidebar its own list, empty No project hidden; a teammate's
-// project not on this computer on its team's list, its board with their task and Set up in its box's place, Default location (the
+// project not on this computer on its team's list, its board with their task and Set up in its box's place, Clone (the
 // GitHub CLI's) making it a project here with the list's id; renamed in one team, for that team's list alone; removed in
 // one, asked first (it's for everyone in the team), and off that list alone; added while a team shows, on its list; dragged
 // into order in one team, another's kept. Drives the built app, hidden, with --mock-ai and scratch data. With SHOTS (a
@@ -76,7 +76,6 @@ function repo(name, origin) {
 }
 const DEMO = repo("demo", "acme/demo");
 const BOTH = repo("both", "acme/both");
-git(BOTH, "branch", "release");
 const SIDE_REPO = repo("side", "lee/side");
 const OLD = repo("old", "acme/old");
 const SCRATCH = repo("scratch", null);
@@ -88,7 +87,7 @@ git(WORK, "clone", "-q", "--bare", repo("tool-on-github", null), path.join(GITHU
 const gh = `#!/bin/sh\nif [ "$1" = repo ] && [ "$2" = clone ]; then\n  git clone -q "${GITHUB}/$(basename "$3").git" "$4" && git -C "$4" remote set-url origin "git@github.com:$3.git"\n  exit $?\nfi\necho '[]'\n`;
 fs.writeFileSync(path.join(BIN, "gh"), gh, { mode: 0o755 });
 const STORED = [["p-demo", "demo", DEMO], ["p-both", "both", BOTH], ["p-side", "side", SIDE_REPO], ["p-old", "old", OLD], ["p-scratch", "scratch", SCRATCH], ["p-notes", "notes", NOTES]];
-// The same checkout across teams has a local merge target saved by an earlier version.
+// One with a branch an earlier version saved for its tasks to merge into, which no screen has any more: dropped.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify(STORED.map(([pid, name, dir]) => ({ id: pid, name, path: dir, ...(dir === BOTH && { mergeInto: "release" }) }))));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
@@ -214,7 +213,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     const marker = setting(label).getByRole("img", { name: scope });
     check((await tipOf(marker, scope)) === scope, `${label} identifies its scope on hover: ${scope}`);
   }
-  check((await shownProject()).defaultBranch === "release", "An owner's checkout uses the saved local branch");
+  check((await shownProject()).defaultBranch === "main" && !("mergeInto" in (await shownProject())), "A branch an earlier version saved to merge into isn't used");
   await shot("team-owner");
   await closeSettings();
 
@@ -244,8 +243,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
   check(await shows(SIDE_LIST), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
-  check(local().mergeInto === "release" && (await shownProject()).defaultBranch === "release" &&
-    cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "The saved branch applies across teams but stays on the local project");
+  check((await shownProject()).defaultBranch === "main" && cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "Nor in another team, nor sent to one");
   await page.mouse.move(10, 10);
   await shot("team-member");
   await closeSettings();
@@ -253,12 +251,15 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "tool");
   const setUp = page.locator('.kanban .notice[aria-label="Set up"]');
   await setUp.waitFor({ timeout: 10000 });
-  const defaultLocation = setUp.getByRole("button", { name: "Default location", exact: true });
+  const clone = setUp.getByRole("button", { name: "Clone", exact: true });
+  const reconnect = setUp.getByRole("button", { name: "Reconnect", exact: true });
   const folderOptions = setUp.getByRole("button", { name: "Project folder options" });
-  const setupShown = async () => same(await setUp.locator(".notice-words p").allTextContents(), ["Folder disconnected", "Pick a location for this project."]) &&
-    await setUp.evaluate((el) => getComputedStyle(el).borderStyle === "none") &&
-    await defaultLocation.isVisible() && await folderOptions.isVisible() && (await setUp.locator("button").count()) === 2;
-  const chooseLocation = async (key, folder) => {
+  // As it waits: with no checkout in the default location, Clone; with one there (disconnected on purpose), Reconnect.
+  const waiting = { detail: "Clone the project or choose its folder.", main: clone };
+  const setupShown = async ({ detail, main } = waiting) => same(await setUp.locator(".notice-words p").allTextContents(), ["Folder disconnected", detail]) &&
+    await setUp.evaluate((el) => getComputedStyle(el).borderStyle === "solid") &&
+    await main.isVisible() && await folderOptions.isVisible() && (await setUp.locator("button").count()) === 2;
+  const chooseLocation = async (key, folder, shown = waiting) => {
     await app.evaluate(({ dialog }) => {
       dialog.lastFolderPick = null;
       dialog.showOpenDialog = (...args) => new Promise((resolve) => {
@@ -267,19 +268,19 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       });
     });
     await folderOptions.click();
-    await page.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
+    await page.getByRole("menuitem", { name: "Choose existing folder…" }).waitFor();
     await page.keyboard.press(key);
     const label = key === "e" ? "Use folder" : "Clone here";
     check(await within(async () => (await app.evaluate(({ dialog }) => dialog.lastFolderPick)) === label, 3000),
       `${key.toUpperCase()} opens the ${label} folder picker`);
-    check(await setupShown() && await defaultLocation.isEnabled() && await folderOptions.isEnabled(),
-      `While ${label} is open, Default location keeps its label and both buttons remain enabled`, await setUp.locator("button").allTextContents());
+    check(await setupShown(shown) && await shown.main.isEnabled() && await folderOptions.isEnabled(),
+      `While ${label} is open, the main button keeps its label and both buttons remain enabled`, await setUp.locator("button").allTextContents());
     await app.evaluate(({ dialog }, dir) => dialog.finishFolderPick(dir), folder);
   };
   const titles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   check(
     (await page.locator(".kanban .composer").count()) === 0 && await setupShown() && (await within(async () => same(await titles(), ["Speed up the parser"]))),
-    "tool's board has Lee's task and the disconnected folder notice with Default location and its menu",
+    "tool's board has Lee's task and the disconnected folder notice with Clone and its menu",
     { buttons: await setUp.locator("button").allTextContents(), tasks: await titles() },
   );
   const noticeBounds = await setUp.boundingBox();
@@ -287,49 +288,57 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await shot("set-up");
   await folderOptions.click();
   const choices = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label").textContent, item.getAttribute("aria-keyshortcuts")]));
-  check(same(choices, [["Folder already exists", "E"], ["Clone in custom folder", "O"]]), "The two checkout choices and shortcuts", choices);
+  check(same(choices, [["Choose existing folder…", "E"], ["Clone to folder…", "C"]]), "The two checkout choices and shortcuts", choices);
   await shot("set-up-options");
   await page.keyboard.press("Escape");
-  for (const key of ["o", "e"]) {
+  for (const key of ["c", "e"]) {
     await chooseLocation(key, null);
-    check(await setupShown() && await defaultLocation.isEnabled() && await folderOptions.isEnabled() &&
+    check(await setupShown() && await clone.isEnabled() && await folderOptions.isEnabled() &&
       !readProjects().some((p) => p.id === P_TOOL) && !fs.existsSync(path.join(DATA, "projects", "tool")),
-      `Cancelling the ${key === "o" ? "clone" : "existing folder"} picker keeps the project disconnected`);
+      `Cancelling the ${key === "c" ? "clone" : "existing folder"} picker keeps the project disconnected`);
   }
-  await defaultLocation.click();
+  await clone.click();
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
   const composerBounds = await page.locator(".kanban .composer").boundingBox();
-  check(composerBounds && same(noticeBounds, composerBounds) && same(edges, [composerBounds.x, composerBounds.x + composerBounds.width]),
-    "Folder disconnected fills the empty project composer with its icon and action aligned to the composer edges", { noticeBounds, composerBounds, edges });
+  // Its outline a hairline (a device pixel at 1x), its icon 15 in, where the box's + is, and its action 12 in.
+  const near = (a, b) => Math.abs(a - b) <= 1;
+  check(composerBounds && same(noticeBounds, composerBounds) && near(edges[0], composerBounds.x + 15.5) && near(edges[1], composerBounds.x + composerBounds.width - 12.5),
+    "Folder disconnected fills the empty project composer, outlined as its box, its icon where the box's + is and its action 12 in", { noticeBounds, composerBounds, edges });
   const tool = readProjects().find((p) => p.id === P_TOOL);
   check(
     tool?.path === path.join(DATA, "projects", "tool") && fs.existsSync(path.join(tool.path, "README.md")) && same(tool.teams, [SIDE]) && (await page.locator(".kanban .board-title").textContent()) === "tool",
-    "Default location clones tool in the default project location, preserving the team's project ID, board and composer",
+    "Clone clones tool in the default project location, preserving the team's project ID, board and composer",
     tool,
   );
   check(same(await titles(), ["Speed up the parser"]) && same(await names(), ["both", "side", "notes", "tool", "lib"]), "Lee's task still on its board; its row where it was", { tasks: await titles(), names: await names() });
 
+  // Disconnected on purpose, its checkout still in the default location: Reconnect, waiting for a click (only a folder gone,
+  // or a team's project not here, is connected by itself: main/state.ts withFound).
+  // The home folder as ~, the app's (its HOME the scratch one above, not this computer's).
+  const found = { detail: `Found in ${tool.path.startsWith(`${HOME}/`) ? `~${tool.path.slice(HOME.length)}` : tool.path}.`, main: reconnect };
   await page.evaluate((pid) => window.api.setProjectFolder(pid, null), P_TOOL);
   await changed();
   await setUp.waitFor({ timeout: 5000 });
-  check(same(await titles(), ["Speed up the parser"]) && !(await page.locator(".kanban .composer").count()),
-    "disconnecting tool keeps Lee's task on the board while it waits for a checkout");
-  await defaultLocation.click();
+  check(same(await titles(), ["Speed up the parser"]) && !(await page.locator(".kanban .composer").count()) && await within(() => setupShown(found)),
+    "disconnecting tool keeps Lee's task on the board while it waits, offering Reconnect for the checkout in the default location",
+    await setUp.locator(".notice-words p").allTextContents());
+  await reconnect.click();
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
   check(readProjects().find((p) => p.id === P_TOOL)?.path === tool.path && same(await titles(), ["Speed up the parser"]),
-    "Default location reconnects a matching checkout in the default location on the same team project, keeping Lee's task");
+    "Reconnect connects the matching checkout in the default location on the same team project, keeping Lee's task");
 
   await page.evaluate((pid) => window.api.setProjectFolder(pid, null), P_TOOL);
   await changed();
   await setUp.waitFor({ timeout: 5000 });
-  await chooseLocation("o", REPOS);
+  await within(() => setupShown(found));
+  await chooseLocation("c", REPOS, found);
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
   const custom = readProjects().filter((p) => p.id === P_TOOL);
   check(custom.length === 1 && custom[0].path === path.join(REPOS, "tool") && fs.existsSync(path.join(REPOS, "tool", "README.md")) &&
     fs.existsSync(path.join(tool.path, "README.md")) && same(await titles(), ["Speed up the parser"]),
     "Clone inside a folder creates a checkout inside the chosen parent, preserving the default checkout and team session", custom);
 
-  // ---- lib set up by a folder chosen (its settings' Add folder…, or Set up's Folder already exists): not one of its repository's
+  // ---- lib set up by a folder chosen (its settings' Add folder…, or Set up's Choose existing folder…): not one of its repository's
   // refused; its checkout here, made a project there, with the list's id
   const setUpIn = (folder) => page.evaluate(([pid, dir]) => window.api.setUpProject(pid, "folder", dir).then(({ projectId, error }) => projectId ?? error), [P_LIB, folder]);
   const wrong = await setUpIn(SCRATCH);
@@ -357,14 +366,16 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     );
     const project = rows[0];
     check(
-      project?.teamScope?.projectId === sideBoth && project.teamScope.userId === ME && project.teamScope.teamId === SIDE && project.mergeInto === "release",
-      "The team association and local merge target survive folder changes",
+      project?.teamScope?.projectId === sideBoth && project.teamScope.userId === ME && project.teamScope.teamId === SIDE,
+      "The team association survives folder changes",
       project,
     );
   }
   await projectRow("both").locator(".row-main").click();
   await openBoth();
   await settingsAction(page, projectSettings.locator(".project-folder-row"), "Disconnect folder");
+  // Asked first, as Delete is (the user's call, Dec 24).
+  await page.locator(".alert").getByRole("button", { name: "Disconnect", exact: true }).click();
   await projectSettings.getByRole("button", { name: "Add folder…" }).waitFor();
   await closeSettings();
   await setUp.waitFor({ timeout: 5000 });
@@ -429,8 +440,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(await shows(["demo", "both", "scratch"]), "Acme's: in its order as it was, both by Acme's name for it", await names());
   const back = await shownProject();
   check(
-    back.teamScope?.projectId === acmeBoth && back.mergeInto === "release",
-    "The same checkout returns to Acme's team project and keeps its local branch",
+    back.teamScope?.projectId === acmeBoth,
+    "The same checkout returns to Acme's team project",
     back,
   );
   // tool's board was shown: not Acme's, so Acme's first project's is, its box sending there (not to tool).
@@ -439,15 +450,15 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
 
   // ---- a board's draft is its team's own: the same checkout's both teams', and what's typed in its box in Acme isn't in its
   // box in Side project, then is again back in Acme
-  const boardBox = page.locator(".kanban .new-chat textarea");
+  const boardBox = page.locator(".kanban .new-chat [role=textbox]");
   await projectRow("both").locator(".row-main").click();
   await boardBox.fill("Acme's words for both");
   await switchTo("Side project");
   await projectRow("both, on the side").locator(".row-main").click();
-  check((await boardBox.inputValue()) === "", "a board's draft is its team's: Acme's words for both aren't in its box in Side project", await boardBox.inputValue());
+  check((await boardBox.textContent()) === "", "a board's draft is its team's: Acme's words for both aren't in its box in Side project", await boardBox.textContent());
   await switchTo("Acme");
   await projectRow("both").locator(".row-main").click();
-  check((await boardBox.inputValue()) === "Acme's words for both", "and back in Acme, they're in its box again", await boardBox.inputValue());
+  check((await boardBox.textContent()) === "Acme's words for both", "and back in Acme, they're in its box again", await boardBox.textContent());
   await boardBox.fill("");
   await projectRow("demo").locator(".row-main").click();
 
@@ -456,10 +467,11 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const sideBefore = listOf(SIDE);
   await projectRow("demo").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete project…" }).click();
-  // Its own settings, at their end, Delete project lit there (the user's call, Dec 20).
-  await page.locator('.page.project-settings [data-section="delete"] .setting[data-linked]').waitFor();
-  check(!(await page.getByRole("alertdialog").count()) && listOf(ACME).some((p) => p.name === "demo" && p.on),
-    "The sidebar shortcut opens the project's settings at Delete project without deleting the project");
+  // Its own settings, at their end where Delete project is, its question already open over them (the user's call, Dec 20).
+  await page.locator(".page.project-settings").waitFor();
+  await page.getByRole("alertdialog").waitFor({ timeout: 5000 });
+  check(!(await page.locator("[data-linked]").count()) && listOf(ACME).some((p) => p.name === "demo" && p.on),
+    "The sidebar shortcut opens the project's settings at Delete project, its question open, without deleting the project");
   await askDeleteProject(page, "demo");
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });
@@ -532,8 +544,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(same(first, ["notes", "both", "scratch", "demo"]) && !said.includes("couldn't read the account's teams"),
     "started again offline: Acme's list as it was kept, from the first, before the servers are given up on", { first, said });
   const restored = await offline.evaluate(() => window.api.getState().then((s) => s.projects.find((p) => p.id === "p-both")));
-  check(restored.teamScope?.projectId === acmeBoth && restored.mergeInto === "release" && !Object.hasOwn(restored, "gitPermissions"),
-    "Offline startup keeps the team association and local branch and ignores legacy Git settings", restored);
+  check(restored.teamScope?.projectId === acmeBoth && !Object.hasOwn(restored, "mergeInto") && !Object.hasOwn(restored, "gitPermissions"),
+    "Offline startup keeps the team association and ignores legacy Git settings", restored);
   await again.close();
   console.log(`\n${failures === 0 ? "all passed" : `${failures} failed`}`);
   process.exit(failures === 0 ? 0 : 1);

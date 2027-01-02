@@ -79,7 +79,7 @@ async function launch(shell) {
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.locator('.tree .row-main:has(.label:text-is("demo"))').click();
   await page.locator('.kanban .task-row[data-title="Work"]').click();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   return { app, page, errors };
 }
 
@@ -87,8 +87,8 @@ async function launch(shell) {
   let { app, page, errors } = await launch(fs.existsSync("/bin/zsh") ? "/bin/zsh" : process.env.SHELL);
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
   const send = async (text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
   };
   /** Keep the index of this reply so its buttons still work after another reply arrives. */
   const ask = async (text) => {
@@ -240,7 +240,7 @@ async function launch(shell) {
   const sent = await reply.innerText();
   check(sent.includes(`user: [terminal] Ran ${FAILS}`.slice(0, 66)) && sent.includes("user: [terminal] Ran echo mock-run-button"), "the next reply's prompt has them", sent.slice(0, 1500));
   reply = await ask("/system");
-  check((await reply.innerText()).includes("the app automatically resumes your turn when the command finishes"), "the system prompt says when the agent resumes");
+  check((await reply.innerText()).includes("with its exit code and output, and you can carry on from there"), "the system prompt says what it gets when the command ends");
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

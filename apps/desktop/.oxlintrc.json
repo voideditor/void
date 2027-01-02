@@ -32,6 +32,7 @@
     "react/exhaustive-deps": "error",
     "react/refs": "error",
     "react/set-state-in-effect": "error",
+    "react/forbid-elements": ["error", { "forbid": [{ "element": "kbd", "message": "Show a shortcut with Keys (src/renderer/ui/Keys.tsx): it never wraps." }] }],
     "eslint/max-lines-per-function": ["error", { "max": 80, "skipBlankLines": true, "skipComments": true }],
     "eslint/max-lines": ["error", { "max": 400, "skipBlankLines": true, "skipComments": true }],
     "eslint/complexity": ["error", 15],
@@ -72,5 +73,6 @@
     "unicorn/no-useless-spread": "error",
     "unicorn/no-useless-fallback-in-spread": "error",
     "unicorn/prefer-array-flat-map": "error"
-  }
+  },
+  "overrides": [{ "files": ["src/renderer/ui/Keys.tsx"], "rules": { "react/forbid-elements": "off" } }]
 }

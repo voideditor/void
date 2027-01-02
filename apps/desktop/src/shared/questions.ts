@@ -1,3 +1,5 @@
+import type { NewTrigger, PrRule } from "./triggers";
+
 /** A question a reply asks the user, with options to pick from; they can also type their own answer. */
 export interface Question {
   question: string;
@@ -11,33 +13,65 @@ export interface Question {
 export interface QuestionRequest {
   kind: "questions";
   questions: Question[];
-  /** Display one simple decision as two actions and a separate reply. This does not grant permission. */
-  layout?: "actions" | undefined;
 }
 
 /**
- * A new session an agent proposes (propose_session; docs/design.md, Asks): its name, its own session's (`into`), what it's to be
- * asked, and why. Made, a new tab of the agent's session, only as the user starts it.
+ * A session an agent would start for the user (start_session; docs/design.md, Asks): its name, where it goes (`into`, another session's
+ * name; none, null: one of its own), its first message, what sends it messages from then on, and why. Made only as the user starts it.
  */
 export interface SessionProposal {
   kind: "session";
   title: string;
-  into: string;
+  into: string | null;
   prompt: string;
+  trigger?: NewTrigger;
   reason: string;
 }
 
 /**
- * Another of the user's sessions an agent proposes moving under its own (propose_session_move): its name, its own's (`into`), how
- * many of its chats become tabs here, and why. Moved only as the user moves it.
+ * A session an agent would move (move_session): its name, where to (`into`; none, null: out, a session of its own), how many chats go,
+ * and why. Moved only as the user moves it.
  */
 export interface MergeProposal {
   kind: "merge";
   title: string;
-  into: string;
+  into: string | null;
   chats: number;
   reason: string;
 }
+
+/** A trigger an agent would add to another session (add_trigger), or take off it (`remove`: remove_trigger), only as the user says so. */
+export interface TriggerProposal {
+  kind: "trigger";
+  /** The session's name. */
+  session: string;
+  trigger: NewTrigger;
+  remove?: true;
+  reason: string;
+}
+
+/** Another session an agent would archive (archive_agent), with those under it (how many: `under`), only as the user does. */
+export interface ArchiveProposal {
+  kind: "archive";
+  title: string;
+  under: number;
+  reason: string;
+}
+
+/** A change an agent would make to one of its project's PR bots (edit_pr_bot), or a new one (`bot` null: create_pr_bot): made only as the user saves it. */
+export interface PrBotProposal {
+  kind: "pr-bot";
+  bot: string | null;
+  name: string;
+  instructions?: string;
+  rule?: PrRule;
+  /** It's the team's, so it's changed for everyone. */
+  shared?: true;
+  reason: string;
+}
+
+/** What an agent asks the user before doing, on a card each: outside its own session and those under it (agent/reach.ts), and to a PR bot. */
+export type Proposal = SessionProposal | MergeProposal | TriggerProposal | ArchiveProposal | PrBotProposal;
 
 /** Their answers to `questions`, as they're taken: each one given, trimmed and cut to 4,000 characters, by its question; none, null. */
 export function answersTaken(questions: Pick<Question, "question">[], answer: unknown): Record<string, string> | null {
@@ -51,17 +85,4 @@ export function answersTaken(questions: Pick<Question, "question">[], answer: un
     }),
   );
   return Object.keys(answers).length > 0 ? answers : null;
-}
-
-/** The first option is primary. Use the same test on new calls and questions restored from a saved chat. */
-export function isActionQuestion({ layout, questions }: Pick<QuestionRequest, "layout" | "questions">): boolean {
-  const [q] = questions;
-  if (layout !== "actions" || questions.length !== 1 || typeof q?.question !== "string" || !q.question.trim() || q.multiSelect) return false;
-  if (!Array.isArray(q.options) || q.options.length !== 2) return false;
-  const labels = new Set<string>();
-  for (const option of q.options) {
-    if (typeof option.label !== "string" || !option.label.trim() || /[\r\n\u2028\u2029]/u.test(option.label) || option.description !== undefined) return false;
-    labels.add(option.label.trim().toLowerCase());
-  }
-  return labels.size === 2;
 }

@@ -29,6 +29,10 @@ export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState;
             e.preventDefault();
             done.current?.focus();
           }}
+          // Left for Settings (its New team, the field there focused): the focus stays there, not back on the app behind it.
+          onCloseAutoFocus={(e) => {
+            if (document.querySelector(".page.settings")) e.preventDefault();
+          }}
         >
           <Dialog.Title className="alert-title">Invite people to {team.name}</Dialog.Title>
           <Dialog.Description className="alert-description">Share this link to invite people.</Dialog.Description>

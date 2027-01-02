@@ -2,7 +2,7 @@
 // worktree "new" gives it a git worktree of its own off the chat's last commit, in the app's own folder, never in the sidebar,
 // its report giving its branch and the commits on it; a message to it goes on there, and it lives as long as its chat, which
 // deleted takes it, branch and all. model: any the user has, one they haven't turned away. read_only: it's told it only reads,
-// and has no tool to run a command with. And the Main agent's start_agent with a model: the agent's chat on it.
+// and has no tool to run a command with. And the Main agent's start_session with a model: the agent's chat on it.
 // Usage: node e2e/background-options.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -68,8 +68,8 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   await page.waitForSelector(".sidebar");
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   const send = async (text) => {
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
   };
 
   // ---- the task, in the "work" worktree
@@ -109,7 +109,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   check(shown.includes(REPO) && !shown.some(background), "never among the project's worktrees in the sidebar", shown);
 
   // ---- a message to it goes on in its worktree, as it left it (it lives as long as its chat)
-  r = await ask(`${tool("message_agent", { agent: "Add a file", message: tool("bash", { command: "basename $(pwd) && git log -1 --format=%s" }) })}`, "message_agent");
+  r = await ask(`${tool("send_message", { to: "Add a file", message: tool("bash", { command: "basename $(pwd) && git log -1 --format=%s" }) })}`, "send_message");
   const going = await until(() => saved(M).messages.findLast((m) => m.text.startsWith("[agent report] Background agent Add a file finished")), "its report again", 30000);
   check(going.text.includes(path.basename(made)) && going.text.includes("Add bg") && listed().includes(made), "a message to it goes on in its worktree, which stays as long as its chat", going.text.slice(0, 600));
 
@@ -131,14 +131,14 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   failing = false;
   check(!fs.existsSync(path.join(REPO, "ro.txt")), "and it can't run a command", r);
 
-  // ---- start_agent with a model: the agent's chat on it, replying with it
-  r = await ask(tool("start_agent", { title: "On another model", prompt: "Say hi", model: other.id }), "start_agent");
-  const agent = await until(() => threads().find((t) => t.role === "agent" && t.title === "On another model"), "the agent's chat");
+  // ---- start_session with a model: the agent's chat on it, replying with it
+  r = await ask(tool("start_session", { title: "On another model", prompt: "Say hi", model: other.id }), "start_session");
+  const agent = await until(() => threads().find((t) => (!!t.parentId && !t.role) && t.title === "On another model"), "the agent's chat");
   await until(async () => saved(agent.id).messages.at(-1)?.role === "assistant" && !(await replying(agent.id)), "its reply", 30000);
-  check(saved(agent.id).model === other.id && saved(agent.id).messages.at(-1).text.startsWith(`**${other.label}** (mock)`), "start_agent's model: the agent's chat is on it, and replies with it", { model: saved(agent.id).model, reply: saved(agent.id).messages.at(-1).text.slice(0, 60) });
+  check(saved(agent.id).model === other.id && saved(agent.id).messages.at(-1).text.startsWith(`**${other.label}** (mock)`), "start_session's model: the agent's chat is on it, and replies with it", { model: saved(agent.id).model, reply: saved(agent.id).messages.at(-1).text.slice(0, 60) });
   await until(async () => saved(M).messages.some((m) => m.text.startsWith("[agent report] On another model finished")) && saved(M).messages.at(-1).role === "assistant" && !(await replying(M)), "the completed branch report to be answered", 30000);
   failing = true;
-  r = await ask(tool("start_agent", { title: "Nowhere", prompt: "Say hi", model: "no-such-model" }), "start_agent");
+  r = await ask(tool("start_session", { title: "Nowhere", prompt: "Say hi", model: "no-such-model" }), "start_session");
   failing = false;
   check(r.error?.includes("There's no model no-such-model"), "a model the user hasn't: turned away", r);
 

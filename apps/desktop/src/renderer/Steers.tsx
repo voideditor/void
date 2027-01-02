@@ -7,7 +7,7 @@ import { api } from "./api";
 import { IncomingMessage } from "./ChatMessage";
 import { FileCards } from "./FileCards";
 import { MessageText } from "./MessageText";
-import { sendQueued } from "./queries";
+import { sendQueued } from "./sendQueued";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 import { UserBubble } from "./UserBubble";
@@ -64,14 +64,14 @@ export function withActivity(rows: ReactElement[], log: { shown: UIMessage[]; me
 const mine = (s: Steer) => !s.inboxId && !s.viaChat && !s.fromAgent;
 
 /**
- * The chat's messages waiting to be sent, at its end, each a message of its own (docs/design.md, Sending while a reply goes; the
- * user's calls, Dec 23): the send-now queue's (Enter: they go 10 s after the newest, never counted down here), then the later
- * one's (⌘↩: once the turn's ended), grayed a little, each queue in the order they came; then one Edit and one Send, each for
- * all of them (Queues). Back in the box, above what's typed there, never over it (`restore`). A teammate's or an agent's,
- * waiting too, as it was: nothing to take back.
+ * The chat's messages waiting to be sent, at its end, each a message of its own (docs/design.md, Steering a reply; the user's
+ * calls, Dec 23): the send-now queue's (Enter: they go 10 s after the newest, never counted down here), then the later one's
+ * (⌘↩: once the turn's ended), grayed a little, each queue in the order they came; then one Edit and one Send for all of them (Queues).
+ * Back in the box, above what's typed there, never over it (`restore`). A teammate's or an agent's, waiting too, as it was:
+ * nothing to take back.
  */
 export function useSteers(thread: Thread, messages: UIMessage[], restore: (words: string, files?: FileUIPart[]) => void): ReactNode {
-  /** Taken back (Edit): out of their queues in the frame their words go into the box, not when the chat's next state comes. */
+  /** Taken back (Edit): out of its queue in the frame its words go into the box, not when the chat's next state comes. */
   const [takenBack, setTakenBack] = useState<ReadonlySet<string>>(() => new Set());
   const steers = useMemo(() => waiting(thread.steers, messages).filter((s) => !takenBack.has(s.id)), [thread.steers, messages, takenBack]);
   if (steers.length === 0) return null;
@@ -80,23 +80,21 @@ export function useSteers(thread: Thread, messages: UIMessage[], restore: (words
   const queued = (s: Steer, queue: Steer["queue"]) => mine(s) && !s.sending && s.queue === queue;
   const now = steers.filter((s) => queued(s, "now"));
   const later = steers.filter((s) => queued(s, "later"));
-  // As they're shown, so Edit's words and Send's messages come in that order.
-  const ids = [...now, ...later].map((s) => s.id);
-  const edit = () => void api.unqueue(thread.id, ids).then((taken) => {
+  const edit = (ids: string[]) => void api.unqueue(thread.id, ids).then((taken) => {
     if (taken.length === 0) return;
     setTakenBack((was) => new Set([...was, ...taken.map((s) => s.id)]));
     restore(taken.map((s) => s.text).filter(Boolean).join("\n\n"), taken.flatMap((s) => s.files ?? []));
   }).catch((err: unknown) => showError("Couldn’t take it out of the queue", err));
-  const send = () => void sendQueued(thread.id, ids).catch((err: unknown) => showError("Couldn’t send it", err));
+  const send = (ids: string[]) => void sendQueued(thread.id, ids).catch((err: unknown) => showError("Couldn’t send it", err));
   return (
     <div className="steers">
-      {steers.filter((s) => !ids.includes(s.id)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}
-      {ids.length > 0 && <Queues now={now} later={later} onEdit={edit} onSend={send} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
+      {steers.filter((s) => !now.includes(s) && !later.includes(s)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}
+      {now.length + later.length > 0 && <Queues now={now} later={later} onEdit={edit} onSend={send} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
     </div>
   );
 }
 
-/** An icon button of the queues': its words its tooltip and its name. */
+/** An icon button of a queue's: its words its tooltip and its name. */
 function QueueButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <Tip label={label}>
@@ -105,22 +103,29 @@ function QueueButton({ label, onClick, children }: { label: string; onClick: () 
   );
 }
 
-interface QueuesProps {
+interface Queued {
+  /** Back in the box, to change; and sent now. */
+  onEdit: (ids: string[]) => void;
+  onSend: (ids: string[]) => void;
+}
+
+interface QueuesProps extends Queued {
   now: Steer[];
   later: Steer[];
-  onEdit: () => void;
-  onSend: () => void;
   /** First pointed at, once while the send-now queue waits (its first message the same): that queue's wait begun again. */
   onFirstPoint: () => void;
 }
 
 /**
- * The user's queues, one stack, and under it one pair of icons for all of it, none on a message of its own (the user's call,
- * Dec 23: "just have 1 pair of buttons that appears after all the queued messages saying Edit or Send", "icons with tooltips
- * instead of the words", "apply to all of the stacked messages, no individuality options for sending"; Dec 24: "change Send
- * tooltip to say Send now"). Always shown ("not just on hover").
+ * The user's queues, one stack, and under it one pair of icons for all of it, always shown (Andrew's calls, Dec 23: "just have 1 pair of
+ * buttons that appears after all the queued messages", "icons with tooltips instead of the words"; Dec 31, again, over Cancel above and Send
+ * above under each queue). Of several, each has its own at its left, pointed at ("make it so individual ones can be sent now too, using
+ * icons on the left"); one alone has the pair's.
  */
 function Queues({ now, later, onEdit, onSend, onFirstPoint }: QueuesProps) {
+  // As they're shown, so Edit's words and Send's messages come in that order.
+  const ids = [...now, ...later].map((s) => s.id);
+  const several = ids.length > 1;
   const first = now[0]?.id;
   const pointed = useRef<string | null>(null);
   // As the pointer moves, not as it comes in: it may be over the stack already as a send-now message joins it.
@@ -131,23 +136,31 @@ function Queues({ now, later, onEdit, onSend, onFirstPoint }: QueuesProps) {
   };
   return (
     <div className="steer-stack" onPointerMove={point}>
-      {now.length > 0 && <Queue queue="now" steers={now} />}
-      {later.length > 0 && <Queue queue="later" steers={later} />}
+      {now.length > 0 && <Queue queue="now" steers={now} several={several} onEdit={onEdit} onSend={onSend} />}
+      {later.length > 0 && <Queue queue="later" steers={later} several={several} onEdit={onEdit} onSend={onSend} />}
       <div className="steer-queue-actions">
-        <QueueButton label="Edit" onClick={onEdit}><Pencil size={14} /></QueueButton>
-        <QueueButton label="Send now" onClick={onSend}><ArrowUp size={14} /></QueueButton>
+        <QueueButton label={several ? "Edit all" : "Edit"} onClick={() => onEdit(ids)}><Pencil size={14} /></QueueButton>
+        <QueueButton label={several ? "Send all" : "Send now"} onClick={() => onSend(ids)}><ArrowUp size={14} /></QueueButton>
       </div>
     </div>
   );
 }
 
-/** One of the user's queues: its messages, a bubble each. */
-function Queue({ queue, steers }: { queue: "now" | "later"; steers: Steer[] }) {
+/** One of the user's queues: its messages, a bubble each, its own Edit and Send at its left where there are others. */
+function Queue({ queue, steers, several, onEdit, onSend }: Queued & { queue: "now" | "later"; steers: Steer[]; several: boolean }) {
   return (
     <div className="steer-queue" data-queue={queue} role="group" aria-label={queue === "now" ? "Sending soon" : "Sending after this turn"}>
       {steers.map((steer) => (
         <div key={steer.id} className="user-message steer queued" data-message={steer.id}>
-          {steer.text ? <MessageText title={null} text={steer.text} files={steer.files} /> : <FileCards className="message-files" files={steer.files ?? []} />}
+          <div className="queued-row">
+            {several && (
+              <span className="queued-actions">
+                <QueueButton label="Edit" onClick={() => onEdit([steer.id])}><Pencil size={14} /></QueueButton>
+                <QueueButton label="Send now" onClick={() => onSend([steer.id])}><ArrowUp size={14} /></QueueButton>
+              </span>
+            )}
+            {steer.text ? <MessageText title={null} text={steer.text} files={steer.files} /> : <FileCards className="message-files" files={steer.files ?? []} />}
+          </div>
         </div>
       ))}
     </div>

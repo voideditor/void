@@ -2,11 +2,12 @@ import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 import { AlertDialog, DropdownMenu } from "radix-ui";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { focusAlert } from "./ui/alertFocus";
 import { DialogClose } from "./ui/DialogClose";
 
 /**
  * `action`: the button that goes ahead, red if `danger`; `cancel`, the one that doesn't (Cancel, unless it says otherwise).
- * `cancelOnBackdrop`: a click outside replaces the footer Cancel. The header × takes its initial focus.
+ * `cancelOnBackdrop`: a click outside replaces the footer Cancel.
  * `typed`: what's to be typed first, as GitHub has it for what can't be undone: its action's off till it's typed exactly.
  * `choices`: its action a menu of them, opening as it's pointed at or clicked; one picked is the answer (useChoose).
  */
@@ -64,7 +65,6 @@ function TypedField({ typed, value, onChange, onDone }: { typed: string; value: 
         <input
           className="input"
           value={value}
-          autoFocus
           spellCheck={false}
           aria-label={`Type ${typed} to confirm`}
           onChange={(e) => onChange(e.target.value)}
@@ -124,7 +124,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       <AlertDialog.Root open={question !== null} onOpenChange={(open) => !open && cancel()}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="overlay alert-overlay" onClick={question?.cancelOnBackdrop ? cancel : undefined} />
-          <AlertDialog.Content className="alert">
+          <AlertDialog.Content className="alert" onOpenAutoFocus={focusAlert}>
             <AlertDialog.Title className="alert-title">{question?.title}</AlertDialog.Title>
             <AlertDialog.Description className="alert-description">{question?.description}</AlertDialog.Description>
             {question?.typed && <TypedField typed={question.typed} value={typed} onChange={setTyped} onDone={() => answer(true)} />}

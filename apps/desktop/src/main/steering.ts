@@ -11,8 +11,8 @@ import { noteTeamSend } from "./teamSync";
 
 /**
  * Steering a reply (docs/design.md, Steering a reply): what the user sends a chat while its reply goes waits, in order, as its
- * steers (Thread.steers), each a message of its own, never joined: the user's in their queues (Steer.queue), sent as their
- * queue goes; another's taken in at the reply's next step (takeSteers). What's left as the reply ends is sent then (ai.ts).
+ * steers (Thread.steers), each a message of its own, never joined: the user's in their queues (Steer.queue) till their queue
+ * goes, then, as another's is, taken in at the reply's next step (takeSteers). What's left as the reply ends is sent then (ai.ts).
  */
 
 /** A steer of what was typed, and its files (as data URLs only). */
@@ -48,8 +48,8 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, viaChat,
 export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "text" | "id" | "inboxId" | "sender" | "viaChat">, reply?: Going): Incoming {
   const source = { ...by, createdAt: Date.now() };
   thread.updatedAt = source.createdAt;
-  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn.
-  const paused = source.viaChat && (thread.stopped || reply?.stopped);
+  // Another chat cannot undo Stop. Its message waits in the transcript for the next turn, as it does for a lost connection's.
+  const paused = source.viaChat && (thread.stopped || thread.failed?.offline || reply?.stopped);
   // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up.
   if (reply && (paused ? !!thread.steers?.length : !reply.over)) {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
@@ -81,13 +81,19 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
 }
 
 /**
- * Which waiting steers a take sends (Steer.queue): at a reply's step (`mid`), another's alone, the user's queues waiting; as a
- * reply interrupted for the send-now queue ends (`interrupted`), all but the later ones; else all, the send-now ones first.
+ * Which waiting steers a take sends (Steer.queue): at a reply's step (`mid`), another's and what's being sent (Steer.sending), the
+ * user's queues waiting; at its last (`last`), the same, but none if they all ask for nothing (Steer.quiet), as what it takes in then
+ * has it go on; as a reply stopped for what's sent now ends (`interrupted`), the same, the next turn's to answer; cut off, or none
+ * going (`asking`), all but those that ask for nothing, which wait for the reply that goes on; else all, the send-now ones first.
  */
-export type Take = "all" | "mid" | "interrupted";
+export type Take = "all" | "mid" | "last" | "interrupted" | "asking";
 
+/** Which of them go (`take`). */
 function taking(steers: Steer[], take: Take): Steer[] {
-  const picked = steers.filter((s) => take === "all" || (take === "mid" ? !s.queue : s.queue !== "later"));
+  const mid = (s: Steer) => !s.queue || (s.queue === "now" && !!s.sending);
+  const goes: Record<Take, (s: Steer) => boolean> = { all: () => true, mid, last: mid, interrupted: mid, asking: (s) => !s.quiet };
+  const picked = steers.filter(goes[take]);
+  if (take === "last" && picked.every((s) => s.quiet)) return [];
   return [...picked.filter((s) => s.queue !== "later"), ...picked.filter((s) => s.queue === "later")];
 }
 
@@ -138,12 +144,16 @@ export async function takeBack(threadId: string, ids: string[]): Promise<Steer[]
   return back;
 }
 
-/** The user's own queued messages (`ids`) into the send-now queue, being sent with it at once (the page's send): one change. */
-export async function sendNext(threadId: string, ids: string[]): Promise<void> {
+/** The user's own queued messages (`ids`) sent now (Steer.atOnce), shown sent from now, the rest left queued: whether any's still there to be. */
+export async function sendNext(threadId: string, ids: string[]): Promise<boolean> {
   const wanted = new Set(ids);
-  await store.update(threadId, (thread) => {
-    if (thread.steers) thread.steers = sendingAtOnce(thread.steers, wanted);
-  }).catch(() => {});
+  const any = await store.update(threadId, (thread) => {
+    if (!thread.steers) return false;
+    thread.steers = sendingAtOnce(thread.steers, wanted);
+    return thread.steers.some((s) => wanted.has(s.id));
+  }).catch(() => false);
+  if (any) emit("state:changed");
+  return any;
 }
 
 /** The send-now queue being sent (Steer.sending), shown sent from now: whether there's any of it. */
@@ -159,26 +169,30 @@ export async function sendingNow(threadId: string): Promise<boolean> {
 }
 
 /** Only the final draft save can interleave assistant parts with these new messages. Until then, a cursor
- * from the initial prompt sees each incoming message once, including during startup. */
+ * from the initial prompt sees each incoming message once, including during startup. `ending`: the reply's last step is over. */
 export function inputsAfter(thread: Thread) {
   let from = thread.messages.length;
-  return async () => {
-    const arrived = await takeSteers(thread.id, from, "mid");
+  return async (ending = false) => {
+    const arrived = await takeSteers(thread.id, from, ending ? "last" : "mid");
     from += arrived.length;
     return arrived.filter((m) => m.role === "user" && (!m.app || m.steered));
   };
 }
 
 /** A provider can acknowledge a steer just as its turn ends, leaving no answer after it. Never restart
- * for the original prompt, even when the provider returned no assistant content. */
+ * for the original prompt, even when the provider returned no assistant content, nor for what asks for nothing (Message.quiet). */
 export function unanswered(thread: Thread, from: number): boolean {
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
-  return after.some((m) => m.role === "user" && (m.fromAgent || !m.app || appOutput(m)));
+  return after.some((m) => m.role === "user" && !m.quiet && (m.fromAgent || !m.app || appOutput(m)));
 }
 
-/** Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. */
+/**
+ * Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. With the connection lost,
+ * nothing does: the reply answers it all as it goes on (backOnline.ts).
+ */
 export function needsFollowUp(thread: Thread, reply: Going, from: number, steered: boolean): boolean {
+  if (reply.offline) return false;
   if (reply.more) return true;
   if (!reply.stopped) return steered || unanswered(thread, from);
   if (!steered) return false;
@@ -191,8 +205,8 @@ export function needsFollowUp(thread: Thread, reply: Going, from: number, steere
 export function appendSteers(thread: Thread, steers = thread.steers): Message[] {
   if (!steers?.length) return [];
   const now = Date.now();
-  // Its queue and whether it was being sent are the steer's, not the message's.
-  const sent = steers.map(({ text, files, queue: _queue, sending: _sending, ...source }) => {
+  // Its queue and how it was being sent are the steer's, not the message's.
+  const sent = steers.map(({ text, files, queue: _queue, sending: _sending, atOnce: _atOnce, ...source }) => {
     const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }), steered: true };
     thread.messages.push(message);
     if (!source.app) noteTeamSend(thread, message);
@@ -205,7 +219,8 @@ export function appendSteers(thread: Thread, steers = thread.steers): Message[] 
   return sent;
 }
 
-/** Steers left as the app last quit, with the reply they waited for: sent as the app starts, none replied to till the user writes again. */
+/** Steers left as the app last quit, with the reply they waited for: sent as the app starts, none replied to till the user writes
+ * again. Those that ask for nothing (Steer.quiet) wait on, for that reply as it goes on, so it's told to, not only of them. */
 export async function sendLeftOver(): Promise<void> {
-  for (const thread of await store.threads()) if (thread.steering) await takeSteers(thread.id);
+  for (const thread of await store.threads()) if (thread.steering) await takeSteers(thread.id, undefined, "asking");
 }

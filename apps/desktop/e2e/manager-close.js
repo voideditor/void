@@ -67,10 +67,10 @@ for (const t of [MANAGER, AGENT1, AGENT2, OTHER]) fs.writeFileSync(path.join(DAT
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-shop"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [A1]: TASK, [A2]: TASK }, pastBranches: {} }));
 const saved = (id) => (fs.existsSync(path.join(DATA, "threads", `${id}.json`)) ? JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8")) : null);
 const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
-/** Where a chat is: linked to which session, under which chat, whether it's archived, and its folder out or put away. */
+/** Where a chat is: under which chat (its one link), whether it's archived, and its folder out or put away. */
 const placeOf = (id) => {
-  const { role = null, taskId = null, parentId = null, archivedAt, worktreePath } = saved(id) ?? {};
-  return { role, taskId, parentId, archived: !!archivedAt, out: fs.existsSync(worktreePath) };
+  const { role = null, parentId = null, archivedAt, worktreePath } = saved(id) ?? {};
+  return { role, parentId, archived: !!archivedAt, out: fs.existsSync(worktreePath) };
 };
 
 (async () => {
@@ -116,9 +116,9 @@ const placeOf = (id) => {
   const taken = await until(async () => same(await tabs(), ["Main agent", "Agent 1"]) && placeOf(MANAGER.id).archived);
   const after = { tabs: await tabs(), leader: placeOf(AGENT1.id), other: placeOf(AGENT2.id), old: placeOf(MANAGER.id) };
   check(
-    !!taken && same(after.leader, { role: null, taskId: null, parentId: null, archived: false, out: true }) && same(after.other, { role: "agent", taskId: AGENT1.id, parentId: null, archived: false, out: true }) &&
-      same(after.old, { role: "agent", taskId: AGENT1.id, parentId: AGENT1.id, archived: true, out: false }),
-    "Round the totals picked: the session's own, Check the tax its tab; Fix totals archived, its folder put away",
+    !!taken && same(after.leader, { role: null, parentId: null, archived: false, out: true }) && same(after.other, { role: null, parentId: AGENT1.id, archived: false, out: true }) &&
+      same(after.old, { role: null, parentId: AGENT1.id, archived: true, out: false }),
+    "Round the totals picked: the session's own, Check the tax under it; Fix totals archived under it, its folder put away",
     after,
   );
   check(words(MANAGER.id).includes("The manager's word") && words(AGENT1.id).includes("Agent one's word"), "nothing's deleted: each keeps its own conversation", { old: words(MANAGER.id), leader: words(AGENT1.id) });
@@ -131,7 +131,7 @@ const placeOf = (id) => {
   await page.evaluate((id) => window.api.archiveThread(id, false), MANAGER.id);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const restored = await until(async () => same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]) && placeOf(MANAGER.id).out);
-  check(!!restored && !placeOf(MANAGER.id).archived && placeOf(MANAGER.id).taskId === AGENT1.id, "restored, it's a tab of that session, its folder back", placeOf(MANAGER.id));
+  check(!!restored && !placeOf(MANAGER.id).archived && placeOf(MANAGER.id).parentId === AGENT1.id, "restored, it's a tab of that session, its folder back", placeOf(MANAGER.id));
 
   // ---- a tab's: it alone, nothing to pick
   const closeTab = async (place) => {
@@ -160,16 +160,19 @@ const placeOf = (id) => {
   const expand = page.locator('.tree .row-expand[aria-description="shop"]');
   if (await expand.getAttribute("aria-expanded") === "true") await expand.click();
   await page.locator('.kanban .task-row[data-title="Review catalog"]').click();
-  const otherClose = page.getByRole("button", { name: "Close Review catalog" });
-  await otherClose.waitFor({ timeout: 5000 });
-  check(await otherClose.isDisabled(), "a different account's local session has a disabled ×");
+  // No × on a tab that can't close (another account's: theirs to close), pointed at or not; its state's room kept, so it's as
+  // wide either way (the user's call, Dec 31: a × that couldn't close showed the hand).
+  await page.locator(".page-title .bar-title", { hasText: "Review catalog" }).waitFor({ timeout: 5000 });
+  const restWidth = await manager.evaluate((el) => el.getBoundingClientRect().width);
+  await manager.hover();
+  const otherTab = { closes: await page.getByRole("button", { name: "Close Review catalog" }).count(), width: await manager.evaluate((el) => el.getBoundingClientRect().width), restWidth };
+  check(otherTab.closes === 0 && otherTab.width === otherTab.restWidth, "a different account's local session's tab has no ×, pointed at, its width as it was", otherTab);
   const highlighted = page.locator('.sidebar .row.selected, .sidebar-head-label[aria-pressed="true"]');
   check((await expand.getAttribute("aria-expanded")) === "false" && (await highlighted.count()) === 0, "another account's local session leaves the project closed and unselected");
   await expand.click();
   const sessions = await page.locator(".project-tasks .row .label").allTextContents();
   check(same(sessions, []), "another account's local session opens from the board but stays out of the sidebar", sessions);
   check((await highlighted.count()) === 0, "expanding the project still leaves nothing selected");
-  await checkTabOverlay(page, manager, check);
   const refused = await page.evaluate(([id, next]) => window.api.archiveLeader(id, next).then(() => false, (err) => String(err).includes("Only the owner")), [OTHER.id, AGENT1.id]);
   check(refused && !placeOf(OTHER.id).archived, "the app also refuses to hand over another account's session");
   check(logs.length === 0, "no errors in the console", logs);

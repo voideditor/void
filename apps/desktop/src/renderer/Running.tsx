@@ -8,9 +8,9 @@ export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind
 
 const counted = (n: number, one: string) => (n === 0 ? null : `${n} ${one}${n === 1 ? "" : "s"}`);
 
-/** What's running, in words: "2 background agents, 1 command and 1 bot running". */
+/** What's running, in words: "2 background agents, 1 command and 1 PR bot running". */
 function runningWords(work: WorkItem[], bots: number): string {
-  const parts = [counted(work.filter((w) => w.kind === "agent").length, "background agent"), counted(work.filter((w) => w.kind === "command").length, "command"), counted(bots, "bot")].filter((p) => p !== null);
+  const parts = [counted(work.filter((w) => w.kind === "agent").length, "background agent"), counted(work.filter((w) => w.kind === "command").length, "command"), counted(bots, "PR bot")].filter((p) => p !== null);
   return `${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]} running`;
 }
 
@@ -23,7 +23,7 @@ export function Running({ bots = 0, work, onOpen }: { bots: number | undefined; 
   if (going.length === 0 && bots === 0) return null;
   return (
     <div className="running">
-      <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
+      <button type="button" className="tool-call-head tool-call-opens tool-call-button running-line" onClick={onOpen}>
         <Layers size={13} />
         <span className="tool-call-title">{runningWords(going, bots)}</span>
       </button>

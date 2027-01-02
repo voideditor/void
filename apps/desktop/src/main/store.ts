@@ -6,9 +6,10 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { userMessage } from "../shared/newChat";
 import { listed } from "../shared/threadInfo";
-import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
+import { NO_PROJECT, type ChatMessages, type FolderSetting, type Fork, type Holding, type Thread, type ThreadInfo, type Trigger } from "../shared/types";
 import { labelsFrom, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
+import { light } from "./chatImages";
 import { doing } from "./doing";
 import { migrateMessages } from "./migrateMessages";
 import { oneAtATime, serialized } from "./layout";
@@ -27,8 +28,6 @@ export interface StoredProject {
    * list in the cloud (and on any list of a team that has its repository). None yet: not sorted into teams, it's in each.
    */
   teams?: string[];
-  /** A local merge target saved by earlier versions. Without one use the repository's default. */
-  mergeInto?: string;
 }
 
 /** The order the sidebar's lists were dragged into, and what else it keeps. */
@@ -48,6 +47,8 @@ export interface Layout {
   branches: Record<string, string>;
   /** Worktree path -> the branches it was on before its own, oldest first (Worktree.past). */
   pastBranches: Record<string, string[]>;
+  /** Worktree path -> where its work starts (Worktree.fork). */
+  forks: Record<string, Fork>;
   /** Each tab seen on its own since (taskLife.ts seenByTab): its agents' chats seen as far as their sessions were then. */
   seenByTab?: true;
   /** Each chat linked to its session since (linkTabs.ts), its session's chats no longer found by where they work. */
@@ -55,23 +56,39 @@ export interface Layout {
 }
 
 /** A thread file as older versions wrote it. */
-type Earlier = Omit<Thread, "role"> & {
+type Earlier = Omit<Thread, "role" | "triggers"> & {
   /** Versioned files store the user's literal text, including any leading brackets. */
   format?: number;
   mode?: string;
-  /** Subtasks were taken out: one's an agent of its task's now. */
-  role?: Thread["role"] | "subtask";
+  /** Subtasks were taken out: one's an agent of its task's now. Agents had a role of their own till Dec 24 (Role). */
+  role?: Thread["role"] | "subtask" | "agent";
+  /** A tab's session's own chat (Dec 22-24), before each chat had one link: whom it reports to, if it names no other. */
+  taskId?: string;
   /** Older versions saved pending requests separately. */
   spec?: { id: string; text: string; files?: FileUIPart[]; createdAt: number; started?: boolean }[];
   /** Teams were orgs. */
   orgId?: string;
   /** Before chats had roles. */
   reviewer?: boolean;
+  /** A session ran on pull requests too, from Dec 26 to 31. */
+  triggers?: (Trigger | { kind: "pull_request" })[];
 };
 
+/** Its part (Role), as older versions said it: a reviewer flagged, a subtask or an agent none now (shared/sessions.ts), whom it reports to (`taskId`, a tab's session's own chat) unless it names another. */
+function parted(now: Thread, { reviewer, role, taskId }: { reviewer: Earlier["reviewer"]; role: Earlier["role"]; taskId: Earlier["taskId"] }): void {
+  const part = reviewer ? "reviewer" : role;
+  if (part === "agent" || part === "subtask" || !part) {
+    if (taskId !== undefined) now.parentId ??= taskId;
+  } else now.role = part;
+}
+
 function current(thread: Earlier): Thread {
-  const { format, spec, orgId, reviewer, role, mode, ...rest } = thread;
+  const { format, spec, orgId, reviewer, role, mode, taskId, triggers, ...rest } = thread;
   const now: Thread = rest;
+  // Only PR bots run on pull requests: a session's schedules are kept, any pull request trigger of before dropped (Mathew's call, Jan 1:
+  // "just remove it dont worry about it breaking for some people").
+  const schedules = triggers?.filter((t): t is Trigger => t.kind === "schedule");
+  if (schedules?.length) now.triggers = schedules;
   if (!format && mode !== "chat") migrateMessages(now, mode === "spec" || !!spec?.length);
   for (const item of spec ?? []) {
     if (!item.started) now.messages.push(userMessage({ id: item.id, typed: item.text, files: item.files ?? [], createdAt: item.createdAt }));
@@ -79,8 +96,7 @@ function current(thread: Earlier): Thread {
   if (orgId) now.teamId ??= orgId;
   // Before No project was a project: a chat in none is in it.
   now.projectId ??= NO_PROJECT;
-  const part = reviewer ? "reviewer" : role;
-  if (part) now.role = part === "subtask" ? "agent" : part;
+  parted(now, { reviewer, role, taskId });
   return now;
 }
 
@@ -113,6 +129,10 @@ function atMost(n: number) {
 /** How many chats read whole are kept, those last used, besides those a page holds (`holding`); and how much of them, at most. */
 const WHOLE_KEPT = 8;
 const WHOLE_BYTES = 64e6;
+/** A chat's file past this, in bytes, is long to read: the page never waits on it (ThreadInfo.long). */
+const LONG = 2e6;
+/** A chat as it's listed, its file `size` long. */
+const listedAt = (thread: Thread, size: number): ThreadInfo => ({ ...listed(thread), ...(size > LONG && { long: true as const }) });
 /** Thread files read (parsed whole, for their info) at once: a folder of them never all in memory together. */
 const READ_AT_ONCE = 4;
 
@@ -148,15 +168,16 @@ export class Store {
   constructor(readonly dir: string) {}
 
   async projects(): Promise<StoredProject[]> {
-    const saved = await readJson<(StoredProject & { gitPermissions?: unknown })[]>(this.file("projects.json"));
-    return saved?.map(({ gitPermissions, ...project }) => project) ?? [];
+    // What earlier versions saved and no screen has any more: a branch saved to merge into went on deciding where work started.
+    const saved = await readJson<(StoredProject & { gitPermissions?: unknown; mergeInto?: unknown })[]>(this.file("projects.json"));
+    return saved?.map(({ gitPermissions, mergeInto, ...project }) => project) ?? [];
   }
 
   saveProjects(projects: StoredProject[]): Promise<void> {
     return writeJson(this.file("projects.json"), projects);
   }
 
-  /** The labels sessions can be put under (Label), in the order made: one in a color no longer offered, in another (labelsFrom). */
+  /** The labels sessions can be put under (Label), in the order made; none saved yet, the defaults (labelsFrom). */
   async labels(): Promise<Label[]> {
     return labelsFrom(await readJson<unknown>(this.file("labels.json")));
   }
@@ -262,7 +283,7 @@ export class Store {
   async messagesOf(id: string): Promise<ChatMessages | null> {
     const thread = await this.whole(id);
     if (!thread) return null;
-    return this.messagesNow(id) ?? { version: 0, messages: thread.messages, ...(thread.steers && { steers: thread.steers }) };
+    return this.messagesNow(id) ?? { version: 0, messages: light(id, thread.messages), ...(thread.steers && { steers: thread.steers }) };
   }
 
   /**
@@ -287,13 +308,13 @@ export class Store {
     return this.messagesNow(id);
   }
 
-  /** A chat's messages as kept whole now, at its version now; null if it isn't (`hold` reads it). */
+  /** A chat's messages as kept whole now, at its version now, their pictures by address (chatImages.ts); null if it isn't (`hold` reads it). */
   messagesNow(id: string): ChatMessages | null {
     const name = `${id}.json`;
     const whole = this.wholes.get(name);
     const kept = this.kept.get(name);
     if (!whole || !kept || whole.version !== kept.version) return null;
-    return { version: whole.version, messages: whole.thread.messages, ...(whole.thread.steers && { steers: whole.thread.steers }) };
+    return { version: whole.version, messages: light(id, whole.thread.messages), ...(whole.thread.steers && { steers: whole.thread.steers }) };
   }
 
   /** Saves the thread, which is then kept as it is: not to be changed after. */
@@ -302,7 +323,8 @@ export class Store {
     return this.writing(name, async () => {
       const file = this.file("threads", name);
       await writeJson(file, { ...thread, format: 1 });
-      const version = this.keep(name, listed(thread), await stat(file));
+      const stats = await stat(file);
+      const version = this.keep(name, listedAt(thread, stats.size), stats);
       this.keepWhole(name, thread, version);
     });
   }
@@ -394,7 +416,7 @@ export class Store {
       const whole = this.wholes.get(name);
       return { info: now.info, thread: whole?.version === now.version ? whole.thread : thread };
     }
-    const info = listed(thread);
+    const info = listedAt(thread, stats.size);
     const version = this.keep(name, info, stats);
     if (keep || this.wholes.has(name)) this.keepWhole(name, thread, version);
     else this.wholes.delete(name);
@@ -429,9 +451,9 @@ export class Store {
 
   async layout(): Promise<Layout> {
     const saved = (await readJson<Partial<Layout>>(this.file("sidebar.json"))) ?? {};
-    const { projects = [], worktrees = {}, agentTabs = {}, archivedWorktrees = [], branches = {}, pastBranches = {}, seenByTab, linkedTabs } = saved;
+    const { projects = [], worktrees = {}, agentTabs = {}, archivedWorktrees = [], branches = {}, pastBranches = {}, forks = {}, seenByTab, linkedTabs } = saved;
     // Only what's known: anything older versions saved is dropped.
-    return { projects, worktrees, agentTabs, archivedWorktrees, branches, pastBranches, ...(seenByTab && { seenByTab }), ...(linkedTabs && { linkedTabs }) };
+    return { projects, worktrees, agentTabs, archivedWorktrees, branches, pastBranches, forks, ...(seenByTab && { seenByTab }), ...(linkedTabs && { linkedTabs }) };
   }
 
   saveLayout(layout: Layout): Promise<void> {

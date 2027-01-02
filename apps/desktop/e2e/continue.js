@@ -180,17 +180,18 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "the chat attached as a Markdown file, named after it", await chips());
   const from = await page.locator(".composer .file-card-from").allTextContents();
   check(JSON.stringify(from) === JSON.stringify(["Claude Code chat"]), "its card says where it came from: Claude Code chat", from);
-  check(await send.isEnabled(), "it can go with no text: the file is the message");
+  const sendQuiet = () => send.evaluate((el) => el.classList.contains("quiet"));
+  check((await send.getAttribute("data-ready")) === "true" && !(await sendQuiet()), "it can go with no text: the file is the message, Send solid");
   await shot("continue-composer");
   await page.locator('.composer .file-card button[aria-label="Remove"]').click();
-  check((await page.locator(".composer .file-card").count()) === 0 && (await send.isDisabled()), "× takes the file off; with no text, there's nothing to send");
+  check((await page.locator(".composer .file-card").count()) === 0 && ((await send.getAttribute("data-ready")) === null) && (await sendQuiet()), "× takes the file off; with no text, there's nothing to send: Send quiet");
   await page.locator(".new-chat-agent", { hasText: "Refactor the API" }).click();
   await page.locator(".composer .file-card").waitFor();
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "picked again, it's attached again", await chips());
 
   // ---- sent: the file with the message, and its text to the model; the worktree's first chat of the app's, its task
-  await page.fill(".composer textarea", "finish the refactor");
-  await page.press(".composer textarea", "Enter");
+  await page.fill(".composer [role=textbox]", "finish the refactor");
+  await page.press(".composer [role=textbox]", "Enter");
   await shows("finish the refactor");
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector(".messages-inner > .reply")?.textContent.includes("Provider"), null, { timeout: 20000 });
@@ -271,9 +272,10 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "picked under the Kanban's box again, it's attached, ready to go", await chips());
 
   // ---- just the file: the chat is named after it
-  await page.press(".composer textarea", "Enter");
+  await page.press(".composer [role=textbox]", "Enter");
   await until(() => threads().length === 2);
-  // The worktree's second chat of the app's: its task's (finish the refactor's) agent, shown on its tab.
+  // The worktree's second chat of the app's: its task's (finish the refactor's) agent, shown as it was made, on its tab on the
+  // task's bar, the task's title over it (the user's call, Dec 31: "it should show everything down from root agent in tabs").
   await shows("finish the refactor", "Agent 1");
   await page.waitForFunction(() => document.querySelector(".messages-inner > .reply")?.textContent.includes("Provider"), null, { timeout: 20000 });
   const second = threads()[1];

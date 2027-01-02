@@ -3,7 +3,7 @@ import type { ChangesScope, CommitSummary, Message } from "../shared/types";
 import type { ChangedFile } from "./diff/text";
 import type { NearView } from "./near";
 
-/** Which changes Changes shows (DiffView): those not committed (at first), all its branch's, a turn's, or a commit's, as asked for or picked. */
+/** Which changes Changes shows (DiffView): all its worktree's since it was made (at first), those not committed, a turn's, or a commit's, as asked for or picked. */
 
 export const isCommit = (scope: ChangesScope) => scope !== "all" && scope !== "uncommitted";
 
@@ -28,15 +28,18 @@ export type Asked = { commit?: string | undefined; at: number; turn?: true | und
 /** "This turn" picked: whichever turn that is by then (turnOf). */
 const TURN = "turn";
 
-const scopeAsked = (asked: Asked | undefined): ChangesScope => (asked?.turn ? TURN : (asked?.commit ?? "uncommitted"));
+/** What Changes shows first: all its worktree's changes since it was made, as every count of its lines counts them (docs/design.md, Line counts). */
+export const FIRST: ChangesScope = "all";
+
+const scopeAsked = (asked: Asked | undefined): ChangesScope => (asked?.turn ? TURN : (asked?.commit ?? FIRST));
 
 /** Which turn "This turn" is, by its commit: the one asked for, till a newer one's ended; else its chat's `latest`. */
 const turnOf = (asked: Asked | undefined, latest: Turn | undefined) => (asked?.turn && asked.at >= (latest?.at ?? 0) ? asked : latest)?.commit;
 
 /**
- * Which changes show: picked in its bar (those not committed at first: what's changed since the latest commit), or a commit
- * asked for, each time it's asked for; a commit picked that's gone since (amended, say), those not committed again. One asked
- * for stays, on the branch or not (an agent's own). And the commit "This turn" shows (turnOf): on it, a newer turn's as it ends.
+ * Which changes show: picked in its bar (all its worktree's since it was made at first, FIRST), or a commit asked for, each
+ * time it's asked for; a commit picked that's gone since (amended, say), FIRST again. One asked for stays, on the branch or
+ * not (an agent's own). And the commit "This turn" shows (turnOf): on it, a newer turn's as it ends.
  */
 export function useScope(commits: CommitSummary[], asked: Asked | undefined, latest: Turn | undefined) {
   const [chosen, setChosen] = useState(() => scopeAsked(asked));
@@ -46,13 +49,13 @@ export function useScope(commits: CommitSummary[], asked: Asked | undefined, lat
     setChosen(scopeAsked(asked));
   }
   const turn = turnOf(asked, latest);
-  const picked = (chosen === TURN ? turn : chosen) ?? "uncommitted";
+  const picked = (chosen === TURN ? turn : chosen) ?? FIRST;
   const there = !isCommit(picked) || picked === turn || picked === asked?.commit || commits.some((c) => c.hash === picked);
-  return [there ? picked : "uncommitted", (to: ChangesScope) => setChosen(to === turn ? TURN : to), turn] as const;
+  return [there ? picked : FIRST, (to: ChangesScope) => setChosen(to === turn ? TURN : to), turn] as const;
 }
 
 /** Whether a scope is the one asked for: its changes, once they're read, have the file to go to. */
-export const isAsked = (asked: Asked | undefined, scope: ChangesScope): boolean => (asked?.commit ?? "uncommitted") === scope;
+export const isAsked = (asked: Asked | undefined, scope: ChangesScope): boolean => (asked?.commit ?? FIRST) === scope;
 
 /**
  * The file asked for with its turn, gone to (`goTo`; none, it isn't one of them) once that turn's changes are what shows

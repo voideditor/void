@@ -17,7 +17,7 @@ function bridge() {
   let ai = { ...defaults, side: defaults, before: defaults, providers, models };
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
   const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, teamScope: { projectId: "project", teamId: team.id, userId: me.id }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
-  const state = { projects, cloud, threads: [], closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads: [], closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], repoReviewers: [], reviewRuns: [] };
   const events = {};
   let envVars = ["SHOP_REGION"];
   let commitCredit = true;
@@ -148,13 +148,14 @@ async function check(page) {
   assert.deepEqual(await page.evaluate(() => window.memories.setup), ["project", "folder", "/tmp/orbit"]);
   console.log("ok dropping a folder sends its path to team project setup");
   await heading.waitFor();
-  const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment variables"]');
+  const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment"]');
   const removeVariable = await askRemoveKey(page, variables.locator(".saved-project-key", { hasText: "SHOP_REGION" }));
   await removeVariable.getByRole("button", { name: "Remove key" }).click();
   await variables.getByText("None", { exact: true }).waitFor();
-  assert.equal(await variables.getAttribute("aria-disabled"), "true");
-  console.log("ok removing the last environment variable leaves the disabled row in place");
-  assert.deepEqual(await projectSettings.locator(".settings-nav-item").allInnerTexts(), ["General", "Environment variables", "Memories", "Skills"]);
+  assert.equal(await variables.getAttribute("aria-disabled"), null);
+  assert.equal(await variables.evaluate((el) => getComputedStyle(el).opacity), "1");
+  console.log("ok removing the last environment variable leaves its row in place, None, never faded");
+  assert.deepEqual(await projectSettings.locator(".settings-nav-item").allInnerTexts(), ["General", "Environment", "Memories", "Skills"]);
   const general = projectSettings.locator('[data-section="general"]');
   assert.deepEqual(await general.locator(".setting-name").allInnerTexts(), ["Name", "Folder"]);
   assert.equal(await general.locator(".project-folder-row .setting-label > .setting-about").textContent(), "Or drop a folder here");
@@ -183,27 +184,36 @@ async function check(page) {
   await page.locator(".board-more").click();
   await open();
   const configure = (changes) => page.evaluate((next) => window.memories.configure(next), changes);
-  async function checkUnavailableMemories() {
-    await view.and(projectSettings.locator("button:disabled")).waitFor();
+  // None here: View memories there all the same, never dimmed or disabled (Mathew's call, Dec 31: "in place never disabled"),
+  // saying why (its description), and clicked, an error popup says it.
+  const available = view.and(projectSettings.locator("button:not([aria-description])"));
+  async function checkUnavailableMemories(why) {
+    await view.and(projectSettings.locator(`button[aria-description="${why}"]`)).waitFor();
     assert.ok(await heading.isVisible());
     assert.ok(await projectSettings.getByRole("button", { name: "Memories", exact: true }).isVisible());
-    assert.ok(await view.isVisible());
-    assert.ok(await view.isDisabled());
+    assert.ok((await view.isVisible()) && (await view.isEnabled()));
+    assert.equal(await view.evaluate((el) => getComputedStyle(el).opacity), "1");
+    await view.click();
+    const popup = page.locator('.error-popup[data-state="open"]', { hasText: "Couldn’t open the memories folder" }).filter({ hasText: why });
+    await popup.waitFor();
+    // By its class: a dialog open, what's outside it (the popups) is hidden from roles.
+    await popup.locator(".error-popup-close").click();
+    await popup.waitFor({ state: "detached" });
   }
   await configure({ account: { currentTeam: null } });
-  await checkUnavailableMemories();
+  await checkUnavailableMemories("Switch to Studio to see Orbit’s memories.");
   await configure({});
-  await view.and(projectSettings.locator("button:enabled")).waitFor();
-  console.log("ok losing the selected team disables the memory section and reselecting it restores the controls");
+  await available.waitFor();
+  console.log("ok losing the selected team: View memories says why it can't, and reselecting it restores the controls");
   await configure({ project: { teamScope: null } });
-  await checkUnavailableMemories();
+  await checkUnavailableMemories("Orbit’s memories are on its team, which this account can’t reach right now.");
   await configure({ account: { available: false, me: null, currentTeam: null, teams: [] }, project: { teamScope: null } });
-  await checkUnavailableMemories();
+  await checkUnavailableMemories("Sign in to see Orbit’s memories.");
   await screenshots("project-settings-unavailable");
   await configure({ project: { remote: false, teamScope: null, path: "/tmp/orbit", git: true, branch: "feature", defaultBranch: "main" } });
   // On no team's list (main/sharing.ts): its memories this computer's.
   await controls.getByRole("img", { name: "Only you" }).waitFor();
-  await view.and(projectSettings.locator("button:enabled")).waitFor();
+  await available.waitFor();
   assert.deepEqual(await general.locator(".setting-name").allInnerTexts(), ["Name", "Folder"]);
   await screenshots("project-settings-local");
   await view.click();
@@ -212,12 +222,14 @@ async function check(page) {
   console.log("ok a local repository on no team's list keeps its memories on this computer");
   await configure({ project: { remote: false, teamScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
   await controls.getByRole("img", { name: "Syncs across the team" }).waitFor();
+  await available.waitFor();
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 3);
   assert.deepEqual(await page.evaluate(() => window.memories.opened.at(-1)), { projectId: "project", teamId: "team", userId: "me" });
   console.log("ok a local repository gains team memories when listed on the team, keeping its local project ID");
   await configure({ project: { repo: null, remote: false, teamScope: null } });
   await controls.getByRole("img", { name: "Only you" }).waitFor();
+  await available.waitFor();
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 4);
   assert.deepEqual(await page.evaluate(() => window.memories.opened.at(-1)), { projectId: "project", teamId: null, userId: null });
@@ -252,8 +264,9 @@ async function check(page) {
   await removeProvider(page, "Test provider");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await toggles();
-  await defaultModel.and(settings.locator("button:disabled")).waitFor();
-  assert.equal(await defaultModel.innerText(), "No provider yet");
+  // In place, never disabled (it goes to Providers' list to add one: e2e/ai.js), saying there's none yet.
+  await defaultModel.filter({ hasText: "No provider yet" }).waitFor();
+  assert.ok(await defaultModel.isEnabled());
   assert.equal(await settings.getByRole("combobox", { name: /memor/i }).count(), 0);
   assert.equal(await credit.isChecked(), false);
   await clickAndCheckFrames(credit);

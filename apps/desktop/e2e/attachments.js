@@ -232,7 +232,7 @@ function launch() {
   };
 
   // ---- the new task's box: files dropped anywhere on the window (here, on the sidebar) are its, it marked as they're dragged
-  await page.locator(".new-chat .composer textarea").waitFor();
+  await page.locator(".new-chat .composer [role=textbox]").waitFor();
   await drag(".sidebar", [PLAN], ["dragenter"]);
   check(same(await marked(), { boxes: ["task"], edit: 0 }), "new task: files dragged over the sidebar mark the task box, the only box there", await marked());
   await drag(".sidebar", [PLAN], ["dragleave"]);
@@ -244,9 +244,9 @@ function launch() {
   // Made in the page, it was on no disk: where it came from isn't known, so its card says Local file.
   const alone = await words('.new-chat .composer-files .file-card[data-name="plan.md"]');
   check(alone.words === "plan.md\nLocal file" && alone.line === 14 && same(alone.from, { cut: false, first: true, last: true }), "new task: a file on no disk (made in the page): Local file under its name", alone);
-  await page.locator(".new-chat .composer textarea").fill("Plan the shelves");
-  await page.locator(".new-chat .composer textarea").press("Enter");
-  await page.locator(".thread .composer textarea").waitFor({ timeout: 15000 });
+  await page.locator(".new-chat .composer [role=textbox]").fill("Plan the shelves");
+  await page.locator(".new-chat .composer [role=textbox]").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").waitFor({ timeout: 15000 });
   await replied(1);
   const chatId = () => savedChats(DATA).find((t) => t.title === "Plan the shelves")?.id;
   check(!!chatId(), "new task: sent with the file, the chat's made");
@@ -279,8 +279,8 @@ function launch() {
   await page.locator(".image-viewer").waitFor({ state: "detached", timeout: 5000 });
 
   // ---- sent: the same cards, over the message, at its right as it is
-  await page.locator(".thread .composer textarea").fill("Like these");
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").fill("Like these");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   await replied(2);
   // The last message the user sent (none after it): its files.
   const sentRow = ".thread .messages-inner > .user-message:not(:has(~ .user-message)) .message > .message-attachments";
@@ -407,7 +407,7 @@ function launch() {
   await sentMessage.locator(".message").hover();
   await sentMessage.getByRole("button", { name: "Reset to here" }).click();
   check(same(await cards(".thread .composer-files", 2), ["notes.txt", "shot.png"]), "reset: its files back in the reply box", await cards(".thread .composer-files", 2));
-  check((await page.locator(".thread .composer textarea").inputValue()) === "Like these", "reset: its words too", await page.locator(".thread .composer textarea").inputValue());
+  check((await page.locator(".thread .composer [role=textbox]").textContent()) === "Like these", "reset: its words too", await page.locator(".thread .composer [role=textbox]").textContent());
   check((await page.locator(".thread .reply").count()) === 1, "reset: it and its reply taken out of the chat");
   await drop(".sidebar", [MORE]);
   await drop(".sidebar", [BINARY]);
@@ -417,7 +417,7 @@ function launch() {
   check(same(await cards(".thread .composer-files", 3), resent), "reset: its files taken off and added to in the reply box", await cards(".thread .composer-files", 3));
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "reset: no error for a binary file");
   await shot("reset-files");
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   await replied(2);
   const again = savedChats(DATA).find((t) => t.id === chatId())?.messages.findLast((m) => m.role === "user");
   check(
@@ -431,19 +431,21 @@ function launch() {
   check(same(savedFrom(), [["shot.png", ORIGINALS], ["more.md", DEEP], ["data.bin", null]]), "reset: each file keeps where it came from", savedFrom());
 
   // ---- text dragged is left alone, to drop into a field as usual
-  const [overText, dropText] = await drag(".thread .composer textarea", [], ["dragover", "drop"]);
-  check(!overText && !dropText, "text dragged onto the reply box isn't taken", { overText, dropText });
+  await drag(".thread .composer [role=textbox]", [], ["dragover", "drop"]);
+  const droppedWords = await page.locator(".thread .composer [role=textbox]").textContent();
+  check(droppedWords === "dragged words", "text dragged onto the reply box goes in its words", droppedWords);
+  await page.locator(".thread .composer [role=textbox]").fill("");
   await drag(".sidebar", [], ["dragenter"]);
   check(same(await marked(), { boxes: [], edit: 0 }), "text dragged over the window marks no box", await marked());
   await drag(".sidebar", [], ["dragleave"]);
 
   // ---- A new task shows its three files inside its first bubble.
   await page.reload();
-  await page.locator(".new-chat .composer textarea").waitFor();
+  await page.locator(".new-chat .composer [role=textbox]").waitFor();
   await drop(".sidebar", [SHOT, MORE, PLAN]);
   check(same(await cards(".new-chat .composer-files", 3), ["shot.png", "more.md", "plan.md"]), "the task starts with all three attachments");
-  await page.fill(".new-chat .composer textarea", "Review these files (quiet)");
-  await page.press(".new-chat .composer textarea", "Enter");
+  await page.fill(".new-chat .composer [role=textbox]", "Review these files (quiet)");
+  await page.press(".new-chat .composer [role=textbox]", "Enter");
   const firstFiles = await page.locator(".thread .messages:not([hidden]) .message > .message-attachments").first().evaluate((files) => {
     const bubble = files.closest(".message").getBoundingClientRect();
     return { names: [...files.querySelectorAll(".file-card")].map((c) => c.dataset.name), left: Math.round(files.querySelector(".file-card").getBoundingClientRect().left - bubble.left), first: files.parentElement.firstElementChild === files };
@@ -484,7 +486,7 @@ function launch() {
 
   // ---- a chat's + (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude
   // does it too"): before its words, Add files or photos (its name and its tooltip), its middle as far in from the box's left
-  // edge as Send's is from its right (22), level with Send's, the words 6 after it. Both binary and text files
+  // edge as Send's is from its right (22), level with Send's, the words 7 after it. Both binary and text files
   // picked with it have cards and are sent with the message.
   /**
    * The + in the box under `root`: its name and icon, before the words; its middle from the box's left, Send's from its right,
@@ -494,16 +496,16 @@ function launch() {
     page.evaluate((root) => {
       const box = document.querySelector(`${root} .composer-box`);
       const add = box.querySelector(".composer-add");
-      const typed = box.querySelector(":scope > textarea");
+      const typed = box.querySelector(":scope > .composer-words");
       const send = box.querySelector(".composer-actions .send");
       const hint = box.querySelector(".composer-hint");
       const [b, a, w, s] = [box, add, typed, send].map((el) => el.getBoundingClientRect());
       const tenth = (n) => Math.round(n * 10) / 10;
       const middle = a.top + a.height / 2;
       return {
-        placeholder: typed.placeholder,
+        placeholder: typed.querySelector("[role=textbox]").ariaPlaceholder,
         label: add.getAttribute("aria-label"),
-        icon: !!add.querySelector("svg.lucide-plus"),
+        icon: !!add.querySelector("svg.plus-icon"),
         before: !!(add.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING),
         in: tenth(a.left + a.width / 2 - b.left),
         sendIn: tenth(b.right - (s.left + s.width / 2)),
@@ -511,36 +513,42 @@ function launch() {
         after: tenth(w.left - a.right),
         wordsIn: tenth(w.left - b.left),
         under: a.top >= w.bottom - 1,
-        value: typed.value,
+        value: [...typed.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n"),
         hintAfter: hint ? tenth(hint.getBoundingClientRect().left - a.right) : null,
         onLine: middle >= w.top && middle <= w.bottom,
       };
     }, root);
-  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 6 after it (its +'s room to them the same as to the box's edge: the user's call, Dec 20). */
-  const placedWell = (p) => p.label === "Add file or folder" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
+  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 7 after its 26 circle, where they've always been (its +'s room to them about as to the box's edge: the user's call, Dec 20). */
+  const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 7, 0.5) && (p.hintAfter === null || near(p.hintAfter, 7, 0.5));
   const plus = page.locator(".thread .composer .composer-add");
   await plus.waitFor({ timeout: 5000 });
   const placed = await plusIn(".thread");
   check(
     placed.placeholder === "Send a message" && placedWell(placed),
-    "chat: its box (Send a message) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after it",
+    "chat: its box (Send a message) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 7 after it",
     placed,
   );
   // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
-  // picker immediatel open"): files and folders, and nothing else (no Take a screenshot: the user's call, Dec 23).
+  // picker immediatel open"): files and folders, and a trigger (the user's call, Dec 26), nothing else (no Take a screenshot: the user's call, Dec 23).
   await plus.click();
   await page.getByRole("menu").waitFor();
   // Each item's words, not its keys (⌘U, drawn beside them).
   const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
+  // Over the box, 2 clear of its top, 11 over the +'s 26 circle (AttachMenu).
+  const menuOver = await page.evaluate(() => {
+    const [menu, box] = [document.querySelector('[role="menu"]'), document.querySelector(".thread .composer-box")].map((el) => el.getBoundingClientRect());
+    return Math.round((box.top - menu.bottom) * 10) / 10;
+  });
+  check(near(menuOver, 2, 0.5), "chat: the +'s menu 2 over its box", menuOver);
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  check(same(offered.map((t) => t.trim()), process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker)", offered);
+  check(same(offered.map((t) => t.trim()), [...(process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "Schedule", "Triggers"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), its schedule, or its triggers (what's coming)", offered);
   await page.mouse.move(0, 0);
   // More than a line (Shift+↩), as the board's box (the user's call, Dec 19: "the chatbars in projectboard and chats should
   // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole
   // width (16 in, as the board's), its + and Send a row of their own under them, the + at the bottom left; one line again,
   // the + before them.
-  const typing = page.locator(".thread .composer textarea");
+  const typing = page.locator(".thread .composer [role=textbox]");
   await typing.click();
   await page.keyboard.type("first");
   await page.keyboard.press("Shift+Enter");
@@ -569,8 +577,8 @@ function launch() {
   const pickedNames = ["junk.bin", "list.txt"];
   check(same(await cards(".thread .composer-files", 2), pickedNames), "chat: the picker accepts binary and text files together", await cards(".thread .composer-files", 2));
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "chat: no error for a picked binary file");
-  await page.locator(".thread .composer textarea").fill("With the list");
-  await page.locator(".thread .composer textarea").press("Enter");
+  await page.locator(".thread .composer [role=textbox]").fill("With the list");
+  await page.locator(".thread .composer [role=textbox]").press("Enter");
   // Sent, and replied to: the chat's last message the user sent is it, a reply after it.
   for (let i = 0; i < 150; i++) {
     const messages = savedChats(DATA).find((t) => t.id === chatId())?.messages ?? [];
@@ -587,7 +595,7 @@ function launch() {
 
   // ---- the board's task box has one too (the user's call, Dec 19: "plus button should be on all chat bars ... also
   // projectboard"): folded, before its words on their line, placed as a chat's is (its middle 22 in, Send's 22 in from the
-  // right, level with it, the hint and words 6 after it); a text file picked with it, its card in the task box.
+  // right, level with it, the hint and words 7 after it); a text file picked with it, its card in the task box.
   await page.locator(".page-title .crumb").first().click();
   const boardPlus = page.locator(".kanban .new-chat .composer .composer-add");
   await boardPlus.waitFor({ timeout: 5000 });
@@ -595,7 +603,7 @@ function launch() {
   const folded = await page.evaluate(() => !document.querySelector(".kanban .new-chat .composer-box.opened") && !document.querySelector(".kanban .new-chat-box.stacked"));
   check(
     folded && placedWell(boardPlaced) && boardPlaced.onLine,
-    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 6 after it",
+    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 7 after it",
     { folded, boardPlaced },
   );
   await pickWith(boardPlus, LIST);

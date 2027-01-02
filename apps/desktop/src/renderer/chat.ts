@@ -1,6 +1,6 @@
 import { Chat } from "@ai-sdk/react";
 import type { ChatStatus, ChatTransport, UIMessage, UIMessageChunk } from "ai";
-import { savedLog } from "../shared/messages";
+import { awaitsReply, savedLog } from "../shared/messages";
 import type { AppState, Thread } from "../shared/types";
 import { api, errorMessage, held, on } from "./api";
 import { chatIn, letGo, readChat } from "./chatMessages";
@@ -125,15 +125,16 @@ async function savedNow(threadId: string): Promise<Thread | null> {
 }
 
 /**
- * A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved, its
- * messages held while it goes (chatMessages.ts), whether it's drawn or not.
+ * A chat saved with a message to reply to (a task's branch's first, or one the task sent it), or a reply to go on from (one the
+ * connection cut off, that's back: main/backOnline.ts): its reply starts, as saved, its messages held while it goes
+ * (chatMessages.ts), whether it's drawn or not.
  */
 export async function replyToSaved(threadId: string): Promise<void> {
   // The last reply may still be closing: this one waits for it.
   for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
   const saved = (await readChat(threadId, "reply")) ? await savedNow(threadId) : null;
   const to = saved?.messages.at(-1);
-  if (!saved || to?.role !== "user") return sweep(threadId);
+  if (!saved || !to || !awaitsReply(saved)) return sweep(threadId);
   // Once the page's state has what it's to (and has it going: AppState.replying), so it starts in the frame that shows it,
   // never its Working first: this read can be ahead of the page's.
   await inState(threadId, to.id);
@@ -141,7 +142,7 @@ export async function replyToSaved(threadId: string): Promise<void> {
   const latest = held.get(threadId);
   if (latest && !latest.messages.some((m) => m.id === to.id)) return sweep(threadId);
   const chat = asSaved(newest(saved));
-  if (chat) void chat.regenerate({ metadata: "chat:reply" });
+  if (chat) void chat.sendMessage(undefined, { metadata: "chat:reply" });
   else sweep(threadId);
 }
 

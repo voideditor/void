@@ -1,30 +1,39 @@
-import { lookup, sessionIdOf } from "../shared/sessions";
+import { isAgent, lookup, sessionIdOf } from "../shared/sessions";
 import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
 import { store } from "./data";
+import { fetchBranch, goneFromOrigin, newestOf, repoDefaultBranch } from "./branches";
 import { createWorktree, git, hasCommit, renameBranch, slowGit, worktreesOf } from "./git";
 import { forgetPullRequests, repoPullRequests } from "./github";
 import { branchName } from "../shared/newChat";
+import { branchAt, forkOf, keepFork } from "./forks";
 import { serialized } from "./layout";
 import { editLayout, liveProject, shownWorktrees } from "./state";
-import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
+import { worktreeChanged } from "./status";
 
 /**
  * A task's life once it's started: its branch named after it once the model's named it; when its agents last finished (its
  * row's blue dot, till it's seen); written to, nowhere else on its board (where its Status put it, the user's alone: the
  * user's call, Dec 18, running agents "shouldnt automatically bring them anywhere"); and written to again once its pull
- * request merged, going on on a new branch off the default branch's newest, so its next pull request has only what's new
+ * request merged, going on on a new branch off the newest of the one it was merged into, so its next pull request has only what's new
  * (its earlier branches kept, Worktree.past, for its earlier pull requests). GitHub takes no more commits on a merged pull
  * request, and a squash-merged branch would bring its old changes into the next one.
  */
 
-/** A task's own new branch, off the chosen branch's commit or the checkout's HEAD. Without either (a plain folder), the folder itself. */
+/**
+ * A task's own new branch, off the newest of the branch picked, else of the one the project's folder is on (branches.ts
+ * newestOf); with that on none, off its commit. Without a commit either (a plain folder), the folder itself.
+ */
 export async function newWorktree(repo: string, name: string, baseBranch?: string, chatId?: string): Promise<Worktree> {
   const head = await hasCommit(repo);
   if (head || baseBranch !== undefined) {
-    const start = baseBranch === undefined ? {} : { base: await fetchMergeBranch(repo, baseBranch, "new-task") };
+    const branch = baseBranch ?? (await branchAt(repo));
+    const start = branch === null ? {} : { base: await newestOf(repo, branch) };
     // The copy-on-write tool needs a source HEAD even when starting from another branch.
     // A new task's on the branch its chat's named from its first frame (`chatId`'s: shared/newChat.ts branchName).
-    return createWorktree(repo, branchName(name, chatId), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
+    const made = await createWorktree(repo, branchName(name, chatId), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
+    // Its work starts here, off that branch (forks.ts).
+    await keepFork(made.path, await forkOf(made.path, branch));
+    return made;
   }
   const worktree = (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
   if (!worktree) throw new Error("Worktree not found.");
@@ -51,7 +60,7 @@ export async function nameBranch(worktree: Worktree, name: string): Promise<void
 export function finished(threadId: string): Promise<void> {
   return store
     .update(threadId, (t) => {
-      if (!t.owed) t.finishedAt = Date.now();
+      if (t.owed !== true) t.finishedAt = Date.now();
     })
     .catch(() => {});
 }
@@ -71,7 +80,7 @@ export async function seenByTab(): Promise<void> {
   };
   for (const agent of threads) {
     const finished = agent.finishedAt ?? 0;
-    if (agent.role !== "agent" || finished <= (agent.seenAt ?? 0)) continue;
+    if (!isAgent(agent) || finished <= (agent.seenAt ?? 0)) continue;
     const upTo = Math.max(0, ...sessionOf(agent).map((t) => t.seenAt ?? 0));
     if (finished <= upTo) await store.update(agent.id, (t) => void (t.seenAt = upTo)).catch(() => {});
   }
@@ -125,38 +134,45 @@ async function mergedTask(thread: Thread) {
   if (!project || !repo) return null;
   const worktrees = await shownWorktrees(project);
   const task = worktrees.find((w) => w.path === root.worktreePath);
-  const [base, prs] = await Promise.all([defaultBranchOf(repo), repoPullRequests(repo)]);
+  const [main, prs] = await Promise.all([repoDefaultBranch(repo), repoPullRequests(repo)]);
   const branch = task?.branch;
-  if (!task || !branch || !base || branch === base) return null;
+  if (!task || !branch || !main || branch === main) return null;
+  const pr = prs.find((p) => p.headRefName === branch);
+  if (pr?.state !== "MERGED") return null;
   const ours = new Set(chats.map((t) => t.id));
   const tabs = worktrees.filter((w) => w.path !== task.path && chats.some((t) => t.worktreePath === w.path) && all.every((t) => t.worktreePath !== w.path || ours.has(t.id)));
-  return prs.find((pr) => pr.headRefName === branch)?.state === "MERGED" ? { repo, tabs, task: { ...task, branch }, base } : null;
+  return { repo, tabs, task: { ...task, branch }, into: pr.baseRefName || main, main };
 }
 
-/** Its session's pull request merged: its own chat's worktree on a new branch off the default branch's newest, its tabs' off that. */
+/** Its session's pull request merged: its own chat's worktree on a new branch off the newest of the one it was merged into, its tabs' off that. */
 async function pastMerged(thread: Thread): Promise<void> {
   const merged = await mergedTask(thread);
   if (!merged) return;
-  const { repo, tabs, task, base } = merged;
-  // Include the merge on origin, falling back to the locally known base when offline.
-  await fetchMergeBranch(repo, base, "refresh").catch(() => null);
+  const { repo, tabs, task, into, main } = merged;
+  // As origin has it, the merge in it; offline, as it last was here. Gone from there since (another pull request's branch, merged
+  // too), the default one.
+  const gone = !(await fetchBranch(repo, into)) && (await goneFromOrigin(repo, into));
+  const base = gone ? main : into;
+  if (gone) await fetchBranch(repo, main);
   const remote = await git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`).then(() => true, () => false);
-  const moveOn = async (w: Worktree & { branch: string }, from: string) => {
+  const moveOn = async (w: Worktree & { branch: string }, from: string, off: string) => {
     const name = await freeName(repo, w.branch);
     // Kept as its own before it's left: read in between, its row would have neither its pushes nor its pull requests.
     await editLayout((layout) => void (layout.pastBranches[w.path] = [...new Set([...(layout.pastBranches[w.path] ?? []), w.branch])]));
     // What's not committed goes along, as switching branches takes it.
     await slowGit(w.path, "switch", "--quiet", "-c", name, from);
+    // Its work starts over there, off `off` (forks.ts): what went along, its own still.
+    await keepFork(w.path, await forkOf(w.path, off));
     worktreeChanged(w.path);
     return name;
   };
-  const onto = await moveOn(task, remote ? `origin/${base}` : base);
+  const onto = await moveOn(task, remote ? `origin/${base}` : base, base);
   // Its tabs' branches with nothing of their own left out of it (all in its old branch, nothing not committed): off its new one.
   for (const agent of tabs) {
     if (!agent.branch) continue;
     const taken = await git(repo, "merge-base", "--is-ancestor", agent.branch, task.branch).then(() => true, () => false);
     const clean = (await git(agent.path, "status", "--porcelain").catch(() => "?")).trim() === "";
-    if (taken && clean) await moveOn({ ...agent, branch: agent.branch }, onto).catch(() => "");
+    if (taken && clean) await moveOn({ ...agent, branch: agent.branch }, onto, onto).catch(() => "");
   }
   forgetPullRequests();
 }

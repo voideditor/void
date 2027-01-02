@@ -20,7 +20,8 @@ const subscribe = (changed: () => void) => {
   return () => void listeners.delete(changed);
 };
 
-export const useIncognito = (board: string | undefined): boolean => useSyncExternalStore(subscribe, () => !!board && on.has(board));
+export const isIncognito = (board: string | null | undefined): boolean => !!board && on.has(board);
+export const useIncognito = (board: string | undefined): boolean => useSyncExternalStore(subscribe, () => isIncognito(board));
 
 /** The board shown (`board`, null on any other page): the one left has Just me turned off. */
 export function useIncognitoLeft(board: string | null): void {

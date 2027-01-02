@@ -1,15 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { PRIORITIES, type Effort, type Priority, type RepoReviewer } from "../shared/types";
-import { deleteBot, setBotInstructions } from "./cloudBots";
+import { DEFAULT_PR_EVENTS, ruleFrom, type PrRule } from "../shared/triggers";
+import type { Effort, RepoReviewer } from "../shared/types";
 import { dataFile } from "./data";
+import * as team from "./teamPrBots";
 
 /**
- * The projects' PR reviewers (repo-reviewers.json; docs/design.md, PR reviewers): each reviews every commit in its project's
- * tasks, a pull request or not, made before it or after, here (prReviews.ts). Those that reviewed every pull request in the
- * cloud (pr, its bot) are kept, but out of the app's state (state.ts), and none's made: the cloud's out of the app for now.
- * So are those saved from a task's reviewer agent (`when`), from while tasks had those: never run (localOf).
+ * The projects' PR bots (docs/design.md, PR bots): this computer's (repo-reviewers.json), and those of the projects on a team's
+ * list, which are the team's (teamPrBots.ts), every member's to change. One made here before its project was on a list goes up to it.
  */
-const file = dataFile<RepoReviewer[]>("repo-reviewers.json", () => []);
+type Saved = Omit<RepoReviewer, "rule"> & {
+  rule?: PrRule;
+  /** Before they were triggered by pull requests: where they ran, one saved from a task's reviewer agent, and the branch each was run before merging into. */
+  runs?: { kind: "local" } | { kind: "pr"; bot: string };
+  when?: string;
+  mergeInto?: string;
+  priority?: string;
+};
+const file = dataFile<Saved[]>("repo-reviewers.json", () => []);
+
+/** One whole: from before triggers, on every pull request into the branch it was run for. */
+function whole({ runs: _runs, when: _when, priority: _priority, mergeInto, rule, ...bot }: Saved): RepoReviewer {
+  return { ...bot, rule: ruleFrom(rule ?? { branches: mergeInto ? [mergeInto] : [] }) };
+}
 
 /** What earlier versions gave every new project (a new one now starts with none): dropped where they're still as made (dropOldDefaults). */
 const OLD_DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
@@ -27,99 +39,76 @@ const OLD_DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
   },
 ];
 
-export const list = (): Promise<RepoReviewer[]> => file.read();
+/** This computer's own: not those the old cloud ran, nor those saved from a task's reviewer agent, which never run. */
+export const localBots = async (): Promise<RepoReviewer[]> => (await file.read()).filter((r) => r.runs?.kind !== "pr" && !r.when).map(whole);
+
+/** Every one, this computer's and the teams'; one gone up to its team, the team's alone. */
+export async function list(): Promise<RepoReviewer[]> {
+  const [here, teams] = await Promise.all([localBots(), team.bots()]);
+  const up = new Set(teams.map((b) => b.id));
+  return [...here.filter((b) => !up.has(b.id)), ...teams];
+}
+
+export const ofProject = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId);
+export const find = async (id: string): Promise<RepoReviewer | undefined> => (await list()).find((r) => r.id === id);
+
+type Made = Pick<RepoReviewer, "projectId" | "name" | "instructions" | "model" | "effort" | "fast"> & { rule?: PrRule | undefined };
 
 /**
- * Saved, named (else by its instructions' first line, till the model names it: threads.ts), as one that runs here: the
- * cloud's off for now. Its instructions as typed, its page's message (A bot). Those saved, as saved.
+ * Saved, named (else by its instructions' first line, till the model names it: threads.ts): the team's, where its project's on a team's
+ * list. Its rule given no events, a new bot's (DEFAULT_PR_EVENTS), whatever made it: its onboarding, Write my own, an agent.
  */
-export async function add(...given: Pick<RepoReviewer, "projectId" | "name" | "instructions" | "model" | "effort" | "fast" | "priority">[]): Promise<RepoReviewer[]> {
-  if (given.some((r) => r.priority !== undefined && !PRIORITIES.includes(r.priority))) throw new Error("That's no priority.");
-  const added = given.map((r): RepoReviewer => ({ ...r, id: randomUUID(), name: r.name.trim() || (r.instructions.split("\n")[0] ?? "").slice(0, 60), runs: { kind: "local" } }));
-  await file.change((all) => [...all, ...added]);
-  return added;
+export async function add({ rule, ...given }: Made): Promise<RepoReviewer> {
+  const bot: RepoReviewer = { ...given, id: randomUUID(), name: given.name.trim() || (given.instructions.split("\n")[0] ?? "").slice(0, 60), rule: ruleFrom(rule, DEFAULT_PR_EVENTS), since: Date.now() };
+  if (await team.add(bot)) return (await find(bot.id)) ?? bot;
+  await file.change((all) => [...all, bot]);
+  return bot;
 }
 
-/** What it checks, changed on its page (A bot): its bot in the cloud's too, one it has. */
-export async function setInstructions(id: string, instructions: string): Promise<void> {
-  const saved = (await list()).find((r) => r.id === id);
-  if (!saved) return;
-  if (saved.runs.kind === "pr") await setBotInstructions(saved.runs.bot, instructions).catch(() => {});
-  await file.change((all) => all.map((r) => (r.id === id ? { ...r, instructions } : r)));
+/** One changed: the team's there, this computer's here. Nothing for one that's gone. */
+async function change(id: string, edit: (bot: RepoReviewer) => RepoReviewer): Promise<void> {
+  if (await team.change(id, edit)) return;
+  await file.change((all) => all.map((r) => (r.id === id ? edit(whole(r)) : r)));
 }
+
+export const setInstructions = (id: string, instructions: string): Promise<void> => change(id, (r) => ({ ...r, instructions }));
+export const setRule = (id: string, rule: PrRule): Promise<void> => change(id, (r) => ({ ...r, rule: ruleFrom(rule) }));
 
 /** Its name, as its row's Rename on the board leaves it: trimmed; empty, as it was. */
 export async function rename(id: string, name: string): Promise<void> {
-  const named = name.replace(/\s+/g, " ").trim();
-  if (named) await file.change((all) => all.map((r) => (r.id === id ? { ...r, name: named } : r)));
+  const named = name.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (named) await change(id, (r) => ({ ...r, name: named }));
 }
 
 /** Named by the model in place of `was`, its first line: unless it's been renamed since (or it's gone). Whether it was. */
 export async function renameIf(id: string, was: string, name: string): Promise<boolean> {
-  let named = false;
-  await file.change((all) =>
-    all.map((r) => {
-      if (r.id !== id || r.name !== was) return r;
-      named = true;
-      return { ...r, name };
-    }),
-  );
-  return named;
+  if ((await find(id))?.name !== was) return false;
+  await rename(id, name);
+  return true;
 }
 
 /**
- * The model its reviews reply with, picked on its page (A bot), and that model's effort and fast mode: none given, the
+ * The model its reviews reply with, picked on its page (A PR bot), and that model's effort and fast mode: none given, the
  * model's own (as a chat another starts has them, chatSettings.ts inheritedSettings).
  */
-export async function setSettings(id: string, { model, effort, fast }: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }): Promise<void> {
-  await file.change((all) =>
-    all.map((r) => {
-      if (r.id !== id) return r;
-      const { model: _model, effort: _effort, fast: _fast, ...rest } = r;
-      return { ...rest, model, ...(effort && { effort }), ...(fast && { fast: true as const }) };
-    }),
-  );
-}
-
-/** Save a single branch name (null follows the project default), discarding any legacy timing preference. */
-export async function setMergeInto(id: string, branch: string | null): Promise<void> {
-  const name = branch?.replace(/\s+/g, " ").trim() || null;
-  await file.change((all) =>
-    all.map((r) => {
-      if (r.id !== id) return r;
-      const { mergeInto: _, timing: _timing, ...rest } = r as RepoReviewer & { timing?: unknown };
-      return name ? { ...rest, mergeInto: name } : rest;
-    }),
-  );
-}
-
-export async function setPriority(id: string, priority: Priority | null): Promise<void> {
-  if (priority !== null && !PRIORITIES.includes(priority)) throw new Error("That's no priority.");
-  await file.change((all) =>
-    all.map((r) => {
-      if (r.id !== id) return r;
-      const { priority: _, ...rest } = r;
-      return priority ? { ...rest, priority } : rest;
-    }),
-  );
-}
+export const setSettings = (id: string, { model, effort, fast }: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }): Promise<void> =>
+  change(id, ({ model: _model, effort: _effort, fast: _fast, ...rest }) => ({ ...rest, model, ...(effort && { effort }), ...(fast && { fast: true as const }) }));
 
 /**
  * Earlier versions' defaults, gone from every project they're still on as they were made (here, their name and instructions
- * untouched); one changed is the user's, and stays. Their runs stay their tasks' (their Background tab).
+ * untouched); one changed is the user's, and stays.
  */
 export async function dropOldDefaults(): Promise<void> {
-  const old = (r: RepoReviewer) => r.runs.kind === "local" && OLD_DEFAULTS.some((d) => d.name === r.name && d.instructions === r.instructions);
-  if ((await list()).some(old)) await file.change((all) => all.filter((r) => !old(r)));
+  const old = (r: Saved) => r.runs?.kind === "local" && OLD_DEFAULTS.some((d) => d.name === r.name && d.instructions === r.instructions);
+  if ((await file.read()).some(old)) await file.change((all) => all.filter((r) => !old(r)));
 }
 
-/** A project's PR reviewers that run here: each reviews every commit (not one saved from a task's reviewer agent, `when`). */
-export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local" && !r.when);
-
-/** Taken off its project: a bot it had in the cloud gone too. */
+/** Taken off its project, its learnings with it (the team's, by the team's database). */
 export async function remove(id: string): Promise<void> {
-  const saved = (await list()).find((r) => r.id === id);
-  if (!saved) return;
-  if (saved.runs.kind === "pr") await deleteBot(saved.runs.bot).catch(() => {});
+  if (!(await team.remove(id))) await dropLocal(id);
+}
+
+/** Gone from here: deleted, or the team's now. */
+export async function dropLocal(id: string): Promise<void> {
   await file.change((all) => all.filter((r) => r.id !== id));
 }

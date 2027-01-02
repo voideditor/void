@@ -94,7 +94,8 @@ export function readChat(id: string, by: Holder = "ahead"): Promise<boolean> {
 /**
  * A chat's messages held `by`, read at once if they aren't yet (a call the page waits on): for a chat shown in the frame it's
  * asked for in, with whatever else the click or key changed, though it wasn't read ahead (a key, Back, a notification, a click
- * before its read's back). Whether they're held.
+ * before its read's back). Whether they're held: a long one's aren't yet, read while the page goes on (`whenRead`), as waiting on it
+ * would freeze the window.
  */
 export function readNow(id: string, by: Holder): boolean {
   hold(id, by);
@@ -103,12 +104,19 @@ export function readNow(id: string, by: Holder): boolean {
     if (held.has(id) && inState(id) !== held.get(id)) showHeld();
     return true;
   }
+  if (queryClient.getQueryData<AppState>(stateKey)?.threads.find((t) => t.id === id)?.long) {
+    void readChat(id, by);
+    return false;
+  }
   const messages = readChatNow(id);
   if (!messages) return false;
   keepHeld(id, messages);
   showHeld();
   return held.has(id);
 }
+
+/** The read of a chat that's going, if one is: whether it's held then. */
+export const whenRead = (id: string): Promise<boolean> | undefined => reading.get(id);
 
 /** A chat read ahead as what opens it is reached (pointed at, or come to by the keyboard): opened, it shows at once. */
 export const readAhead = (id: string): void => void readChat(id).catch(() => {});

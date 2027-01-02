@@ -15,7 +15,8 @@
 .option:hover,
 .pill:is(:hover, [data-state="open"]):not(:disabled),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
-.facepile:is(:hover, [data-state="open"]),
+.bar.page-title.board-bar > .board-title[data-renames]:hover,
+.bar.page-title > .session-title:hover,
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
@@ -24,14 +25,14 @@
 .command [cmdk-item][data-selected="true"],
 .page-back:hover:not([aria-disabled="true"]),
 .sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
-.row:is(:hover, [data-hover-held])::before,
 .team-switcher[data-state="open"] .row::before,
-/* :where() keeps this weaker than .selected. */
-.row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+/* :where() keeps this weaker than .selected, whose own rule darkens it pointed at; its arrow pointed at is its row pointed at
+   (the user's call, Dec 24: "hovering down arrow shouldnt change the default behavior"). */
+.row:where(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
-.kanban-group:has(> .heading-add:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
-.send:hover:not(:disabled),
+.kanban-group:has(> .heading-tools > :is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
+:is(.internal-prompt-trigger, .skill-trigger):hover,
 .main-tab-item:hover,
 .side-tab:hover,
 .ci-item[href]:hover,
@@ -43,8 +44,11 @@
 .file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,
-.schedule-option:hover,
-.schedule-day:hover {
+.schedule-day:hover,
+.fields-more:hover,
+.chip-remove:hover,
+.chip.suggested:hover,
+.stepper-arrows > button:hover:enabled {
   background: var(--hover);
 }
 
@@ -55,7 +59,7 @@
  * comment on the line), the number as it was.
  */
 .icon-button:is(.on, [aria-expanded="true"]),
-.tab:is([data-state="active"], [aria-selected="true"], .selected),
+.tab:is([data-state="active"], [data-state="on"], [aria-selected="true"], .selected),
 .list-item.task-row[data-selected]::before,
 .list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
@@ -65,28 +69,27 @@
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
 .row.selected::before,
 .row-button:is(:hover, [aria-expanded="true"]),
+.sidebar-head [aria-expanded="true"] > .row-button,
 .pill-remove:hover,
 .side-tab-close:hover,
-.main-tab-close:hover:enabled,
+.main-tab-close:hover,
 .file-tab-close:hover,
 .pr-comment-delete:hover,
 .main-tab-item.selected,
 .side-tab.selected,
 .settings-nav-item[data-state="active"],
 .file-node.selected,
-.file-tab.selected,
-.schedule-option[data-state="active"],
-.schedule-day[data-state="on"] {
+.file-tab.selected {
   background: var(--selected);
 }
 
-/* A row's history (its pushes and pull requests, the newest one's icon) in the board's history column: never a background,
-   pointed at, pressed or its menu open, its icon alone (the users' calls, Dec 21: "the bg on hover for PR/merge history
-   column is bad remove"; Dec 22: "no bg on hover or active or any time"). Beside a session in the sidebar, it's as its ⋯ is
-   (Andrew's call, Dec 22: "add it like a normal button there"). */
-.task-history .row-button.row-pr,
-.task-history .row-button.row-pr:is(:hover, :active, :focus-visible, [aria-expanded="true"], [data-state="open"]) {
-  background: none;
+/*
+ * A sidebar row chosen, pointed at too (or its menu open, as pointed at): darker still, --hover over its --selected, never
+ * the lighter --hover alone, which reads as letting it go (the user's calls, Dec 24: "hovering over active element should
+ * dakren it not dim it"; Dec 26, again).
+ */
+.row.selected:is(:hover, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
+  background: linear-gradient(var(--hover), var(--hover)), var(--selected);
 }
 
 /* Words with no room for all of them: on one line, cut short with an ellipsis. */
@@ -146,15 +149,11 @@
   white-space: nowrap;
 }
 
-/* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as is Back while it's off, and
-   a changed file's chevron or buttons while they are. */
+/* Disabled; or aria-disabled, when a tooltip says why, so it can still be pointed at: 40%, as a changed file's caret or
+   buttons while they are. Never in Settings (docs/design.md, Settings: in place, never disabled). */
 .button:disabled,
 .button[aria-disabled="true"],
-.setting[aria-disabled="true"],
-.setting[data-disabled] > :not(.setting-label),
-.page-back[aria-disabled="true"],
-.main-tab-item:hover .main-tab-close:disabled,
-.changed-file-toggle[data-disabled] .changed-file-chevron,
+.changed-file-toggle[data-disabled] .caret,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;
 }
@@ -214,7 +213,7 @@
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.update-row:hover > .update-button {
+.update-card:hover > .update-button {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
 
@@ -254,12 +253,12 @@
   color: var(--faint);
 }
 
-/* A check while listening, a spinner only while the final words come in. */
-.dictation:not(:disabled) .dictation-face {
-  color: var(--text);
+/* The mic: a circle, as Send beside it is (Andrew's call, Jan 1: "keep the circular backgrounds of the microphone and send buttons"). */
+.dictation {
+  border-radius: 50%;
 }
 
-/* Drawn just after the words. No movement or active color until the microphone is ready. */
+/* No movement or active color until the microphone is ready: the mic's own --muted till then. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */
   contain: strict;
@@ -269,12 +268,11 @@
   pointer-events: none;
 }
 
-.dictation-meter[data-opening],
-.dictation .dictation-opening {
-  color: var(--faint);
+.dictation-meter[data-opening] {
+  color: var(--muted);
 }
 
-::highlight(dictating) {
+.dictating {
   color: var(--muted);
 }
 
@@ -321,7 +319,6 @@
 .input::placeholder,
 .command-input::placeholder,
 .row-input::placeholder,
-.composer textarea::placeholder,
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
@@ -333,28 +330,46 @@
 /*
  * A value to copy, in a field (a team's invite link): read-only, cut short at its end, Copy (a small icon button) inside it
  * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
- * copies it: its words picked out, Copy a check in --muted (its icon's color) for 1.5s.
+ * copies it, nothing picked out, Copy a check in --muted (its icon's color) for 1.5s; so over it, the hand, never the text
+ * cursor, as nothing in it can be selected (the user's call, Dec 31: "there shouldn't be a cursor like change if you can't
+ * select it"), all of it, edge to edge, Copy too, wherever it is (Mathew's call, Jan 1: "this whole field should get cursor
+ * pointer"; a button's own arrow, outside Settings, over Copy till then).
  */
 .copy-field {
   position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
+  cursor: pointer;
+}
+
+.copy-field > .icon-button {
+  cursor: inherit;
 }
 
 .copy-field > .input {
   padding-right: calc(var(--control-sm) + 8px);
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: text;
+  cursor: pointer;
 }
 
-/* As a search's × is in it (.command-search). */
-.copy-field > .icon-button,
+/* As a search's × is in it. */
 .command-search > .icon-button {
   position: absolute;
   top: calc((var(--control-md) - var(--control-sm)) / 2);
   right: calc((var(--control-md) - var(--control-sm)) / 2);
+}
+
+/* Copy: 2 in from the field's end, top and bottom, square, whatever the field's height (20 in one 24 tall: Settings', Invite
+   people's), so it's in the field's middle, never past its edge (a small icon button's 24, 2 down, hung 2 under it there). */
+.copy-field > .icon-button {
+  position: absolute;
+  inset-block: 2px;
+  right: 2px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 /* Copied: a check, then "Copied", in --muted as its icon was, over the field's end (what's under it hidden), its background as the field's. */
@@ -363,6 +378,7 @@
   display: flex;
   gap: 4px;
   width: auto;
+  aspect-ratio: auto;
   padding: 0 6px;
   background: var(--input);
   color: var(--muted);
@@ -567,7 +583,7 @@
 
 /*
  * Bars: across the top of the chat and each pane, 32 tall over their 1px line. Tabs or a title at the left, actions at the
- * right, 4 apart. Where nothing's in it, it moves the window.
+ * right, 4 apart.
  */
 .bar {
   --bar-gap: 4px;
@@ -578,10 +594,14 @@
   height: calc(var(--bar) + 1px);
   padding: 0 6px 0 8px;
   border-bottom: 1px solid var(--border);
+}
+
+/* The title bar alone, at the window's top, moves the window, where nothing's in it (Andrew's call, Dec 29: none "besides the app's true header"). */
+.bar.page-title {
   -webkit-app-region: drag;
 }
 
-.bar :is(button, input, a, [role="tab"], [role="tablist"]) {
+.bar.page-title :is(button, input, a, [role="tab"], [role="tablist"]) {
   -webkit-app-region: no-drag;
 }
 
@@ -613,23 +633,7 @@
   padding: 1px 6px 0;
 }
 
-/*
- * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
- * board's room for it (.title-mark, Kanban's BoardTitle: its home icon there, unseen, the user's call, Dec 17, "dont put
- * the home icon ... but keep ... the space there as if it were there"), or on a page under it Back's arrow, in its first
- * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are. A
- * run's page in the Background tab has it too, in its bar's Background crumb (RunningTab).
- */
-.bar.page-title > .title-mark {
-  position: relative;
-  top: -1px;
-  flex: none;
-  /* 6 in, where a crumb's arrow is; its name 6 after it, as the crumb's after its arrow (the bar's 4 gap, then its own 4 in). */
-  margin: 0 -2px 0 6px;
-  color: var(--muted);
-  visibility: hidden;
-}
-
+/* Back's arrow in a run's page's first crumb in the Background tab (RunningTab): 16 wide, its words 6 after it. */
 .crumb-arrow {
   flex: none;
   margin-right: 6px;
@@ -668,16 +672,16 @@
 }
 
 /*
- * The arrow and project name share a 32px hover background, inset 4px from the bar's top, bottom and left.
- * Transparent borders extend the hit area to the full bar height. Discount the 2px side border beside a chevron
- * so spacing starts at the visible edge of the button.
+ * A board's name has a 32px hover background, inset 4px from the bar's top, bottom and left. Its words start 12 in, as the
+ * first tab's dot or words do under them. Transparent borders extend the hit area to the full bar height. Discount the 2px side border
+ * beside a chevron so spacing starts at the visible edge of the button.
  */
 .bar.page-title > .crumb {
   top: 0;
   height: var(--title-bar);
   margin-right: -2px;
   margin-left: -4px;
-  padding: 0 10px 0 8px;
+  padding: 0 6px 0 8px;
   border: solid transparent;
   border-width: 4px 2px;
   border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
@@ -685,102 +689,107 @@
 }
 
 /* Pointed at, its --hover inside that clear border too (the shared rule's `background` would spread it under the border). */
-.bar.page-title > .crumb:hover {
+.bar.page-title > .crumb:hover,
+.bar.page-title.board-bar > .board-title[data-renames]:hover,
+.bar.page-title > .session-title:hover {
+  background-clip: padding-box;
+}
+
+/*
+ * A project's name on its own board, renamed with a click (Kanban.tsx BoardTitle): a crumb's box, its --hover behind it as
+ * it's pointed at, as its name has as a session page's crumb (the user's call, Dec 24: "the projectname in the breadcrumbs
+ * should have the standard bg hover same as the projectname does"); its words where a crumb's are, where they were.
+ */
+.bar.page-title.board-bar > .board-title[data-renames] {
+  display: flex;
+  align-items: center;
+  height: var(--title-bar);
+  margin-left: -4px;
+  padding: 0 6px 0 8px;
+  border: solid transparent;
+  border-width: 4px 2px;
+  border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
   background-clip: padding-box;
 }
 
 /*
  * A page's title bar: its words on its middle, the room over them as much as the room under them to its line, not a pixel
  * up as words beside icons elsewhere are (the user's call, Dec 17: "that whole row has a few pixels of space below it"):
- * its crumbs', its title's, its mark's and its facts' alike, a board's as a task's, so nothing moves between them.
+ * its crumbs', its title's and its facts' alike, a board's as a task's, so nothing moves between them.
  */
-.bar.page-title > :is(.bar-title, .title-mark, .board-title),
+.bar.page-title > :is(.bar-title, .board-title),
 .bar.page-title .pill .pill-label {
   top: 0;
 }
 
-/* Plain items sit 8px from the visible stroke. Count the SVG inset and any gap the bar provides. */
+/*
+ * The chevron between a path's parts, its stroke 10 from the words on each side (the user's call, Dec 23: "<- projectname >
+ * session name; => spacing is off here too big"): a plain part's words 10 from it; a crumb's hover fill 6 past its words and
+ * 4 from it, so a crumb's words are 10 from it too. Counting the SVG's inset and any gap the bar gives.
+ */
 .crumb-sep {
-  --crumb-gap: 8px;
-  margin-inline: calc(var(--crumb-gap) - 14px / 3 - var(--bar-gap, 0px));
+  --crumb-before: 10px;
+  --crumb-after: 10px;
+  margin-left: calc(var(--crumb-before) - 14px / 3 - var(--bar-gap, 0px));
+  margin-right: calc(var(--crumb-after) - 14px / 3 - var(--bar-gap, 0px));
   vertical-align: -2px;
 }
 
-/* Either neighbor's hover fill calls for the wider gap on both sides, even before hover. */
-.crumb + .crumb-sep,
+.crumb + .crumb-sep {
+  --crumb-before: 4px;
+}
+
 .crumb-sep:has(+ .crumb) {
-  --crumb-gap: 14px;
+  --crumb-after: 4px;
 }
 
 .bar > .crumb-sep {
   color: var(--faint);
 }
 
-/* A second button follows the All projects chevron. */
+/* A second button follows the All projects chevron: its words 6 into its fill, as the first's end 6 before its fill's. */
 .bar.page-title > .crumb-sep + .crumb {
   margin-left: -2px;
-  padding-left: 10px;
+  padding-left: 6px;
 }
 
-/*
- * A crumb that goes to another page (atop a bot's run's Transcript: Jump to session): its words, cut short, a pixel up as a
- * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a link's (the user's call, Dec 18).
- */
-.bar.sub-bar > .crumb.go-to {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  top: 0;
-  min-width: 0;
-  flex: 0 1 auto;
+/* A name with no crumb before it (a board's, typed over too) starts where a crumb's words do, so it never moves between pages. */
+.bar.page-title > :is(.bar-title, .board-rename):first-child {
+  margin-left: 2px;
 }
 
-.crumb.go-to > .label {
-  position: relative;
-  top: -1px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.crumb.go-to > svg {
-  flex: none;
-  color: var(--muted);
-}
-
-/*
- * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot
- * icon): a review's atop its page in a task's Background tab, words alone, not a link to the bot's page (the user's call, Dec
- * 22: "too confusing").
- */
-.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
+/* The title after it: cut short with an ellipsis, the project's name kept whole. */
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title {
   min-width: 0;
   flex: 0 1 auto;
   padding-left: 0;
 }
 
-/* 6 before its name, with the bar's gap (4). */
-.bar:is(.page-title, .sub-bar) > .crumb-sep + .bot-icon {
-  margin-right: 2px;
-}
-
 /*
- * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its group's note
- * (where a priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width
- * even when empty. The time ends 12px from the right.
+ * The board's sessions' and bots' rows share a grid: its group's tag, its title (a bot's, its robot first), then its lines, its
+ * history, its status and who (a face, or Just me), as wide as what's there (.task-marks), and at its right end its time (the user's
+ * call, Dec 28: "the owner and hour on the very right ... instead of having status go"; its status from Dec 23), its ⋯ over it, as far in from its end as its tag is from its start (the user's call, Dec 25: "the ... button on
+ * rhs has more space to its right than the tag does to the left; namely tag shuld have same amount ot its right/left that the ...
+ * has on its right/left"; it was 12), both 11 in, as a sidebar row's are (`--board-in`: the user's call, Dec 26, "it should be
+ * the same as in sidebar"; 8 till then). An agent's tag and title are a level in for each level down (`--depth`), as in the
+ * sidebar (styles.css), its columns the others'.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [label] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+    [lead] auto [title] minmax(0, 1fr)
+    [marks] var(--marks, auto) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
-  padding: 0 calc(var(--inset-row) + 4px) 0 var(--inset-row);
+  padding: 0 var(--board-in, var(--inset-row)) 0 var(--row-in, var(--inset-row));
   border-radius: var(--radius-md);
+}
+
+/* On every project's board, room for all of them (its lines' 80, its history's 44, for how many pushes, its status's 14, who's 24) on every row, so its project's name (.task-place) is at one left edge. */
+.list-item.placed {
+  --marks: calc(80px + 44px + 14px + var(--control-sm) + 3 * 8px);
 }
 
 .list-item:is(.task-row, .bot-row) > * {
@@ -788,53 +797,69 @@
 }
 
 /*
- * Its status (a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between leftmost icon and
- * name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text").
+ * Its group's tag or status symbol, 14, the usual 8 from the title (the user's call, Dec 22: "too much space between leftmost
+ * icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text"); its
+ * button's track (24) centered on its 14 both ways, so the icon stays where it is, button or not.
  */
+.task-lead,
 .task-state {
-  grid-column: state;
   display: grid;
-  /* Its track as big as its status button (28), centered on its 14 both ways, so the icon and dot stay where the box is. */
   place-content: center;
   place-items: center;
-  justify-self: end;
   width: 14px;
   height: var(--control-sm);
+}
+
+.task-lead,
+.task-state:first-child {
+  grid-column: lead;
+  margin-left: calc(var(--depth, 0) * (14px + 8px));
+}
+
+.task-lead ~ .task-title {
+  --lead-in: calc(14px + 8px);
+}
+
+/* With nothing before it, no room for it either (the user's call, Dec 27: "not left indent the items ... besides the symmetric px"): the grid's gap taken back. */
+.task-title:first-child {
+  margin-left: calc(var(--depth, 0) * (14px + 8px) - 8px);
 }
 
 .task-state > * {
   grid-area: 1 / 1;
 }
 
-/* The row's icon or dot never takes the pointer: the row under it is what's pointed at. */
+/* The row's status never takes the pointer: the row under it is what's pointed at. */
 .task-state > * {
   pointer-events: none;
 }
 
 /* Picked, a row stays --selected pointed at or with its menu open (over --hover's rule, which is weightier). */
-.list-item.task-row[data-selected]:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
+.list-item:is(.task-row[data-selected], .running-row.selected):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
   background: var(--selected);
 }
 
-.task-history {
-  grid-column: history;
+/*
+ * Its lines, its history, its status and who's, 8 apart, against its time (the user's calls, Dec 28: "+N -M on the right again", "the owner
+ * and hour on the very right"): one that isn't there leaves no room ("dont give user icon its own column") but its status, 14, so nothing
+ * moves as it comes and goes.
+ */
+.task-marks {
+  grid-column: marks;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.task-label {
-  grid-column: label;
-}
-
-.task-person {
-  grid-column: person;
-}
-
-.task-time,
-.task-more {
+.task-time {
   grid-column: time;
 }
 
-/* Its dots end where the time's words end. */
+/* Its ⋯ at its rightmost, over its time, which it hides as it shows (the user's call, Dec 23: "the ... should go in rightmost column"):
+   its icon (14) as far in as its time is. */
 .list-item:is(.task-row, .bot-row) > .task-more {
+  grid-column: time;
   justify-self: end;
   margin-right: calc((14px - var(--control-sm)) / 2);
 }
@@ -845,247 +870,191 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  --fold-gap: 8px;
   min-width: 0;
 }
 
-/* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels. */
-.task-title > :is(.label, .line-counts),
+/* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels (a heading's arrow after its name and count too). */
+:is(.task-title, .task-marks) > :is(.label, .line-counts),
+.kanban-heading > :is(.label, .kanban-count),
 .main-tab > .label {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Right-align the details together: line counts, then project name. */
-.task-title > :nth-child(1 of .line-counts, .task-place) {
-  margin-left: auto;
+/* Its line counts whole: the title's cut short first (the user's call, Dec 28: "prioritize it over the text"). */
+.task-marks > .line-counts {
+  flex: none;
 }
 
-.task-title > .line-counts {
-  justify-content: flex-end;
+/* Its triggers' button, 20 square, its background 5 from its name, and the arrow's 5 after that (styles.css .row-expand) (the user's call, Dec 29: "everything needs consistent margin");
+   in the sidebar as on the board (the user's call, Jan 1: "the repeats/pr indicator thing isn't showing for some reason in left sidebar, make it"). */
+.task-title > .trigger-mark,
+.project-tasks .row > .trigger-mark {
+  width: 20px;
+  height: 20px;
+  margin-left: calc(5px - var(--fold-gap, 0px));
 }
 
-/* Keep room for the name and its changes on a narrow All projects board. */
+/*
+ * Its project's name on every project's board, a column of its own before what's right-aligned (the user's call, Dec 27), every row's at
+ * one left edge: 96, a quarter of a title's cell on a narrow board (one with nothing before its title, not a level in, whatever its own has).
+ */
 .task-place {
   flex: 0 0 96px;
-  max-width: round(down, 100% / 3, 1px);
-  text-align: right;
+  max-width: round(down, (100% + var(--lead-in, 0px) + var(--depth, 0) * (14px + 8px)) / 4, 1px);
+  margin-left: auto;
   color: var(--faint);
   font-size: var(--text-sm);
 }
 
 /* At the board's narrowest, keep the task name visible beside its counts. */
-@container task-title (width < 180px) {
+@container task-title (width < 240px) {
   .task-place {
     display: none;
   }
 }
 
 .task-history,
-.task-label,
 .task-person {
   display: grid;
-  place-items: center;
-}
-
-/* No group: an outline. Otherwise a sticky note with its bottom right corner turned up. */
-.label-note {
-  display: grid;
   flex: none;
-  color: var(--faint);
-}
-
-/* Lucide's StickyNote folds at the top; match the filled notes below. */
-.label-note > svg {
-  transform: scaleY(-1);
-}
-
-.label-note[data-color] {
-  --crease: calc(100% * 2 / 3);
-  position: relative;
-  width: var(--label-size);
-  height: var(--label-size);
-  border-radius: calc(100% / 6);
-  background: var(--label-color, var(--label-gray));
-  clip-path: polygon(0 0, 100% 0, 100% var(--crease), var(--crease) 100%, 0 100%);
-}
-
-.label-note[data-color]::after {
-  content: "";
-  position: absolute;
-  inset: var(--crease) 0 0 var(--crease);
-  border-top-left-radius: 25%;
-  background: var(--label-fold);
-}
-
-[data-color="red"] { --label-color: var(--label-red); }
-[data-color="yellow"] { --label-color: var(--label-yellow); }
-[data-color="green"] { --label-color: var(--label-green); }
-[data-color="teal"] { --label-color: var(--label-teal); }
-[data-color="purple"] { --label-color: var(--label-purple); }
-[data-color="pink"] { --label-color: var(--label-pink); }
-
-/* Yours, a button: its note; with none, an outline only while its row's pointed at. */
-.row-button.task-label-button {
-  display: grid;
   place-items: center;
+  min-width: var(--control-sm);
+}
+
+.task-marks > :empty:not(.task-state) {
+  display: none;
+}
+
+/* A PR bot's row (BoardReviews.tsx), in a session's columns: its robot where every row's group's tag is. */
+.bot-icon {
+  flex: none;
+  color: var(--muted);
 }
 
 /*
- * Hidden, not see-through: an opacity changing with the row's :hover held the row's other hover looks (its ⋯'s background,
- * once its menu shut) a frame behind (the boards' jitter sweep).
+ * A group's look (ui/GroupIcon.tsx): a tag in its color (--label-*), flat; a status symbol in --muted, as every icon is, Done's
+ * green and Canceled's red (an svg's rule, so it outweighs an icon's before an entry's words); no group's blank tag in --faint.
  */
-.task-label-button[data-empty] {
-  visibility: hidden;
+svg.group-icon {
+  flex: none;
+  color: var(--label-color, var(--muted));
 }
 
-/* Only while pointed at: focus or its picker (it kept the focus once shut) left it there after No label was picked. */
-.task-row:hover .task-label-button[data-empty] {
-  visibility: visible;
+.group-icon.blank {
+  color: var(--faint);
 }
 
-.task-label-note {
+[data-color="red"] { --label-color: var(--label-red); }
+[data-color="orange"] { --label-color: var(--label-orange); }
+[data-color="yellow"] { --label-color: var(--label-yellow); }
+[data-color="green"] { --label-color: var(--label-green); }
+[data-color="teal"] { --label-color: var(--label-teal); }
+[data-color="blue"] { --label-color: var(--label-blue); }
+[data-color="purple"] { --label-color: var(--label-purple); }
+[data-color="pink"] { --label-color: var(--label-pink); }
+[data-color="gray"] { --label-color: var(--label-gray); }
+
+/* A row's group (GroupMenu.tsx RowGroup), yours: a row button, its look; a teammate's, its look alone, as big. */
+.group-button,
+.group-mark {
   display: grid;
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
 }
 
-/* Its list: a search (or a name to make), then No group and each group by its note, a pencil at its right while it's pointed at. */
-.label-menu {
-  width: 240px;
-}
-
-/* Its entries the menu's whole width: no room kept for a scrollbar (styles.css keeps it for every .command-list). */
-.command-list.label-list {
-  max-height: 240px;
-  padding-bottom: 0;
-  scrollbar-gutter: auto;
-}
-
-/* Give the filled note the same space as the 14px outline and New group's +. */
-.menu-item > .label-note[data-color] {
-  margin-inline: calc((14px - var(--label-size)) / 2);
-}
-
-.label-item > .label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.label-item > .label-edit {
-  width: var(--control-xs);
-  height: var(--control-xs);
-  margin-right: -4px;
+/*
+ * With none, the blank tag only while its row's pointed at or its menu's open, or the keys are going round the row (data-tabbing:
+ * Tab reaches it, Enter its picker). Hidden, not see-through: an opacity changing with the row's :hover held the row's other hover
+ * looks (its ⋯'s background, once its menu shut) a frame behind (the boards' jitter sweep); a click's focus leaves it hidden (it
+ * keeps the focus once its menu's shut, None picked).
+ */
+.group-button[data-empty]:not([aria-expanded="true"]) {
   visibility: hidden;
 }
 
-.label-item:is(:hover, [data-selected="true"]) > .label-edit {
+:is(.task-row, .bot-row, .row):hover .group-button[data-empty],
+:root[data-tabbing] :is(.task-row, .bot-row, .row):focus-within .group-button[data-empty] {
   visibility: visible;
 }
 
-/* A group's own page in it: Back, its title and its ⋯ (Delete group), its name, its colors; room under them for the picked
-   one's ring. */
-.label-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 4px;
-}
-
-.label-editor-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.label-editor-title {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-/* A new one's foot: Cancel, then Create, at its right, as a dialog's buttons. */
-.label-editor-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-/* Its ⋯ (Delete group) at the head's right. */
-.label-editor-more {
-  margin-left: auto;
+/*
+ * A sidebar chat's, over the room its row keeps for an icon where its words start (.row-mark: 3 in, 14 across, a level in for
+ * each level down: styles.css), its button's middle on that room's.
+ */
+.row-lead {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--inset-row) + var(--depth, 0) * (14px + 8px) + 3px + 7px - var(--control-sm) / 2);
+  z-index: 1;
+  translate: 0 -50%;
 }
 
 /*
- * Its colors in a row, 8 apart (a ring 3 out never meeting the next), from where its name's words start: the field's 8 in,
- * past its 1 of border (the user's call, Dec 22: "the colors are all the way up to the edge but have big spacing between").
+ * The group picker (GroupMenu.tsx): every look at once, a group each (the user's call, Dec 23), a row of the blank tag (none: the
+ * user's call, Dec 23, "blank tag sohuld be the 0th option yeah? no none butotn") and the tags, one in each color, then the
+ * status symbols; each an icon button (24, its look 14), the picked one's background --selected; under them, the picked one's
+ * title. The rows' looks start where the title's words do (the field's 8 in, past its 1 of border).
  */
-.label-swatches {
+/* Three rows as tall (a look's, 24: its two rows of looks, then its title), 5 apart, its line in the middle of the last gap. */
+.group-picker {
   display: flex;
-  gap: 8px;
-  padding-left: 9px;
+  flex-direction: column;
+  gap: 5px;
+  width: calc(10 * var(--control-sm) + 8px);
 }
 
-.label-swatch {
-  --label-size: 18px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--bg);
+/* 4 in (its picker's LOOK_IN counts it, with its menu's border and padding). */
+.group-looks-row {
+  display: flex;
+  padding: 0 4px;
+}
+
+
+.group-look {
   cursor: pointer;
 }
 
-/* Keep the check on top of the note, the selection ring outside its clipped corner. */
-.label-swatch > * {
-  grid-area: 1 / 1;
-}
-
-.label-swatch > svg {
-  z-index: 1;
-}
-
-.label-swatch:hover,
-.label-swatch[aria-checked="true"] {
-  box-shadow: 0 0 0 2px var(--input), 0 0 0 3px var(--faint);
-}
-
-/* A menu's Label ›'s last entry: a field to make one, as tall as an entry, a + where an entry's icon is. */
-.label-new {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/*
+ * Its title: a row of its own, as tall as a look's (24), 4 under them, so its words are as far from the symbols as a row of
+ * looks is from the next (the user's call, Dec 23: "theres too much space between last row and tagname"); never outlined, typed
+ * in or not (Dec 23: "the box initially (when unfocused etc) shouldnt have an outline/border just the hover effect", "never show
+ * a focus outline thing around it actually"), its border kept, unseen, so its words start where the looks do (at its left: a
+ * menu's words start at its left; tried at its right, Dec 23). Pointed at, --hover behind its words (Dec 23: "on hover the name
+ * of the tag shoud have bg effect"), as anything you'd click is; None's (readonly), nothing to type in: the arrow over it,
+ * nothing to pick out, no hover.
+ */
+.group-picker > .input {
   height: var(--control-sm);
-  padding: 0 var(--inset-row);
+  border-color: transparent;
+  outline: none;
 }
 
-.label-new-icon {
-  flex: none;
+/* Between its looks and its title, a menu's line (the user's call, Dec 23: "maybe divider line and c name?"), in the middle of
+   that gap, 2 over and under it, the rows all as far apart (the user's calls, Dec 23: "the divider has too much space to its
+   top/bottom", "it should belike 3 rows of the same height , same amount of space top+botom of diviver"); the whole way across,
+   its menu's edge to edge, past its padding (4) (Dec 23: "divicer should go whole way acrss"). */
+.group-picker > .menu-separator {
+  margin: -3px -4px;
+}
+
+.group-picker > .input:hover:not(:focus, [readonly]) {
+  background: var(--hover);
+}
+
+/* None's, nothing to type in, in --muted, so it reads as no name, not one to click into (the user's call, Dec 23: "when its none
+   the none should be a bit dimmed out or something right so its clear u cant click it"). */
+.group-picker > .input[readonly] {
   color: var(--muted);
-}
-
-.label-new-input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  user-select: text;
-}
-
-.label-new-input::placeholder {
-  color: var(--faint);
+  cursor: default;
+  user-select: none;
 }
 
 .task-share-icon,
 .task-avatar {
   display: inline-flex;
+  flex: none;
   color: var(--muted);
 }
 
@@ -1097,36 +1066,6 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* People, as a few faces overlapping (then how many more), a button: one picked, the others faded. */
-.facepile {
-  display: flex;
-  align-items: center;
-  height: var(--control-sm);
-  padding: 0 4px;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-
-.facepile-face {
-  position: relative;
-  display: inline-flex;
-  border-radius: var(--radius-full);
-  box-shadow: 0 0 0 2px var(--bg);
-}
-
-.facepile-face + .facepile-face {
-  margin-left: -5px;
-}
-
-.facepile-face.faded {
-  opacity: 0.35;
-}
-
-.facepile-more {
-  padding-left: 5px;
-  font-size: var(--text-sm);
 }
 
 /* A pill that's only to read (Just me, its × aside): pointed at as any pill is, not text to select. */
@@ -1164,7 +1103,7 @@
   opacity: var(--tab-close-opacity, 0);
 }
 
-/* A person: their initials on a circle 20 across, in a soft color picked by their name, in white; a team's mark as big. */
+/* A person: their initials, in white, on a circle in a color their name picks, 20 across; a team's mark as big. */
 .avatar,
 .mark {
   display: grid;
@@ -1180,11 +1119,6 @@
   color: #ffffff;
   font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
-}
-
-/* Everyone, none picked (the board's who-made-them filter): its E on green, so it's never taken for someone's face. */
-.avatar.everyone {
-  background: var(--added);
 }
 
 /* Tabs: words in --text, pointed at or shown alike; --hover behind one pointed at, --selected behind the one shown, as rows
@@ -1251,6 +1185,163 @@
 }
 
 /*
+ * A stepper (ui/Stepper.tsx): a number's field, 28 tall as any field, its digits in its middle, typed; at its right, inside its
+ * outline, an arrow up over an arrow down (10, a half of it each), one on a click. Outlined --accent while it's typed in, as a field.
+ */
+.stepper {
+  display: inline-flex;
+  flex: none;
+  height: var(--control-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  overflow: hidden;
+}
+
+.stepper:focus-within {
+  border-color: var(--accent);
+}
+
+.stepper-input {
+  width: 28px;
+  padding: 0 0 0 4px;
+  border: 0;
+  background: none;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.stepper-arrows {
+  display: flex;
+  flex-direction: column;
+  width: 16px;
+}
+
+.stepper-arrows > button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--muted);
+}
+
+.stepper-arrows > button:disabled {
+  color: var(--faint);
+}
+
+/*
+ * Chips (ui/Chips.tsx): a few short values in one field, 28 tall as any field, more lines as they need them. Each a chip (20 tall, on --bubble,
+ * --radius-xs, in the words' own font, --text-sm: a branch or a glob, as typed; never mono, Mathew's call, Dec 31: "branches shouldn't be in
+ * mono font"), its × (10, in 16) at its end, --hover behind it pointed at; after them, what's typed, the field's placeholder there with
+ * none. Outlined --accent while it's typed in, as a field.
+ */
+.chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--control-md);
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  cursor: text;
+}
+
+.chips:focus-within {
+  border-color: var(--accent);
+}
+
+/* With none, one line whatever it offers (All branches, then + main): the offer's name cut short first, so nothing moves as it's typed in. */
+.chips.none {
+  flex-wrap: nowrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--control-xs);
+  padding-left: 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bubble);
+  font-size: var(--text-sm);
+  cursor: default;
+}
+
+/* What none means (Branches' All branches): a chip as the others are, but its words --muted and no ×, so a value is never taken for it. */
+.chip.chip-all {
+  flex: none;
+  padding-right: 6px;
+  color: var(--muted);
+  cursor: text;
+}
+
+.chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 2px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+}
+
+/* The keys in a stepper's field or a chips': the ring's round all of it, as round a field (its own would be cut off inside it). */
+:root[data-tabbing] :is(.stepper, .chips):has(> input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Outweighs the ring every focused thing has (styles.css: a list of selectors, as heavy as its heaviest). */
+:root[data-tabbing] :is(.stepper, .chips) > :is(.stepper-input, .chips-input):focus-visible {
+  outline: none;
+}
+
+/* As wide as what's typed in it, the rest of its line its own: it goes to a line of its own only once that doesn't fit. */
+.chips-input {
+  flex: 1;
+  field-sizing: content;
+  min-width: 12px;
+  height: var(--control-xs);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  user-select: text;
+}
+
+.chips-input::placeholder {
+  color: var(--faint);
+}
+
+/* Beside All (`hint`): said only while it's typed in, its room kept, so nothing moves as it shows. */
+.chips-input.hint:not(:focus)::placeholder {
+  color: transparent;
+}
+
+/*
+ * One offered, not there yet: a + before it, at the field's end, with no outline of its own (one inside the field's read as a doubled
+ * edge: docs/design.md, Fields in a menu), --selected pointed at as a button in a row.
+ */
+.chip.suggested {
+  gap: 4px;
+  padding: 0 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/*
  * List items: every list's rows (the files' tree, Changes' files, Settings' lists, other agents' chats, the New tab's
  * choices) are these, as the sidebar's and a menu's are: 28 tall (large 32), an icon in --muted 8 before the words; pointed
  * at, --hover; the one shown, --selected. Back in a settings header, its section links and a pull request to pick use these too.
@@ -1298,11 +1389,7 @@
   visibility: hidden;
 }
 
-[data-dragging] .new-bot {
-  pointer-events: none;
-}
-
-[data-dragging] .task-row:hover > :is(.task-time, .task-person) {
+[data-dragging] .task-row:hover > :is(.task-time, .task-marks) {
   visibility: visible;
 }
 
@@ -1351,26 +1438,32 @@
 }
 
 /*
- * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, an
- * internal prompt's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
- * open.
+ * What says a line folds, one everywhere (docs/design.md, Caret; Andrew's call, Dec 28): right after its name, pointing right while what
+ * it opens is closed and down while it's open. A line that only folds is all a click, and pointed at has a row's --hover behind it,
+ * its words and caret as they were. Only an arrow that's a button of its own, or a heading's, has a background of its own (styles.css .row-expand).
+ * As far from what's before it as from what's after it, 5 and its box's own room, in every line (the user's call, Dec 28: "the left and
+ * right padding on the dropdown arrows is not consistent"): a line that spaces what's in it says by how much (`--fold-gap`), taken back here.
  */
-.caret,
-.internal-prompt-chevron,
-.skill-chevron,
-.tool-call-chevron,
-.changed-file-chevron,
-.file-node-chevron {
+.caret {
+  flex: none;
+  margin-left: calc(5px - var(--fold-gap, 0px));
   color: var(--muted);
 }
 
+.caret:not(:last-child) {
+  margin-right: calc(5px - var(--fold-gap, 0px));
+}
+
+/* Nothing to open now (a plugin not connected): its room kept, nothing in it (docs/design.md, Caret). */
+.caret[data-room] {
+  visibility: hidden;
+}
+
 .caret.open,
-.internal-prompt[data-state="open"] .internal-prompt-chevron,
-.skill[data-state="open"] .skill-chevron,
-:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
-.changed-file[data-state="open"] .changed-file-chevron,
-.file-node-chevron.open {
-  transform: rotate(90deg);
+[aria-expanded="true"] > .caret,
+[aria-expanded="true"] > .heading-fold > .caret,
+[aria-expanded="true"] .changed-file-name > .caret {
+  rotate: 90deg;
 }
 
 /* A group of rows' name, over them: as dark as they are; its line its size's, so what's under it stays on whole pixels. */
@@ -1451,14 +1544,19 @@
   cursor: pointer;
 }
 
+/* A link out of the app (Finder, the browser): an arrow after its words, in their color, 2 after them, as a chat link's. */
+.away-link > svg.away {
+  margin-left: 2px;
+  vertical-align: -1px;
+}
+
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
-   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing once, 0.9 s in all: on from
-   the start, 0.75 s, then out over 0.15 s (the user's call, Dec 22: "instead of flickering twice ... just have it flicker
-   once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"); its
-   background, words and own outline as they were. In the keyframes alone, so no rule of its own (a button's outline: none)
-   keeps it off. */
+   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves), on from the start (the user's call, Dec
+   22: "dont have an inital pause at all just have it start highlighted"), held a moment, then fading slowly away, 3.2 s in
+   all, as a moved row's ring (moved.ts flash; Dec 23: "a white ring type thing that slowly fades"); its background, words and
+   own outline as they were. In the keyframes alone, so no rule of its own (a button's outline: none) keeps it off. */
 [data-linked] {
-  animation: linked 0.9s ease-in-out;
+  animation: linked 3.2s ease-out;
 }
 
 /* A card's row lit (a team's project, its plan, its owner), the card's whole width: the ring inside it (the card's edges
@@ -1469,14 +1567,14 @@
   animation-name: linked-in;
 }
 
-/* A tab beside the chat lit (a link's, there already): inside it too, as its bar would clip one outside, and in its corners. */
+/* A tab beside the chat lit (gone to, there already): inside it too, as its bar would clip one outside, and in its corners. */
 .side-tab[data-linked] {
   animation-name: linked-in;
 }
 
 @keyframes linked {
   from,
-  83.33% {
+  20% {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
@@ -1486,9 +1584,27 @@
   }
 }
 
+/* An input box lit: one line round it, the ring in its own outline's place, never the two with a gap between (Andrew's call, Jan 1:
+   "currently it gets a dobule border which is bad. can we make it jsut get a border, fix the werid gap"). */
+.composer-box[data-linked] {
+  animation-name: linked-on;
+}
+
+@keyframes linked-on {
+  from,
+  20% {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  to {
+    outline: 2px solid transparent;
+    outline-offset: -1px;
+  }
+}
+
 @keyframes linked-in {
   from,
-  83.33% {
+  20% {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
@@ -1647,11 +1763,34 @@
     transform: rotate(360deg);
   }
 }
-/* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, drawn on a canvas as round dots, in the color
-   around it: large, 3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). */
+/* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, as round dots, in the color around it: large,
+   3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). A window the cube's size... */
 .void-braille {
   display: block;
   flex: none;
+  overflow: hidden;
+}
+
+/* ...its frames, side by side, going past it a frame at a time: the line's color through the frames' dots (a mask), moved by
+   the compositor in steps, so the page being busy never holds a frame back. Still, its first frame, for reduced motion. */
+.void-braille-strip {
+  display: block;
+  background: currentColor;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  animation: braille-turn 1s infinite;
+}
+
+@keyframes braille-turn {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .void-braille-strip {
+    animation: none;
+  }
 }
 
 /* Menus (Radix's menus, selects and context menus; cmdk's lists): raised, outlined, 4 in; their items rows. Like dialogs,
@@ -1670,117 +1809,176 @@
   -webkit-app-region: no-drag;
 }
 
-/* A menu holding a schedule: as wide as it is (wider than a menu's most). */
-.menu:has(> div > .schedule) {
-  max-width: none;
-}
-
 /*
- * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's), with tabs as Settings has them: down its left,
- * its kinds (Never, Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
- * in --text (pointed at --hover, picked --selected); 4 past them (as far as the menu's edge is before them), a line, then the
- * picked one's fields, a line each: its
- * word in a column of its own (Every, At, On, On day), then its field and its words (a number's field 40 wide: typed, or ↑ ↓;
- * a time's the system's; a week's days round, each its letter); then, on a task's, when it's next asked, in --muted; Save at
- * its bottom right. As tall as its tabs whatever's picked, so nothing moves.
+ * A thing's settings in its menu (docs/design.md, Fields in a menu: a trigger's schedule, Schedule.tsx, which pull requests,
+ * PrRule.tsx): 280 wide whatever's in them, rows that touch, each pointed at with a row's --hover and pressed as one (Mathew's calls,
+ * Dec 31: "half of the lines are hoverable half of them aren't", "there's this gap here between the options"). A row with a control
+ * (FieldRow, ui/Fields.tsx) is 28 tall: its name, a plain word or two (--muted), at its left, its control (24 tall, as Settings'
+ * are) at its right; a choice (CheckRow) and a line that folds (More options) are entries, 24; a name over choices (Run when) is a
+ * row of its own, as dark as a row's name, nothing to press.
  */
-.schedule {
+.fields {
   display: flex;
-  gap: 4px;
-  width: 376px;
-}
-
-.schedule-every {
-  display: flex;
-  flex: none;
   flex-direction: column;
-  gap: 2px;
-  width: 96px;
+  width: 280px;
 }
 
-/* Its words at its left, its key at its right (a menu entry's, --faint). */
-.schedule-option {
-  display: flex;
-  align-items: center;
-  height: var(--control-md);
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  text-align: left;
-}
-
-.schedule-option > .menu-key {
-  padding-left: 8px;
-}
-
-.schedule-fields {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding-left: 12px;
-  border-left: 1px solid var(--border);
-  outline: none;
-}
-
-.schedule-line {
+.fields-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--control-md);
+  min-height: var(--control-md);
+  padding: 2px var(--inset-row);
+  border-radius: var(--radius-xs);
 }
 
-.schedule-word {
-  color: var(--muted);
-  white-space: nowrap;
+.fields-row.top {
+  align-items: flex-start;
 }
 
-.schedule-line > .schedule-word:first-child {
+.fields-row:hover {
+  background: var(--hover);
+}
+
+.fields-label {
   flex: none;
-  width: 44px;
+  margin-right: auto;
+  color: var(--muted);
+  line-height: var(--control-sm);
 }
 
-.schedule-days {
-  display: flex;
-  gap: 2px;
+.fields-heading {
+  padding: 0 var(--inset-row);
+  color: var(--muted);
+  line-height: var(--control-sm);
 }
 
-.schedule-day {
-  width: var(--control-md);
-  height: var(--control-md);
-  border-radius: 50%;
+.fields-words {
+  color: var(--muted);
+}
+
+/* What a field does, under it. */
+.fields-about {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* What they come to, under them all (a schedule's next run): a line of its own, its words where the names start; nothing to press. */
+.fields-note {
+  margin: 0;
+  padding: 2px var(--inset-row) 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* A picker among them: outlined, as a setting's is, its words in --text, as wide as its longest choice needs, its chevron at its end. */
+.fields .pill {
+  justify-content: space-between;
+  min-width: 120px;
+  height: var(--control-sm);
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--border);
+  background: var(--input);
   color: var(--text);
 }
 
+.fields .pill-chevron {
+  color: var(--muted);
+}
+
+.fields :is(.stepper, .input) {
+  height: var(--control-sm);
+}
+
+.fields .chips {
+  min-height: var(--control-sm);
+  padding: 1px;
+}
+
+/*
+ * A button in a row, pointed at (a picker, a stepper's arrow, a day, a chip's ×): its own room darker, --selected, the row's --hover
+ * kept round it, and the pointing hand (Mathew's call, Dec 31: "where there's a button on a hoverable row, we darken the button and keep
+ * the row hovered when you hover over the button, and we also show a cursor pointer").
+ */
+.fields-row :is(.pill, .stepper-arrows > button:enabled, .schedule-day, .chip-remove, .chip.suggested) {
+  cursor: pointer;
+}
+
+.fields-row :is(.pill:is(:hover, [data-state="open"]), .stepper-arrows > button:hover:enabled, .schedule-day:not([aria-pressed="true"]):hover, .chip-remove:hover, .chip.suggested:hover) {
+  background: var(--selected);
+}
+
+/* What shows the rest of them (More options): an entry that only folds, its caret right after its words, quieter than a choice. */
+.menu-item.fields-more {
+  color: var(--muted);
+}
+
+/*
+ * A choice that's on or off (CheckRow): an entry, its bullet 8 before its words; on, its bullet says so, its row never --selected as a
+ * menu's entry picked is. The bullet (14, --muted): off, a ring; on, a disc with its check cut out, in what's under it (--input).
+ */
+.menu-item.check-row[data-state="checked"]:not([data-highlighted], :hover) {
+  background: none;
+}
+
+.check-bullet {
+  flex: none;
+  color: var(--muted);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25px;
+}
+
+.check-bullet.on > circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.check-bullet.on > path {
+  stroke: var(--input);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A panel's entry pointed at while a field of its menu has the keys (keepTyping, which leaves them there): lit all the same. */
+.menu-item.panel-item:hover {
+  background: var(--hover);
+}
+
+/* A week's days: round, 24 across, each its letter; on, the accent's own (--on-accent on --accent), as a checkbox checked is. */
+.schedule-days {
+  display: flex;
+  gap: 4px;
+}
+
+.schedule-day {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.schedule-day[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .input.schedule-time {
-  width: 116px;
+  flex: none;
+  width: 96px;
   font: inherit;
 }
 
 /* The system's clock button: its hour, minute and AM/PM are typed, or stepped with ↑ ↓. */
 .schedule-time::-webkit-calendar-picker-indicator {
   display: none;
-}
-
-.input.schedule-number {
-  width: 40px;
-  padding: 0;
-  text-align: center;
-}
-
-.schedule-next {
-  display: flex;
-  align-items: center;
-  height: var(--control-md);
-  color: var(--muted);
-}
-
-/* Repeats' Save, at the fields' bottom right (Schedule.tsx, ScheduleDraft). */
-.schedule-save {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
 }
 
 /*
@@ -1825,7 +2023,8 @@
 
 /*
  * A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay
- * put. Its menu's room over and under them is theirs (padding, inside it), so its fades run to the menu's edge.
+ * put: the "/" skill menu's (SkillMenu), the board filter's. Its menu's room over and under them is theirs (padding, inside it),
+ * so its fades run to the menu's edge.
  */
 .menu:has(> .menu-scroll) {
   padding-block: 0;
@@ -1843,10 +2042,11 @@
   width: 360px;
 }
 
-/* A pill's list, as wide as it is rounded up to a whole pixel, so one lined up with its pill's right edge has its entries
-   on whole pixels too. */
+/* A pill's list, or a menu lined up with the right edge of what opens it, as wide as it is rounded up to a whole pixel, so
+   its entries are on whole pixels too. */
 .select-menu,
-.pill-menu {
+.pill-menu,
+:where(.menu[data-align="end"]) {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
@@ -1861,6 +2061,93 @@
   width: min(360px, var(--radix-popover-content-available-width));
   max-height: var(--radix-popover-content-available-height);
   padding-bottom: 0;
+}
+
+/*
+ * A skill called, one thing among an input box's words (skillChip.ts), a line tall: its icon as in Project settings (lucide's
+ * BookOpen, drawn here at 12, as it isn't the page's React that draws it) and its name, cut short where it's wider than the
+ * box; the space typed after it, 2 on.
+ */
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* Room for that space, so what's typed after a name as wide as the box starts its own line at its left. */
+  max-width: calc(100% - 8px);
+  height: 21px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--selected);
+  vertical-align: top;
+  cursor: default;
+}
+
+/* By a word before it or a space after it, a little more room, as much each side. */
+.skill-chip.amid {
+  margin-left: 2px;
+}
+
+.skill-chip.spaced {
+  margin-right: 2px;
+}
+
+.skill-chip::before {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v16'/%3E%3Cpath d='M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+  content: "";
+}
+
+.skill-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * Selected, all of it, in one color with the words beside it (.with-skill, the words with one among them): --selection, as the
+ * system's own isn't one a page can match. A class, and nothing under it named: ":has(.skill-call) ::selection" had the browser
+ * look at every element of the page each time its styles changed (Settings opened in twice the time beside a long chat).
+ */
+.with-skill::selection {
+  background: var(--selection);
+}
+
+.with-skill:focus .skill-chip.selected {
+  background: linear-gradient(var(--selection), var(--selection)), var(--selected);
+}
+
+.skill-chip::selection,
+.skill-space::selection {
+  background: transparent;
+}
+
+/* The skills an input box's / offers (SkillMenu): as wide however few a name typed leaves, never wider than the box, no scrollbar
+   nor room kept for one, as a picker's searched list. Each its name, as wide as it is first, then when to use it in what's
+   left, cut short. */
+.skill-menu {
+  min-width: 0;
+  width: min(360px, var(--radix-popover-trigger-width));
+}
+
+.skill-menu > .menu-scroll {
+  max-height: calc(min(420px, var(--radix-popover-content-available-height)) - 2px);
+  scrollbar-width: none;
+}
+
+.skill-menu .menu-item {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.skill-menu .menu-value {
+  max-width: none;
+  margin-left: 0;
+  padding-left: 0;
+  text-align: right;
 }
 
 /* cmdk's accessible label is a clipped one-pixel box, not part of the scrollable list. */
@@ -1894,6 +2181,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  --fold-gap: 8px;
   /* Dense, 24 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's menus: "the size/spacing in
      the menu ... are better"; 28 till then). A picked one as before: its background, a check where its key was. */
   height: var(--control-sm);
@@ -1908,11 +2196,14 @@
   inset: 0;
 }
 
-/* An entry that opens more beside it. */
+/*
+ * An entry that opens more beside it: its chevron right after its words (or what's picked in it: Effort's level), 5 from them as
+ * a caret is (Caret), never out at the row's end (Mathew's call, Jan 1: "often the rightarrow is too far from text to its left in
+ * more options/effort and anything else check too"); nothing at its right, the whole row still its to point at and click.
+ */
 .menu-sub-chevron {
-  margin-left: auto;
-  padding-left: 16px;
-  box-sizing: content-box;
+  flex: none;
+  margin-left: calc(5px - var(--fold-gap, 0px));
 }
 
 /*
@@ -1943,10 +2234,30 @@
   display: contents;
 }
 
-/* Before a submenu's chevron, what's picked in it, or its key (Group's G): the chevron right after it. */
-:is(.menu-value, .menu-key) + .menu-sub-chevron {
+/* Right after an entry's words, faint: a pull request's number after its title, as its tab has it; the title cut short first: at
+   140 in a row's history (`brief`), where its lines and age share the line, or will once GitHub lists it, so it's cut there
+   before then too (the user's call, Dec 31, "the actual title ... can be significantly shorter in this little display"), else at
+   the menu's edge (Review PR's, the title all that tells them apart). */
+.menu-tag {
+  flex: none;
+  color: var(--faint);
+}
+
+.menu-item > .label.brief {
+  max-width: 140px;
+}
+
+/* A pull request's line in a row's history: 8 after its lines, when it was merged or opened, as a push's line has its time, in its
+   place and look (TaskRow.tsx PrEnd; the user's calls, Jan 1: "for pr like here include time too to right"). */
+.menu-value > .line-counts + .menu-when {
+  margin-left: 8px;
+}
+
+/* Before a submenu's chevron, what's picked in it: right after the entry's words, the chevron right after it (an entry with a
+   submenu has no key: Menu), as one ("Effort Medium ›"). */
+.menu-value:has(+ .menu-sub-chevron) {
   margin-left: 0;
-  padding-left: 6px;
+  padding-left: 0;
 }
 
 /* An icon at an entry's right end, saying what it is: the model menu's Fast, its bolt (filled while it's on). */
@@ -1955,6 +2266,76 @@
   flex: none;
   margin-left: auto;
   color: var(--muted);
+}
+
+/* A plan's limit's line: how much is used at its right, orange as it gets there, red when it's all but gone. */
+.plan-usage > .menu-value {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-level="high"] > :is(.usage-words, .menu-value) {
+  color: var(--busy);
+}
+
+[data-level="full"] > :is(.usage-words, .menu-value) {
+  color: var(--danger);
+}
+
+/* The model's pill, its provider lost: faded, still opened, to sign in again or pick another. */
+.pill[data-off] > .pill-label {
+  opacity: 0.4;
+}
+
+/*
+ * An account's plan's limits (docs/design.md, Usage), a line each under its row's name: its name, a bar as full as it's used, then
+ * how much and when it starts over. The names and the bars line up from one to the next.
+ */
+.usage {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: max-content 96px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.usage-limit {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.usage-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+}
+
+.usage-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+}
+
+[data-level="high"] > .usage-bar > span {
+  background: var(--busy);
+}
+
+[data-level="full"] > .usage-bar > span {
+  background: var(--danger);
+}
+
+.usage-words {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
@@ -1973,11 +2354,20 @@
   display: flex;
   /* As narrow as Effort with its longest level (Default) leaves room for: a model's longer name is cut short. */
   width: 180px;
-  height: min(280px, var(--radix-dropdown-menu-content-available-height));
+  height: min(280px + var(--limits, 0px), var(--radix-dropdown-menu-content-available-height));
   box-shadow: none;
   font-size: var(--text-sm);
   /* Outlined only, as its Effort levels are: no shadow. */
   box-shadow: none;
+}
+
+/* Taller by its plan's limits' lines (24 each) and the line over them (9), so its models keep their room. */
+.model-menu[data-limits="1"] {
+  --limits: 33px;
+}
+
+.model-menu[data-limits="2"] {
+  --limits: 57px;
 }
 
 /* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */
@@ -2037,8 +2427,38 @@
   margin-top: 0;
 }
 
-/* No provider's name over its models (its icon in the column says whose they are): its heading only read out. */
-.model-menu .command [cmdk-group-heading] {
+/* A lost provider's icon (signed out, say): faded, as what can't be used is, and still clicked, for its models and why. */
+.model-menu-rail [data-off] > .provider-icon {
+  opacity: 0.4;
+}
+
+/* One of several accounts of a provider's: its number at its icon's corner, the icon moved over for it. */
+.model-menu-rail .icon-button {
+  position: relative;
+}
+
+.provider-icon:has(+ .provider-number) {
+  translate: -2px -2px;
+}
+
+.provider-number {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 10px;
+}
+
+/* No provider's name over its models (its icon in the column says whose they are): its heading only read out. One of several
+   accounts' is there to see, cut short: whose it is. */
+.model-menu :is(.command [data-account] [cmdk-group-heading], .menu-label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-menu .command :not([data-account]) > [cmdk-group-heading] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2048,13 +2468,35 @@
   white-space: nowrap;
 }
 
-/* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH), in the model menu's size. */
+/* Effort's levels: a few short names, so a small menu, in the model menu's size. */
 .menu.effort-menu {
   width: 112px;
   min-width: 0;
   box-shadow: none;
   font-size: var(--text-sm);
   box-shadow: none;
+}
+
+/* Six levels at most: never scrolled, so what bridges its gap to Effort (below) isn't cut off. */
+.menu.effort-menu[data-radix-menu-content] {
+  position: relative;
+  max-height: none;
+  overflow: visible;
+}
+
+/* Its gap to the model menu (ModelPicker's LEVELS_GAP), and that menu's own edge to Effort's row, bridged: nothing to point at
+   on the way from Effort to its levels but the two of them, at whichever side they open. */
+.menu.effort-menu::before {
+  content: "";
+  position: absolute;
+  inset-block: -1px;
+  right: 100%;
+  width: 10px;
+}
+
+.menu.effort-menu[data-side="left"]::before {
+  right: auto;
+  left: 100%;
 }
 
 /* A provider's logo (ProviderIcon), 14 square in the color of what it's in; with none known, its name's first letter on a square. */
@@ -2077,6 +2519,10 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   line-height: 1;
+}
+
+.provider-letter::before {
+  content: attr(data-letter);
 }
 
 
@@ -2346,9 +2792,12 @@
 }
 
 /* A shortcut (Keys): its keys on the line as words are, a pixel apart; ⌘ ⇧ ⌥ ↩ drawn, on its lowercase letters' middle as an
-   icon beside words is, each's character kept, unseen. */
+   icon beside words is, each's character kept, unseen. Never on two lines nor squeezed, whatever it's in: what's beside it gives
+   way, or wraps, first. */
 .keys {
+  flex: none;
   font: inherit;
+  white-space: nowrap;
 }
 
 /* Not `> * + *`, the same keys: a sibling rule of any element restyled the whole page as Settings, a menu or a tooltip came and went. */
@@ -2714,8 +3163,9 @@ body[style*="pointer-events: none"]::before {
 }
 
 /*
- * A page whose content's on its way (a new agent's, while its worktree's made): in its middle, a small spinner (14) in
- * --faint, only once it's taken a moment (most are quicker), fading in: nothing to read, nothing to wait on.
+ * A page whose content's on its way (a new agent's, while its worktree's made): in its middle, a small spinner (14; a browser
+ * tab's, the Braille cube) in --faint, only once it's taken a moment (most are quicker), fading in: nothing to read, nothing
+ * to wait on.
  */
 .page-loading {
   display: grid;
@@ -2728,6 +3178,18 @@ body[style*="pointer-events: none"]::before {
 /* In place of what was shown while it took that moment. */
 .page-loading[data-late] {
   animation-delay: 0s;
+}
+
+.page-loading-mark {
+  display: flex;
+}
+
+/* What it waited for there, fading out where it was over all of that (ui/PageLoading.tsx), under any menu or dialog. */
+.page-loading-mark.left {
+  position: fixed;
+  z-index: 10;
+  color: var(--faint);
+  pointer-events: none;
 }
 
 /*
@@ -2762,30 +3224,16 @@ body[style*="pointer-events: none"]::before {
 
   .error-popup,
   .loading,
-  .loading-mark,
-  .page-loading {
+  .loading-mark {
     transition: none;
     animation: none;
   }
 
   /* No fade, but still only once it's taken a while. */
+  .page-loading,
   .loading-words {
     animation-duration: 0s;
   }
-}
-
-/* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */
-.menu-button {
-  outline: none;
-  cursor: default;
-}
-
-.menu-button[data-highlighted]:not([data-disabled]) {
-  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
-}
-
-.menu-button[data-disabled] {
-  opacity: 0.4;
 }
 
 /*

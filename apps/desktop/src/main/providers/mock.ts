@@ -14,13 +14,13 @@ import type { ProviderModel } from "./connections";
  * long", "/fail once" (last) and "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its
  * commands answer in words. A PR review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to
  * summarize, long enough to see it written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a
- * long one would take minutes, word by word).
+ * long one would take minutes, word by word); "(table)", with one, a few letters at a time.
  */
 
 /** What it was sent. */
 type MockCall = { prompt: Prompt; tools?: { name: string; description?: string | undefined }[] | undefined; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
-/** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call (`delay` ms before it, 100 if none). */
-type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string; delay?: number };
+/** Its answer: words, `delay` ms before they start and `gap` ms between them (`letters` at a time, where it's said); or a tool's call (`delay` ms before it, 100 if none). */
+type Answer = { say: string; delay: number; gap: number; letters?: number } | { tool: string; input: string; delay?: number };
 
 const failedOnce = new Set<string>();
 const promptText = (m: Prompt[number]) => (typeof m.content === "string" ? m.content : m.content.map((part) => (part.type === "text" ? part.text : "")).join(""));
@@ -67,7 +67,8 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
         return { stream: simulateReadableStream({ initialDelayInMs: answer.delay ?? 100, chunkDelayInMs: 10, chunks }) };
       }
       // Its words one by one; a summary's (no gap between them) at once.
-      const deltas = (answer.gap === 0 ? [answer.say] : answer.say.split(/(?<= )/)).map((delta) => ({ type: "text-delta" as const, id: "text", delta }));
+      const pieces = answer.gap === 0 ? [answer.say] : answer.say.split(answer.letters ? new RegExp(`(?<=^(?:[^]{${answer.letters}})+)`) : /(?<= )/);
+      const deltas = pieces.map((delta) => ({ type: "text-delta" as const, id: "text", delta }));
       const chunks = [{ type: "text-start" as const, id: "text" }, ...deltas, { type: "text-end" as const, id: "text" }, finish("stop", Math.ceil(answer.say.length / 4))];
       return { stream: simulateReadableStream({ initialDelayInMs: answer.delay, chunkDelayInMs: answer.gap, chunks }) };
     },
@@ -98,7 +99,7 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
   if (spoken.trim() === "fail long") throw new Error(`Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`);
   if (spoken.trim() === "fail signed out") throw new Error(`${signInAgain("Claude Code")} (Not logged in · Please run /login)`);
   const asked = spoken.replace(/(?:^|\n)\/fail once\s*$/, "");
-  const answer = commandAnswer(option, { call, said, asked, compacted }) ?? toolAnswer(asked, turn);
+  const answer = commandAnswer(option, { call, said, asked, compacted }) ?? toolAnswer(asked, turn, (call.tools ?? []).map((tool) => tool.name));
   if (answer) return answer;
   // As a dropped connection would, after its tool calls; the first time only, so a retry goes on.
   if (asked !== spoken && !failedOnce.has(said)) {
@@ -110,7 +111,7 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
     const result = last.content.find((part) => part.type === "tool-result");
     return words(`Tool result: ${JSON.stringify(result && "output" in result ? result.output : null).slice(0, 4000)}`, 100, 10);
   }
-  return words(mockReply(option, asked, call.maxOutputTokens), 300, 40);
+  return mockReply(option, asked, call.maxOutputTokens);
 }
 
 /** Its answers to compaction's requests, to a request too long ("/overflow"), to naming a task, and to its commands. */
@@ -121,7 +122,7 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   }
   if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
   if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);
-  // Naming a task (or a review bot): what its line "AI title: …" says, a second on (as a model takes a moment: its first line
+  // Naming a task (or a PR bot): what its line "AI title: …" says, a second on (as a model takes a moment: its first line
   // shows a while, its page drawn, before the name's swapped in), else its first line.
   if (call.prompt.some((m) => m.role === "system" && (m.content === NAMING || m.content === BOT_NAMING))) {
     const titled = /^AI title: (.+)$/m.exec(said)?.[1];
@@ -131,13 +132,17 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   return command ? words(command[1](call), command[0]) : null;
 }
 
-/** A review's verdict on what it read: it fails work that says "do not ship". */
-const verdictOn = (read: string) => (read.includes("do not ship") ? { verdict: "fail", summary: "It says do not ship", critique: "Take out what says do not ship." } : { verdict: "pass", summary: "It does what the spec asks" });
+/** A PR bot's verdict on what it read: it fails work that says "do not ship", and warns of work that says "worth a look". */
+function verdictOn(read: string) {
+  if (read.includes("do not ship")) return { verdict: "fail", summary: "It says do not ship", comment: "Take out what says do not ship." };
+  if (read.includes("worth a look")) return { verdict: "warn", summary: "It works, but no test covers it", comment: "Add a test before it's merged." };
+  return { verdict: "pass", summary: "It does what the instructions ask" };
+}
 
 /** The turn's next "/tool" call; or, a PR review's (prReviewAnswer). */
-function toolAnswer(asked: string, turn: Prompt): Answer | null {
+function toolAnswer(asked: string, turn: Prompt, tools: string[]): Answer | null {
   const results = turn.filter((m) => m.role === "tool");
-  if (asked.includes("End with finish_review.")) return prReviewAnswer(results);
+  if (asked.includes("End with finish_review.")) return prReviewAnswer(results, tools);
   const calls = asked.trim().split(/\n(?=\/tool[@\s])/).map((line) => /^\/tool(?:@(\d+))?\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
   const call = calls[0] ? calls[results.length] : null;
   if (!call) return null;
@@ -146,21 +151,20 @@ function toolAnswer(asked: string, turn: Prompt): Answer | null {
 }
 
 /**
- * A PR review's next call: the commit's changes (commit_diff), then its verdict on them, a minute later if a line they add says
- * "review slowly" (a review to stop meanwhile); once it's given, none: it says what was recorded.
+ * A PR bot's next call: the pull request's changes (pr_diff); then, where a line they add says "Learn: …", that kept (save_learning); then
+ * its verdict on them, a minute later if a line they add says "review slowly" (a review to stop meanwhile); once it's given, none.
+ * "/tools", a line they add, says which tools it has, in its summary; "break the review" fails its reply there, with no verdict.
  */
-function prReviewAnswer(results: Prompt): Answer | null {
+function prReviewAnswer(results: Prompt, tools: string[]): Answer | null {
   const [changes, ...after] = results;
-  if (!changes) return { tool: "commit_diff", input: "{}" };
+  if (!changes) return { tool: "pr_diff", input: "{}" };
   const read = changes.role === "tool" ? changes.content.map((part) => (part.type === "tool-result" && part.output.type === "text" ? part.output.value : "")).join("\n") : "";
-  // Only the e2e/pr-reviews.js fixture requests a test. Never run commands or code supplied in a diff.
-  const test = /^\+VOID_MOCK_REVIEW_ASSERT$/m.test(read);
-  if (test && !after.length) {
-    const command = `node -e "require('node:assert/strict').equal(require('node:fs').readFileSync('reviewer-check.txt', 'utf8').trim(), 'VOID_MOCK_REVIEW_ASSERT'); console.log(process.cwd())"`;
-    return { tool: "bash", input: JSON.stringify({ command }) };
-  }
-  if (after.length > (test ? 1 : 0)) return null;
-  return { tool: "finish_review", input: JSON.stringify(verdictOn(read)), ...(/^\+.*review slowly/m.test(read) && { delay: 60_000 }) };
+  const learning = /^\+Learn: (.+)$/m.exec(read)?.[1];
+  if (learning && after.length === 0) return { tool: "save_learning", input: JSON.stringify({ learning }) };
+  if (after.length > (learning ? 1 : 0)) return null;
+  if (/^\+.*break the review/m.test(read)) throw new Error("The mock request failed.");
+  const verdict = /^\+\/tools$/m.test(read) ? { verdict: "pass", summary: tools.join(" ") } : verdictOn(read);
+  return { tool: "finish_review", input: JSON.stringify(verdict), ...(/^\+.*review slowly/m.test(read) && { delay: 60_000 }) };
 }
 
 /** A summary in compaction.ts's template, of the user's words it was sent, as messages or as text. */
@@ -184,10 +188,25 @@ function mockNoImages(prompt: Prompt): string {
   return `No images here: ${parts.filter((p) => p.type === "text" && p.text === NO_IMAGE).length} left out.`;
 }
 
-function mockReply(option: ModelOption, asked: string, maxOutputTokens: number | undefined): string {
-  if (asked.includes("(quiet)")) return "Noted.";
+/**
+ * A table with what moved one as it was written, and what its columns go by: links, a path, bold; a line break, prices, dates; and
+ * a cell that's nearly a number, with more slashes than any pattern should try twice.
+ */
+const TABLE = `| Change | What it does | Price | Date |
+| --- | --- | --- | --- |
+| [#1163](https://github.com/acme/shop/pull/1163) | Tables fill the reply,<br>whatever is in them | $20/mo | 1/2/2027 |
+| [#1164](https://github.com/acme/shop/pull/1164) | Right-click works everywhere | $125/mo | 1/3/2027 |
+| \`src/cart.ts\` | Adds up **every** item | [$5/mo](https://acme.test/price) | 1/4/2027 |
+| Odd | 1${" /".repeat(60)} ! | $1/mo | 1/5/2027 |
+| **Last** | The end of it | **$150/mo** | 1/6/2027 |
+`;
+
+function mockReply(option: ModelOption, asked: string, maxOutputTokens: number | undefined): Answer {
+  if (asked.includes("(quiet)")) return words("Noted.", 300, 40);
+  if (asked.includes("(table)")) return { ...words(TABLE, 300, 25), letters: 4 };
   const table = ["| Provider | Model |", "| --- | --- |", `| ${PROVIDER_NAMES[option.provider] ?? option.provider} | \`${option.id}\` |`];
   const code = ["```ts", 'const reply = "done";', "```", "", "```bash", "echo mock-run-button", "```"];
   const most = maxOutputTokens ? ["", `At most ${maxOutputTokens} tokens.`] : [];
-  return [`**${option.label}** (mock) got:`, "", asked.replace(/^/gm, "> "), "", "- Streamed over IPC", "- Rendered as *Markdown*", "", ...code, "", ...table, ...most].join("\n");
+  const quoted = [`**${option.label}** (mock) got:`, "", asked.replace(/^/gm, "> "), "", "- Streamed over IPC", "- Rendered as *Markdown*", "", ...code, "", ...table, ...most].join("\n");
+  return words(quoted, 300, 40);
 }

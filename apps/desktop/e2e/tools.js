@@ -56,6 +56,8 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 }
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
+// Ask picked, for the approvals it allows and denies: a new install starts with Full access.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: false }));
 // An earlier chat, for list_chats and read_chat.
 const otherId = randomUUID();
 fs.writeFileSync(
@@ -142,8 +144,8 @@ const mutedNow = (page) => page.evaluate(() => {
   async function ask(text, { answer, during } = {}) {
     let asked = null;
     const before = threadId ? threads().find((t) => t.id === threadId).messages.length : 0;
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     if (!threadId) {
       // Sent as a chat's messages are: a question.
       const created = await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat");
@@ -180,7 +182,7 @@ const mutedNow = (page) => page.evaluate(() => {
     window.copied = [];
     navigator.clipboard.writeText = async (text) => void window.copied.push(text);
   });
-  check((await reply.locator(".tool-call-chevron").count()) === 0 && (await reply.locator(".tool-call-body").count()) === 0, "a call with only text to show doesn't open to it");
+  check((await reply.locator(".caret").count()) === 0 && (await reply.locator(".tool-call-body").count()) === 0, "a call with only text to show doesn't open to it");
   await reply.locator(".tool-call-head").click({ button: "right" });
   const callMenu = await page.locator(".menu .menu-item .label").allInnerTexts();
   await page.locator(".menu .menu-item", { hasText: "Copy output" }).click();
@@ -194,10 +196,10 @@ const mutedNow = (page) => page.evaluate(() => {
   const groupHead = await reply.locator(".tool-group-head").evaluate((el) => ({
     title: el.querySelector(".tool-group-title")?.textContent,
     first: el.firstElementChild?.className,
-    marks: [...el.querySelectorAll("svg, canvas")].map((mark) => mark.getAttribute("class")),
+    marks: [...el.querySelectorAll("svg, .void-braille")].map((mark) => mark.getAttribute("class")),
   }));
   check(
-    groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.first === "tool-group-title" && groupHead.marks.length === 1 && groupHead.marks[0].includes("tool-call-chevron"),
+    groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.first === "tool-group-title" && groupHead.marks.length === 1 && groupHead.marks[0].includes("caret"),
     "calls in a row show as one line saying what they did, its words first: no icon before them, its caret after",
     groupHead,
   );
@@ -205,9 +207,20 @@ const mutedNow = (page) => page.evaluate(() => {
   await reply.locator(".tool-group-head").click();
   const rowTitles = await reply.locator(".tool-call-title").allTextContents();
   check(JSON.stringify(rowTitles) === JSON.stringify(["Read README.md", "Read app.txt", "Looked for **/*.txt"]), "opened, a line for each, files by their names", rowTitles);
-  check((await reply.locator(".tool-group-body .tool-call-chevron").count()) === 0 && (await reply.locator(".tool-group-body .tool-call-body").count()) === 0, "with no raw text to open to");
+  check((await reply.locator(".tool-group-body .caret").count()) === 0 && (await reply.locator(".tool-group-body .tool-call-body").count()) === 0, "with no raw text to open to");
   const looks = await reply.locator(".tool-group-head").evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor }));
   check(looks.border === "0px" && looks.background === "rgba(0, 0, 0, 0)", "a plain line: no box around it", looks);
+  // Pointed at, a line that opens shows the hand alone: nothing behind it, its words and caret as they were (Andrew's and Mathew's call, Jan 1).
+  const lineLooks = () => reply.locator(".tool-group-head").evaluate((el) => {
+    const before = getComputedStyle(el, "::before");
+    return { cursor: getComputedStyle(el).cursor, color: getComputedStyle(el).color, background: before.content === "none" ? null : before.backgroundColor, caret: getComputedStyle(el.querySelector(".caret")).color };
+  });
+  await page.mouse.move(0, 0);
+  const dim = await lineLooks();
+  await reply.locator(".tool-group-head").hover();
+  const pointed = await lineLooks();
+  check(pointed.color === dim.color && dim.caret === dim.color && pointed.caret === dim.caret && dim.background === null && pointed.background === null && pointed.cursor === "pointer",
+    "pointed at, the pointing hand, nothing behind it, its words and caret as they were", { dim, pointed });
 
   // ---- approvals
   let asked;
@@ -256,7 +269,7 @@ const mutedNow = (page) => page.evaluate(() => {
       await pickAccess("Full access");
     },
   });
-  check(wasAsking, "a chat asks first by default");
+  check(wasAsking, "a new chat asks first, Ask picked for new tasks");
   check(inRepo("mid-1.txt") && inRepo("mid-2.txt") && (await page.locator(".asks").count()) === 0, "turning asking off mid-reply runs the call that was waiting, and the reply's later calls");
   const own = () => threads().find((t) => t.id === threadId)?.autoApprove;
   const latest = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).autoApprove;
@@ -266,7 +279,7 @@ const mutedNow = (page) => page.evaluate(() => {
     during: async () => {
       // Even just one live call has the cube, on the line naming it. Its own line inside still says what's running.
       const active = page.locator(".tool-group-head", { hasText: "Running sleep" });
-      await active.locator("canvas.void-braille").waitFor({ timeout: 15000 });
+      await active.locator(".void-braille").waitFor({ timeout: 15000 });
       await active.click();
       await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).waitFor({ timeout: 15000 });
       await pickAccess("Ask");
@@ -379,6 +392,36 @@ const mutedNow = (page) => page.evaluate(() => {
   check(copied.join("|") === 'const reply = "done";' && (await reply.locator('.code-block button[aria-label="Copied"]').count()) === 1, "Copy copies the block's words, and says Copied", copied);
   const copiedColor = { check: await reply.locator('.code-block button[aria-label="Copied"]').evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
   check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green), pointed at or not", copiedColor);
+  // A shell block streaming in (the mock quotes what it's sent, word by word), each frame: Run's room from its first frame, Run there
+  // or not, so Copy never moves left (it did by 28 as a second line came: "npm " offered Run, then it went); Run only once the
+  // block's whole and one line, never on a command still being written, nor on one of two lines.
+  await ask("```bash\nnpm install\nnpm test\n```\n\nand one:\n\n```bash\nnpm run build\n```", {
+    during: () => page.evaluate(() => {
+      window.__streamed = [];
+      const tick = () => {
+        const replies = document.querySelectorAll(".messages:not([hidden]) .messages-inner > .reply");
+        const block = replies[replies.length - 1]?.querySelector("blockquote .code-block");
+        const copy = block?.querySelector(".code-block-actions > :last-child");
+        if (block?.textContent.includes("npm")) {
+          window.__streamed.push({ run: !!block.querySelector(".run-button"), room: getComputedStyle(block.querySelector("pre")).paddingRight, copy: copy ? Math.round(copy.getBoundingClientRect().left * 2) / 2 : null });
+        }
+        if (!window.__streamedDone) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }),
+  });
+  const streamed = await page.evaluate(() => {
+    window.__streamedDone = true;
+    return window.__streamed;
+  });
+  const lefts = streamed.map((f) => f.copy);
+  check(
+    streamed.length > 0 && streamed.every((f) => !f.run && f.room === "68px" && f.copy !== null) && lefts.every((x, i) => i === 0 || x >= lefts[i - 1]),
+    "a two-line shell block streaming in: Run's room and Copy from its first frame, Copy never moving left, no Run ever",
+    streamed.filter((f, i) => f.run || f.room !== "68px" || f.copy === null || (i > 0 && f.copy < streamed[i - 1].copy)).slice(0, 4),
+  );
+  const oneLine = page.locator(".reply").last().locator("blockquote .code-block").filter({ hasText: "npm run build" });
+  check((await oneLine.locator(".run-button").count()) === 1, "a one-line one after it, whole: Run");
   // Its column closed and opened again (by its button, then by ▶, running it again), the terminal shows what its shell's screen
   // has: it's fitted once the column's laid out, not first to the sliver the column opens as, which the shell redraws its line for.
   const sideButton = () => page.click('.panel-toggles button[aria-label="Side panel"]');
@@ -436,7 +479,12 @@ const mutedNow = (page) => page.evaluate(() => {
   ({ saved, reply } = await ask(tool("browser_screenshot", {})));
   const shot = saved.parts.find((p) => p.type === "tool-browser_screenshot");
   check(shot?.output?.image?.length > 1000, "browser_screenshot captures the page", shot?.output && Object.keys(shot.output));
-  check((await reply.locator(".tool-thumbnail img").count()) === 1 && !(await reply.locator("button.tool-call-head").count()), "and shows a thumbnail without an expandable preview");
+  // Nothing to fold: its line opens the picture, bigger over the window, as its thumbnail does (the user's call, Dec 31: "with
+  // images you have to be able to ... click").
+  check(
+    (await reply.locator(".tool-thumbnail img").count()) === 1 && !(await reply.locator(".caret, .tool-call-body").count()) && (await reply.locator('button.tool-call-head[data-opens="picture"]').count()) === 1,
+    "and shows a thumbnail without an expandable preview, its line opening the picture",
+  );
   ({ reply } = await ask(tool("browser_click", { ref: "e3" })));
   check((await replyText(reply)).includes("Second"), "clicking a link navigates inside the tab", await replyText(reply));
   await until(async () => JSON.stringify(await sideTabs()) === '["Terminal","Second"]', "the tab's new name");
@@ -460,22 +508,26 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await page.inputValue(".browser-address")) === `${site}/second`, "clicking a tab shows its page");
 
   // ---- the header, and closing each pane on its own
-  // The chat's beside the worktree's earlier one, so it's that task's agent: no row of its own, but its tab over the chat.
-  const placed = {
+  // The chat's beside the worktree's earlier one, so it's that task's agent: no board row of its own. Opened as it was made, on
+  // its tab (Agent 1) on its task's bar, the task's title over it (the user's call, Dec 31: "it should show everything down from
+  // root agent in tabs").
+  const placedAt = async () => ({
     name: threads().find((t) => t.id === threadId)?.title,
     page: await page.locator(".page-title .bar-title").textContent(),
     tab: await page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place"),
-  };
+  });
+  await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected")?.dataset.place === "Agent 1", null, { timeout: 5000 });
+  const placed = await placedAt();
   check(
     placed.name === view("README.md") && placed.page === "Earlier work on the login page" && placed.tab === "Agent 1",
-    "the chat's named for its first message; the worktree's earlier chat's task's agent, it has no row: its page is the task's, and the chat's its tab, Agent 1",
-    placed,
+    "the chat's named for its first message; the worktree's earlier chat's task's agent, it has no row: made, its tab Agent 1 on its task's bar, the task's title over it",
+    { placed },
   );
   // Snapped to whole device pixels, so not always exactly 1px.
   const divider = await page.locator(".main-header").evaluate((el) => ({ style: getComputedStyle(el).borderBottomStyle, width: parseFloat(getComputedStyle(el).borderBottomWidth) }));
   check(divider.style === "solid" && divider.width > 0, "with a divider line under it", divider);
   const headerButtons = await page.locator(".panel-toggles button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(JSON.stringify(headerButtons) === '["Side panel"]', "the header's buttons: the side panel's alone (no Terminal, Changes or Browser)", headerButtons);
+  check(JSON.stringify(headerButtons) === '["Full screen","Side panel"]', "the header's buttons: the side panel's alone, its Full screen first (no Terminal, Changes or Browser)", headerButtons);
   // A tab's × shows while it's hovered.
   const closeTab = async (label) => {
     const tab = page.locator(".side-tabs .side-tab", { hasText: label });
@@ -518,7 +570,7 @@ const mutedNow = (page) => page.evaluate(() => {
       },
       [keyCode, modifiers],
     );
-  await page.locator(".composer textarea").focus();
+  await page.locator(".composer [role=textbox]").focus();
   const terminalShown = () => page.locator(".side-body .terminal-view").waitFor({ timeout: 5000 }).then(() => true, () => false);
   const columnGone = () => page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   await shortcut("`", "control");
@@ -573,8 +625,8 @@ const mutedNow = (page) => page.evaluate(() => {
   });
   const closedFromPage = await tab("browser").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   check(sent && closedFromPage && (await chatTabs()) === chatsBefore, "and works from inside a web page in a browser tab", { sent, closedFromPage });
-  await page.locator(".composer textarea").click();
-  await page.locator(".composer textarea").fill("");
+  await page.locator(".composer [role=textbox]").click();
+  await page.locator(".composer [role=textbox]").fill("");
 
   // ---- other chats
   ({ reply } = await ask(tool("list_chats", {})));

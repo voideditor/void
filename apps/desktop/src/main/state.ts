@@ -6,10 +6,11 @@ import { shareNext } from "../shared/shareNext";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Steer, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
 import { currentAccount } from "./account";
-import { interrupt, replyingThreads, replyStarts, replyTo, stoppingThreads } from "./ai";
+import { interrupt, replyingThreads, replyStarts, replyTo, steeringThreads, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
-import { isBackgroundWorktree } from "./backgroundWorktrees";
+import { isAppsWorktree } from "./backgroundWorktrees";
 import { firstBoard } from "./boardKnown";
+import { repoDefaultBranch } from "./branches";
 import { cloudState, projectByRepo, remoteTasks } from "./cloud";
 import { teammateRequests } from "./chatInbox";
 import { projectRepo, repoOf } from "./cloudSync";
@@ -20,14 +21,13 @@ import { emit, stateAnswer } from "./ipc";
 import { lastKnown } from "./lastKnown";
 import { arrange, inPlaces, serialized } from "./layout";
 import { appMessage } from "./messages";
-import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
-import { branchFor } from "./status";
 import { addSteer, appendSteers, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
 import { stopTasksOf, workOf } from "./tasks";
+import * as teamPrBots from "./teamPrBots";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
 
 /** Each chat's background commands and background agents, its commands first, as its Background tab lists them. */
@@ -56,13 +56,13 @@ const NO_FOLDER: Folder = { git: false, worktrees: [], there: false };
 
 /**
  * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's or a
- * background agent's own), and
- * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so, or its
- * folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
+ * background agent's own: isAppsWorktree), and any a chat still points at after git forgot them (not a review chat's, gone once
+ * it's done). Archived: marked so, or its folder moved into .archived beside where it was (the path it goes back to), unless
+ * another's there now.
  */
 function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout: Layout, found: Folder) {
   const { git } = found;
-  const worktrees = found.worktrees.filter((w) => !reviewRuns.isReviewWorktree(w.path) && !isBackgroundWorktree(w.path));
+  const worktrees = found.worktrees.filter((w) => !isAppsWorktree(w.path));
   const away = new Set<string>();
   const taken = new Set<string>();
   for (const w of worktrees) {
@@ -84,6 +84,8 @@ function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout:
     if (from && listed.some((t) => t.path === from)) w.from = from;
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
+    const fork = layout.forks[w.path];
+    if (fork) w.fork = fork;
   }
   return { git, ...checkoutOf(found), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }
@@ -124,7 +126,7 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
 
 // What git says of each project, for the board alone: one whose git is stuck is shown as it last was, the others as ever.
 const folders = lastKnown(folderAt);
-const bases = lastKnown((dir: string, chosen: string | undefined) => branchFor(dir, chosen));
+const bases = lastKnown((dir: string) => repoDefaultBranch(dir));
 const repos = lastKnown((dir: string) => repoOf(dir));
 
 /** A project's repository as last known, kept between launches too, or by the row it was set up from. */
@@ -143,12 +145,37 @@ export async function boardRepo(project: StoredProject): Promise<string | null> 
  * repository (one's in a worktree), and which worktrees it has (projectWorktrees).
  */
 async function gitOf(project: StoredProject, threads: ThreadInfo[]) {
-  const { path: dir, mergeInto } = project;
+  const { path: dir } = project;
   if (!dir) return { folder: NO_FOLDER, said: true, defaultBranch: null, repo: await boardRepo(project) };
-  const [folder, base, repo] = await Promise.all([folders(dir), bases(dir, mergeInto), boardRepo(project)]);
+  const [folder, base, repo] = await Promise.all([folders(dir), bases(dir), boardRepo(project)]);
   const git = threads.some((t) => t.projectId === project.id && t.worktreePath !== null && t.worktreePath !== dir);
   const unsaid = { git, worktrees: [{ path: dir, label: path.basename(dir), branch: null, isMain: true }], there: true };
-  return { folder: folder ?? unsaid, said: folder !== undefined, defaultBranch: base === undefined ? mergeInto ?? null : base, repo };
+  return { folder: folder ?? unsaid, said: folder !== undefined, defaultBranch: base ?? null, repo };
+}
+
+/**
+ * A checkout of `repo` where Set up's Clone puts it (the default project location's folder of its name, teamProjects'
+ * cloned), if one's there and no other project here has it: Set up's Reconnect (the user's call, Dec 31: "if the folder got
+ * disconnected why wouldn't we automatically try the default location to connect it"). Till git's said what it is, none.
+ */
+async function foundCheckout(project: StoredProject, repo: string | null, stored: StoredProject[]): Promise<string | undefined> {
+  const name = repo ? /^github\.com\/[a-z0-9][\w-]*\/([\w.-]+)$/i.exec(repo)?.[1] : undefined;
+  if (!name || name === "." || name === "..") return undefined;
+  const folder = path.join((await store.projectsFolder()).path, name);
+  if (stored.some((p) => p.id !== project.id && p.path !== undefined && path.resolve(p.path) === folder)) return undefined;
+  if (!existsSync(folder)) return undefined;
+  return (await repos(folder)) === repo ? folder : undefined;
+}
+
+/**
+ * One needing setup, with its checkout in the default project location if one's there (foundCheckout): connected by itself
+ * for a folder that's gone or a team's project not set up here, but not one disconnected on purpose (Disconnect folder:
+ * detachedRepo), which waits for its user's choice.
+ */
+async function withFound(shown: Project, project: StoredProject, stored: StoredProject[]): Promise<Project> {
+  if (!shown.needsSetup) return shown;
+  const folder = await foundCheckout(project, shown.repo, stored);
+  return folder ? { ...shown, found: { folder, auto: project.detachedRepo === undefined || !!project.path } } : shown;
 }
 
 /**
@@ -202,10 +229,10 @@ const readState = shareNext((): Promise<AppState> =>
       return shown.has(t.projectId) && (before === undefined || t.createdAt > before);
     };
     const threads = allThreads.filter((t) => !isHiddenChat(t) && t.role !== "background" && inView(t)).sort((a, b) => a.createdAt - b.createdAt);
-    const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
+    const projects = await Promise.all(ordered.items.map(async (l) => withFound(await shownProject(l, threads, layout, own), l.project, stored)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, reviewers, runs, background, localAccount, labels] = await Promise.all([
-      recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store),
+    const [reviewers, runs, teamRuns, background, localAccount, labels] = await Promise.all([
+      repoReviewers.list(), reviewRuns.shown(), teamPrBots.runs(), backgroundWork(store),
       !cloudState().me && threads.some((t) => t.creator) ? currentAccount() : null,
       store.labels(),
     ]);
@@ -219,6 +246,7 @@ const readState = shareNext((): Promise<AppState> =>
       agentTabs: layout.agentTabs,
       replying: replyingThreads(),
       stopping: stoppingThreads(),
+      steering: steeringThreads(),
       replyingSince: replyStarts(),
       subagents: runningSubagents(),
       work: withBackground(workOf(), background),
@@ -227,11 +255,9 @@ const readState = shareNext((): Promise<AppState> =>
       ...(accountId && { accountId }),
       remoteTasks: remoteTasks(),
       teammateRequests: teammateRequests(),
-      recurring: inShown(recurrings),
-      // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own. So are
-      // those saved from a task's reviewer agent, from while tasks had those (`when`).
-      repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local" && !r.when)),
-      reviewRuns: inShown(runs),
+      // Another team's, of a project in both, are that team's to show.
+      repoReviewers: inShown(reviewers.filter((r) => r.teamId === undefined || r.teamId === team)),
+      reviewRuns: inShown([...runs, ...teamRuns].sort((a, b) => a.at - b.at)),
       labels,
     });
   }),
@@ -295,7 +321,7 @@ export function stopChat(threadId: string): void {
 }
 
 /** Choose between steering and a new reply inside addSteer's serialized write, as a reply can start between a check here and that write. */
-export async function steered(threadId: string, value: string, files: FileUIPart[], { model, ...options }: Pick<Message, "sender" | "app"> & Pick<Steer, "queue" | "sending"> & { id?: string; model?: string }): Promise<boolean> {
+export async function steered(threadId: string, value: string, files: FileUIPart[], { model, ...options }: Pick<Message, "sender" | "app" | "title"> & Pick<Steer, "queue" | "sending"> & { id?: string; model?: string }): Promise<boolean> {
   const steer = steerOf(value, files, options.id);
   // `model`: the one it may reply with, going on by itself after a quit (resumeAfterQuit.ts).
   if (!(await addSteer(threadId, { ...steer, ...options }))) replyTo(threadId, model);
@@ -303,7 +329,7 @@ export async function steered(threadId: string, value: string, files: FileUIPart
   return true;
 }
 
-/** Says `text` in the chat as the user (a review's round, a recurring task's words again), and has it replied to. */
+/** Says `text` in the chat as the user (a review's round), and has it replied to. */
 export async function say(threadId: string, text: string): Promise<void> {
   if (await steered(threadId, text, [], { app: true }).catch(() => false)) return;
   const sent = await store

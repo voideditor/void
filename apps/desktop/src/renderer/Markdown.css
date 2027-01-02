@@ -19,8 +19,7 @@
 .markdown ul,
 .markdown ol,
 .markdown :where(.code-block),
-.markdown blockquote,
-.markdown table {
+.markdown blockquote {
   margin: 0 0 12px;
 }
 
@@ -80,6 +79,13 @@
   white-space: pre-wrap;
 }
 
+/*
+ * A one-line shell command (Run in terminal): a code block as every other, Run in terminal then Copy at its top right, on its
+ * line, where every block's Copy is, taking no row of their own; its words stop short of them, 68 in (the user's calls, Dec 23:
+ * "should whole ting should be smaller"; Dec 31: "the play button and the copy button should be on the right side ... do
+ * whatever is standard / looks best"; under it, at its left, then its right, till then). Every shell block has their room from its
+ * first frame, Run there or not (one still streaming in, or of more lines), so Copy never moves (Pre).
+ */
 .code-block.runnable pre {
   padding-right: 68px;
 }
@@ -95,23 +101,82 @@
   color: var(--muted);
 }
 
-.markdown table {
-  display: block;
-  max-width: 100%;
+/*
+ * A reply's table (docs/design.md, Table): no box and no fill, a line between its rows, its first column's words on the
+ * reply's own edge. As wide as the reply, however few its columns; wider, it scrolls sideways, its edges sharp, its scrollbar
+ * under it all the while. More room under it than a paragraph has, so what follows never reads as a row.
+ */
+.markdown :where(.table-scroll) {
+  margin: 0 0 20px;
+}
+
+/* One that ends its words, with a tool's line after them (8 on: .reply) or a file's next piece (12 on): still 20 to what follows. */
+.reply > .markdown:not(:last-child) > .table-scroll:last-child {
+  margin-bottom: 12px;
+}
+
+.markdown-piece:not(:last-child) > .markdown > .table-scroll:last-child {
+  margin-bottom: 8px;
+}
+
+.table-scroll {
   overflow-x: auto;
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar);
+}
+
+.table-scroll::-webkit-scrollbar-thumb:is(:hover, :active) {
+  background-color: var(--scrollbar-hover);
+}
+
+.markdown table {
+  width: 100%;
   border-collapse: collapse;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-md);
 }
 
 .markdown th,
 .markdown td {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
+  padding: 8px 28px 8px 0;
   text-align: left;
+  vertical-align: top;
 }
 
+.markdown :is(th, td):last-child {
+  padding-right: 0;
+}
+
+/* A column that wraps has its least width from its words (markdownTables.ts), and the room at its right. */
 .markdown th {
-  background: var(--sidebar);
+  min-width: calc(var(--least, 0px) + 28px);
   font-weight: var(--weight-bold);
+  vertical-align: bottom;
+}
+
+.markdown th:last-child {
+  min-width: var(--least, 0);
+}
+
+.markdown td {
+  border-top: 1px solid var(--border);
+}
+
+.markdown :is(th, td).short {
+  white-space: nowrap;
+}
+
+/* A file's name or path, as wide as it shows: its column's never narrower. */
+.markdown :is(th, td).whole {
+  overflow-wrap: break-word;
+}
+
+/* In what scrolls, the keyboard's ring is inside its link (docs/design.md, Keyboard focus). */
+:root[data-tabbing] .table-scroll :focus-visible {
+  outline-offset: -2px;
 }
 
 .markdown hr {

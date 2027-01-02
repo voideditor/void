@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { taskStatus, type TaskStatus } from "../../shared/kanban";
-import type { Label } from "../../shared/labels";
+import { GROUPS_ON, tintOf, type Label } from "../../shared/labels";
 import { lookup, sessionIdOf } from "../../shared/sessions";
 import { isAside, isHiddenChat, type Message, type Thread, type ThreadHead, type ThreadInfo } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
@@ -15,7 +15,8 @@ import { ago, readTeamChat, snippet, teamChats, teamHits, timeOf, whoTakesMe, ty
 import { timeLimited } from "../timeLimit";
 import { linesOf, textOf } from "../transcript";
 import { tool, type ToolContext } from "./context";
-import { groupWords, taskLabels } from "./groups";
+import { groupWords, lookWords, taskLabels } from "./groups";
+import { triggersOf } from "./triggerInput";
 
 /**
  * The user's chats and their team's, as Claude's agents read their other sessions: listed, searched (what was said and run
@@ -46,7 +47,7 @@ const filters = {
   teams: z.enum(["current", "all"]).optional().describe('Which teams to look in: "current" (the default) is the team this session is shared with, and "all" is every team the user is in.'),
   project: z.string().optional().describe("Only chats in the project you name here, by its name or its repository (owner/name). Leave it out to look in every project."),
   branch: z.string().optional().describe("Only chats whose branch has this in its name."),
-  group: z.string().optional().describe("Only sessions the user has put in this group, by the group's name or its color (red, blue…). Only chats on this computer can be in a group."),
+  group: z.string().optional().describe("Only sessions the user has put in this group, by the group's name, its color (red, blue…) or its look (red tag, green check circle). Only chats on this computer can be in a group."),
   status: z
     .array(z.enum(STATUSES))
     .optional()
@@ -57,6 +58,7 @@ const filters = {
   until: z.string().optional().describe("Only chats that were last active before this time. Give a date, a time, or a number of days back."),
   include_archived: z.boolean().optional().describe("Set this to include chats that are archived on this computer, or whose project was removed from the app. They're left out by default."),
 };
+if (!GROUPS_ON) Reflect.deleteProperty(filters, "group");
 
 /** One of this computer's chats, with what the tools say of it. */
 type Local = { thread: ThreadInfo; entry: ChatEntry };
@@ -78,7 +80,7 @@ function tasksOf(threads: ThreadInfo[]) {
 }
 
 const kindOf = (t: ThreadHead, root: ThreadHead | undefined): ChatKind => {
-  if (t.role === "agent" || t.role === "side" || t.role === "background") return t.role;
+  if (t.role === "side" || t.role === "background") return t.role;
   return root?.id === t.id ? "task" : "agent";
 };
 
@@ -143,6 +145,7 @@ function entryOf(thread: ThreadInfo, { kind, root, project, status, group, gone 
     ...(thread.worktreeLabel && { branch: thread.worktreeLabel }),
     status,
     ...(group && { group: groupWords(group) }),
+    ...triggersOf(thread),
     active: ago(thread.updatedAt),
     ...(asked && { asked: asked.length > ASKED ? `${asked.slice(0, ASKED - 1)}…` : asked }),
     ...(gone && { archived: true }),
@@ -160,10 +163,13 @@ type Seen = {
   window: { since: number; until: number };
 };
 
-/** Whether a group's the one asked for: by its name, its color, or both as the tools give them (`Bugs (red)`), in any case. */
+/**
+ * Whether a group's the one asked for: by its name, its color, its look (`red tag`), or all as the tools give them
+ * (`Bugs (red tag)`), in any case.
+ */
 function groupIs(group: Label | null, wanted: string): boolean {
   const q = wanted.trim().toLowerCase();
-  return !!group && [group.name.trim(), group.color, groupWords(group)].some((said) => said.toLowerCase() === q);
+  return !!group && [group.name.trim(), tintOf(group), lookWords(group), groupWords(group)].some((said) => !!said && said.toLowerCase() === q);
 }
 
 /** A chat's project and its name; one removed from the app said so (its chats on no board, as an archived one's). */
@@ -193,7 +199,7 @@ async function localChats(ctx: ToolContext, store: Store, f: ChatFilters): Promi
   const [threads, projects, labels] = await Promise.all([store.threads(), store.projects(), store.labels()]);
   const { keyOf, roots } = tasksOf(threads);
   const window = { since: f.since === undefined ? -Infinity : timeOf(f.since), until: f.until === undefined ? Infinity : timeOf(f.until) };
-  const groupOf = labels.length === 0 ? () => null : taskLabels(threads, labels);
+  const groupOf = !GROUPS_ON || labels.length === 0 ? () => null : taskLabels(threads, labels);
   const seen: Seen = { named: new Map(projects.map((p) => [p.id, p])), keyOf, roots, statusOf: statuses(threads, keyOf), groupOf, window };
   // A PR review's chat, or a reviewer agent's from before, is no chat of the user's to read. All at once: projects that are
   // late are waited for together.
@@ -217,7 +223,8 @@ function listTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
       "See the user's chats, with the most recently active first. You get every chat on this computer, plus the sessions their team shares: their teammates', and their own from other computers. Use the filters to narrow it down, read_chat to read one, and search_chats to find something that was said or done in one.\n\n" +
-      "For each chat you get its id, its title, the title of the session it belongs to (task) if it isn't that session's main chat, what kind of chat it is, who made it, which computer it's on, its project, branch, status, group and pull request, when it was last active, and, for a session's main chat, what it was first asked to do. A group comes with its name and color, like \"Bugs (red)\", but the user only sees the color on their board, as a sticky note, so that may be what they call it.",
+      "For each chat you get its id, its title, the title of the session it belongs to (task) if it isn't that session's main chat, what kind of chat it is, who made it, which computer it's on, its project, branch, status, " + (GROUPS_ON ? "group " : "") + "pull request and triggers, when it was last active, and, for a session's main chat, what it was first asked to do." +
+      (GROUPS_ON ? " A group comes with its name and its look, like \"Bugs (red tag)\" or \"Done (green check circle)\", but the user only sees the look on their rows, so that may be what they call it." : ""),
     inputSchema: z.object({ ...filters, limit: z.number().int().min(1).max(MOST_LISTED).optional().describe(`The most chats to return (${LISTED} by default).`) }),
     execute: async ({ limit = LISTED, ...f }) => {
       const local = await localChats(ctx, store, f);

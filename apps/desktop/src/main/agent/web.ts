@@ -16,8 +16,8 @@ export function webTools(ctx: ToolContext) {
     ...(ctx.native.webSearch && { web_search: ctx.native.webSearch }),
     web_fetch: tool({
       description:
-        "Read a web page as Markdown: its main text, with links, without opening a browser tab. Works for local dev servers too. A PDF or an image comes back as itself. Use it for docs, issues and pages from search results.",
-      inputSchema: z.object({ url: z.string(), timeout_seconds: z.number().int().min(1).max(MAX_PAGE_S).optional().describe(`Default ${PAGE_S}`) }),
+        "Read a web page without opening it in the browser. You get its main text as Markdown, with its links, or the file itself if it's a PDF or an image. Use it for docs, issues and other pages you just want to read, local dev servers included. If a page needs JavaScript, clicking or signing in, open it with browser_open.",
+      inputSchema: z.object({ url: z.string().describe("The page's address."), timeout_seconds: z.number().int().min(1).max(MAX_PAGE_S).optional().describe(`How long to wait for it, in seconds (${PAGE_S} by default).`) }),
       execute: async ({ url, timeout_seconds = PAGE_S }, { abortSignal }) => {
         const late = `${url} timed out after ${timeout_seconds} s. If it's just slow, pass a longer timeout_seconds (${MAX_PAGE_S} at most).`;
         return timeLimited(timeout_seconds * 1000, late, (signal) => fetchPage(url, signal), abortSignal ?? ctx.signal);

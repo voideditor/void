@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { changedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
-import { lookup, sessionAt, sessionIdOf } from "../shared/sessions";
-import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Message, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { isAgent, lookup, sessionAt, sessionIdOf, subtreeOf } from "../shared/sessions";
+import { ownsSession, isAside, type CreateThreadInput, type Message, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { incomingSaved } from "./agent/incoming";
 import { aiSettings, replyTo } from "./ai";
@@ -21,16 +21,17 @@ import { oneAtATime, sharePending } from "./layout";
 import { messageInput } from "./messages";
 import { currentSender, origin } from "./origin";
 import { noProject } from "./projects";
-import * as recurring from "./recurring";
 import { going } from "./replies";
 import { sendNowAtOnce, sendNowSoon } from "./queues";
+import { removePrBot } from "./prBotLife";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { archiveChat, deleteChat, deleteSession, sessionDeletion } from "./sessionLife";
-import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered } from "./state";
+import { liveProject, loadState, oneLine, stateChanged, stated, statedIfThere, steered } from "./state";
 import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, newWorktree } from "./taskLife";
+import { keptTrigger, runTrigger, setTriggers } from "./triggers";
 
 /**
  * Use the selected worktree or create one when the project has a folder. One selected in a repository (a board's box's pick),
@@ -55,16 +56,16 @@ function newId(given: string | undefined, of = "chat"): string {
 }
 
 /** A new chat saved (in a project with a folder, a task in a new worktree, made first), with what it was made of. */
-async function saveChat(id: string, input: CreateThreadInput, automatic: boolean) {
+async function saveChat(id: string, input: CreateThreadInput) {
   const { text, files } = messageInput(input.text, input.files);
   const messageId = newId(input.messageId, "message");
   const names = namesOf(input, text, files);
-  const who = await origin();
+  const who = await origin(input);
   // None picked: No project's, as any project's (made, or back, if it isn't there).
   const projectId = input.projectId ?? (await noProject());
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
-  const source = automatic ? { app: true as const } : who.creator && { sender: who.creator };
+  const source = who.creator && { sender: who.creator };
   const { worktree, joins } = await worktreeFor(project, input, names.branch, id);
   const now = Date.now();
   const first = userMessage({ id: messageId, typed: text, files, createdAt: now, ...source });
@@ -72,46 +73,38 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
     id,
     projectId,
     ...placeOf(worktree),
-    ...(joins && { taskId: joins }),
+    ...(joins && { parentId: joins }),
     title: names.title,
     createdAt: now,
     updatedAt: now,
     // Its settings: the task box's, as sent; else the latest a task's chats start with (shared/chatSettings.ts).
     ...(input.autoApprove === undefined && newSettings(await aiSettings(), "main")),
     ...givenOf(input, project !== null),
+    ...(input.triggers?.length && { triggers: input.triggers.map((t) => keptTrigger(randomUUID(), t, undefined, now)) }),
     ...who,
     // By the ID the page shows it by, so it's the message it edits (UserBubble).
     messages: [{ ...first, ...(names.given !== "" && { title: names.given }) }],
   };
-  if (!automatic) noteTeamSend(thread, first);
+  noteTeamSend(thread, first);
   await store.saveThread(thread);
   return { thread, worktree, given: names.given, text, files, fresh };
 }
 
+/** Whether a new chat's named by the model: a new task's with no name given and words to name it by. */
+const namedByModel = (made: { fresh: boolean; given: string; text: string }) => made.fresh && made.given === "" && !!made.text;
+
 /** Save a new chat and return its ID. The caller starts its first reply. */
-export async function createThread(input: CreateThreadInput, repeat?: { automatic: boolean; hasCustomTitle: boolean }): Promise<string> {
-  const saving = saveChat(newId(input.id), input, repeat?.automatic ?? false);
+export async function createThread(input: CreateThreadInput): Promise<string> {
+  const saving = saveChat(newId(input.id), input);
   // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
   if (input.id !== undefined) store.makes(input.id, saving);
   const { thread, worktree, given, text, files, fresh } = await saving;
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile; its new
   // worktree's branch too, unless it was given a name of its own.
   const branch = worktree?.isMain === false && !input.worktreeName?.trim() ? worktree : null;
-  if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text, branch);
-  track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0, has_custom_title: repeat?.hasCustomTitle ?? (given !== "") });
+  if (namedByModel({ fresh, given, text })) void nameByModel(thread.id, thread.title, text, branch);
+  track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0, has_custom_title: given !== "" });
   return thread.id;
-}
-
-/** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
-export async function makeRecurring(r: Recurring, hasCustomTitle = false): Promise<void> {
-  const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
-  // Asked again, where its Status put it (Repeats, or Done, Backlog or Todo meanwhile): nothing moves it (the user's call, Dec 18).
-  if (task) return say(task.id, r.text);
-  // Only the first ask (nextAt 0) is a person's message; later ones are the app's.
-  const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, recurringId: r.id, ...(r.priority && { priority: r.priority }), ...(r.status && { status: r.status }) };
-  const threadId = await createThread(input, { automatic: r.nextAt !== 0, hasCustomTitle });
-  replyTo(threadId);
-  stateChanged();
 }
 
 /** Prepare the local chat without waiting for a team sync or a network connection. */
@@ -127,9 +120,10 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
 
 /**
  * A message of its own, never joined to the prompt or the one before it, waiting in its queue (the user's call, Dec 23): send-now
- * (Enter) goes 10 s after the newest of it came, the reply interrupted for it; `later` (⌘↩) once the turn's ended. An agent
- * waiting on the user's answer (`asked`) has its question put away by Enter's, so it goes at once, the reply interrupted before
- * the agent's told they wrote instead; one for later leaves the question up, the turn's end waiting on it. As a reply the user
+ * (Enter) goes 10 s after the newest of it came, into the reply going (queues.ts flushNow); `later` (⌘↩) once the turn's ended.
+ * An agent waiting on the user's answer (`asked`) has its question put away by Enter's, so it goes at once, taken in with what
+ * the question then says (the user wrote instead, their message next: agent/user.ts); one for later leaves the question up, the
+ * turn's end waiting on it. As a reply the user
  * stopped ends, Enter's goes at once, its turn's next: nothing's left to wait for (the user's call, Dec 23: "stops and their
  * subsequent behavior should appear to happen instantly"). An edit's or reset's stop takes the user's own back to the box
  * (edits.ts), so one sent meanwhile waits for it.
@@ -155,7 +149,7 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
       delete thread.reset;
       thread.updatedAt = Date.now();
       // A new tab's first message names it, as a session's does: its first line at once, the model's name after (nameTab).
-      const named = thread.role === "agent" && thread.title === NEW_TAB && text.trim() !== "";
+      const named = isAgent(thread) && thread.title === NEW_TAB && text.trim() !== "";
       if (named) thread.title = chatTitle("", text);
       const message = userMessage({ ...source, typed: text, files, createdAt: thread.updatedAt });
       thread.messages.push(message);
@@ -185,9 +179,9 @@ const makingAgents = oneAtATime();
 type Place = Pick<Thread, "worktreePath" | "worktreeLabel">;
 
 /**
- * Where a session's new tab works: on a branch of its own off where its own chat works, as it is then (branchOf), so no two
- * tabs share a worktree; in a repository with no commit to branch from yet, or a folder that isn't a repository's, where its
- * own chat works. Whose tab it is is its link (`taskId`), wherever it works.
+ * Where a new agent works: on a branch of its own off where the chat it's under works, as it is then (branchOf), so no two
+ * tabs share a worktree; in a repository with no commit to branch from yet, or a folder that isn't a repository's, where that
+ * chat works. Whose tab it is is its link (`parentId`), wherever it works.
  */
 async function agentPlace(projectId: string | null, task: { worktreePath: string; worktreeLabel: string }, title: string): Promise<Place> {
   const repo = (await liveProject(projectId))?.path;
@@ -196,28 +190,31 @@ async function agentPlace(projectId: string | null, task: { worktreePath: string
 }
 
 /**
- * A session's new tab saved, as `id`, by any chat of the session's (`session`): a plain chat with the latest settings a task's
- * chats start with, named `title` (New session till its first message names it: nameTab), linked to the session's own chat
- * (`taskId`), on a branch of its own named after it (agentPlace); a session with no worktree yet's, in none till it has one
- * (startThread).
+ * A new agent saved, as `id`, under `under` (the + of the tab bar it's on: that bar's own chat's, a session's own or an agent
+ * alike; a side chat's, its session's): a plain chat with the latest settings a task's chats start with, named `title` (New
+ * session till its first message names it: nameTab), reporting to it (`parentId`), on a branch of its own named after it
+ * (agentPlace); under one with no worktree yet (a backlog one's), in none till it has one (startThread).
  */
-export function saveAgent(id: string, session: string, title = NEW_TAB): Promise<void> {
+export function saveAgent(id: string, under: string, title = NEW_TAB): Promise<void> {
   return makingAgents(async () => {
     const threads = await store.threads();
     const byId = lookup(threads);
-    const asked = byId(session);
-    const manager = asked && byId(sessionIdOf(asked, byId));
-    if (!manager || manager.archivedAt) throw new Error("Session not found.");
-    const { projectId, worktreePath, worktreeLabel } = manager;
+    const asked = byId(under);
+    const over = asked && (isAside(asked) ? byId(sessionIdOf(asked, byId)) : asked);
+    if (!over || over.archivedAt) throw new Error("Session not found.");
+    const { projectId, worktreePath, worktreeLabel } = over;
     const now = Date.now();
     const place = worktreePath === null ? { worktreePath, worktreeLabel } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
-    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), role: "agent", parentId: manager.id, taskId: manager.id, ...(await origin(manager)), messages: [] };
+    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), parentId: over.id, ...(await origin(over)), messages: [] };
     await store.saveThread(thread);
   });
 }
 
-/** A session's tabs made while it had no worktree (a backlog one's): linked to its own chat, working in none. */
-const tabsWaiting = async (threadId: string) => (await store.threads()).filter((t) => t.taskId === threadId && t.worktreePath === null);
+/** The agents under a chat (any depth) made while it had no worktree (a backlog one's): working in none. */
+const tabsWaiting = async (threadId: string) => {
+  const threads = await store.threads();
+  return subtreeOf(threads, threadId).filter((t) => t.worktreePath === null);
+};
 
 /** Side chats made one at a time, each numbered after those before it. */
 const makingSideChats = oneAtATime();
@@ -273,6 +270,12 @@ async function start(threadId: string, to?: "in_progress") {
   return loadState();
 }
 
+/** One a trigger's first due starts, before it ever has (triggers.ts): a bot from before, not run yet. */
+export const startWaiting = async (threadId: string): Promise<void> => {
+  await start(threadId, "in_progress");
+  stateChanged();
+};
+
 export const threadHandlers = {
   createThread: async (input) => {
     const threadId = await createThread(input);
@@ -283,11 +286,10 @@ export const threadHandlers = {
     return { ...(creator && { creator }), ...(deviceId && { deviceId }) };
   },
   startThread: (threadId) => start(threadId),
-  // A task's +, any task's: a plain chat beside its own, with the latest settings, on a branch of its own (the page shows it at once),
-  // linked to the session's own chat, by any chat of its.
-  createAgent: async (session, given) => {
+  // A tab bar's +, any chat's: a plain chat under it, with the latest settings, on a branch of its own (the page shows it at once).
+  createAgent: async (under, given) => {
     const id = newId(given);
-    const saving = saveAgent(id, session);
+    const saving = saveAgent(id, under);
     // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
     store.makes(id, saving);
     await saving;
@@ -377,48 +379,22 @@ export const threadHandlers = {
     if (!(await store.thread(threadId))) return loadState();
     return stated(deleteSession(threadId));
   }),
-  // Made, its task made too: which it is, so it opens as any task does.
-  addRecurring: async (input) => {
-    const id = await recurring.add(input);
-    return { state: await loadState(), threadId: (await store.threads()).find((t) => t.recurringId === id)?.id ?? null };
-  },
-  deleteRecurring: (id) => stated(recurring.remove(id)),
-  setRecurringSchedule: (id, schedule) => stated(recurring.setSchedule(id, schedule)),
-  // Any task made to repeat: what it was asked (its first message, its number off), again at its schedule's next time; one
-  // repeating already (its recurring task still there), its schedule changed.
-  repeatTask: async (threadId, schedule) => {
-    const thread = await store.need(threadId);
-    const known = thread.recurringId && (await recurring.list()).find((r) => r.id === thread.recurringId);
-    if (known) return stated(recurring.setSchedule(known.id, schedule));
-    const first = thread.messages.find((m) => m.role === "user")?.text.replace(/^\[(?:text )?\d+\] ?/, "").trim();
-    const id = await recurring.repeat({
-      projectId: thread.projectId ?? NO_PROJECT,
-      title: thread.title,
-      text: first || thread.title,
-      ...schedule,
-      visibility: thread.visibility ?? "shared",
-      ...(thread.priority && { priority: thread.priority }),
-    });
-    return change(threadId, (t) => {
-      t.recurringId = id;
-    });
-  },
-  // One that runs here, whatever it's asked to run as: the cloud's off for now.
-  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast, priority }) => {
-    // Nothing written yet, it has a name (New bot): its instructions are written on its page, or by the session that builds it.
-    if (!name.trim() && !instructions.trim()) throw new Error("A review bot needs a name, or what it checks.");
+  setTriggers: (threadId, triggers) => stated(setTriggers(threadId, triggers)),
+  runTrigger: (threadId, id) => stated(runTrigger(threadId, id)),
+  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast }) => {
+    // Nothing written yet, it has a name (New PR bot): its instructions are written on its page, or by the session that builds it.
+    if (!name.trim() && !instructions.trim()) throw new Error("A PR bot needs a name, or what it checks.");
     // The model a new session starts with, and that model's effort and fast mode, its reviews' (none: its session's).
-    const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...(model && { model, ...(effort && { effort }), ...(fast && { fast: true as const }) }), ...(priority && { priority }) });
+    const bot = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...(model && { model, ...(effort && { effort }), ...(fast && { fast: true as const }) }) });
     // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
     // renamed meanwhile.
-    if (bot && !name.trim()) void nameBotByModel(bot.id, bot.name, bot.instructions);
-    return loadState();
+    if (!name.trim()) void nameBotByModel(bot.id, bot.name, bot.instructions);
+    return { state: await loadState(), id: bot.id };
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
   nameRepoReviewer: (id) => void nameNewBot(id),
-  deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
+  deleteRepoReviewer: (id) => stated(removePrBot(id)),
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
-  setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
   setRepoReviewerSettings: (id, settings) => stated(repoReviewers.setSettings(id, settings)),
-  setRepoReviewerMergeInto: (id, branch) => stated(repoReviewers.setMergeInto(id, branch)),
+  setRepoReviewerRule: (id, rule) => stated(repoReviewers.setRule(id, rule)),
 } satisfies Partial<Handlers>;

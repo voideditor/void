@@ -17,12 +17,11 @@
   --sidebar: #f6f5f3;
   --hover: rgb(0 0 0 / 0.045);
   --selected: rgb(0 0 0 / 0.08);
-  /* What the eye's sent to, fading away: a row that's just moved, what a link points at (docs/design.md, Moved rows; Lit): a soft
-     blue (--unread's), not a hover's gray. */
-  --flash: rgb(9 105 218 / 0.14);
   /* Words found (docs/design.md, Find): every match a pale yellow (a marked line's, CodeEditor's), the one picked deeper. */
   --find: rgb(234 179 8 / 0.24);
   --find-current: rgb(234 179 8 / 0.6);
+  /* Text selected, where it isn't the system's own color: code, and an input box's words with a skill called among them. */
+  --selection: rgb(47 111 237 / 0.25);
   --text: #1b1a18;
   --muted: #6f6962;
   --faint: #9a948c;
@@ -34,7 +33,7 @@
   --on-accent: #ffffff;
   --danger: #b42318;
   --on-danger: #ffffff;
-  --warning: var(--bot-yellow);
+  --warning: #9a6700;
   --busy: #ea7a0c;
   --running: #746f68;
   /* Lines added and removed: a calm green and red, as light as GitHub's but less saturated (the user's call, Dec 23: "the red
@@ -57,31 +56,22 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
-  /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
-  --bot-red: #d1242f;
-  --bot-orange: #c4570d;
-  --bot-yellow: #9a6700;
-  --bot-green: #1a7f37;
-  --bot-teal: #0e7c78;
-  --bot-blue: #2f6fed;
-  --bot-purple: #8250df;
-  --bot-pink: #bf3989;
   /*
-   * Group notes and a row's asking and new-to-you dots: each a hue shift, DeriveIt's, at 134° from its hue to its
-   * neighbour's (the user's call, Dec 21: "i like hue shift a lot"). The same in light and dark.
+   * Groups' colors (their tags and status symbols: ui/GroupIcon.tsx), and a row's asking and new-to-you dots: flat, never a
+   * gradient (the user's call, Dec 23: "colors shouldnt be gradient just simple color"; a hue shift till then), a rainbow and
+   * a warm gray, Open Color's 6s. The same in light and dark.
    */
-  --label-size: 12px;
-  --label-fold: rgb(0 0 0 / 0.25);
-  --label-gray: linear-gradient(134deg, #adb5bd, #868e96);
-  --label-red: linear-gradient(134deg, #ff6b6b, #e64980);
-  --label-yellow: linear-gradient(134deg, #ffd43b, #fab005);
-  --label-green: linear-gradient(134deg, #51cf66, #12b886);
-  --label-teal: linear-gradient(134deg, #38d9a9, #15aabf);
-  --label-purple: linear-gradient(134deg, #cc5de8, #7950f2);
-  --label-pink: linear-gradient(134deg, #f783ac, #e64980);
-  /* No group's orange or blue: these (the user's call, Dec 22: "they look identical to other states in the app"). */
-  --dot-asking: linear-gradient(134deg, #ffa94d, #f76707);
-  --dot-new: linear-gradient(134deg, #339af0, #15aabf);
+  --label-red: #fa5252;
+  --label-orange: #fd7e14;
+  --label-yellow: #fab005;
+  --label-green: #40c057;
+  --label-teal: #12b886;
+  --label-blue: #228be6;
+  --label-purple: #7950f2;
+  --label-pink: #e64980;
+  --label-gray: #8f8a83;
+  --dot-asking: #fd7e14;
+  --dot-new: #228be6;
   /* Files' icons (FileIcon), in VS Code's colors for its Seti icons. */
   --seti-blue: #498ba7;
   --seti-grey: #455155;
@@ -136,8 +126,17 @@
   --control-sm: 24px;
   --control-md: 28px;
   --control-lg: 32px;
+  /* An input box's round buttons, Send (Stop, Resume) its solid circle, the mic and the +, and the way back down over it: 26
+     across, each where a 28 would be (Mathew's call, Jan 1: "circle back at 26 without a doubt"; 24 that morning, then 28). */
+  --control-round: 26px;
   /* A row's dot, saying what its task's agents are doing: round, Claude's size. */
   --dot: 8px;
+  /* An image a tool gave, as the chat shows it under its line: big enough to make out (the user's call, Dec 23: "the png things
+     that appear should be several times larger"). */
+  --thumbnail: 96px;
+  /* Void's own logo heading a page (an empty board's), how wide: its cube's grain, edges and asteroid made out, over its question
+     (40, the icon's small drawing, till Mathew's call, Jan 1: "the logo should be bigger"). */
+  --logo: 72px;
 
   /* Space: a pane's content in from its edges; a row's words in from its. */
   --scrollbar-size: 10px;
@@ -147,6 +146,10 @@
      board's rows the same, so both sit in one column, 760 (the user's call, Dec 20, of the redesign's: "the width of the bar
      seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
   --bar-width: 760px;
+  /* A board with nothing on it yet (BoardWelcome): its box, and the column over it, this wide at most, so the box isn't far
+     wider than the question over it (Mathew's call, Jan 1: "in new session page, the chat bar is way wider than everything
+     else and it look bad"; --bar-width till then). */
+  --empty-board-width: 520px;
   --inset-board-row: 12px;
   /* A path cut short at its start (an ask's file outside the worktree): the least of its folder that stays, its end beside
      the file's name, so where it is never goes; the name gives way after. */
@@ -157,10 +160,13 @@
   --shadow-md: 0 8px 24px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.22);
 
-  /* Dimmed content previews what a message edit would remove; and the later queue's messages, waiting for the turn's end. */
+  /* Dimmed content previews what a message edit would remove; another chat's message, waiting to be taken in. */
   --dimmed: 0.5;
   /* The send-now queue's messages: grayed, a little less than the later queue's (the user's call, Dec 23). */
   --dimmed-less: 0.65;
+  /* The later queue's messages, waiting for the turn's end: clearly fainter than the send-now queue's (Mathew's call, Dec 31:
+     "should be slightly fainter, more so, so it's clear they're really sent later"). */
+  --dimmed-more: 0.4;
 
   font-family: var(--ui-font);
   font-size: var(--text-md);
@@ -175,7 +181,6 @@
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);
     --selected: rgb(255 255 255 / 0.09);
-    --flash: rgb(68 147 248 / 0.2);
     --find: rgb(234 179 8 / 0.24);
     --find-current: rgb(234 179 8 / 0.56);
     --text: #efede9;
@@ -190,6 +195,7 @@
     --on-accent: #191817;
     --danger: #f97066;
     --on-danger: #2b0b08;
+    --warning: #d29922;
     --busy: #f59a3c;
     --running: #96918a;
     --added: #61b876;
@@ -202,14 +208,6 @@
     --pr-closed: #f85149;
     --unread: #4493f8;
     --new: #e08a6d;
-    --bot-red: #f85149;
-    --bot-orange: #f0883e;
-    --bot-yellow: #d29922;
-    --bot-green: #3fb950;
-    --bot-teal: #39c5bb;
-    --bot-blue: #5b93ff;
-    --bot-purple: #a371f7;
-    --bot-pink: #f778ba;
     --banner-create: #238636;
     --banner-review: #9e6a03;
     --banner-merge: #8957e5;

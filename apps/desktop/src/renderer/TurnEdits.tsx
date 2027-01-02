@@ -1,11 +1,13 @@
-import { ChevronRight } from "lucide-react";
 import { createContext, memo, useContext, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
 import { readChange } from "./DiffView";
 import { FileIcon } from "./FileIcon";
+import { useFileMenu } from "./fileMenu";
 import { compact } from "./LineCounts";
 import { NearRows, NearView, runsOf } from "./near";
 import { useStableCallbacks } from "./queries";
+import { MenuOn, type MenuEntry } from "./RightClickMenu";
+import { ExpandButton } from "./ui/ExpandButton";
 import { holdHover } from "./ui/holdHover";
 import "./TurnEdits.css";
 
@@ -17,8 +19,8 @@ import "./TurnEdits.css";
  * isnt hoverable anymore"). Every row does something: its head opens Changes beside the chat on the turn's diff; a file's row,
  * that diff gone to it; See more, the rest of its files under them, and See less, its first four again. Its head's arrow, right
  * after its words, folds all under it away and back (the user's call, Dec 23: "a little dropdown arrow to the immediate right of
- * modified N files text and clicking just that arrow should collapse/expand everything below it. No bg hover effect for it use
- * same arrow we use type styles in sidebar"): the sidebar's project arrow, `.row-expand`.
+ * modified N files text and clicking just that arrow should collapse/expand everything below it ... use
+ * same arrow we use type styles in sidebar"): the arrow everything folds by (ExpandButton).
  */
 
 /** Where a chat's turns' edits are, and what they do: its worktree, and Changes opened on a turn's file. */
@@ -53,6 +55,7 @@ export function useTurnEditsActions(cwd: string | null, open: ((to: string | nul
 }
 
 const nameOf = (file: string) => file.slice(file.lastIndexOf("/") + 1);
+const folderOf = (file: string) => file.slice(0, Math.max(file.lastIndexOf("/"), 0));
 /** Anywhere on the head but its buttons is a click on it (as on a sidebar row: Sidebar.tsx onRow). */
 const onRest = (e: MouseEvent<HTMLElement>) => e.target instanceof Element && !e.target.closest("button");
 const filesWord = (n: number) => (n === 1 ? "1 file" : `${n} files`);
@@ -69,12 +72,15 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
   const actions = useContext(TurnEditsOf);
   const [all, setAll] = useState(false);
   const [shut, setShut] = useState(false);
+  const fileMenu = useFileMenu();
   if (!actions) return null;
   // Read as it's pointed at: picked, Changes shows the turn's diff in that frame.
   const read = (file?: string) => void readChange(actions.cwd, edits.to, file).catch(() => {});
   const open = (file?: string) => actions.open(edits.to, file);
   const files = all ? edits.files : edits.files.slice(0, FIRST);
-  const row = (file: TurnFile) => <EditedFile key={file.path} file={file} onRead={() => read(file.path)} onOpen={() => open(file.path)} />;
+  // Right-clicked, a file's menu, as wherever else a file's named (Open in, Copy path); one it deleted, its paths alone.
+  const menu = (file: TurnFile) => () => fileMenu(`${actions.cwd}/${file.path}`, file.path, file.status === "deleted");
+  const row = (file: TurnFile) => <EditedFile key={file.path} file={file} menu={menu(file)} onRead={() => read(file.path)} onOpen={() => open(file.path)} />;
   return (
     <div className="turn-edits" role="group" aria-label={`Modified ${filesWord(edits.count)}`}>
       {/* What was done first (the user's calls: Dec 22, "Changed 2 files"; Dec 23, "Changed X files -> Modified X files"); all its lines at its end. */}
@@ -83,9 +89,7 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
           <button type="button" className="turn-edits-open" onFocus={() => read()} onClick={() => open()}>
             <span className="turn-edits-title">{`Modified ${filesWord(edits.count)}`}</span>
           </button>
-          <button type="button" className="row-expand" aria-label="Files" aria-expanded={!shut} onClick={() => setShut(!shut)}>
-            <ChevronRight size={10} />
-          </button>
+          <ExpandButton label="Files" open={!shut} onToggle={() => setShut(!shut)} />
         </span>
         <Counts added={edits.added} removed={edits.removed} />
       </div>
@@ -127,17 +131,22 @@ function Counts({ added, removed }: { added: number; removed: number }) {
 }
 
 /**
- * A file the turn changed: its icon, its name and its lines; never its folder (the user's call, Dec 23: "the lists of files
- * shouldn't have the file path desc next to the file names"), nor New or Deleted by it (Dec 22).
+ * A file the turn changed: its icon, its name, its folder after it, and its lines (the user's call, Dec 26: "keep folders";
+ * Andrew's, Dec 22: "just put the file name and location"; the name alone for two days from Dec 23). Never New or Deleted by
+ * it (Dec 22).
  */
-function EditedFile({ file, onRead, onOpen }: { file: TurnFile; onRead: () => void; onOpen: () => void }) {
+function EditedFile({ file, menu, onRead, onOpen }: { file: TurnFile; menu: () => MenuEntry[]; onRead: () => void; onOpen: () => void }) {
+  const folder = folderOf(file.path);
   return (
-    <button type="button" className="turn-edits-file" data-path={file.path} onPointerEnter={onRead} onFocus={onRead} onClick={onOpen}>
-      <span className="turn-edits-file-main">
-        <FileIcon name={nameOf(file.path)} size={14} />
-        <span className="turn-edits-name">{nameOf(file.path)}</span>
-      </span>
-      <Counts added={file.added} removed={file.removed} />
-    </button>
+    <MenuOn entries={menu}>
+      <button type="button" className="turn-edits-file" data-path={file.path} onPointerEnter={onRead} onFocus={onRead} onClick={onOpen}>
+        <span className="turn-edits-file-main">
+          <FileIcon name={nameOf(file.path)} size={14} />
+          <span className="turn-edits-name">{nameOf(file.path)}</span>
+          {folder && <span className="turn-edits-folder"><bdi>{folder}</bdi></span>}
+        </span>
+        <Counts added={file.added} removed={file.removed} />
+      </button>
+    </MenuOn>
   );
 }

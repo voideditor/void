@@ -7,10 +7,24 @@ export function rateDelay(error: unknown): number | null {
   return Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 86_400 ? seconds * 1000 : 60_000;
 }
 
+/** A round of sharing every 1.5 s; for the checks (--mock-ai), as often as VOID_SHARE_EVERY_MS says (cloudSync.ts counts them). */
+export const ROUND = (process.argv.includes("--mock-ai") && Number(process.env.VOID_SHARE_EVERY_MS)) || 1500;
+const HOUR = 3_600_000;
+
+/** Whether the server's rules refused it (a 4xx), as they would the same again: not the network or the server failing, nor a sign-in to renew. */
+function isRefusal(error: unknown): boolean {
+  const status = error && typeof error === "object" && "status" in error ? error.status : undefined;
+  return typeof status === "number" && status >= 400 && status < 500 && status !== 401 && status !== 408;
+}
+
 /** A rate limit pauses uploads for this account. An oversized row only delays its task.
- * A takedown (empty task id) can still run, unless the server refused a takedown too. */
+ * A takedown (empty task id) can still run, unless the server refused a takedown too.
+ * What the server's rules refuse, it refuses again: tried once more next round, from a fresh read, then half as often each
+ * time, down to once an hour, till it goes (the server put right, say, or what was wrong changed here). */
 export class SharingLimits {
   private readonly deadlines = new Map<string, number>();
+  /** How many times in a row each has been refused. */
+  private readonly refusals = new Map<string, number>();
 
   private waiting(key: string) {
     const until = this.deadlines.get(key);
@@ -39,6 +53,19 @@ export class SharingLimits {
     this.deadlines.set(account, Math.max(this.deadlines.get(account) ?? 0, until));
     if (!task) this.deadlines.set(key, until);
     return true;
+  }
+
+  refused(account: string, task: string, error: unknown): void {
+    if (!isRefusal(error)) return;
+    const key = `${account}:${task}`;
+    const before = this.refusals.get(key) ?? 0;
+    this.refusals.set(key, before + 1);
+    this.deadlines.set(key, Date.now() + Math.min(HOUR, ROUND * (2 ** before - 1)));
+  }
+
+  /** It went: refused again some day, that's the first time. */
+  went(account: string, task: string): void {
+    this.refusals.delete(`${account}:${task}`);
   }
 }
 

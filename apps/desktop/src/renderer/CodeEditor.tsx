@@ -26,7 +26,7 @@ const theme = EditorView.theme({
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--muted)" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--text)" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
-    backgroundColor: "rgb(47 111 237 / 0.25)",
+    backgroundColor: "var(--selection)",
   },
   ".cm-marked-line": { backgroundColor: "rgb(234 179 8 / 0.2)" },
   // What ⌘F found in it (docs/design.md, Find), as the page's words are lit.

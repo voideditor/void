@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef } from "react";
 import { api, on } from "./api";
 import { provideFinder } from "./find/finder";
 import { TERMINAL_MOST, terminalFinder } from "./find/terminal";
+import { terminalText } from "./textMenu";
 
 interface Kept {
   term: Terminal;
@@ -57,6 +58,7 @@ function keptTerminal(cwd: string, host: HTMLElement): Kept {
   const search = new SearchAddon({ highlightLimit: TERMINAL_MOST });
   term.loadAddon(search);
   term.open(host);
+  terminalText(term);
   // ⌘F beside it finds in all it keeps (docs/design.md, Find).
   if (term.element) provideFinder(term.element, (found) => terminalFinder(term, search, found));
   const spot = document.createElement("div");

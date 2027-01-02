@@ -5,6 +5,7 @@ const { randomUUID: id } = require("node:crypto");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("../fakes/cloud");
 const { TMP } = require("./scratch");
+const { STATUS_FIRST } = require("../../dist/shared/labels");
 
 const turns = 12;
 function seed(me, sam, team) {
@@ -122,9 +123,9 @@ async function fixture() {
     const spinner = opening.locator('.row-mark [aria-label="Opening session"]');
     const more = opening.locator(".row-end .row-buttons button");
     await spinner.waitFor({ state: "visible", timeout: 4000 });
-    const [status, title, menu] = await Promise.all([spinner.boundingBox(), opening.locator(".row-main > .label").boundingBox(), more.boundingBox()]);
-    check(status && title && menu && status.x + status.width < title.x && title.x + title.width <= menu.x && await more.isVisible(),
-      "the hovered row keeps the opening indicator left of the title and the menu on the right", { status, title, menu });
+    const [status, title, menu] = await Promise.all([spinner.boundingBox(), opening.locator(".row-main > .label").boundingBox(), more.isVisible()]);
+    check(status && title && (!STATUS_FIRST ? title.x + title.width <= status.x && !menu : status.x + status.width <= title.x),
+      "the hovered row shows the opening indicator where its status goes, its ⋯ waiting if that's its place", { status, title, menu });
     check(await page.evaluate((title) => window.transcriptShown(title), own.at(-1).title), "a cold read keeps the current transcript visible");
     await sidebar(own[0].title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), own[0].title);

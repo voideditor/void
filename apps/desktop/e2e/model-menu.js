@@ -30,16 +30,6 @@ function check(ok, what, got) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
-const litIn = (page, selector) =>
-  page.evaluate((selector) => {
-    const el = document.querySelector(selector);
-    const view = document.querySelector(".settings-page");
-    if (!el || !view) return null;
-    const box = el.getBoundingClientRect();
-    const page = view.getBoundingClientRect();
-    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || el.getAttribute("aria-label") || "").trim() };
-  }, selector);
 async function until(fn, ms = 10000) {
   const end = Date.now() + ms;
   let got;
@@ -184,8 +174,8 @@ const threads = () => savedChats(DATA);
   /** Sends a command to the mock model, in the chat, and gives its reply. */
   const said = async (text) => {
     const before = threads()[0]?.messages.length ?? 0;
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     return until(() => {
       const messages = threads()[0]?.messages ?? [];
       return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1).text;
@@ -250,15 +240,27 @@ const threads = () => savedChats(DATA);
   });
   const beside = room.levels.left >= room.menu.right - 8 || room.levels.right <= room.menu.left + 8;
   check(Math.abs(room.menu.right - room.pill.right) <= 1 && beside && room.levels.left >= 0 && room.levels.right <= room.window, "near the window's edge, the menu lines up with its pill's right edge; Effort's levels beside it, in the window", room);
-  // Opening upward from Effort: their last, level with it.
-  const bottomOf = async (locator) => {
-    const box = await locator.boundingBox();
-    return box.y + box.height;
-  };
-  const lastLevel = page.locator(".effort-menu .menu-item").last();
-  const levelled = async () => Math.abs((await bottomOf(lastLevel)) - (await bottomOf(effortRow))) <= 1;
-  await until(levelled, 2000);
-  check(await levelled(), "Effort's levels open upward from it, their last level with Effort", { effort: await bottomOf(effortRow), last: await bottomOf(lastLevel) });
+  // Beside the menu, 4 off its edge as its providers' card is at its other side (never over it); a level level with Effort:
+  // the first, where there's room under it, else up a whole level at a time till it fits, in the window. The way there has
+  // nothing else to point at: straight across from Effort, the pointer's on Effort or on its levels all the way.
+  const levelsPlaced = () => page.evaluate(() => {
+    const m = document.querySelector(".model-menu").getBoundingClientRect();
+    const l = document.querySelector(".effort-menu").getBoundingClientRect();
+    const e = [...document.querySelectorAll(".model-menu .menu-item")].find((el) => el.textContent.startsWith("Effort")).getBoundingClientRect();
+    const rows = [...document.querySelectorAll(".effort-menu .menu-item")].map((el) => el.getBoundingClientRect());
+    const level = rows.findIndex((r) => Math.abs(r.top - e.top) <= 1);
+    const room = innerHeight - 6 >= e.top + rows.length * 24 + 5;
+    const y = e.top + e.height / 2;
+    const across = [];
+    for (let x = Math.floor(e.right) - 2; x <= Math.ceil(l.left) + 8; x++) {
+      const at = document.elementFromPoint(x, y);
+      across.push(at?.closest(".effort-menu") ? "levels" : at?.closest(".model-menu .menu-item") ? "Effort" : "gap");
+    }
+    return { gap: Math.round(l.left - m.right), level, room, inWindow: l.top >= 0 && l.bottom <= innerHeight, gaps: across.filter((w) => w === "gap").length };
+  });
+  await until(async () => (await levelsPlaced()).level >= 0, 2000);
+  const where = await levelsPlaced();
+  check(where.gap === 4 && where.level >= 0 && (!where.room || where.level === 0) && where.inWindow && where.gaps === 0, "Effort's levels beside the menu, 4 off its edge; a level level with Effort (the first where there's room), in the window; nothing between them to point at", where);
   const faded = await menu.locator("[cmdk-item]").evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity !== "1").length);
   check(faded === 0, "the models at full strength (only what can't be chosen is faded)", faded);
   await shot("board-levels");
@@ -385,40 +387,38 @@ const threads = () => savedChats(DATA);
   // All providers clicked last: what a chat's own box opens on too (below).
   await railButton("All providers").click();
   await closeMenu();
-  // + last in its column: clicked, says what it's for, a menu of one at its left (Add provider), nothing done yet; that
-  // clicked, the model menu shuts and Settings opens on Providers.
+  // + last in its column: named by its tooltip (Add provider) at its left, as the others are; no menu of its own. Clicked,
+  // the model menu shuts and Settings opens on Providers, their list open, its search focused, nothing lit (the user's call,
+  // Dec 31: "it should just be this plus button and then a tooltip and then you click it").
   await openMenu();
-  await railButton("Add provider").click();
-  const addItem = page.locator(".menu .menu-item", { hasText: "Add provider" });
-  await addItem.waitFor({ timeout: 3000 });
+  const plus = railButton("Add provider");
+  await plus.hover();
+  const tip = page.locator(".tooltip", { hasText: /^Add provider$/ });
+  const tipped = await tip.waitFor({ timeout: 3000 }).then(() => true, () => false);
+  const shown = tipped && (await page.evaluate(() => {
+    const at = document.querySelector('.model-menu-rail button[aria-label="Add provider"]').getBoundingClientRect();
+    const box = document.querySelector(".tooltip").getBoundingClientRect();
+    return { left: box.right <= at.left, menus: document.querySelectorAll(".menu").length };
+  }));
   await shot("add-provider");
-  const shown = await page.evaluate(() => {
-    const plus = document.querySelector('.model-menu-rail button[aria-label="Add provider"]').getBoundingClientRect();
-    const item = [...document.querySelectorAll(".menu .menu-item")].find((el) => el.textContent.includes("Add provider"));
-    const box = item.closest(".menu").getBoundingClientRect();
-    return { left: box.right <= plus.left, level: Math.abs(box.top + box.height / 2 - (plus.top + plus.height / 2)) <= 1, items: item.closest(".menu").querySelectorAll(".menu-item").length };
-  });
-  const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
-  await addItem.click();
+  await plus.click();
   const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
-  // What it links to, lit (Lit): Providers' Add a provider.
-  const lit = await until(async () => {
-    const now = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
-    return now?.lit && now;
-  }, 2000);
-  await shot("connect-provider-lit");
+  const ready = await until(() => page.evaluate(() => document.activeElement?.matches('.page.settings [data-section="providers"] .connect-list .command-input') && !document.querySelector("[data-linked]")), 3000);
+  await shot("connect-provider-open");
   check(
-    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add a provider",
-    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Add a provider lit",
-    { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), lit },
+    !!shown && shown.left && shown.menus === 1 && !!toProviders && !!ready,
+    "+: its tooltip, Add provider, at its left, no menu of its own; clicked, the model menu shut and Settings open on Providers, their list open, its search focused, nothing lit",
+    { shown, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), focused: await page.evaluate(() => document.activeElement?.className) },
   );
+  // Escape steps back out of the list first, then shuts Settings.
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
-  await page.fill(".new-chat textarea", "/options");
-  await page.press(".new-chat textarea", "Enter");
+  await page.fill(".new-chat [role=textbox]", "/options");
+  await page.press(".new-chat [role=textbox]", "Enter");
   const first = await until(() => threads()[0]?.messages.at(1)?.text, 15000);
   check(first === JSON.stringify({ anthropic: { fallbacks: "default" } }), "none picked, nothing's sent but what each reply has: its provider's defaults apply", first);
-  await page.locator(".composer textarea").waitFor();
+  await page.locator(".composer [role=textbox]").waitFor();
   await openMenu();
   const chatBox = { headings: await headings(), all: await pressed("All providers"), newChat: await page.locator(".new-chat").count() };
   check(same(chatBox, { headings: ["Anthropic API", "OpenAI API", "Google API", "DeepSeek API"], all: "true", newChat: 0 }), "in the chat's own box too, it opens on the one clicked last: All providers, every one's", chatBox);
@@ -436,6 +436,13 @@ const threads = () => savedChats(DATA);
   const current = { provider: await pressed("Anthropic API"), headings: await headings(), checked: await menu.locator("[cmdk-item][data-checked]").allInnerTexts() };
   check(same(current, { provider: "true", headings: ["Anthropic API"], checked: ["Claude Opus 5.5"] }), "a chat opens on its own model and provider after OpenAI was picked on the board", current);
   check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "Effort: its name and its level, its menu beside it", await effortRow.innerText());
+  // Its level right after its name, its arrow right after that, 5 from it as a caret is, nothing at their right (Mathew's call,
+  // Jan 1: "often the rightarrow is too far from text to its left in more options/effort").
+  const effortGaps = await effortRow.evaluate((el) => {
+    const [name, level, arrow] = [".label", ".menu-value", ".menu-sub-chevron"].map((q) => el.querySelector(q).getBoundingClientRect());
+    return { level: Math.round(level.left - name.right), arrow: Math.round(arrow.left - level.right), after: Math.round(el.getBoundingClientRect().right - arrow.right) };
+  });
+  check(effortGaps.level === 8 && effortGaps.arrow === 5 && effortGaps.after > 20, "Effort: its level 8 after its name, its arrow 5 after that, the row's room past them", effortGaps);
   const opusLevels = await levels();
   check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
   check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());
@@ -634,6 +641,8 @@ const threads = () => savedChats(DATA);
       return settled && now;
     }, 3000);
   };
+  // As if the others had never been there: lost, they'd stay, disabled (e2e/providers.js).
+  fs.rmSync(path.join(DATA, "known-providers.json"));
   const one = await launch({ ANTHROPIC_API_KEY: KEYS.ANTHROPIC_API_KEY });
   await one.page.locator('.composer button[aria-label="Model"]').click();
   const alone = await still(one.page.locator(".model-menu"));

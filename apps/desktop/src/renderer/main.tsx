@@ -7,6 +7,7 @@ import { LucideProvider } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { StrictMode, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
+import { GROUPS_ON, STATUS_FIRST } from "../shared/labels";
 import type { SetupState } from "../shared/types";
 import { api, on, platform } from "./api";
 import { App } from "./App";
@@ -17,6 +18,7 @@ import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { installFreezeLog } from "./freezes";
 import { onGettingStarted } from "./gettingStarted";
+import { installTextMenu } from "./textMenu";
 import { installTextUndo } from "./textUndo";
 import { installScrollbars } from "./scroll";
 import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
@@ -26,6 +28,9 @@ import { installUserAt } from "./userAt";
 import "./styles.css";
 
 document.documentElement.dataset.platform = platform;
+// Whether a session's row starts with a tag or its status, on the board and in the sidebar: with neither, no room for one (styles.css).
+document.documentElement.toggleAttribute("data-row-icons", GROUPS_ON || STATUS_FIRST);
+on("window:full-screen", (full) => document.documentElement.toggleAttribute("data-full-screen", full));
 installFreezeLog();
 // Show the ring on Tab, and in a newly opened modal until the first pointer press (styles.css).
 document.addEventListener("keydown", (event) => {
@@ -45,6 +50,7 @@ new MutationObserver((changes) => {
 }).observe(document.body, { childList: true });
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
+installTextMenu();
 installScrollbars();
 installUserAt();
 // A press on a bar's empty room (the window's drag area, which the page never hears of) leaves the text field typed in, as
@@ -93,6 +99,7 @@ async function readFirst(): Promise<Welcome | null> {
     ["privacy-mode", api.getPrivacyMode],
     ["cancel-stale-reviews", api.getCancelStaleReviews],
     ["commit-credit", api.getCommitCredit],
+    ["project-trust", api.getProjectTrust],
     ["caffeinate", api.getCaffeinate],
     ["Default project location", api.getProjectsFolder],
     ["Default worktree location", api.getWorktreesFolder],

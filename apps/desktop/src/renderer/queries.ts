@@ -1,15 +1,15 @@
 import { hashKey, notifyManager, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
-import { sendingAtOnce } from "../shared/newChat";
+import { changedSettings, firstModel, onAnotherAccount, withSettings, type SettingsChange } from "../shared/chatSettings";
+import type { PrRule, Trigger } from "../shared/triggers";
 import { shareNext } from "../shared/shareNext";
 import type { HarnessId } from "../shared/harnesses";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { readKnown } from "./diff/read";
-import { heldMessages, useMaking, withMaking } from "./making";
+import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
 // Data only changes through the app's own calls, which update the cache; git status polls. Kept, not dropped once unseen
@@ -86,6 +86,16 @@ export function useAiSettings(): AiSettings | undefined {
   return useQuery(aiSettingsQuery).data;
 }
 
+/** Whether there's no provider to reply with, as last read. */
+export const noProviderShown = (): boolean => queryClient.getQueryData(aiSettingsKey)?.models.length === 0;
+
+/** The same, read again now: one may have come since (Ollama started, an agent signed in to). */
+export async function noProviderNow(): Promise<boolean> {
+  const read = await api.getAiSettings().catch(() => null);
+  if (read?.models.length) showAiSettings(read);
+  return read?.models.length === 0;
+}
+
 /** AI settings shown: as an answer has them (a provider connected), or changed (a function of those shown). */
 export function showAiSettings(next: AiSettings | ((settings: AiSettings) => AiSettings)): void {
   aiShown++;
@@ -128,8 +138,8 @@ export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boo
  */
 export const removeProvider = aiSetting(api.disconnectProvider, (s, id: string) => {
   const models = s.models.filter((m) => m.provider !== id);
-  const offered = (model: string | null) => (models.some((m) => m.id === model) ? model : null);
-  const first = models.at(0)?.id ?? null;
+  const offered = (model: string | null) => (models.find((m) => m.id === model) ?? onAnotherAccount(models, model))?.id ?? null;
+  const first = firstModel(models)?.id ?? null;
   const model = offered(s.model) ?? first;
   return { ...s, providers: s.providers.filter((p) => p.id !== id), models, model, side: { ...s.side, model: offered(s.side.model) ?? model }, before: { ...s.before, model: offered(s.before.model) ?? first } };
 });
@@ -174,6 +184,22 @@ export const prQuery = (url: string, projectId: string | null) =>
   });
 /** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
 export const readPr = (url: string, projectId: string | null) => queryClient.ensureQueryData({ ...prQuery(url, projectId), revalidateIfStale: true });
+
+/** How long what deleting a session asks about is taken as it was read: a click's time after its Delete… was reached, no more. */
+const DELETION_FRESH = 5_000;
+const deletionQuery = (id: string) => queryOptions({ queryKey: ["session-deletion", id], queryFn: () => api.sessionDeletion(id), staleTime: DELETION_FRESH, gcTime: 60_000 });
+
+/**
+ * What deleting a session asks about (its words, and the folders that go with it: main/sessionLife.ts, its git read there), read
+ * as its Delete… is reached (pointed at, or by the keyboard), so its question shows in the frame the menu shuts in.
+ */
+export const readDeletion = (id: string) => queryClient.fetchQuery(deletionQuery(id));
+
+/** What deleting it asks about, read lately; none, it's to be read first. */
+export function deletionRead(id: string): { detail: string; paths: string[] } | null {
+  const state = queryClient.getQueryState(deletionQuery(id).queryKey);
+  return state?.data && Date.now() - state.dataUpdatedAt < DELETION_FRESH ? state.data : null;
+}
 
 /**
  * Keep the choice in place until we can draw the whole result. A slow read marks only the item picked. Picking
@@ -251,9 +277,9 @@ export function readFile(client: QueryClient, file: string, cwd: string | null =
 }
 
 // Shown once it's read (readFile), drawn at once (CodeMirror makes its view in an effect, which a sync render runs before the
-// frame): no blank frame, no plain text turning colored, no tree coming in after.
+// frame): no blank frame, no plain text turning colored, no tree coming in after. Not read in 150 ms, it shows saying it's reading.
 export function openWhenRead(client: QueryClient, file: string, open: () => void, cwd: string | null = null): void {
-  void readFile(client, file, cwd).finally(() => flushSync(open));
+  void Promise.race([readFile(client, file, cwd), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
 }
 
 export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn: () => api.gitHubAccount() });
@@ -407,20 +433,6 @@ export const showStopping = (id: string) => save(() => api.getState(), (s) => (s
 /** A message sent as the chat `id`'s stopped reply ends: its turn's next, shown going on at once (main/threads.ts send). */
 export const goingOn = (id: string) => (s: AppState): AppState => (s.stopping.includes(id) ? { ...s, stopping: s.stopping.filter((x) => x !== id) } : s);
 
-/**
- * The user's queued messages `ids` in the chat `id` sent now (their queue's send, or a Stop: chatEditing.ts stopOrReset), the
- * reply stopping for them (main/queues.ts): shown sent from the frame it's asked, not once the main process has them.
- */
-export const sendQueued = (id: string, ids: readonly string[]) => {
-  const sent = new Set(ids);
-  const shown = (s: AppState): AppState => {
-    const held = heldMessages(s, id);
-    if (!held?.steers?.some((x) => sent.has(x.id) && !x.sending)) return s;
-    return { ...s, messages: { ...s.messages, [id]: { ...held, steers: sendingAtOnce(held.steers, sent) } } };
-  };
-  return updateState(() => api.sendQueued(id, [...ids]).then(() => api.getState()), shown);
-};
-
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
 
@@ -456,7 +468,7 @@ export const renameThread = (threadId: string, title: string | null) => {
   if (title) editThread(threadId, () => api.renameThread(threadId, title), (t) => ({ ...t, title }));
 };
 
-/** A review bot's model, and that model's effort and fast mode, picked on its page: saved, shown as they're picked. */
+/** A PR bot's model, and that model's effort and fast mode, picked on its page: saved, shown as they're picked. */
 export const setReviewerSettings = (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) =>
   save(
     () => api.setRepoReviewerSettings(id, settings),
@@ -470,28 +482,18 @@ export const setReviewerSettings = (id: string, settings: { model: string; effor
     }),
   );
 
-/** Show the selected target immediately. Null follows the project's default branch. */
-export const setReviewerMergeInto = (id: string, branch: string | null) =>
-  save(
-    () => api.setRepoReviewerMergeInto(id, branch),
-    (s) => ({
-      ...s,
-      repoReviewers: s.repoReviewers.map((r) => {
-        if (r.id !== id) return r;
-        const { mergeInto: _, ...rest } = r;
-        return branch ? { ...rest, mergeInto: branch } : rest;
-      }),
-    }),
-  );
+/** A PR bot's trigger changed on its page: shown at once, then saved. */
+export const setReviewerRule = (id: string, rule: PrRule) =>
+  save(() => api.setRepoReviewerRule(id, rule), (s) => ({ ...s, repoReviewers: s.repoReviewers.map((r) => (r.id === id ? { ...r, rule } : r)) }));
+
+/** A session's triggers changed: shown at once, then saved. When a schedule's next due is the main process's to say. */
+export const setTriggers = (threadId: string, triggers: Trigger[]) => editThread(threadId, () => api.setTriggers(threadId, triggers), (t) => ({ ...t, triggers }));
 
 export const renameProject = (projectId: string, name: string) =>
   save(() => api.renameProject(projectId, name), (s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, name } : p)) }));
 
 export const reorderProjects = (ids: string[]) =>
   save(() => api.reorder("project", null, ids), (s) => ({ ...s, projects: [...s.projects].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) }));
-
-/** A recurring task taken out (its row's Repeats › Never): gone at once, then saved. */
-export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
 
 export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));
 export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));
@@ -513,7 +515,7 @@ export async function settingsProject(cloud: AppState["cloud"], teamId: string |
   return project;
 }
 
-export const switchTeam = (teamId: string) => void api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
+export const switchTeam = (teamId: string) => api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
 
 /** A new checkout can have different worktrees and agent histories, even when the project id stays the same. */
 function folderChanged(projectId: string) {

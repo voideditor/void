@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
-import { InitialChatTop, readingTop, type ChatPosition } from "./chatScroll";
-import { typingName } from "./NameInput";
+import { InitialChatTop, messageAt, readingTop, type ChatPosition } from "./chatScroll";
+import { WORDS } from "./MessageField";
+import { focusElsewhere } from "./backKeys";
 import { keepHeights, scrollQuietly } from "./scroll";
+import { staysInColumn } from "./userAt";
+import { PageLoading } from "./ui/PageLoading";
 
 /** How many chats stay drawn once shown: shown again, one is put back as it was, not drawn again. */
 const KEPT_CHATS = 4;
@@ -37,11 +40,15 @@ export function KeptChats({ children, tops, ...views }: Chats & { children: (id:
   return <KeptViews {...views} view={view} />;
 }
 
+/** A long chat's place while it's read (readFirst.ts), its page there already. */
+export const ReadingChat = () => <PageLoading label="Reading the chat" />;
+
 const scrollerOf = (box: HTMLElement) => box.querySelector<HTMLElement>(".messages:not([hidden])");
 
 /**
  * Where the shown chat's box goes: in the page, the others out of it, each back where it was scrolled once it's back; its input
- * box taking the focus (`focus`: a side chat's takes it once it's picked).
+ * box taking the focus (`focus`: a side chat's takes it once it's picked), unless the user stays in the column beside it
+ * (full screen till now).
  */
 export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats: Chats; id: string | undefined; focus?: boolean }) {
   const box = id && boxes.get(id);
@@ -58,7 +65,7 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
       const top = readingTop(scroll, tops.get(id));
       if (top !== undefined) scrollQuietly(scroll, top);
     }
-    if (focus && !typingName()) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
+    if (focus && !staysInColumn() && !focusElsewhere()) box.querySelector<HTMLElement>(WORDS)?.focus({ preventScroll: true });
     // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled, and
     // how tall its messages are, to be laid out as they were when it's back.
     return () => {
@@ -67,7 +74,7 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
         const { scrollTop: top, scrollHeight: height, clientHeight } = scroll;
         const end = height - clientHeight - top <= 1;
         const idleEnd = end && !scroll.closest("[data-replying]");
-        tops.set(id, { top, end, ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
+        tops.set(id, { top, end, at: messageAt(scroll), ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
       }
       keepHeights(box);
     };

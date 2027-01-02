@@ -19,8 +19,9 @@ const select = (box, start, end = start) =>
   );
 
 /**
- * Whether a box has the focus, and where the page's caret is in its words, as drawn: how far into its first line each end of the
- * page's selection is (`at`, anchor then head; null, an end that isn't in them).
+ * Whether a box has the focus, and where the page's caret is in its words, as drawn: how far into them each end of the page's
+ * selection is (`at`, anchor then head; null, an end that isn't in them), its lines run together with nothing between them, so
+ * an editor's place in them only in a box of one line.
  */
 const caretIn = (box) =>
   box.evaluate((el) => {

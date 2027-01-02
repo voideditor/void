@@ -225,7 +225,13 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
   const ended = await until(async () => { const now = await up(); return now.length === 1 && now[0]; });
   check(/^Other one · Finished: ./.test(ended || ""), "a turn ended, Finished on: a popup, by what it said", ended);
   // ---- its click: its chat opens, out from under Settings; the chat it takes the place of, ended too, isn't seen by that
-  const click = (title) => app.evaluate((_, title) => globalThis.popups.find((p) => p.up && p.popup.title === title).popup.emit("click"), title);
+  // Clicked, a popup's gone, as the system has it.
+  const click = (title) =>
+    app.evaluate((_, title) => {
+      const clicked = globalThis.popups.find((p) => p.up && p.popup.title === title);
+      clicked.up = false;
+      clicked.popup.emit("click");
+    }, title);
   await openChat("Open one");
   await front(false);
   await forget();
@@ -239,10 +245,9 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
   await click("Other one");
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Other one" && !document.querySelector(".page.settings"));
   check(true, "clicked with Settings open: Settings shuts, its chat opens");
-  const saved = (id) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
-  check((await until(() => saved(OTHER).seenAt >= saved(OTHER).finishedAt)) === true, "and is seen", saved(OTHER).seenAt);
-  const unread = saved(OPEN);
-  check(unread.finishedAt > (unread.seenAt ?? 0) && (await up()).some((p) => p.startsWith("Open one")), "the chat it took the place of isn't seen by that: new still, its popup there", { finishedAt: unread.finishedAt, seenAt: unread.seenAt, up: await up() });
+  // By its popup, taken back as it's seen: the badge has its session all the while, an agent under it new.
+  await badgeIs(3, "and is seen, off the badge");
+  check(same((await up()).map((p) => p.split(" · ")[0]), ["Open one"]), "the chat it took the place of isn't seen by that: its popup's still there", await up());
 
   // ---- a turn ending behind Settings, the window in front: not seen till Settings is shut
   await forget();

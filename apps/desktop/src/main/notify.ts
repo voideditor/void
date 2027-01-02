@@ -1,8 +1,7 @@
 import { app, Notification, shell } from "electron";
 import { isNew, sessionsForYou } from "../shared/sessionState";
-import { lookup, sessionIdOf } from "../shared/sessions";
 import { placeOf } from "../shared/teams";
-import type { AppState, NotificationSetting, Thread, ThreadHead } from "../shared/types";
+import type { AppState, NotificationSetting, Thread } from "../shared/types";
 import { finalAnswer } from "./agent/agents";
 import { replyingThreads } from "./ai";
 import { showBadge } from "./badge";
@@ -96,11 +95,10 @@ function popUp(kind: Popup["kind"], target: Target, title: string, body: string)
 /** The AI waits on the user, in `target`: clicked, its popup opens the chat, or the very request awaiting a decision. */
 export const notifyWaiting = (target: Target, title: string, what: string): void => popUp("asks", target, title, what);
 
-/** What a chat's popups open, and are titled by: its session, and its own name too if it's a tab or a side chat of that one's. */
+/** What a chat's popups open, and are titled by: its name, a side chat's ("Side Chat 1", as any is) after its chat's. */
 export async function popupFor(chat: Thread): Promise<{ target: Target; title: string }> {
-  const byId = lookup(await store.threads());
-  const session = byId(sessionIdOf<ThreadHead>(chat, byId));
-  return { target: { chatId: chat.id, teamId: chat.teamId ?? null }, title: session && session.id !== chat.id ? `${session.title} › ${chat.title}` : chat.title };
+  const beside = chat.sideOf === undefined ? null : await store.thread(chat.sideOf);
+  return { target: { chatId: chat.id, teamId: chat.teamId ?? null }, title: beside ? `${beside.title} › ${chat.title}` : chat.title };
 }
 
 /** The first line of what a turn came to (not of what was said on the way, before its tools ran), without its markdown's marks. */

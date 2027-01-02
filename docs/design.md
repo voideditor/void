@@ -3963,7 +3963,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     button's corner, the same red and white (not the dot's orange: "just do the same thing for Windows that you do for Mac
     and Linux"), 9+ past 9 (`scripts/badges.mjs` draws them).
   - **A popup** as the AI needs the user (a question, a permission, a teammate's request; on Windows the taskbar button flashes too, till
-    the window's in front), titled by its session (a tab's or a side chat's, its own name after: “Session › Tab”), its words what it asks; and as a turn ends, once Finished is on: "Finished: " and
+    the window's in front), titled by its chat (a side chat's, after the chat it's beside: “Plan the API › Side Chat 1”), its words what it asks; and as a turn ends, once Finished is on: "Finished: " and
     the first line of its answer (not of what it said on the way), or "Interrupted: " and why. None for the chat in sight with the window in front; any other's comes, the
     window in front or not. Clicked, it opens its chat (the window made again, if it's closed; its team's shown, Settings shut); the chat it takes the place of isn't
     seen by that. It's taken back once it's

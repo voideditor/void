@@ -5,6 +5,17 @@ import { api } from "./api";
 import { queryClient, statusQuery, updateState } from "./queries";
 import { isWindowFocused, onWindowFocus } from "./windowFocus";
 
+let leaving = false;
+/** While `go` takes the user to another chat (a popup clicked, its team's read first), the window coming to the front says nothing of the one still shown. */
+export async function whileLeaving(go: () => Promise<unknown>): Promise<void> {
+  leaving = true;
+  try {
+    await go();
+  } finally {
+    leaving = false;
+  }
+}
+
 /**
  * The chat shown: seen now, and again as it finishes while it's shown, so its tab has no blue dot; with the window behind
  * another app's, once it's in front again, as it's on the icon's badge till then. Its task's other tabs not: each is new to you
@@ -17,7 +28,7 @@ export function useSeen(thread: ThreadInfo | null): void {
     if (!id) return;
     let stop = () => {};
     const see = () => {
-      if (!isWindowFocused()) return;
+      if (leaving || !isWindowFocused()) return;
       stop();
       void updateState(() => api.setSeen(id)).catch(() => {});
     };

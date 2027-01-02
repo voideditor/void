@@ -10,6 +10,7 @@ import { Edited } from "./Edited";
 import { DeclinedMessage } from "./DeclinedMessage";
 import { MessageText } from "./MessageText";
 import { queryClient, stateKey } from "./queries";
+import { whileLeaving } from "./seen";
 import type { Shell } from "./shell";
 import { showErrorTill } from "./ui/ErrorPopups";
 
@@ -30,8 +31,7 @@ export async function openChatRequest(shell: Shell, id?: string) {
  */
 export async function openFromPopup(shell: Shell, chatId: string, teamId: string | null, alongside?: () => void) {
   if (teamId && teamId !== shell.state.cloud.currentTeam) {
-    await api.switchTeam(teamId);
-    await queryClient.invalidateQueries({ queryKey: stateKey });
+    await whileLeaving(() => api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey })));
   }
   flushSync(() => {
     shell.setSettingsOpen(false);

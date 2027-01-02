@@ -1,5 +1,5 @@
 // Tabs and their parts come back as they were left (docs/design.md, As it was left). A task's box, words typed in it and a
-// tool line clicked: its agent's tab and back, the board and back, its caret where it was, at the words' end or in them.
+// tool line clicked: its agent's tab and back, the board and back, its caret (or what's selected) where it was.
 // Beside a task's chat, a pull request's tab on Files changed (a file folded, a comment half written, scrolled down): its
 // Conversation and back, another tab and back, the board and back, another task and back, the column hidden and shown: each
 // time as it was, drawn whole from the frame it shows (lib/frames.js); left on Conversation, it's on Conversation again.
@@ -67,8 +67,8 @@ async function run(page, app) {
   // ---- a task's box's caret, the chat come back to: where it was (docs/design.md, An input box's words), at the words' end once
   // they're typed (Mathew's report, Jan 1: "when i switch tabs the cursor should goto the end of the text not the start in the
   // messagebox"), though something else in the chat was clicked before it was left, the page's caret still in the box: the
-  // agent's tab and back, typed there; put in the words, there still; the board and back. Before anything's run in it: no reply
-  // comes in meanwhile.
+  // agent's tab and back, typed there; put in the words, there still; the board and back; words selected, selected still.
+  // Before anything's run in it: no reply comes in meanwhile.
   await openTask("Add the checkout flow");
   const taskBox = page.locator(".conversation .thread-composer [role=textbox]");
   const caret = async () => ({ words: await typedIn(taskBox), ...(await caretIn(taskBox)) });
@@ -99,6 +99,14 @@ async function run(page, app) {
   await foldClicked();
   await showBoard();
   await back("the board, then the task again: at the words' end", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), caret, { words: "Round the totals", focused: true, at: [16, 16] });
+  // Selected from the end back (its anchor after its head): selected still, the same way; typed then, in its place.
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowLeft");
+  await foldClicked();
+  await toAgent();
+  await back("words selected, then the agent's tab and back: selected still", mainTab("Main agent"), caret, { words: "Round the totals", focused: true, at: [16, 10] });
+  await page.keyboard.type("sums");
+  const replaced = await typedIn(taskBox);
+  check(replaced === "Round the sums", "typed then, it takes the selected words' place", replaced);
   await taskBox.fill("");
 
   // ---- a background command run and ended first, for the Background tab's Past; then a task's column: Changes (its button,

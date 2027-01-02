@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { CircleAlert, RotateCw, X } from "lucide-react";
 import { Toast } from "radix-ui";
 import { useEffect, useId, useRef, useSyncExternalStore } from "react";
@@ -13,10 +14,14 @@ interface Popup {
   title: string;
   message: string;
   retry: (() => void) | null;
+  /** What can be done about it, each a button, the first the main one. */
+  actions?: readonly PopupAction[];
   /** Closed by the user: its ×. */
   onClose: (() => void) | null;
   open: boolean;
 }
+
+export interface PopupAction { label: string; run: () => void }
 
 const MOST = 3;
 let popups: readonly Popup[] = [];
@@ -60,10 +65,10 @@ export function showError(title: string, error: unknown) {
 }
 
 /** One whose reason can be over before the user closes it: what it returns closes it. */
-export function showErrorTill(title: string, error: unknown): () => void {
+export function showErrorTill(title: string, error: unknown, actions?: readonly PopupAction[]): () => void {
   const message = errorMessage(error);
   const id = `${title}\n${message}`;
-  put({ id, title, message, retry: null, onClose: null });
+  put({ id, title, message, retry: null, ...(actions && { actions }), onClose: null });
   return () => void dismiss(id);
 }
 
@@ -120,7 +125,7 @@ export function ErrorPopups() {
   const shown = useSyncExternalStore(subscribe, () => popups);
   return (
     <Toast.Provider label="Error">
-      {shown.map(({ id, title, message, retry, onClose, open }) => (
+      {shown.map(({ id, title, message, retry, actions, onClose, open }) => (
         <Toast.Root
           key={id}
           className="error-popup"
@@ -158,6 +163,13 @@ export function ErrorPopups() {
                 <RotateCw size={13} />
                 Retry
               </button>
+            )}
+            {actions && (
+              <div className="error-popup-actions">
+                {actions.map(({ label, run }, i) => (
+                  <button key={label} type="button" className={clsx("button small", i === 0 && "primary")} onClick={() => (dismiss(id), run())}>{label}</button>
+                ))}
+              </div>
             )}
           </div>
           <Toast.Close className="icon-button small error-popup-close" aria-label="Close">

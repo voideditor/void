@@ -1,6 +1,8 @@
 import { Search, SearchAlert, SearchCheck, SearchSlash, SearchX, type LucideIcon } from "lucide-react";
 import type { Review } from "../shared/types";
-import { ActivityDot, IconIn } from "./stateIcons";
+import { botError, isError } from "../shared/reviewRuns";
+import { useAppState } from "./queries";
+import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 
 /**
  * A PR review's verdict (Running, a PR review's Runs): a magnifier, checked once it passed the commit, marked with a "!" once it passed it
@@ -13,7 +15,18 @@ const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?
 export function reviewerIcon(review: Review | undefined) {
   const verdict = review?.state ?? "none";
   if (verdict === "running") return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} shows={verdict} icon={<ActivityDot activity="running" />} />;
+  // It couldn't review at all: an interrupted chat's ⚠ (Andrew's call, Jan 1).
+  if (review && isError(review)) return <IconIn className="reviewer-icon state-icon" data-verdict="error" shows="error" icon={<InterruptedIcon label="Error" />} />;
   const [Icon, label] = VERDICTS[verdict];
   return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} role={label ? "img" : undefined} aria-label={label} shows={verdict} icon={<Icon size={14} aria-hidden />} />;
 }
 
+
+/**
+ * ⚠ where a session's state is, on a PR bot's board row and its sidebar row, while it can't review (botError), till one of its reviews
+ * works: the mark an interrupted chat has (Andrew's call, Jan 1). Else its place, blank.
+ */
+export function BotState({ botId, className }: { botId: string; className: string }) {
+  const broken = botError(useAppState()?.reviewRuns ?? [], botId) !== null;
+  return <IconIn className={className} shows={broken ? "error" : ""} icon={broken ? <InterruptedIcon label="Can’t review" /> : null} />;
+}

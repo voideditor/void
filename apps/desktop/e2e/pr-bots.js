@@ -98,9 +98,27 @@ async function alone() {
   const broken = push(feature.tree, "f.md", "break the review\n");
   await until(() => checksOf(broken).length === 2);
   const WHY = "The mock request failed.";
-  check(runOf(broken)?.review.state === "none" && runOf(broken).review.why === WHY && !runOf(broken).comment, "a review that fails gives no verdict, and says why", runOf(broken));
-  check(checksOf(broken)[1]?.description === "No verdict" && !JSON.stringify([checksOf(broken), comments()]).includes(WHY), "GitHub's told only that there's none", checksOf(broken));
+  check(runOf(broken)?.review.state === "none" && runOf(broken).review.why === WHY && runOf(broken).review.error === "reply" && !runOf(broken).comment, "a review that fails is an error, and says why", runOf(broken));
+  check(checksOf(broken)[1]?.description === "Couldn’t run. Open Void to see why." && !JSON.stringify([checksOf(broken), comments()]).includes(WHY), "GitHub's told only that it couldn't run", checksOf(broken));
+  // As it breaks, one popup, why and what fixes it, and ⚠ on its board row (Andrew's call, Jan 1).
+  const popup = page.locator(".error-popup", { hasText: "Quality can’t review pull requests" });
+  await popup.waitFor();
+  const said = await popup.evaluate((el) => [el.querySelector(".error-popup-message").textContent, ...[...el.querySelectorAll(".error-popup-actions button")].map((b) => b.textContent)]);
+  check(JSON.stringify(said) === JSON.stringify([WHY, "Change model", "Open Settings"]), "a popup says it can't review, why, and what fixes it", said);
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).first().click();
+  const marked = page.locator('.kanban .review-row[data-bot="Quality"] .interrupted-icon');
+  await marked.waitFor();
+  await popup.getByRole("button", { name: "Close" }).click();
+  await popup.waitFor({ state: "detached" });
   fs.rmSync(path.join(feature.tree, "f.md"));
+  const brokenStill = push(feature.tree, "f2.md", "break the review\n");
+  await until(() => checksOf(brokenStill).length === 2);
+  await sleep(500);
+  check((await popup.count()) === 0 && (await marked.count()) === 1, "broken still at the next commit: no second popup, its ⚠ still there", { popups: await popup.count(), marks: await marked.count() });
+  fs.rmSync(path.join(feature.tree, "f2.md"));
+  await done(push(feature.tree, "f3.md", "fine\n"));
+  await marked.waitFor({ state: "detached" });
+  check(true, "one that works takes its ⚠ away");
 
   // Nobody's here: a fork's branch may have the name of one of ours.
   git(main, "push", "-q", "origin", "main:refs/heads/elsewhere");
@@ -174,8 +192,8 @@ async function alone() {
   await page.locator(".bot-page .running-row").first().click();
   await page.locator(".bot-transcript .side-tab", { hasText: "#7" }).waitFor();
   check(true, "a run clicked opens its pull request beside it");
-  const noVerdict = await page.locator(".bot-page .running-row", { hasText: "No verdict" }).locator(".running-result").allTextContents();
-  check(noVerdict.join() === WHY, "the one that failed says why on its row", noVerdict);
+  const noVerdict = await page.locator(".bot-page .running-row", { hasText: "Error" }).locator(".running-result").allTextContents();
+  check(noVerdict.join() === `${WHY},${WHY}`, "those that failed say Error and why on their rows", noVerdict);
   await page.locator(".bot-page .main-tab-item", { hasText: "Learnings" }).click();
   await page.locator(".bot-learning", { hasText: "Notes are in Markdown" }).waitFor();
   // The same thing learned at each commit since is kept once.

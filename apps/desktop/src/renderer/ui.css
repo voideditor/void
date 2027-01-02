@@ -1750,6 +1750,13 @@ svg.group-icon {
   margin-top: 8px;
 }
 
+.error-popup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
 .error-popup-close {
   margin-top: -1px;
 }

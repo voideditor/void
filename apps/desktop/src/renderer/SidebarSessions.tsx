@@ -3,6 +3,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GROUPS_ON, STATUS_FIRST } from "../shared/labels";
 import { ownsSession, type AppState, type Project, type RepoReviewer, type ThreadInfo } from "../shared/types";
 import { botMenu, BotPrMark } from "./BoardReviews";
+import { BotState } from "./reviewIcons";
 import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
@@ -137,6 +138,7 @@ function BotItem({ bot, color, selected, renaming, setRenaming, actions }: { bot
         after={<BotPrMark bot={bot} />}
         end={
           <span className="row-end">
+            <BotState botId={bot.id} className="row-mark" />
             <span className="row-buttons">
               <MoreMenu entries={menu} />
             </span>

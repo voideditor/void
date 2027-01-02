@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { newSettings } from "../shared/chatSettings";
-import { gaveVerdict, reviewSaid } from "../shared/reviewRuns";
+import { COULD_NOT_RUN, gaveVerdict, isError, reviewSaid } from "../shared/reviewRuns";
 import type { RepoReviewer, Review, ReviewRun, Thread, Worktree } from "../shared/types";
 import { aiSettings, interrupt, reply } from "./ai";
 import { learningHandlers } from "./botLearnings";
@@ -226,17 +226,18 @@ async function begin({ project, pr, task }: Pick<Asked, "pr" | "task"> & { proje
     await reply(chat.id);
   } catch (err) {
     console.error(`couldn't review #${pr.number}:`, err);
-    if (take(run)) await finish(run, worktree, noVerdict(messageOf(err)));
+    if (take(run)) await finish(run, worktree, noVerdict(messageOf(err), repliesHeld() ? undefined : "start"));
   }
 }
 
 /** No verdict, and why: only for this computer, never GitHub's or the team's, as an error can say what's private (a path, an account). */
-const noVerdict = (why?: string): Review => ({ state: "none", ...(why && { why }) });
+const noVerdict = (why?: string, error?: "reply" | "start"): Review => ({ state: "none", ...(why && { why }), ...(error && { error }) });
 
 /** The verdict its chat gave; else none, and why: its reply failed (a lost connection's raw words say little), or `otherwise`. */
 function verdictOf(chat: Thread | null, otherwise?: string): Review {
   if (chat?.review && chat.review.state !== "running") return chat.review;
-  return noVerdict(chat?.failed?.offline ? "Connection lost" : chat?.failed?.why ?? otherwise);
+  if (chat?.failed?.offline) return noVerdict("Connection lost");
+  return chat?.failed ? noVerdict(chat.failed.why, "reply") : noVerdict(otherwise);
 }
 
 const worktreeOf = (chat: Thread | null): Worktree | null => (chat?.worktreePath ? { path: chat.worktreePath, label: chat.worktreeLabel, branch: chat.worktreeLabel || null, isMain: false } : null);
@@ -270,7 +271,7 @@ async function settle(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
     const said = await comment(done, claimed, others);
     if (said) await reviewRuns.change(run.id, (r) => ({ ...r, comment: said }));
     emit("state:changed");
-  } else if (claimed) await team.said(run.reviewerId, run.id, { status: review.state, ...("summary" in review && { summary: review.summary }), finished_at: new Date().toISOString() }).catch((err: unknown) => console.error("couldn't tell the team how a review ended:", err));
+  } else if (claimed) await team.said(run.reviewerId, run.id, { status: review.state, ...("summary" in review && { summary: review.summary }), ...(isError(review) && { summary: COULD_NOT_RUN }), finished_at: new Date().toISOString() }).catch((err: unknown) => console.error("couldn't tell the team how a review ended:", err));
 }
 
 /** A review going, stopped once it's begun, unless it's ended meanwhile: its reply, then the rest of it (finish). */

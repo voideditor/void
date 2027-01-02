@@ -1,11 +1,12 @@
 /**
  * A PR reviewer's verdict (Thread.review, ReviewRun.review): passed, warned (it passes, but something deserves a person's look before it's
- * merged: the user's call, Dec 31), or failed; canceled too, once a newer commit made it stale, or by you (its Stop); none, and `why`
- * where it failed.
+ * merged: the user's call, Dec 31), or failed; canceled too, once a newer commit made it stale, or by you (its Stop); none, and `why`.
+ * `error`: it couldn't review at all, as its reply failed (an API key expired, its agent signed out), or it couldn't start; not one the
+ * connection, a quit or signing out cut short.
  */
 export type Review =
   | { state: "running" }
-  | { state: "none"; why?: string }
+  | { state: "none"; why?: string; error?: "reply" | "start" }
   | { state: "canceled"; by?: "you" }
   | { state: "passed"; summary: string; critique?: string }
   | { state: "warned"; summary: string; critique?: string }
@@ -19,6 +20,23 @@ export const gaveVerdict = (review: Review): review is Verdict => review.state =
 export function reviewSaid(review: Review): string | null {
   if (review.state === "none") return review.why ?? null;
   return gaveVerdict(review) ? review.summary : null;
+}
+
+/** A review that couldn't be done: Error, not No verdict (Andrew's call, Jan 1: "show that there was an error here instead of silently failing"). */
+export const isError = (review: Review): boolean => review.state === "none" && review.error !== undefined;
+
+/** What GitHub and the team are told of one: never why, which can say what's private. */
+export const COULD_NOT_RUN = "Couldn’t run. Open Void to see why.";
+
+/**
+ * Why a PR bot can't review, by its last reviews on this computer, till one works: its last one's reply failed, or its last two never
+ * started (one alone can be a push meanwhile, or the connection). Null, nothing's wrong; canceled and cut short ones say nothing either way.
+ */
+export function botError(runs: readonly ReviewRun[], botId: string): { why: string; error: "reply" | "start" } | null {
+  const told = runs.filter((r) => r.reviewerId === botId && r.by === undefined && (gaveVerdict(r.review) || isError(r.review))).sort((a, b) => b.at - a.at);
+  const [last, before] = told.map((r) => r.review);
+  if (last?.state !== "none" || last.error === undefined || (last.error === "start" && !(before && isError(before)))) return null;
+  return { why: last.why ?? "", error: last.error };
 }
 
 /**

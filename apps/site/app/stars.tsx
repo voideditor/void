@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { LuCheck, LuCrosshair, LuLoaderCircle } from "react-icons/lu";
-import { Avatar, ME, TEAMMATE, Replay, ReviewerRobot, type ReviewerColor } from "./app-window";
+import { Avatar, BotRobot, ME, TEAMMATE, Replay, type BotColor } from "./app-window";
 import { usePlayback } from "./walkthrough";
 
 /*
@@ -14,14 +14,14 @@ import { usePlayback } from "./walkthrough";
  */
 
 type Point = { x: number; y: number };
-type Kind = "spec" | "reviewer" | "task";
+type Kind = "spec" | "bot" | "task";
 
-/** What a ship picks up: a spec item, a PR reviewer (its color), a task (who made it), or a PR reviewer running a check. */
+/** What a ship picks up: a spec item, a PR reviewer (its color), a task (who made it), or a bot running a check. */
 interface Item {
   kind: Kind;
   text: string;
   person?: string;
-  color?: ReviewerColor;
+  color?: BotColor;
   check?: boolean;
 }
 
@@ -295,10 +295,10 @@ function ItemArt({ item }: { item: Item }) {
         <span>{item.text}</span>
       </>
     );
-  if (item.kind === "reviewer")
+  if (item.kind === "bot")
     return (
       <>
-        <ReviewerRobot className="aw-reviewer" data-color={item.color} />
+        <BotRobot className="aw-bot" data-color={item.color} />
         <span>{item.text}</span>
         {item.check && <><LuLoaderCircle className="check-running" /><LuCheck className="check-passed" /></>}
       </>
@@ -412,7 +412,7 @@ function Sky({ scene }: { scene: Scene }) {
   // As it's drawn before it plays (and without scripts, and with reduced motion): every sun ours, a ship parked on each.
   return (
     <>
-      <div ref={frameRef} className="stars" style={{ aspectRatio: `${scene.width} / ${scene.height}` }} role="img" aria-label="Spaceships flying out from one sun to take the rest, a tree of them; one that heads a little off course picks up a spec's items, PR reviewers or tasks, and turns back straight at its sun">
+      <div ref={frameRef} className="stars" style={{ aspectRatio: `${scene.width} / ${scene.height}` }} role="img" aria-label="Spaceships flying out from one sun to take the rest, a tree of them; one that heads a little off course picks up a spec's items, PR reviewers, tasks or bots checking the work, and turns back straight at its sun">
         <div ref={worldRef} className="stars-world" style={{ width: scene.width, height: scene.height }}>
           {scene.suns.map((m, i) => (
             <div key={m.id} data-sun={m.id} className="sun ours" style={{ left: m.x, top: m.y, width: m.r * 2, height: m.r * 2, ["--r" as string]: m.r, ["--h" as string]: HUES[i % HUES.length], ["--d" as string]: (i * 0.618) % 1 }}>
@@ -457,7 +457,7 @@ function Sky({ scene }: { scene: Scene }) {
 
 /**
  * B: a tree, growing to the right. A spec's items steer the first ship, PR reviewers the second, a task from the board each
- * of the three after, and a PR reviewer running a check steers each of the last five.
+ * of the three after, and a bot running a check steers each of the last five.
  */
 const TREE: Scene = {
   width: 1000,
@@ -493,19 +493,19 @@ const TREE: Scene = {
       after: "1",
       delay: 1500,
       items: [
-        { kind: "reviewer", text: "Code quality", color: "blue" },
-        { kind: "reviewer", text: "UI quality", color: "purple" },
+        { kind: "bot", text: "Code quality", color: "blue" },
+        { kind: "bot", text: "UI quality", color: "purple" },
       ],
     },
     { id: "a", from: "n2", to: "a", after: "2", delay: 1500, items: [{ kind: "task", text: "Retry webhooks with backoff", person: TEAMMATE }] },
     { id: "b", from: "n2", to: "b", after: "2", delay: 2600, items: [{ kind: "task", text: "Dark mode for settings", person: ME }] },
     { id: "c", from: "n2", to: "c", after: "2", delay: 3700, items: [{ kind: "task", text: "Rate-limit the search API", person: TEAMMATE }] },
     // The last five, the top and bottom first, so they fly at once (each leaves when its way's clear).
-    { id: "a1", from: "a", to: "a1", after: "a", delay: 500, items: [{ kind: "reviewer", text: "Retry tests", color: "teal", check: true }] },
-    { id: "c1", from: "c", to: "c1", after: "c", delay: 500, items: [{ kind: "reviewer", text: "API tests", color: "teal", check: true }] },
-    { id: "a2", from: "a", to: "a2", after: "a", delay: 900, items: [{ kind: "reviewer", text: "Webhook tests", color: "blue", check: true }] },
-    { id: "c2", from: "c", to: "c2", after: "c", delay: 900, items: [{ kind: "reviewer", text: "Load test", color: "blue", check: true }] },
-    { id: "b1", from: "b", to: "b1", after: "b", delay: 500, items: [{ kind: "reviewer", text: "UI review", color: "purple", check: true }] },
+    { id: "a1", from: "a", to: "a1", after: "a", delay: 500, items: [{ kind: "bot", text: "Retry tests", color: "teal", check: true }] },
+    { id: "c1", from: "c", to: "c1", after: "c", delay: 500, items: [{ kind: "bot", text: "API tests", color: "teal", check: true }] },
+    { id: "a2", from: "a", to: "a2", after: "a", delay: 900, items: [{ kind: "bot", text: "Webhook tests", color: "blue", check: true }] },
+    { id: "c2", from: "c", to: "c2", after: "c", delay: 900, items: [{ kind: "bot", text: "Load test", color: "blue", check: true }] },
+    { id: "b1", from: "b", to: "b1", after: "b", delay: 500, items: [{ kind: "bot", text: "UI review", color: "purple", check: true }] },
   ],
 };
 
@@ -533,7 +533,7 @@ const CLUSTER: Scene = {
   flights: [
     { id: "a", from: "home", to: "a", at: 0 },
     { id: "b", from: "home", to: "b", at: 600, items: [{ kind: "spec", text: "Keep tokens in the keychain" }] },
-    { id: "c", from: "a", to: "c", after: "a", delay: 900, items: [{ kind: "reviewer", text: "Code quality", color: "blue" }] },
+    { id: "c", from: "a", to: "c", after: "a", delay: 900, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "d", from: "c", to: "d", after: "c", delay: 500 },
     { id: "e", from: "c", to: "e", after: "c", delay: 1200, items: [{ kind: "task", text: "Dark mode for settings", person: ME }] },
     { id: "f", from: "d", to: "f", after: "d", delay: 500 },
@@ -555,7 +555,7 @@ const RING: Scene = {
   flights: [
     { id: "e", from: "home", to: "e", at: 0, items: [{ kind: "spec", text: "Retry webhooks with backoff" }] },
     { id: "se", from: "home", to: "se", at: 1500 },
-    { id: "sw", from: "home", to: "sw", at: 2700, items: [{ kind: "reviewer", text: "Code quality", color: "blue" }] },
+    { id: "sw", from: "home", to: "sw", at: 2700, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "w", from: "home", to: "w", at: 4700 },
     { id: "n", from: "home", to: "n", at: 5900, items: [{ kind: "task", text: "Export invoices as CSV", person: TEAMMATE }] },
   ],

@@ -1,4 +1,6 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { WARNING } from "../shared/reviewRuns";
 import { askGitHub } from "./github";
 
 /**
@@ -31,12 +33,17 @@ export type CheckTarget = { host: string; owner: string; repo: string } & ({ pr:
 
 export interface Check {
   name: string;
-  state: "going" | "passed" | "skipped" | "failed";
+  /** warned: a PR bot's pass with a warning, which blocks nothing (the user's call, Dec 31). */
+  state: "going" | "passed" | "warned" | "skipped" | "failed";
   /** How it failed: "failed", "was cancelled", "timed out"… */
   how: string;
   url: string | null;
   /** A GitHub Actions job's id, which its log is read by. */
   job: number | null;
+  /** What it says of itself in a line (a PR bot's, what it found); a job says nothing, its log has it. */
+  said: string | null;
+  /** A PR bot's. */
+  bot?: boolean;
 }
 
 /** Where a target's checks stand. `done`: none's going. `settled`: and none has been for SETTLED_MS. */
@@ -49,12 +56,12 @@ export interface Standing {
 
 const SUITE = `fragment S on CheckSuite {
   status conclusion updatedAt workflowRun { url workflow { name } }
-  checkRuns(first: 100, filterBy: { checkType: LATEST }) { nodes { databaseId name status conclusion detailsUrl } }
+  checkRuns(first: 100, filterBy: { checkType: LATEST }) { nodes { databaseId name status conclusion detailsUrl title } }
 }`;
 // By check suites, not the commit's statusCheckRollup: that leaves out runs started by hand (workflow_dispatch).
-const COMMIT = `fragment C on Commit { oid checkSuites(last: 50) { nodes { ...S } } status { contexts { context state targetUrl createdAt } } }`;
+const COMMIT = `fragment C on Commit { oid checkSuites(last: 50) { nodes { ...S } } status { contexts { context state targetUrl createdAt description } } }`;
 
-const Run = z.object({ databaseId: z.number().nullable(), name: z.string(), status: z.string(), conclusion: z.string().nullable(), detailsUrl: z.string().nullable() });
+const Run = z.object({ databaseId: z.number().nullable(), name: z.string(), status: z.string(), conclusion: z.string().nullable(), detailsUrl: z.string().nullable(), title: z.string().nullish() });
 const Suite = z.object({
   status: z.string(),
   conclusion: z.string().nullable(),
@@ -65,7 +72,7 @@ const Suite = z.object({
 const Commit = z.object({
   oid: z.string(),
   checkSuites: z.object({ nodes: z.array(Suite) }).nullable(),
-  status: z.object({ contexts: z.array(z.object({ context: z.string(), state: z.string(), targetUrl: z.string().nullable(), createdAt: z.string() })) }).nullable(),
+  status: z.object({ contexts: z.array(z.object({ context: z.string(), state: z.string(), targetUrl: z.string().nullable(), createdAt: z.string(), description: z.string().nullish() })) }).nullable(),
 });
 type CommitChecks = z.infer<typeof Commit>;
 const Answered = z.union([
@@ -77,37 +84,44 @@ const Answered = z.union([
 const FAILED: Partial<Record<string, string>> = {
   FAILURE: "failed", ERROR: "failed", CANCELLED: "was cancelled", TIMED_OUT: "timed out", STARTUP_FAILURE: "couldn’t start", ACTION_REQUIRED: "needs someone to act", STALE: "was given up by GitHub",
 };
-const outcome = (conclusion: string | null): Pick<Check, "state" | "how"> => {
+/** One that passed with a warning: a PR bot's whose words start with it, a status (a success, with no neutral) or Void's app's check (neutral). */
+const WARNED = { state: "warned", how: "passed with a warning" } as const;
+const warns = (words: string | null | undefined) => !!words?.trimStart().startsWith(WARNING);
+const outcome = (conclusion: string | null, words?: string | null): Pick<Check, "state" | "how"> => {
   const how = FAILED[conclusion ?? ""];
   if (how) return { state: "failed", how };
-  return conclusion === "SKIPPED" ? { state: "skipped", how: "was skipped" } : { state: "passed", how: "passed" };
+  if (conclusion === "SKIPPED") return { state: "skipped", how: "was skipped" };
+  return (conclusion === "NEUTRAL" || conclusion === "SUCCESS") && warns(words) ? WARNED : { state: "passed", how: "passed" };
 };
 const GOING = { state: "going", how: "is still going" } as const;
 /** A check's name is whoever wrote the workflow's, a stranger's on a public pull request: a name in a message, never lines of it. */
 const oneLine = (name: string) => name.replace(/\s+/g, " ").slice(0, 120);
+/** What it says of itself, in a line; a warning's without the word it starts with, which how it came out says. */
+const saidIn = (words: string | null | undefined) => (warns(words) ? words?.trimStart().slice(WARNING.length) : words)?.replace(/\s+/g, " ").trim().slice(0, 300) || null;
 
 /** A suite's checks. One with neither a workflow nor checks is an app's that has nothing to say here (Vercel's stays queued for good): none. */
 function checksOf({ status, conclusion, workflowRun, checkRuns }: z.infer<typeof Suite>): Check[] {
   const going = status !== "COMPLETED";
   const runs = (checkRuns?.nodes ?? []).map((run): Check => ({
     name: oneLine(run.name),
-    ...(run.status === "COMPLETED" ? outcome(run.conclusion) : GOING),
+    ...(run.status === "COMPLETED" ? outcome(run.conclusion, workflowRun ? null : run.title) : GOING),
     url: run.detailsUrl,
     job: workflowRun ? run.databaseId : null,
+    said: workflowRun ? null : saidIn(run.title),
   }));
   if (!workflowRun) return runs;
   // What its jobs here don't say, said by the workflow's own name: it's going though they've ended (more are to start), or it
   // failed though none of them did (it couldn't run at all, or the one that did is past the first 100).
   const own = going ? GOING : outcome(conclusion);
   const said = own.state === "passed" || own.state === "skipped" || runs.some((r) => r.state === own.state);
-  return said ? runs : [...runs, { name: oneLine(workflowRun.workflow.name), ...own, url: workflowRun.url, job: null }];
+  return said ? runs : [...runs, { name: oneLine(workflowRun.workflow.name), ...own, url: workflowRun.url, job: null, said: null }];
 }
 
 function standingOf({ oid, checkSuites, status }: CommitChecks): Standing {
   const suites = (checkSuites?.nodes ?? []).map((s) => ({ at: s.updatedAt, checks: checksOf(s) })).filter((s) => s.checks.length > 0);
   const statuses = (status?.contexts ?? []).map((c) => ({
     at: c.createdAt,
-    checks: [{ name: oneLine(c.context), ...(c.state === "PENDING" || c.state === "EXPECTED" ? GOING : outcome(c.state)), url: c.targetUrl, job: null }],
+    checks: [{ name: oneLine(c.context), ...(c.state === "PENDING" || c.state === "EXPECTED" ? GOING : outcome(c.state, c.description)), url: c.targetUrl, job: null, said: saidIn(c.description) }],
   }));
   const all = [...suites, ...statuses];
   const checks = all.flatMap((s) => s.checks);
@@ -131,6 +145,41 @@ function asked(t: CheckTarget): string {
 
 /** Where a target's checks stand; null, GitHub has no such thing; or why it couldn't be asked. */
 export type Answer = Standing | null | Error;
+
+/** A commit's PR bots on this computer, by name: going (asked for too, whose checks may not be on GitHub yet), and how each done came out, the latest last. */
+export interface Reviewed {
+  going: string[];
+  done: { name: string; state: "passed" | "warned" | "failed" | "canceled" | "none" | "error"; said: string | null; url: string | null }[];
+}
+/** Where that's from (prBotRuns.ts, which this knows nothing else of); `look`, a project's pull requests looked at, so a push just made is found. */
+interface Reviews { of: (commit: string) => Promise<Reviewed>; look: (projectId: string) => Promise<void> }
+let reviews: Reviews = { of: async () => ({ going: [], done: [] }), look: async () => {} };
+export const countReviews = (from: Reviews): void => void (reviews = from);
+/** A project's pull requests looked at now: whether that was in time, or it goes on by itself. */
+export const lookForReviews = (projectId: string): Promise<boolean> => Promise.race([reviews.look(projectId).then(() => true, () => false), delay(ASK_MS / 2, false, { ref: false })]);
+
+/** How a review came out, as a check. One canceled is neither: someone stopped it, or a newer commit did. */
+const CAME_OUT = {
+  passed: { state: "passed", how: "passed" }, warned: WARNED, failed: { state: "failed", how: "failed" }, none: { state: "failed", how: "ended with no verdict" }, error: { state: "failed", how: "couldn’t run" }, canceled: { state: "skipped", how: "was canceled" },
+} as const;
+
+/**
+ * A commit's checks with its bots' as this computer has them, not as GitHub does: it knows first, and for good (a check that couldn't be ended says
+ * Reviewing there, prCheck.ts, and nobody's to wait on it).
+ */
+async function withReviews(target: CheckTarget, answer: Answer): Promise<Answer> {
+  if (!answer || answer instanceof Error || "run" in target) return answer;
+  const { going, done } = await reviews.of(answer.commit).catch((): Reviewed => ({ going: [], done: [] }));
+  const bots = new Map<string, Check>();
+  for (const { name, state, said, url } of done) bots.set(name, { name: oneLine(name), ...CAME_OUT[state], url, job: null, said: saidIn(said), bot: true });
+  // One reviewing it again: what it said before isn't how it stands.
+  for (const name of going) bots.set(name, { name: oneLine(name), ...GOING, url: null, job: null, said: null, bot: true });
+  if (bots.size === 0) return answer;
+  // A job of CI's can have a bot's name, and is its own.
+  const checks = [...answer.checks.filter((c) => c.job !== null || !bots.has(c.name)), ...bots.values()];
+  const isDone = !checks.some((c) => c.state === "going");
+  return { ...answer, checks, done: isDone, settled: isDone && answer.settled };
+}
 
 /** One request's targets, all on one host. It never throws: what it couldn't ask is each target's own answer. */
 async function askTogether(targets: CheckTarget[]): Promise<Answer[]> {
@@ -160,7 +209,7 @@ export async function askChecks(targets: readonly CheckTarget[], together = TOGE
     const got = await askTogether(request);
     for (const [i, t] of request.entries()) answers.set(keyOf(t), got[i] ?? null);
   }));
-  return targets.map((t) => answers.get(keyOf(t)) ?? null);
+  return Promise.all(targets.map((t) => withReviews(t, answers.get(keyOf(t)) ?? null)));
 }
 
 /** What's waited on, told of at each look. */

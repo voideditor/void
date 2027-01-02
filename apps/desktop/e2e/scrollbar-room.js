@@ -3,7 +3,6 @@
 // projects, a board and a chat, then the window made shorter, each scrolling; Settings, its sections one page (which always
 // scrolls), with its first section alone, then all of them. Each also lined up with what's outside it, scrolling or not: the
 // projects' rows' ends with the sidebar's other rows', a board's rows with its task box, a chat's column with its input box.
-// A board's filter scrolls with its tasks.
 // Usage: node e2e/scrollbar-room.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -20,6 +19,11 @@ const world = seed("scrollbar-room");
 const projects = JSON.parse(fs.readFileSync(path.join(world.DATA, "projects.json"), "utf8"));
 const more = Array.from({ length: 10 }, (_, i) => ({ id: `p-more-${i}`, name: `Project ${i + 1}` }));
 fs.writeFileSync(path.join(world.DATA, "projects.json"), JSON.stringify([...projects, ...more]));
+
+// More PR bots than a short window's board shows.
+const bots = JSON.parse(fs.readFileSync(path.join(world.DATA, "repo-reviewers.json"), "utf8"));
+const spare = Array.from({ length: 4 }, (_, i) => ({ ...bots[0], id: `b-more-${i}`, name: `Bot ${i + 1}`, instructions: "Look around." }));
+fs.writeFileSync(path.join(world.DATA, "repo-reviewers.json"), JSON.stringify([...bots, ...spare]));
 
 const TALL = 900;
 const SHORT = 480;
@@ -77,12 +81,6 @@ function measure([scroller, content, outside]) {
     return { heading: top(".sidebar-head"), row: top(".tree .row"), controls: top(".sidebar-top") };
   });
   const start = await listTop();
-  /** How far the board's scrolled, and its filter under its scroll's top. */
-  const filterAt = () => page.evaluate(() => {
-    const scroll = document.querySelector(".kanban-scroll");
-    return { scrolled: scroll.scrollTop, under: Math.round(document.querySelector(".board-filter-bar").getBoundingClientRect().top - scroll.getBoundingClientRect().top) };
-  });
-  const filterBefore = await filterAt();
   for (const selector of [".tree", ".kanban-scroll"]) {
     const box = page.locator(selector);
     const idle = await box.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar-thumb").backgroundColor);
@@ -97,10 +95,6 @@ function measure([scroller, content, outside]) {
   const end = await listTop();
   check(start.heading > end.heading && start.heading - end.heading === start.row - end.row && start.controls === end.controls,
     "Projects scrolls with the project rows while the team switcher and New stay put", { start, end });
-  const filterAfter = await filterAt();
-  const scrolledBy = filterAfter.scrolled - filterBefore.scrolled;
-  check(scrolledBy !== 0 && Math.abs(filterBefore.under - filterAfter.under - scrolledBy) <= 1,
-    "the board's filter scrolls with its tasks, none cut off under it", { filterBefore, filterAfter });
 
   // ---- a chat: a task of one message and its reply, its board panel hidden
   await size(TALL);
@@ -124,21 +118,22 @@ function measure([scroller, content, outside]) {
     { before: chatTall, after: chatShort },
   );
 
-  // ---- Settings: its first section alone, then all of them
+  // ---- Settings: the page shown alone, then with every other section under it (each a page of its own, out of sight; shown
+  // here for the check, so it's taller than the window)
   await size(TALL);
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-page .settings-section").first().waitFor();
-  const settings = () => measured(".settings-page", ".settings-section");
-  // The others hidden for the check (the page shows them all, always), then shown again.
+  await page.locator('.settings-page .settings-section[data-state="active"]').waitFor();
+  const settings = () => measured(".settings-page", ".settings-section:not([hidden])");
   const others = (shown) =>
     page.evaluate((shown) => {
-      for (const el of document.querySelectorAll(".settings-page > .settings-section:not(:first-child)")) el.style.display = shown ? "" : "none";
+      for (const el of document.querySelectorAll('.settings-page > .settings-section:not([data-state="active"])')) el.hidden = !shown;
       return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     }, shown);
-  await others(false);
   const one = await settings();
   await others(true);
-  same("Settings, its first section alone, then all of them: it scrolls, its column as far in and as wide", one, await settings());
+  const all = await settings();
+  await others(false);
+  same("Settings, the page shown alone, then with the rest under it: it scrolls, its column as far in and as wide", one, all);
 
   check(errors.length === 0, "no errors in the page", errors);
   await app.close();

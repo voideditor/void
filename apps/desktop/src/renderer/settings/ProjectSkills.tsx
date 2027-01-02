@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { skillName } from "../../shared/skillName";
 import type { MemoryScope, ProjectSkill, SkillDraft } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
+import { Caret } from "../ui/Caret";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import "./Settings.css";
 import { IconAction, skillsQuery } from "./ProjectSettings";
@@ -29,8 +30,8 @@ function SkillBox({ skill, opened, resets, onSave, onDelete }: { skill: ProjectS
     <Collapsible.Root className="skill" data-skill={skill.name} defaultOpen={opened}>
       <div className="skill-head">
         <Collapsible.Trigger className="skill-trigger">
-          <ChevronRight size={12} className="skill-chevron" />
           <span className="skill-name">{skill.name}</span>
+          <Caret />
           {skill.description && <span className="skill-description">{skill.description}</span>}
         </Collapsible.Trigger>
         <IconAction label="Delete skill…" onClick={onDelete}><Trash2 size={14} /></IconAction>
@@ -109,18 +110,17 @@ function SkillList({ scope }: { scope: MemoryScope }) {
         </button>
       </div>
       {/* Each by its name, a row of the card (Dec 20: "skill files should be listed out by name"), opening to change it; New
-          skill under them, as every Add under its list is. */}
+          skill under them, as every Add under its list is: the card's whole row (the user's call, Dec 31: "new skill, this
+          should be its own row"). */}
       <div className="settings-card">
         {list.map((skill) => (
           <SkillBox key={skill.id} skill={skill} opened={opened === skill.id} resets={resets} onSave={(draft) => save(skill.id, draft)} onDelete={() => void askDelete(skill)} />
         ))}
         {list.length === 0 && <p className="empty">{skills.data ? "No skills" : "\u00a0"}</p>}
-        <div className="skill-actions">
-          <button type="button" className="button add-row" onClick={add}>
-            <Plus size={14} />
-            New skill
-          </button>
-        </div>
+        <button type="button" className="add-row" onClick={add}>
+          <Plus size={14} />
+          <span className="label">New skill</span>
+        </button>
       </div>
     </>
   );
@@ -134,12 +134,12 @@ function SkillList({ scope }: { scope: MemoryScope }) {
  * "everything (memories, skills, chats) should be local until the user joins/creates a team"). No project has none.
  */
 export function ProjectSkills({ scope }: { scope: MemoryScope | null }) {
-  // None, greyed, as Environment variables' with none: No project, or a team's project out of reach (the user's call, Dec 20:
-  // the line saying so was "a bit wordy").
+  // None, as Environment's with none, in --muted as every empty line is (docs/design.md, Empty), never faded: No project, or a
+  // team's project out of reach (the user's call, Dec 20: the line saying so was "a bit wordy").
   if (!scope) {
     return (
       <div className="settings-card">
-        <div className="setting" aria-disabled="true">
+        <div className="setting">
           <span className="setting-value">None</span>
         </div>
       </div>

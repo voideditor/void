@@ -38,12 +38,14 @@ export function usePage(pages: Page[], front?: string): [Page | undefined, (page
 
 /**
  * Over the box, on nothing (the user's call, Dec 22: "needs an answer should not be part of that box but floating above it
- * freely"): the orange dot that says it waits on you, and what for.
+ * freely"): the orange dot, then what it waits on you for (Andrew's latest call, Jan 1: "left", shown both; after the words for a
+ * few hours, Mathew's), then `about`, a word more on it, quiet (when a chat request was edited).
  */
-export const AskHead = ({ what }: { what: string }) => (
+export const AskHead = ({ what, about }: { what: string; about?: ReactNode }) => (
   <div className="asks-head">
     <ActivityDot activity="asking" />
     <span>{what}</span>
+    {about && <span className="field-about">{about}</span>}
   </div>
 );
 

@@ -12,48 +12,56 @@ import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytic
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { billingHandlers } from "./billing";
+import { carryOldBots } from "./oldBots";
+import { followTeamBots } from "./prBotLife";
 import { browserHandlers, unpinch } from "./browser";
 import { filesScheme } from "./browserFiles";
 import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
+import { bundledCodexRuns } from "./cli-agents/codex-account";
 import { registerCloud } from "./cloud";
 import { commitCreditHandlers } from "./commitCredit";
 import { composerDraftHandlers } from "./composerDrafts";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
+import { cameToFront, notificationHandlers, turnOver } from "./notify";
+import { oneCopy } from "./oneCopy";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
 import { freezeHandlers, watchFreezes } from "./freezes";
 import { forgetPullRequests, gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
-import { linkTabs } from "./linkTabs";
+import { liftFromClosed, linkTabs } from "./linkTabs";
 import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
-import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
-import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
+import { askReview, prBotHandlers, prReviewEnded, startPrBots } from "./prBotRuns";
+import { lookSoon, startPrWatch } from "./prWatch";
+import { archiveIfAsked } from "./selfArchive";
 import { flushReplies, recoverReplies } from "./replyDrafts";
-import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
+import { holdReplies, resumableOnQuit, stopRepliesOnQuit } from "./replies";
 import { goOnOnceOnline } from "./backOnline";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
-import * as recurring from "./recurring";
 import { dropOldDefaults } from "./repoReviewers";
-import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
 import { handleShortcuts } from "./shortcuts";
 import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
+import { stopSessions } from "./stopSessions";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
+import { sentHandlers } from "./sentFate";
 import { sessionHandlers } from "./sessionMoves";
-import { makeRecurring, threadHandlers } from "./threads";
+import { startWaiting, threadHandlers } from "./threads";
+import { editMenu, textMenu } from "./textMenu";
+import { startTriggers } from "./triggers";
 import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
@@ -134,12 +142,17 @@ const NAME = "Void";
 
 /** A chat's reply ended: said in its row, and what waited for its end goes. */
 function replyEnded(threadId: string, outcome: ReplyOutcome): void {
-  void finished(threadId).then(stateChanged);
+  const forUser = finished(threadId).finally(stateChanged);
+  void archiveIfAsked(threadId, outcome).then((archived) => archived && stateChanged(), (err: unknown) => console.error("A session couldn't archive itself:", err));
+  // It may have opened a pull request, or pushed to one.
+  lookSoon();
   void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
   // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
   void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
   // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
-  void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  const reported = agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  // Its popup once those are in: one that goes on with them isn't done.
+  void Promise.all([forUser, reported]).then(([is]) => (is ? turnOver(threadId, outcome) : undefined)).catch((err: unknown) => console.error("Couldn't say a turn ended:", err));
   // Cut off by a lost connection: it goes on once that's back.
   if (outcome === "offline") goOnOnceOnline(store);
 }
@@ -148,14 +161,16 @@ function replyEnded(threadId: string, outcome: ReplyOutcome): void {
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
   // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
-  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start.
-  await linkTabs(store).then(seenByTab).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
+  // tab seen as its session was, which goes by them too. One that fails is tried again at the next start. Then, each start, no
+  // open chat left under a closed one.
+  await linkTabs(store).then(seenByTab).then(() => liftFromClosed(store)).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
   // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
   const cutOff = await takeCutOff(store).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);
     return new Set<string>();
   });
-  recurring.start(makeRecurring);
+  await carryOldBots().catch((err: unknown) => console.error("Couldn't make the bots and repeating sessions from before sessions with triggers:", err));
+  startTriggers(startWaiting);
   // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
   // and the computer kept awake for it or let sleep (caffeinate.ts).
   const changed = () => {
@@ -166,10 +181,9 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
   await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
   onReplyEnded(replyEnded);
-  startPrReviews();
-  // A project reviewer's verdict: the reviews a Main agent asked may all be in.
-  onVerdict(() => void lookAtReviewAsks());
-  watchAsks();
+  startPrBots();
+  startPrWatch(askReview);
+  followTeamBots();
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
@@ -195,10 +209,11 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...analytics,
     ...(await appearance(store.dir)),
     // After the theme's applied: the first run's Welcome screen asks for the dark one until it's done.
-    ...(await registerSetup(store.dir)),
+    ...(await registerSetup(store.dir, { stop: stopSessions, allow: () => holdReplies(false) })),
     ...projectHandlers,
     ...threadHandlers,
     ...sessionHandlers,
+    ...sentHandlers,
     ...queueHandlers,
     ...labelHandlers,
     ...editHandlers,
@@ -206,11 +221,10 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...gitHubHandlers,
     ...commitCreditHandlers,
     ...reviewHandlers,
-    ...reviewRunHandlers,
-    ...prReviewHandlers,
+    ...prBotHandlers,
     ...(await caffeinateHandlers()),
-    pickAttachments,
-    saveImage,
+    ...(await notificationHandlers()),
+    pickAttachments, saveImage,
     // What's in each input box and not sent, kept across restarts (composerDrafts.ts).
     ...composerDraftHandlers(store),
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
@@ -240,8 +254,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
 }
 
 /**
- * Electron's default menus, with Settings… (⌘,) where the platform keeps it, Close Window on ⇧⌘W (⌘W closes a tab), and an
- * Actual Size (⌘0) that undoes a pinch in the browser pane too, as Chrome's does.
+ * Electron's default menus (Edit's Undo and Redo the app's own: textMenu.ts), with Settings… (⌘,) where the platform keeps it,
+ * Close Window on ⇧⌘W (⌘W closes a tab), and an Actual Size (⌘0) that undoes a pinch in the browser pane too, as Chrome's does.
  */
 function setMenu(): void {
   const settings: MenuItemConstructorOptions = { id: "settings", label: "Settings…", accelerator: "CmdOrCtrl+,", click: () => emit("settings:open") };
@@ -272,8 +286,8 @@ function setMenu(): void {
   };
   const template: MenuItemConstructorOptions[] =
     process.platform === "darwin"
-      ? [appMenu, { label: "File", submenu: [closeWindow] }, { role: "editMenu" }, viewMenu, { role: "windowMenu" }]
-      : [{ label: "File", submenu: [settings, separator, { role: "quit" }] }, { role: "editMenu" }, viewMenu, { label: "Window", submenu: [{ role: "minimize" }, closeWindow] }];
+      ? [appMenu, { label: "File", submenu: [closeWindow] }, editMenu(), viewMenu, { role: "windowMenu" }]
+      : [{ label: "File", submenu: [settings, separator, { role: "quit" }] }, editMenu(), viewMenu, { label: "Window", submenu: [{ role: "minimize" }, closeWindow] }];
   app.setAboutPanelOptions({ applicationName: NAME });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -324,14 +338,13 @@ function createWindow(): BrowserWindow {
   // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
   win.on("will-move", () => emit("window:drag-pressed"));
   // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
-  win.on("focus", () => emit("window:focus", true));
-  win.on("blur", () => emit("window:focus", false));
+  win.on("focus", () => cameToFront(win)).on("blur", () => emit("window:focus", false));
   // Said again as the page loads: it may be reloaded there.
   const full = () => emit("window:full-screen", win.isFullScreen());
-  win.on("enter-full-screen", full);
-  win.on("leave-full-screen", full);
+  win.on("enter-full-screen", full).on("leave-full-screen", full);
   win.webContents.on("did-finish-load", full);
   handleShortcuts(win.webContents, false);
+  textMenu(win.webContents, true);
   registerAttachmentLinks(win);
   dictationWindow.watch(win);
   void win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
@@ -341,7 +354,7 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-/** The smoke test's checks of what the app runs here: the terminal's shell, a command, and a worktree made of a repository. */
+/** The smoke test's checks of what the app runs here: the terminal's shell, a command, a worktree made of a repository, and Codex. */
 async function smokeRuns(): Promise<void> {
   const scratch = mkdtempSync(path.join(tmpdir(), "void-smoke-"));
   try {
@@ -355,6 +368,7 @@ async function smokeRuns(): Promise<void> {
     for (const args of [["init", "-q", "-b", "main"], ["add", "."], [...identity, "commit", "-q", "-m", "smoke"]]) await exec("git", args, { cwd: repo });
     const made = await createWorktree(repo, "smoke", { path: path.join(scratch, "worktrees"), custom: false });
     if (!existsSync(path.join(made.path, "README.md"))) throw new Error(`the new worktree (${made.path}) has no README.md`);
+    await bundledCodexRuns();
   } finally {
     try {
       rmSync(scratch, { recursive: true, force: true });
@@ -388,18 +402,15 @@ async function runSmokeTest(win: BrowserWindow): Promise<void> {
   }
 }
 
-// Opening the app again on Windows or Linux brings this one forward (the Mac does that itself); not for the checks.
-if (process.platform !== "darwin" && !hidden) {
-  if (!app.requestSingleInstanceLock()) app.exit(0);
-  app.on("second-instance", (_event, argv) => {
-    if (argv.includes(billingLink)) return openBillingSettings();
-    const win = appWindow();
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-  });
-}
+// One copy of the app to a data folder (oneCopy.ts); the checks, hidden, each with a folder of its own, take no lock.
+oneCopy(hidden, (argv) => {
+  if (argv.includes(billingLink)) return openBillingSettings();
+  const win = appWindow();
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+});
 // So Windows shows its notifications as the app's (its id: not the Void editor's, Void.Editor).
 if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 // A site's browser tabs share a process (Chromium's process per site), as a site's pages are kept apart from other sites'
@@ -428,13 +439,11 @@ void app.whenReady().then(async () => {
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
   // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).
-  await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default reviewers:", err));
+  await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default PR bots:", err));
   serve(await handlers(analytics), store);
   setMenu();
   createWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
+  app.on("activate", () => { if (!appWindow()) createWindow(); });
 });
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come

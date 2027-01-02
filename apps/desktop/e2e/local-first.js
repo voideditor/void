@@ -138,24 +138,26 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
   await question.waitFor({ timeout: 5000 });
   const said = await question.locator(".alert-description").textContent();
   const buttons = await question.locator(".alert-buttons button").allTextContents();
-  // What gets shared?: one folder of the team's, made from this computer's files (not opened here: that's Finder's).
-  const link = await question.locator(".alert-description").getByRole("button", { name: "What gets shared?", exact: true }).count();
+  // Preview shared files: one folder of the team's, made from this computer's files (not opened here: that's Finder's).
+  const link = await question.locator(".alert-description").getByRole("button", { name: "Preview shared files", exact: true }).count();
   const folder = await page.evaluate((team) => window.api.sharedFiles(team), STARTER);
   const listed = (dir, at = "") => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listed(path.join(dir, e.name), `${at}${e.name}/`) : [`${at}${e.name}`]));
   const files = listed(folder).sort();
   const session = fs.readFileSync(path.join(folder, "Sessions", "Make a dark mode toggle.md"), "utf8");
   await question.getByRole("button", { name: "Cancel" }).click();
   await question.waitFor({ state: "detached" });
-  check(said === "Void will securely store your sessions, memories and skills so everyone in Andrew’s team can see them. Other teams and workspaces are not affected. What gets shared?" &&
+  check(said === "Void will securely store your sessions, memories and skills so everyone in Andrew’s team can see them. Other teams and workspaces are not affected. Preview shared files" &&
     link === 1 && buttons.join(" ") === "Cancel Share" && uploads().length === 0 && (await own.locator(".copy-field").count()) === 0,
-    "Create link…: asked first, in the user's words with What gets shared? (Cancel or Share); Cancel, nothing made or uploaded", { said, link, buttons });
+    "Create link…: asked first, in the user's words with Preview shared files (Cancel or Share); Cancel, nothing made or uploaded", { said, link, buttons });
   check(JSON.stringify(files) === JSON.stringify(["Memories/demo · Theme.md", "README.md", "Sessions/Make a dark mode toggle.md", "Skills/demo · new-skill.md"]) &&
     session.includes("You: Make a dark mode toggle") && session.includes("Agent: Done.") && uploads().length === 0,
-    "What gets shared?: the team's folder, its session as Share sends it, the memory from it and the project's skill; nothing uploaded", { files, session });
+    "Preview shared files: the team's folder, its session as Share sends it, the memory from it and the project's skill; nothing uploaded", { files, session });
   await own.getByRole("button", { name: "Add a member" }).click();
   await ask("Andrew’s team").getByRole("button", { name: "Share", exact: true }).click();
-  await own.locator(".copy-field .input[data-linked]").waitFor({ timeout: 10000 }).catch(() => {});
-  const lit = await own.locator(".copy-field .input[data-linked]").count();
+  // Shared with once said yes to, its invite link focused, its outline saying so (docs/design.md, Lit: no ring).
+  const focusedLink = () => own.evaluate((el) => !!el.querySelector(".copy-field > .input") && document.activeElement === el.querySelector(".copy-field > .input"));
+  await within(focusedLink);
+  const lit = (await focusedLink()) ? 1 : 0;
   const up = await within(() =>
     cloud.db.tasks.some((t) => t.id === OWN && t.org_id === STARTER) &&
     cloud.db.projects.some((p) => p.org_id === STARTER && p.repo === "github.com/acme/demo") &&
@@ -164,7 +166,7 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
     !readJson(memoriesFile)["p-demo"]?.length && !readJson(skillsFile)["p-demo"]?.length);
   const moved = { lit, up, memories: readJson(memoriesFile)["p-demo"] ?? [], skills: readJson(skillsFile)["p-demo"] ?? [] };
   check(lit === 1 && up && moved.memories.length === 0 && moved.skills.length === 0,
-    "Add a member, Share: its invite link lit; the session, its project, its memory and the skill up on the team, gone from here", moved);
+    "Add a member, Share: its invite link focused; the session, its project, its memory and the skill up on the team, gone from here", moved);
 
   // ---- a team joined elsewhere: asked; Not now leaves it shown, not shared with; Create link… there asks again
   await closeSettings();

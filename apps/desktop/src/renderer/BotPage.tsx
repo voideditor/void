@@ -1,102 +1,109 @@
-import { ArrowUpRight, ScrollText } from "lucide-react";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpRight, GitPullRequest, Trash2 } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
-import type { RepoReviewer, Review, ReviewRun, ThreadInfo } from "../shared/types";
+import { isError, reviewSaid } from "../shared/reviewRuns";
+import { isSessionRoot } from "../shared/sessions";
+import type { RepoReviewer, Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
-import { BotModel, BotTiming } from "./BotModel";
-import { BotOnboard } from "./BotOnboard";
+import { useConfirm } from "./ConfirmDialog";
+import { BotModel, BotTrigger, RunBot } from "./BotModel";
+import { ReviewOnboard, writeInstructions } from "./ReviewOnboard";
 import { TabItem } from "./ChatTabs";
 import { Find } from "./find/FindBar";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept, useShown } from "./kept";
+import { revealRow } from "./moved";
 import { useOwnEscape } from "./NameInput";
 import { updateState } from "./queries";
-import { ReviewRunView } from "./ReviewRunView";
+import { PullRequestView } from "./PullRequestView";
 import { runEntry, RunningList, type Folds } from "./RunningTab";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
-import { renameBot } from "./shellActions";
-import { openFile, openRunning, type Panes } from "./sideTabs";
+import { renameReview } from "./shellActions";
+import { IconAction } from "./settings/ProjectSettings";
+import { openRunning, type PrPart } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
-import { chatsIn, folderName } from "./target";
+import { chatsIn } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { report, showError } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
+import { Split } from "./ui/Split";
 import { TabClose } from "./ui/TabClose";
-import { revealRow } from "./moved";
+import { EmptyState } from "./ui/EmptyState";
+import "./reviews.css";
 
 /**
- * Instructions first, then Runs (the user's call, Dec 23: "instructions should come before runs tab"; Dec 22's was the other
- * way). It opens on Runs still (Dec 22: Runs "the first (default) tab"), or on whichever was shown last.
+ * Instructions first (the user's call, Dec 23: "instructions should come before runs tab"; Dec 22's was the other way), then
+ * Learnings, then Runs (Dec 26: "learnings tab should go left of runs too"). It opens on its Instructions (Dec 31: "it should take you
+ * to instructions as the first thing"), then on whichever was shown last; Jump to PR bot, on its Runs.
  */
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
+  { value: "learnings", label: "Learnings" },
   { value: "runs", label: "Runs" },
 ];
 
+type BotView = Extract<View, { kind: "bot" }>;
+
+/** Each tab's page (`tab`, a kept one's: BotTab): Runs, the pull requests it reviewed; Learnings, what it's learned; Instructions, what it checks. */
+function TabPage({ tab, bot, view, shell, runs, picked, onPick }: { tab: string; view: BotView; bot: RepoReviewer; shell: Shell; runs: ReviewRun[]; picked: string | undefined; onPick: (run: string | null) => void }) {
+  if (tab === "runs") return <Runs runs={runs} view={view} bots={shell.state.repoReviewers} picked={picked} onPick={onPick} />;
+  if (tab === "learnings") return <Learnings bot={bot} />;
+  return <Instructions key={bot.id} bot={bot} shell={shell} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />;
+}
+
 /**
- * A bot's page (docs/design.md, A bot), as a task's is: its crumbs › its name; under it, its tabs: Runs, the tasks it reviewed,
- * as the Background tab lists them, and Instructions, what it checks. A run clicked opens its Transcript in a column at the
- * page's right, as a task's side column is beside its chat: under the title bar, its tab level with the page's, the split's
- * handle between; it stays as the tabs change, as that column does, till its × closes it, and as the page is left and come
- * back to (KeptBots keeps it).
+ * A PR bot's page (docs/design.md, PR bots), as a task's is: its crumbs › its name, Run at its right; under it, its tabs. A run clicked opens its
+ * pull request in a column at the page's right (the user's call, Dec 26: "the runs tab should appear like before, but link to a pr page"), as a task's side column is beside
+ * its chat: under the title bar, its tab level with the page's, the split's handle between; it stays as the tabs change, as that
+ * column does, till its × closes it, and as the page is left and come back to (KeptBots keeps it).
  */
-export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode }) {
+export function BotPage({ shell, view, crumb }: { shell: Shell; view: BotView; crumb: ReactNode }) {
   const { state } = shell;
-  const runs = useMemo(() => runsOf(state.reviewRuns, state.threads, view.botId), [state.reviewRuns, state.threads, view.botId]);
+  const runs = useMemo(() => state.reviewRuns.filter((r) => r.reviewerId === view.botId && r.pr).reverse(), [state.reviewRuns, view.botId]);
   const tabs = useDrawn(view.tab);
-  // The run whose Transcript is open at its right.
+  // The run whose pull request is open at its right.
   const [open, setOpen] = useState<string | null>(null);
   const bot = state.repoReviewers.find((r) => r.id === view.botId);
   if (!bot) return null;
-  const picked = open === null ? undefined : runs.find(({ run }) => run.id === open);
-  // Its task's page (⌘← comes back here), with this beside its chat, in its column.
-  const besideTask = (threadId: string, change: (panes: Panes) => Panes) => {
+  const picked = open === null ? undefined : runs.find((run) => run.id === open);
+  const session = picked?.task ? chatsIn(state.threads, picked.task).find(isSessionRoot) : undefined;
+  /** Its session's page (⌘← comes back here), its column's Background tab on the run's row, which flashes (as a moved row does). */
+  const jumpTo = (threadId: string, run: string) => {
     shell.setView({ kind: "thread", threadId });
-    shell.openBeside(change, threadId);
+    shell.showBeside((panes) => openRunning(panes, { kind: "reveal", id: run }), threadId);
+    revealRow(`[data-pane="side"] .running-row[data-running="run:${CSS.escape(run)}"]`);
   };
   return (
     <div className="bot-page" data-bot={bot.id}>
       <header className="bar page-title">
         {crumb}
         <BotIcon color={botColor(bot.id, state.repoReviewers)} />
-        {/* "Bot: " before its name, "Session: " before a session's (the user's calls, Dec 17: "so i can even follow"; every row a session). */}
         {/* Its name swapped in place as it changes, as a session's (the model's, for one made with none: NameIn). */}
-        <NameIn id={bot.id} className="bar-title" text={`Bot: ${bot.name}`} />
+        <NameIn id={bot.id} className="bar-title" text={bot.name} />
+        <span className="bot-tools"><RunBot bot={bot} onRun={() => shell.setView(botPage(bot, "runs"))} onWrite={() => writeInstructions(bot, shell)} /></span>
       </header>
-      <Group orientation="horizontal" className="main-split">
+      <Split orientation="horizontal" className="main-split">
         <Panel id="bot" minSize="360px" className="main-pane bot-main">
           <header className="bar main-header">
             <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
           </header>
           <Find id={`bot:${bot.id}:${view.tab}`} region="main" />
           {/* Each tab kept as it was left while the other's shown: its runs folded, where each is scrolled, its instructions being changed. */}
-          <Kept
-            ids={tabs}
-            shown={view.tab}
-            view={(tab) =>
-              tab === "runs" ? (
-                <Runs runs={runs} bots={state.repoReviewers} picked={picked?.run.id} onPick={setOpen} />
-              ) : (
-                <Instructions key={bot.id} bot={bot} shell={shell} onOpenSettings={() => shell.settingsAt({ to: "add-provider" })} />
-              )
-            }
-          />
+          <Kept ids={tabs} shown={view.tab} view={(tab) => <TabPage tab={tab} view={view} bot={bot} shell={shell} runs={runs} picked={picked?.id} onPick={setOpen} />} />
         </Panel>
-        {picked && (
-          <Transcript
-            run={picked.run}
-            session={picked.chat?.id ?? null}
-            onJump={(session) => {
-              besideTask(session, (p) => openRunning(p, { kind: "reveal", id: picked.run.id }));
-              // Its row there, the run's, scrolled to and flashing (as a moved row does).
-              revealRow(`[data-pane="side"] .running-row[data-running="run:${CSS.escape(picked.run.id)}"]`);
-            }}
+        {picked?.pr && (
+          <PullRequest
+            key={picked.pr.url}
+            url={picked.pr.url}
+            number={picked.pr.number}
+            projectId={bot.projectId}
+            onJump={session && (() => jumpTo(session.id, picked.id))}
             onClose={() => setOpen(null)}
-            onOpenFile={(file, line) => picked.chat && besideTask(picked.chat.id, (p) => openFile(p, file, line))}
           />
         )}
-      </Group>
+      </Split>
     </div>
   );
 }
@@ -108,7 +115,7 @@ const PLACEHOLDER = "Check each pull request for…";
 const SAVE_AFTER = 500;
 
 /**
- * What it checks (docs/design.md, A bot), as a document, Linear's issue's way (the user's call, Dec 19, version C of the bot
+ * What it checks (docs/design.md, A PR bot), as a document, Linear's issue's way (the user's call, Dec 19, version C of the bot
  * page's: "redo the instructions page in a minimalistic descriptions and ui way"): its name as the page's title, its
  * instructions right under it, typed in at once (nothing to click to edit), saved as they're typed (a rest, or the box
  * left, or the page); at the tab's very bottom one line of what it is (when it runs, its model: BotModel, its Onboard me),
@@ -164,9 +171,9 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
       <BotTitle bot={bot} />
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <div className="bot-instructions-foot">
-        <BotTiming bot={bot} />
+        <BotTrigger bot={bot} />
         <BotModel bot={bot} onOpenSettings={onOpenSettings} />
-        <BotOnboard bot={bot} shell={shell} />
+        <ReviewOnboard bot={bot} shell={shell} />
       </div>
     </div>
   );
@@ -174,7 +181,7 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
 
 /**
  * Its name, its page's title, typed in place as Linear's issue title is (the user's call, Dec 19: "you can't edit the title of
- * the bot? fix"): always a field, no mode to go into, looking as the title does; Enter or leaving it saves (renameBot, as its
+ * the bot? fix"): always a field, no mode to go into, looking as the title does; Enter or leaving it saves (renameReview, as its
  * board row's Rename does), Escape puts its name back, emptied its name stays. Its name changed elsewhere (the model naming
  * it, a rename on the board) shows while it isn't being typed in.
  */
@@ -191,7 +198,7 @@ function BotTitle({ bot }: { bot: RepoReviewer }) {
       return;
     }
     const name = raw.replace(/\s+/g, " ").trim();
-    if (name && name !== bot.name) renameBot(bot.id, name);
+    if (name && name !== bot.name) renameReview(bot.id, name);
   };
   return (
     <input
@@ -219,7 +226,7 @@ const KEPT_BOTS = 4;
 
 /**
  * Bots' pages shown last, each kept as it was left (docs/design.md, As it was left): its tab, its runs folded, the run whose
- * Transcript is open at its right, where each is scrolled, its instructions being changed. The one shown goes in the page,
+ * pull request is open at its right, where each is scrolled, its instructions being changed. The one shown goes in the page,
  * in its board's place.
  */
 export function KeptBots({ shell, crumb }: { shell: Shell; crumb: ReactNode }) {
@@ -235,7 +242,7 @@ export function KeptBots({ shell, crumb }: { shell: Shell; crumb: ReactNode }) {
   );
 }
 
-/** Its tabs, as a task's are (MainTabs): Instructions, then Runs. */
+/** Its tabs, as a task's are (MainTabs): Instructions, Learnings, then Runs. */
 function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }) {
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);
@@ -246,7 +253,7 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
   };
   return (
     <Tabs.Root className="main-tabs" value={tab} activationMode="manual" onValueChange={picked}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The bot's runs, or its instructions" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The PR bot's instructions, learnings and runs" {...scrollbar.events}>
         {TABS.map(({ value, label, icon }) => (
           <TabItem key={value} value={value} label={label} icon={icon} selected={value === tab} onPick={() => onPick(value)} />
         ))}
@@ -256,87 +263,114 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
   );
 }
 
+const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", warned: "Warning", failed: "Failed", canceled: "Canceled", none: "No verdict" };
+
 /**
- * A bot's runs, newest first, each with its task: the session's own chat working in its worktree (its Main agent: no role, no
- * link to another's), looked for once a task, and its title; with none, its worktree's name.
+ * What a review found, on its row after its verdict's word, where it gave one (a warning's, what deserves a look); a pass's nothing (the
+ * user's call, Dec 18: "just say Passed"); or why it gave none.
  */
-function runsOf(reviewRuns: ReviewRun[], threads: ThreadInfo[], botId: string) {
-  const chats = new Map<string, ThreadInfo | undefined>();
-  const chatOf = (task: string) => {
-    if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find((t) => !t.role && !t.taskId));
-    return chats.get(task);
-  };
-  return reviewRuns
-    .filter((r) => r.reviewerId === botId)
-    .reverse()
-    .map((run) => {
-      const chat = chatOf(run.task);
-      return { run, chat, title: chat?.title ?? folderName(run.task) };
-    });
+const findingOf = (review: Review) => {
+  const said = reviewSaid(review);
+  return review.state !== "passed" && said ? { verdict: review.state, text: said } : null;
+};
+
+/** What a row says after how it came out: what it found; or that it couldn't comment, as nobody on the pull request saw any of it then. */
+function saidOf({ review, comment }: ReviewRun) {
+  if (comment && "failed" in comment) return { verdict: "failed" as const, text: `Couldn’t comment: ${comment.failed}` };
+  return findingOf(review);
 }
 
-/** A bot's runs, each with its task's chat (if it has one) and its title. */
-type BotRun = ReturnType<typeof runsOf>[number];
-
-const VERDICT_WORD: Record<Review["state"], string> = { running: "Reviewing", passed: "Passed", failed: "Failed", canceled: "Canceled", none: "No verdict" };
-
-/** What a review found, on its row after its verdict's word, where it gave one; a pass's nothing (the user's call, Dec 18: "just say Passed"). */
-const findingOf = (review: Review) => (review.state !== "passed" && "summary" in review && review.summary ? { verdict: review.state, text: review.summary } : null);
-
 /**
- * The tasks a bot reviewed (RunningList, by their own group): each swarm under its name, its rows this bot's reviews of its
- * commits, each the row that review has in its session's Background tab (runEntry, drawn by the one Row): its verdict's
- * icon, its bot's robot, its words, and at its right which commit and when (the user's call, Dec 22: "exactly as it appears
- * in the other place ... make sure those two places are synced"). Its words alone are this page's: how it came out and what
- * it found, where there it's the bot's name, which here is the page's own. The one whose Transcript is open picked out; one
- * clicked, its Transcript open (BotPage). None yet: Empty.
+ * The pull requests a bot reviewed (RunningList, by their own group), each under its title and number, no count (the user's call,
+ * Dec 31: "there shouldn't be a count"), its rows this bot's reviews of its commits, each the row that review has in its session's
+ * Background tab (runEntry, drawn by the one Row: the user's call, Dec 22, "make sure those two places are synced"), its words in
+ * this order (Dec 31): its bot's robot and name, "just so it's clear"; its verdict's icon right before its word, "because it
+ * literally represents what the verdict is"; what it found; and at its right whose computer ran it (a teammate's), which commit,
+ * its tooltip saying so, and when. The one whose pull request is open picked out; one clicked, that opens (BotPage). None yet: Empty.
  */
-function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
-  // A run is a commit of its task's, under the task's name, by its short id alone, no subject (the user's call, Dec 18:
-  // "leave out the commit description just the commit and Passed:/Failed:"), "Commit: " before it (runEntry's `meta`).
-  const entries = useMemo(() => runs.map(({ run, title }) => {
-    const found = findingOf(run.review);
-    return { ...runEntry(run, bots), title: VERDICT_WORD[run.review.state], ...(found && { result: found }), group: { id: run.task, label: `Session: ${title}` } };
+function Runs({ runs, view, bots, picked, onPick }: { runs: ReviewRun[]; view: BotView; bots: RepoReviewer[]; picked: string | undefined; onPick: (id: string) => void }) {
+  const entries = useMemo(() => runs.map((run) => {
+    const found = saidOf(run);
+    const { read: _, meta: __, state, ...entry } = runEntry(run, bots);
+    const verdict = { icon: state, word: isError(run.review) ? "Error" : VERDICT_WORD[run.review.state] };
+    // Its bot's name as it is now, as the page's title says it (a run keeps the one it had then: one renamed since, or named by the model).
+    const title = bots.find((b) => b.id === run.reviewerId)?.name ?? entry.title;
+    return { ...entry, title, state: null, verdict, ...(found && { result: found }), commit: { sha: run.commit.sha.slice(0, 7), by: run.by }, group: { id: run.pr?.url ?? "", label: run.pr?.title ?? "", number: `#${run.pr?.number}` } };
   }), [runs, bots]);
   const [folds, setFolds] = useState<Folds>({});
+  // One jumped to shows, its group folded or not: once for each jump, so it folds again after.
+  const [revealed, setRevealed] = useState<BotView | null>(null);
+  if (view.reveal && view !== revealed) {
+    setRevealed(view);
+    setFolds({ ...folds, [runs.find((r) => r.id === view.reveal)?.pr?.url ?? ""]: true });
+  }
   return <RunningList by="own" entries={entries} folds={folds} picked={picked && `run:${picked}`} onFold={setFolds} onPick={(pick) => onPick(pick.id)} />;
 }
 
+const learningsQuery = (id: string) => queryOptions({ queryKey: ["bot-learnings", id], queryFn: () => api.botLearnings(id), staleTime: 0 });
+
+/** What it's learned (docs/design.md, PR bots): its own memories, which it writes as it reviews, each there to read and to delete. */
+function Learnings({ bot }: { bot: RepoReviewer }) {
+  const client = useQueryClient();
+  const query = learningsQuery(bot.id);
+  const { data, error } = useQuery(query);
+  const confirm = useConfirm();
+  // Asked first: it can't be undone, and a team's is gone for everyone.
+  const remove = async (id: string) => {
+    if (!(await confirm({ title: "Delete this learning?", description: bot.teamId ? "This deletes it for the whole team. It can’t be undone." : "It can’t be undone.", action: "Delete", danger: true }))) return;
+    client.setQueryData(query.queryKey, await api.deleteBotLearning(bot.id, id));
+  };
+  if (error) return <div className="bot-learnings"><EmptyState>Couldn’t read what it’s learned</EmptyState></div>;
+  if (!data) return <div className="bot-learnings" />;
+  if (data.length === 0) return <div className="bot-learnings"><EmptyState>Nothing learned yet</EmptyState></div>;
+  return (
+    <div className="bot-learnings-page">
+      <ul className="bot-learnings-list settings-card">
+        {data.map((learning) => (
+          <li key={learning.id} className="setting">
+            <span className="bot-learning">{learning.content}</span>
+            <IconAction label="Delete" onClick={() => void remove(learning.id).catch((err: unknown) => showError("Couldn’t delete that", err))}><Trash2 size={14} /></IconAction>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
- * A run's Transcript, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle). Atop
- * it one link, Jump to session (the user's call, Dec 22: "just write 'Jump to session' and delete the second weird link"),
- * `ArrowUpRight` after it: its task's page (`session`, its chat; no link for a task that's gone), its column's Background tab
- * open on its list, not on this run (the user's call, Dec 18: "it should have Background tab open not to the bot though").
- * Which session it is, and which commit, its row beside this says. Then what that tab shows of it (A run).
+ * A run's pull request, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle): much as
+ * GitHub shows it, the bot's comment with the rest (PullRequestView). Atop it one link, Jump to session (the user's call, Dec 22:
+ * "just write 'Jump to session'"), `ArrowUpRight` after it: the session that opened it; none for one that's gone, or a teammate's.
  */
-function Transcript({ run, session, onJump, onClose, onOpenFile }: { run: ReviewRun; session: string | null; onJump: (session: string) => void; onClose: () => void; onOpenFile: (file: string, line: number | null) => void }) {
+function PullRequest({ url, number, projectId, onJump, onClose }: { url: string; number: number; projectId: string; onJump: (() => void) | undefined; onClose: () => void }) {
+  const [part, setPart] = useState<PrPart>("conversation");
   return (
     <>
       <Separator className="split-handle" />
-      <Panel id="transcript" defaultSize="45%" minSize="280px">
-        <section className="pane side bot-transcript" aria-label="Transcript" data-pane="side">
+      <Panel id="pull-request" defaultSize="50%" minSize="320px">
+        <section className="pane side bot-transcript" aria-label="Pull request" data-pane="side">
           <div className="bar side-tabs">
             <div className="side-tab-list">
               <div className="side-tab selected">
                 <span className="side-tab-main">
-                  <ScrollText size={13} />
-                  <span className="label">Transcript</span>
+                  <GitPullRequest size={13} />
+                  <span className="label">#{number}</span>
                 </span>
-                <TabClose kind="side" label="Transcript" onClose={onClose} />
+                <TabClose kind="side" label={`#${number}`} onClose={onClose} />
               </div>
             </div>
           </div>
           <div className="side-body">
-            {session !== null && (
+            {onJump && (
               <div className="bar sub-bar">
-                <button type="button" className="crumb go-to" onClick={() => onJump(session)}>
+                <button type="button" className="crumb go-to" onClick={onJump}>
                   <span className="label">Jump to session</span>
                   <ArrowUpRight size={14} aria-hidden />
                 </button>
               </div>
             )}
-            <ReviewRunView key={run.id} id={run.id} cwd={run.task} onOpenFile={onOpenFile} />
-            <Find id={`transcript:${run.id}`} region="side" />
+            <PullRequestView url={url} part={part} projectId={projectId} onChoose={() => {}} onPart={setPart} />
+            <Find id={`pull-request:${url}`} region="side" />
           </div>
         </section>
       </Panel>

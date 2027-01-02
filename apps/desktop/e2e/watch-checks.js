@@ -34,7 +34,7 @@ else {
   const data = {};
   asked.forEach(([, alias, pr, at], i) => {
     const is = state[names[i]];
-    const commit = is && { oid: is.commit, checkSuites: { nodes: is.suites }, status: { contexts: [] } };
+    const commit = is && { oid: is.commit, checkSuites: { nodes: is.suites }, status: { contexts: is.statuses || [] } };
     if (pr) data[alias] = { pullRequest: commit ? { commits: { nodes: [{ commit }] } } : null };
     else if (at) data[alias] = { object: commit || null };
     else data[alias] = is ? { checkSuite: { ...is.suites[0], commit: { oid: is.commit } } } : null;
@@ -63,6 +63,7 @@ require("../dist/main/data").openStore();
 // A report starts its chat's turn: no model to have one here.
 require("../dist/main/ai").replyTo = () => {};
 const { checkTools, goOnWaiting } = require("../dist/main/agent/checks");
+const { countReviews } = require("../dist/main/checks");
 const { stopAllTasks, stopTasksOf, workOf } = require("../dist/main/tasks");
 
 const threadFile = (chat) => path.join(DATA, "threads", `${chat}.json`);
@@ -70,7 +71,7 @@ const chats = [];
 function newChat() {
   const id = randomUUID();
   const at = Date.now();
-  fs.writeFileSync(threadFile(id), JSON.stringify({ id, projectId: null, worktreePath: REPO, worktreeLabel: "work", title: "Work", createdAt: at, updatedAt: at, messages: [] }));
+  fs.writeFileSync(threadFile(id), JSON.stringify({ id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Work", createdAt: at, updatedAt: at, messages: [] }));
   chats.push(id);
   return id;
 }
@@ -133,6 +134,68 @@ test("ten chats waiting on three pull requests cost one request a look, and each
   assert.ok(all.filter((chat) => !second.includes(chat)).every((chat) => reports(chat).length === 0), "the others go on waiting");
   assert.equal(workOf()[second[0]][0].exitCode, 1);
   await until(() => !calls().at(-1).includes("#2"), "it asked for no more");
+});
+
+test("PR bots are waited on with CI: one not on GitHub yet, then what it found", async () => {
+  const bots = { going: ["UI Review", "Docs"], done: [] };
+  let looked = 0;
+  countReviews({ of: async (commit) => (commit === A ? bots : { going: [], done: [] }), look: async (project) => void (project === "p-demo" && looked++) });
+  try {
+    // CI has a job of a bot's name, which failed: its own, never hidden by the bot.
+    const ci = { commit: A, suites: [suite({ build: "SUCCESS", Docs: "FAILURE" })] };
+    github({ "#1": ci });
+    const chat = newChat();
+    const began = await watch(chat, ["1"]);
+    assert.ok(!began.finished && began.report.includes("1 passed, 1 failed, 2 still going"), JSON.stringify(began));
+    assert.equal(looked, 1, "pull requests looked at as it's asked");
+    await looks(3);
+    assert.equal(reports(chat).length, 0, "CI done, its review isn't");
+    // Done here, that's how they came out, though GitHub still says one's reviewing (its end couldn't be sent).
+    const link = "https://github.com/acme/demo/pull/1#issuecomment-";
+    Object.assign(bots, { going: [], done: [{ name: "UI Review", state: "canceled", said: null, url: null }, { name: "UI Review", state: "failed", said: "Escape does\nnothing", url: `${link}9` }, { name: "Docs", state: "passed", said: "One typo.", url: `${link}10` }, { name: "Speed", state: "canceled", said: null, url: null }, { name: "Style", state: "error", said: "Your API key has expired.", url: null }, { name: "Links", state: "none", said: "Connection lost", url: null }] });
+    github({ "#1": { ...ci, statuses: [{ context: "UI Review", state: "PENDING", targetUrl: null, createdAt: AGO, description: "Reviewing" }] } });
+    await until(() => reports(chat).length === 1, "its report");
+    const [text] = reports(chat);
+    assert.match(text, /: 2 passed, 4 failed, 1 skipped\n/);
+    assert.match(text, /- Docs failed: \S+\n {2}Its log: /);
+    for (const line of [`- UI Review failed: Escape does nothing. [Its comment](${link}9)`, `- Docs passed: One typo. [Its comment](${link}10)`, "- Speed was canceled.", "- Style couldn’t run: Your API key has expired.", "- Links ended with no verdict: Connection lost."]) assert.ok(text.split("\n").includes(line), text);
+    // Another commit's reviews aren't this one's.
+    bots.going = ["UI Review"];
+    github({ "#2": { commit: B, suites: [suite({ build: "SUCCESS" })] } });
+    assert.equal((await watch(newChat(), ["2"])).finished, true);
+    // Still looking for what was just opened: nothing's over yet.
+    countReviews({ of: async () => ({ going: [], done: [] }), look: () => new Promise(() => {}) });
+    assert.equal((await watch(newChat(), ["2"])).finished, false);
+  } finally {
+    countReviews({ of: async () => ({ going: [], done: [] }), look: async () => {} });
+  }
+});
+
+test("a PR bot's warning is told apart from a pass and a failure: what it warns of, to be told to the user, not fixed; it never fails the wait", async () => {
+  const link = "https://github.com/acme/demo/pull/3#issuecomment-";
+  // This computer's own bot warned; on GitHub, a teammate's two: as Void's GitHub App ends one (neutral), and as their own account does
+  // (a success, statuses having no neutral), each saying "Warning: " first.
+  countReviews({ of: async (commit) => (commit === A ? { going: [], done: [{ name: "UI Review", state: "warned", said: "No test covers the rounding", url: `${link}11` }] } : { going: [], done: [] }), look: async () => {} });
+  try {
+    const app = (title) => ({ status: "COMPLETED", conclusion: "NEUTRAL", updatedAt: AGO, workflowRun: null, checkRuns: { nodes: [{ databaseId: 900, name: "Docs", status: "COMPLETED", conclusion: "NEUTRAL", detailsUrl: `${link}12`, title }] } });
+    const security = { context: "Security", state: "SUCCESS", targetUrl: `${link}13`, createdAt: AGO, description: "Warning: A new endpoint has no rate limit" };
+    github({ "#3": { commit: A, suites: [suite({ build: "SUCCESS" }), app("Warning: The README says nothing of it")], statuses: [security] } });
+    const told = await watch(newChat(), ["3"]);
+    assert.deepEqual([told.finished, told.passed], [true, true], JSON.stringify(told));
+    assert.match(told.report, /^#3, commit aaaaaaaaa: 1 passed, 3 passed with a warning\n/);
+    for (const line of [
+      `- Docs passed with a warning: The README says nothing of it. [Its page](${link}12)`,
+      `- Security passed with a warning: A new endpoint has no rate limit. [Its page](${link}13)`,
+      `- UI Review passed with a warning: No test covers the rounding. [Its comment](${link}11)`,
+      "A warning isn't a failure: tell the user about it instead of changing code for it.",
+    ]) assert.ok(told.report.split("\n").includes(line), told.report);
+    // Another app's neutral check, saying no warning, is a pass as it always was.
+    github({ "#4": { commit: B, suites: [app("Nothing to lint")] } });
+    const plain = await watch(newChat(), ["4"]);
+    assert.match(plain.report, /^#4, commit bbbbbbbbb: 1 passed$/);
+  } finally {
+    countReviews({ of: async () => ({ going: [], done: [] }), look: async () => {} });
+  }
 });
 
 test("GitHub hanging on one holds up no call, no other chat, and no look after it", async () => {

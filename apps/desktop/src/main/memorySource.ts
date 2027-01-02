@@ -7,7 +7,7 @@ export async function memorySource(thread: ThreadHead, store: Store): Promise<st
   let chat = thread;
   for (;;) {
     if (seen.has(chat.id) || chat.readOnly || chat.archivedAt || chat.unassigned || isHiddenChat(chat) || chat.visibility === "private") return null;
-    const parentId = chat.parentId ?? chat.sideOf ?? chat.taskId;
+    const parentId = chat.parentId ?? chat.sideOf;
     if (!parentId) return chat.visibility === "shared" ? chat.id : null;
     seen.add(chat.id);
     const parent = await store.info(parentId);

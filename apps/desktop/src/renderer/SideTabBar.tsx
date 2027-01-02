@@ -9,8 +9,12 @@ import { readAhead } from "./chatMessages";
 import { useBrowserState } from "./queries";
 import type { SideActions } from "./shellActions";
 import { moveTab, openNew, placeOf, shownTabs, tabsOf, type Half, type Panes, type Place, type SideTab } from "./sideTabs";
+import { ariaKeys, NEW_SIDE_TAB_KEYS } from "./sideKeys";
 import { DRAG, dropClick } from "./sortableTabs";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
+import { focusSide } from "./sideFocus";
+import { Tip } from "./Tip";
+import { Keys } from "./ui/Keys";
 import { TabClose } from "./ui/TabClose";
 
 /** The kinds a new tab can become as they are; Running and a side chat are made otherwise. */
@@ -143,9 +147,12 @@ export function SideTabs({ panes, place, chats, actions, toggles }: { panes: Pan
         </SortableContext>
       </Tabs.List>
       {scrollbar.bar}
-      <button type="button" className="icon-button small tab-add" aria-label="New tab" onClick={() => actions.update((p) => openNew(p, place))}>
-        <Plus size={14} />
-      </button>
+      {/* Its tooltip and keys as the chat's + has its own (the user's call, Dec 31: "it doesn't have a tooltip ... it should be ... Option, Command, T"). */}
+      <Tip label={<>New tab<Keys keys={NEW_SIDE_TAB_KEYS} className="tip-keys" /></>} side="bottom">
+        <button type="button" className="icon-button small tab-add" aria-label="New tab" aria-keyshortcuts={ariaKeys(NEW_SIDE_TAB_KEYS)} onClick={() => actions.update((p) => openNew(p, place))}>
+          <Plus size={14} />
+        </button>
+      </Tip>
       {toggles}
     </Tabs.Root>
   );
@@ -167,7 +174,7 @@ function SideTabItem({ tab, place, chats, selected, onClose }: { tab: SideTab; p
       // A side chat's messages read as its tab's reached: picked, it shows whole at once.
       {...(tab.kind === "chat" && { onPointerEnter: () => readAhead(tab.id), onFocus: () => readAhead(tab.id) })}
     >
-      <Tabs.Trigger value={tab.key} className="side-tab-main">
+      <Tabs.Trigger value={tab.key} className="side-tab-main" onClick={focusSide}>
         {Icon && <Icon size={13} />}
         <span className="label">{label}</span>
       </Tabs.Trigger>

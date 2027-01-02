@@ -90,14 +90,14 @@ const compactions = (id) => saved(id).messages.flatMap((m, i) => (m.parts ?? [])
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Big");
     if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   /** Sends `text` in chat `id` and waits for its reply, saved. */
   const ask = async (id, text) => {
     const before = saved(id).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(async () => saved(id).messages.length >= before + 2 && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
     return saved(id).messages.at(-1);
   };

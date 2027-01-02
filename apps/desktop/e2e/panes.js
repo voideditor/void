@@ -44,6 +44,8 @@ const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\nhello world\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\nhello there\nand a new line\n");
+// A provider to answer what's sent: with none, it stays in the box.
+fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 
 const server = http.createServer((req, res) => {
@@ -97,9 +99,9 @@ const server = http.createServer((req, res) => {
     return layout();
   };
   const toggle = (label) => page.click(`button[aria-label="${label}"]`);
-  // The panels' buttons: the side panel's, and the board panel's (the sidebar's).
+  // The panels' buttons: the side panel's, and the board panel's (the sidebar's); not Full screen, which is never pressed.
   const pressed = () =>
-    page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".panel-toggles button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
+    page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".panel-toggles button[aria-pressed]")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")])));
   /** Marks the terminal's view; drawn again from scratch, it loses its mark. */
   const mark = () =>
     page.evaluate(() => {
@@ -166,10 +168,10 @@ const server = http.createServer((req, res) => {
   // column's button opens it, the whole height under the title bar, on a new tab
   await page.locator(".kanban").waitFor();
   check((await page.locator("[data-pane], .panel-toggles").count()) === 0, "the project's Kanban, shown first, has no column beside it, nor its button");
-  await page.fill(".kanban .composer textarea", "Tidy the README");
-  await page.press(".kanban .composer textarea", "Enter");
+  await page.fill(".kanban .composer [role=textbox]", "Tidy the README");
+  await page.press(".kanban .composer [role=textbox]", "Enter");
   // Its chat, once it's made (its page shows at once, quiet until then).
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 15000 });
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 15000 });
   let l = await settle([]);
   check(
     !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Side panel": "false" }) && near(l.chat.x, l.title.x) && near(l.chat.right, l.split.right),
@@ -219,8 +221,9 @@ const server = http.createServer((req, res) => {
         buttons: [...document.querySelectorAll(".page-title button")].map((b) => b.className),
       };
     })(),
-    drag: getComputedStyle(document.querySelector(".side-tabs")).webkitAppRegion,
-    noDrag: [".side-tab-list", '.side-tabs > [aria-label="New tab"]', ".side-tabs .panel-toggles"].map((s) => getComputedStyle(document.querySelector(s)).webkitAppRegion),
+    // The title bar alone moves the window (Andrew's call, Dec 29).
+    drag: getComputedStyle(document.querySelector(".page-title")).webkitAppRegion,
+    still: [".side-tabs", ".main-header", ".side-tab-list", '.side-tabs > [aria-label="New tab"]', ".side-tabs .panel-toggles"].map((s) => getComputedStyle(document.querySelector(s)).webkitAppRegion),
   }));
   check(near(bars.headerRight, l.chat.right) && bars.headerTop === bars.barTop && bars.headerBottom === bars.barBottom, "the chat's tabs are only over the chat, level with the column's", bars);
   check(
@@ -233,7 +236,7 @@ const server = http.createServer((req, res) => {
     "over both, the title bar: its project (the way back to its board) › the task's title, across the chat and the column",
     bars.title,
   );
-  check(bars.drag === "drag" && bars.noDrag.every((r) => r === "no-drag"), "the column's header moves the window, as the chat's does, but for its tabs and buttons", bars);
+  check(bars.drag === "drag" && bars.still.every((r) => r !== "drag"), "the title bar moves the window; the chat's tabs and the column's don't", bars);
   // + after the column's tabs: the task tabs' own, a small icon button (24, Plus 14), --hover behind it pointed at, as an ×'s is.
   const looks = async (selector) => {
     const el = page.locator(selector).first();
@@ -373,7 +376,7 @@ const server = http.createServer((req, res) => {
   await showTab("Panes");
 
   // ---- the side panel button hides the column, and shows it again as it was
-  const togglesBox = () => page.locator('.panel-toggles:has(button[aria-label="Side panel"])').evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
+  const togglesBox = () => page.locator('.panel-toggles button[aria-label="Side panel"]').evaluate((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; });
   const shownBox = await togglesBox();
   await toggle("Side panel");
   l = await settle([]);
@@ -400,7 +403,7 @@ const server = http.createServer((req, res) => {
   for (let dx = 40; dx <= 800; dx += 40) await page.mouse.move(handle.x + handle.width / 2 + dx, handle.y + handle.height / 2);
   await page.mouse.up();
   const after = await layout();
-  check(after.panes.side.x > before.panes.side.x && after.panes.side.w >= 219, "dragging the chat's edge right moves the column, down to its minimum width (220)", { before: before.panes.side, after: after.panes.side });
+  check(after.panes.side.x > before.panes.side.x && after.panes.side.w >= 259, "dragging the chat's edge right moves the column, down to its minimum width (260)", { before: before.panes.side, after: after.panes.side });
   fit = await pageFits();
   check(fit.ok, "and the page moves with it", fit);
 

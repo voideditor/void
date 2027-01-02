@@ -1,5 +1,6 @@
 import type { Found } from "../../shared/find";
 import { partRound, undrawnAt } from "../near";
+import { wentTo } from "../scroll";
 import type { Finder, From } from "./finder";
 
 /**
@@ -188,7 +189,7 @@ const EDGE = 24;
 
 /**
  * The match in sight, at once: each box it's scrolled in that it isn't in sight in (clear of the find bar, `clear`), scrolled
- * to put it in its middle.
+ * to put it in its middle; a chat's told it was (wentTo).
  */
 function reveal(range: Range, root: Element, clear: number) {
   for (let el = range.startContainer.parentElement; el && el !== root.parentElement; el = el.parentElement) {
@@ -198,7 +199,11 @@ function reveal(range: Range, root: Element, clear: number) {
     if (!down && !across) continue;
     const at = rectOf(range);
     const box = el.getBoundingClientRect();
-    if (down && (at.top < Math.max(box.top, clear) || at.bottom > box.bottom - EDGE)) el.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
+    if (down && (at.top < Math.max(box.top, clear) || at.bottom > box.bottom - EDGE)) {
+      const was = el.scrollTop;
+      el.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
+      if (el.scrollTop !== was) wentTo(el, el.scrollTop < was);
+    }
     if (across && (at.left < box.left || at.right > box.right)) el.scrollLeft += (at.left + at.right - box.left - box.right) / 2;
   }
 }
@@ -298,7 +303,8 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
     for (const part of new Set(records.map((r) => partRound(r.target)))) if (part) next = foundIn(part, ...next, query);
     if (next[0] !== ranges) paint(...next);
   });
-  changed.observe(root, { childList: true, subtree: true, characterData: true });
+  // A part shown or put out of sight by its `hidden` (a Settings page of its own) is found in again too.
+  changed.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
   const ahead = requestIdleCallback(() => {
     // Once a search is live, only refill an invalidated cache when updating the matches too (refresh below).
     if (!query) read();

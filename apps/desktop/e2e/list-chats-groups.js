@@ -11,6 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { seed, launch } = require("./lib/world");
+const { GROUPS_ON } = require("../dist/shared/labels");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -66,13 +67,13 @@ const textOf = (message) => (message?.parts ?? []).filter((p) => p.type === "tex
   const open = async (title) => {
     await board();
     await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
-    await page.locator(".thread-composer textarea:visible").waitFor();
+    await page.locator(".thread-composer [role=textbox]:visible").waitFor();
   };
   /** `text` sent in the open chat (`chat`): the mock model's reply, its last message. */
   const send = async (chat, text) => {
     const before = saved(chat).messages.length;
-    await page.fill(".thread-composer textarea:visible", text);
-    await page.press(".thread-composer textarea:visible", "Enter");
+    await page.fill(".thread-composer [role=textbox]:visible", text);
+    await page.press(".thread-composer [role=textbox]:visible", "Enter");
     const reply = await until(() => {
       const t = saved(chat);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);
@@ -90,7 +91,9 @@ const textOf = (message) => (message?.parts ?? []).filter((p) => p.type === "tex
   await open("Add the checkout flow");
 
   // ---- a group's, by its name: its tasks, their agents' and a background agent's chats, each with its group; never this chat
-  let got = await list({ group: "Payments" });
+  let got;
+  if (GROUPS_ON) {
+  got = await list({ group: "Payments" });
   const payments = [
     { title: "Find the cart's tests", kind: "background", group: "Payments (green tag)" },
     { title: "Fix totals", kind: "task", group: "Payments (green tag)" },
@@ -108,14 +111,19 @@ const textOf = (message) => (message?.parts ?? []).filter((p) => p.type === "tex
   check(same(got, [{ title: "Write the docs", kind: "task", group: "Docs (blue tag)" }]), "a group as list_chats gives it, in any case", got);
   got = await list({ group: "Billing" });
   check(got.length === 0, "a group there's none of: no chats", got);
+  } else {
+    // Groups off: nothing's said of them, though they're saved.
+    got = await list({ kind: ["task"], title: "Fix totals" });
+    check(same(got, [{ title: "Fix totals", kind: "task" }]), "groups off: a task saved in one says none", got);
+  }
 
   // ---- one in no group: no group, and no board column
   got = await list({ kind: ["task"], title: "Set up the repo" });
   check(same(got, [{ title: "Set up the repo", kind: "task" }]), "a task in no group says none, and no board column", got);
 
   // ---- search_chats: the same groups, the same filter
-  const hits = rows((await call("search_chats", { query: "cents", group: "green" }))?.hits);
-  check(same(hits, [{ title: "Fix totals", kind: "task", group: "Payments (green tag)" }, { title: "Round to cents", kind: "agent", group: "Payments (green tag)" }]), "search_chats in a group: its chats' hits, each with its group", hits);
+  const hits = GROUPS_ON && rows((await call("search_chats", { query: "cents", group: "green" }))?.hits);
+  if (GROUPS_ON) check(same(hits, [{ title: "Fix totals", kind: "task", group: "Payments (green tag)" }, { title: "Round to cents", kind: "agent", group: "Payments (green tag)" }]), "search_chats in a group: its chats' hits, each with its group", hits);
 
   // ---- saved unstarted tasks, by their status; with the archived, a removed project's too, said so
   let out = await call("list_chats", { status: ["unassigned"], kind: ["task"] });
@@ -123,7 +131,7 @@ const textOf = (message) => (message?.parts ?? []).filter((p) => p.type === "tex
   check(
     same(unstarted, [
       { title: "Add a receipt page", project: "shop", status: "unassigned" },
-      { title: "Write the docs", project: "shop", status: "unassigned", group: "Docs (blue tag)" },
+      { title: "Write the docs", project: "shop", status: "unassigned", ...(GROUPS_ON && { group: "Docs (blue tag)" }) },
     ]),
     "saved unstarted tasks are found by their status, not the removed project's",
     unstarted,
@@ -134,7 +142,7 @@ const textOf = (message) => (message?.parts ?? []).filter((p) => p.type === "tex
 
   // ---- the system prompt: a task's group, by name and look; none, nothing said
   let system = textOf(await send(chat, "/system"));
-  check(system.includes('The user keeps this session in their group "Payments" (green tag on its row).'), "the system prompt names the task's group", system.slice(0, 1500));
+  check(system.includes('The user keeps this session in their group "Payments" (green tag on its row).') === GROUPS_ON, "the system prompt names the task's group, while there are groups", system.slice(0, 1500));
   check(system.includes(`This chat is in the user's project "shop".`), "and its project, as the sidebar names it", system.slice(0, 1500));
   await open("Set up the repo");
   system = textOf(await send(world.ids.done, "/system"));

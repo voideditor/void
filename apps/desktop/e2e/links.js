@@ -47,11 +47,13 @@ const lines = Array.from({ length: 300 }, (_, i) => (i + 1 === 250 ? "export con
 lines[9] = `export const long = "${"a long line that wraps ".repeat(12)}";`;
 fs.mkdirSync(path.join(REPO, "src"));
 fs.writeFileSync(path.join(REPO, "src/app.ts"), `${lines.join("\n")}\n`);
-fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n\nSet PORT to change the port.\n");
+fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n\nSet PORT to change the port. The [guide](docs/guide.md#guide) says more.\n\n");
 fs.mkdirSync(path.join(REPO, "docs"));
-fs.writeFileSync(path.join(REPO, "docs/guide.md"), "# Guide\n\nOne.\nTwo.\nThree.\n");
+fs.writeFileSync(path.join(REPO, "docs/guide.md"), "# Guide\n\nOne.\nTwo.\nThree.\n\n[The port](../src/app.ts#L250), [the end](#the-end)\n\n" + "More.\n\n".repeat(80) + "## The end\n");
 fs.mkdirSync(path.join(REPO, "assets"));
 fs.writeFileSync(path.join(REPO, "assets/logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+// Its bytes again, under a name no app opens as a picture: a binary file the Files tab shows.
+fs.copyFileSync(path.join(REPO, "assets/logo.png"), path.join(REPO, "assets/logo.bin"));
 git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
@@ -60,14 +62,18 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 const REPLY = [
   "The port is read in `src/app.ts:250`, and the [readme](README.md) says how to set it.",
   "",
-  `The guide has more: \`${FEATURE}/docs/guide.md#L3\`. The logo is \`assets/logo.png\`.`,
+  `The guide has more: \`${FEATURE}/docs/guide.md#L3\`. The logo is \`assets/logo.png\`, its bytes \`assets/logo.bin\`.`,
   "",
-  "Not files: `missing/file.ts`, `npm test`, `true`, and [the site](https://example.com).",
+  "Not files: `missing/file.ts`, `npm test`, `true`, and [the site](https://example.com). A note: [its line](https://github.com/acme/demo/pull/7#discussion_r101), [in its files](https://github.com/acme/demo/pull/7/files#r101).",
   "",
   "On another computer: `/net/void-e2e-host/share/a.txt`, `//void-e2e-host/share/a.txt`, `\\\\void-e2e-host\\share\\a.txt`, [its share](//void-e2e-host/share/b.txt) and ![a diagram](//void-e2e-host/share/c.png).",
   "",
   "```ts",
   'const file = "src/app.ts";',
+  "```",
+  "",
+  "```html",
+  '<img src="assets/logo.png"></div>',
   "```",
 ].join("\n");
 const at = Date.now() - 10 * 60_000;
@@ -184,10 +190,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
 
   // ---- what's linked: files in the worktree (and absolute paths), by `path:line` or a link to them
   const links = reply.locator(".file-link");
-  await until(async () => (await links.count()) === 4);
+  await until(async () => (await links.count()) === 5);
   const linked = await links.allInnerTexts();
   check(
-    JSON.stringify(linked) === JSON.stringify(["app.ts:250", "readme", "guide.md#L3", "logo.png"]),
+    JSON.stringify(linked) === JSON.stringify(["app.ts:250", "readme", "guide.md#L3", "logo.png", "logo.bin"]),
     "files a reply mentions are links, by their names (the user's call, Dec 23: \"jst say the filename\"): a path with its line, a link to one, an absolute path",
     linked,
   );
@@ -196,6 +202,12 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const plainCode = await reply.locator("code:not(.file-link code)").evaluateAll((els) => els.map((el) => el.textContent));
   check(["missing/file.ts", "npm test", "true"].every((c) => plainCode.includes(c)), "but not a path that isn't there, or other code", plainCode);
   check((await reply.locator('a[href="https://example.com"]').count()) === 1, "and a web link stays a web link");
+  // Two copies of @lezer/common broke HTML's mixed parser when opening a saved chat. Check the colors too: plain text would hide a regression.
+  const html = reply.locator("pre code.language-html");
+  await html.locator(".tok-string").waitFor();
+  check((await html.textContent()) === '<img src="assets/logo.png"></div>\n', "a saved HTML block opens highlighted, its image tag shown as code");
+  const tags = await html.locator(".tok-typeName").evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
+  check(tags.length === 2 && tags[0] === tags[1], "an unmatched closing tag keeps the opening tag's color", tags);
   check((await reply.locator("pre .file-link").count()) === 0, "nor anything in a code block");
   // A path on another computer isn't looked at for one (Windows would send it the user's login, a Mac would mount it); an
   // image isn't loaded (from the app's file: page, //host is a file there): it's a link to it, by its words.
@@ -257,15 +269,25 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // Another file opens beside it, in a tab of its own; this one again goes back to its line.
   await links.nth(1).click();
   await until(async () => JSON.stringify(await fileTabs()) === '["app.ts","README.md *"]');
-  await page.locator(".code-editor .cm-content").waitFor();
+  await page.locator(".markdown-file h1").waitFor();
   check(JSON.stringify(await fileTabs()) === '["app.ts","README.md *"]' && (await page.locator(".code-editor .cm-marked-line").count()) === 0, "a link to a file opens it in a tab beside, with no line to stand out", await fileTabs());
   await links.first().click();
   await until(async () => JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]');
   await target.waitFor({ timeout: 5000 });
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files"]) && JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]', "opening a file again uses its tab", { side: await sideTabs(), files: await fileTabs() });
   check(await until(inView, 3000), "and goes back to its line");
+  // A picture opens in the app the system opens it with (here, a stand-in noting it), never a tab saying "Binary file" (the
+  // user's call, Dec 31: "with images you have to be able to ... click"); a binary file that isn't one, in a tab saying so.
+  const openedSoFar = opened().length;
   await links.nth(3).click();
-  await until(async () => (await fileTabs()).includes("logo.png *"));
+  await until(() => opened().length > openedSoFar, 5000);
+  check(
+    opened().length === openedSoFar + 1 && opened().at(-1).endsWith("assets/logo.png") && !(await fileTabs()).some((tab) => tab.startsWith("logo.png")),
+    "a picture a reply links opens in the app the system opens it with, no tab beside the chat",
+    { opened: opened(), tabs: await fileTabs() },
+  );
+  await links.nth(4).click();
+  await until(async () => (await fileTabs()).includes("logo.bin *"));
   check((await page.locator(".file-editor-pane .empty-state p").innerText()) === "Binary file", "a binary file says so");
   // The tab follows the file as it changes. (The pointer off the link it clicked first, its tooltip shut: over the line above
   // it, as a link's tooltip is, it can cover another link there.)
@@ -273,7 +295,44 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await until(async () => (await page.locator(".tooltip").count()) === 0, 2000);
   await links.nth(1).click();
   fs.appendFileSync(path.join(FEATURE, "README.md"), "Added since.\n");
-  check(!!(await until(async () => (await page.locator(".code-editor .cm-line", { hasText: "Added since." }).count()) === 1, 9000)), "a file's tab shows it as it changes");
+  check(!!(await until(async () => (await page.locator(".markdown-file p", { hasText: "Added since." }).count()) === 1, 9000)), "a file's tab shows it as it changes");
+
+  // ---- a Markdown file's own links (docs/design.md, A Markdown file): from the folder it's in, to a file as it reads, to a
+  // line in one, and to a heading of its own; one a reply links at a line is as it reads too, going there only in its source
+  const read = page.locator(".markdown-file");
+  await read.locator(".file-link", { hasText: "guide" }).click();
+  await read.locator("h1", { hasText: "Guide" }).waitFor({ timeout: 5000 });
+  check((await fileTabs()).includes("guide.md *"), "a link in a Markdown file opens the file it names, as it reads", await fileTabs());
+  await read.locator("a", { hasText: "the end" }).click();
+  const atEnd = () => read.evaluate((el) => el.scrollTop > 0 && el.querySelector("h2").getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1);
+  check(!!(await until(atEnd, 3000)), "one to its own heading goes to it");
+  await read.locator(".file-link", { hasText: "The port" }).click();
+  check(!!(await until(async () => (await fileTabs()).includes("app.ts *") && (await inView()), 5000)), "one from its folder, at a line, opens that file there", await fileTabs());
+  await links.nth(2).click();
+  await read.locator("h1", { hasText: "Guide" }).waitFor({ timeout: 5000 });
+  check((await fileTabs()).includes("guide.md *") && (await page.locator(".code-editor").count()) === 0, "a Markdown file linked at a line is as it reads", await fileTabs());
+  await page.locator('.file-bar button[aria-label="View source"]').click();
+  await page.locator(".code-editor .cm-content").waitFor();
+  await links.nth(2).click();
+  await target.filter({ hasText: "One." }).waitFor({ timeout: 5000 });
+  check((await read.count()) === 0, "in its source already, it goes to the line there");
+  await page.locator('.file-tab button[aria-label="Close guide.md"]').click();
+  await links.nth(1).click();
+  await until(async () => (await fileTabs()).includes("README.md *"));
+  // Changes' Edit file goes to its source (the user's call, Dec 27: "edit file should go to code").
+  await read.waitFor({ timeout: 5000 });
+  await page.click('.side-tabs button[aria-label="New tab"]');
+  await page.locator(".side-new-option", { hasText: "Changes" }).click();
+  const filesLit = () => page.evaluate(() => !!document.querySelector('.side-tab[data-side-tab="files"][data-linked]'));
+  await page.evaluate(() => document.querySelector(".side-tab[data-linked]")?.removeAttribute("data-linked"));
+  await page.locator('.changes [data-path="README.md"] button[aria-label="Edit file"]').click();
+  check(!!(await until(filesLit, 5000)), "sent from Changes to Files, open already: its tab's lit");
+  await page.locator(".code-editor .cm-line", { hasText: "Added since." }).waitFor({ timeout: 5000 });
+  check((await shownSideTab()) === "Files" && (await fileTabs()).includes("README.md *") && (await read.count()) === 0, "Edit file, in Changes, opens a Markdown file's source", await fileTabs());
+  await page.locator('.side-tab[data-side-tab="changes"]').hover();
+  await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
+  await page.locator('.file-bar button[aria-label="Preview"]').click();
+  await read.waitFor({ timeout: 5000 });
 
   // ---- a web link opens in a browser tab of its own beside the chat; ⌘-clicked, in the system's browser (here, a stand-in)
   await app.evaluate(({ shell }) => {
@@ -284,7 +343,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const webLink = reply.locator('a[href="https://example.com"]');
   await webLink.click();
   await until(async () => (await browsers()) === 1, 5000);
-  const lit = await page.locator("[data-linked]").count();
+  const lit = await page.locator('.side-tab[data-side-tab="browser"][data-linked]').count();
   const inBrowser = { browsers: await browsers(), shown: await page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab"), outside: await app.evaluate(() => globalThis.__opened), lit };
   await webLink.click({ modifiers: ["Meta"] });
   await until(async () => (await app.evaluate(() => globalThis.__opened)).length === 1, 5000);
@@ -294,6 +353,11 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     "a web link, clicked, opens in a browser tab beside the chat, in front, not lit; ⌘-clicked, in the system's browser, and no tab",
     { inBrowser, outside },
   );
+  // One to a comment on a line of a pull request: on GitHub, which goes to it (a PR tab would only show its files).
+  for (const words of ["its line", "in its files"]) await reply.locator(`a:text-is("${words}")`).click();
+  await until(async () => (await app.evaluate(() => globalThis.__opened)).length === 3, 5000);
+  const lineNote = { opened: (await app.evaluate(() => globalThis.__opened)).slice(1), prTabs: await page.locator('.side-tabs .side-tab[data-side-tab="pr"]').count(), browsers: await browsers() };
+  check(JSON.stringify(lineNote) === JSON.stringify({ opened: ["https://github.com/acme/demo/pull/7#discussion_r101", "https://github.com/acme/demo/pull/7/files#r101"], prTabs: 0, browsers: 1 }), "a link to a comment on a line of a pull request opens on GitHub, in the system's browser, and no tab", lineNote);
   // Clicked again (another tab in front meanwhile), and double-clicked: it opens once, as in a browser; its tab comes to the
   // front, lit as what a link into Settings goes to is (docs/design.md, Lit), the ring inside it: watched for from before the click.
   const shownTab = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab");
@@ -302,7 +366,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const before = await shownTab();
   const ringed = page
     .waitForFunction(() => {
-      const el = document.querySelector("[data-linked]");
+      const el = document.querySelector('.side-tab[data-side-tab="browser"][data-linked]');
       return el && `${el.dataset.sideTab}: ${getComputedStyle(el).animationName}`;
     }, null, { timeout: 5000 })
     .then((handle) => handle.jsonValue(), () => null);
@@ -392,7 +456,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // too, so that tab closes and the chat's × is never asked; back in the chat once they type there
   const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", name, false), name);
   const asked = () => page.locator(".alert").count();
-  const box = page.locator(".thread-composer textarea");
+  const box = page.locator(".thread-composer [role=textbox]");
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
   await sideButton.click();
   await page.locator(".side").waitFor({ state: "detached" });
@@ -423,14 +487,14 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.locator(".side").waitFor();
   await page.keyboard.type("x");
   await command("close-tab");
-  const question = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
-  check(question === "Archive “Where is the port”?" && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W asks about the chat", { question, side: await sideTabs() });
-  await page.keyboard.press("Escape");
-  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 });
+  const left = !!(await until(async () => (await page.locator(".kanban .board-title").count()) === 1, 5000)) && (await asked()) === 0;
+  await page.click('.kanban .task-row[data-title="Where is the port"]');
+  await page.locator(".side").waitFor();
+  check(left && JSON.stringify(await sideTabs()) === '["Files"]', "opened by ⌥⌘B, then typed on in the chat's box: ⌘W leaves the chat for its board, the column's tab kept", { left, side: await sideTabs() });
 
   // ---- the agent is told to write files so
-  await page.fill(".thread-composer textarea", "/system");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/system");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   // The reply to this message, right after it: not the one before it, which may be saved later.
   const system = await until(() => {
     const { messages } = saved(A);

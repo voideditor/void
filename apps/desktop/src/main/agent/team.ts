@@ -1,4 +1,5 @@
 import { CHECK_OVERLAP } from "../../shared/internalPrompts";
+import { isSessionRoot } from "../../shared/sessions";
 import type { Thread } from "../../shared/types";
 import { cloudSession } from "../cloud";
 import { repoOf } from "../cloudSync";
@@ -11,7 +12,7 @@ import type { TeamPrompt } from "./context";
  */
 export async function taskProject(thread: Thread, store: Store): Promise<string | null> {
   const project = (await store.projects()).find((p) => p.id === thread.projectId);
-  if (thread.role || !project || project.removedAt) return null;
+  if (!isSessionRoot(thread) || !project || project.removedAt) return null;
   const repo = project.path ? await repoOf(project.path) : null;
   return repo?.replace(/^github\.com\//, "") ?? project.name;
 }

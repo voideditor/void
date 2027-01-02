@@ -2,6 +2,7 @@ import { CornerDownRight, MessageSquare, Sparkles, Trash2, Undo2, type LucideIco
 import { byTabOrder } from "../../shared/newChat";
 import { lookup } from "../../shared/sessions";
 import { isAside, type AppState, type ClosedBackgroundAgent, type ThreadInfo } from "../../shared/types";
+import { readDeletion } from "../queries";
 import { Tip } from "../Tip";
 import { CrumbSeparator } from "../ui/CrumbSeparator";
 import { NameIn } from "../ui/NameIn";
@@ -20,16 +21,14 @@ const sideChat = { icon: MessageSquare, label: "Side chat" };
 const backgroundAgent = { icon: Sparkles, label: "Background agent" };
 const newest = (a: Chat, b: Chat) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0);
 
-/** The archived sessions, newest first. Tabs go under the chat that started them (or the one they moved under),
- * in tab order. A tab archived on its own still names its parent, and has its own Restore and Delete. */
+/** The archived sessions, newest first. Agents go under the chat they report to (the one that started them, or the one
+ * they moved under), in tab order. An agent archived on its own still names its parent, and has its own Restore and Delete. */
 function sessionRows(threads: ThreadInfo[], byId: (id: string) => ThreadInfo | undefined): Row[] {
   const children = new Map<string, ThreadInfo[]>();
   const roots: ThreadInfo[] = [];
   const parentOf = (t: ThreadInfo) => {
     const parent = t.parentId && byId(t.parentId);
-    if (parent && !isAside(parent)) return parent;
-    const session = t.taskId && byId(t.taskId);
-    return session && !isAside(session) ? session : undefined;
+    return parent && !isAside(parent) ? parent : undefined;
   };
   for (const t of threads) {
     if (!t.archivedAt || isAside(t)) continue;
@@ -47,13 +46,16 @@ function sessionRows(threads: ThreadInfo[], byId: (id: string) => ThreadInfo | u
     const nested = chat !== root;
     const earlier = (chat.archivedAt ?? 0) < (root.archivedAt ?? 0);
     const under = parent && parent !== root && parent.title;
-    const note = [earlier && "Archived earlier", under && `Under ${under}`].filter(Boolean).join(" · ");
+    const note = [chat.selfArchived && "Archived itself", earlier && "Archived earlier", under && `Under ${under}`].filter(Boolean).join(" · ");
     rows.push({ chat, nested, note });
     for (const tab of children.get(chat.id)?.sort(byTabOrder) ?? []) add(tab, root);
   }
   for (const root of roots.sort(newest)) add(root, root);
   return rows;
 }
+
+/** What a list's Delete and Delete all do; `read`, what a Delete asks read as it's reached (a session's: readDeletion). */
+type Ways = { remove: ArchiveActions["remove"]; removeAll: ArchiveActions["removeAll"]; read?: (id: string) => void };
 
 /** Archived sidebar items lists only independently closed side chats and background agents. A session's chats are restored or
  * deleted together by ID, never by folder: two sessions can share one, or one session can have several (or none). */
@@ -64,22 +66,23 @@ export function archiveLists(state: AppState, actions: ArchiveActions) {
     ...sides.map((chat) => ({ chat, kind: sideChat })),
     ...state.closedBackgroundAgents.map((chat) => ({ chat, kind: backgroundAgent })),
   ].sort((a, b) => newest(a.chat, b.chat));
-  const list = (rows: Row[], empty: string, remove: ArchiveActions["remove"], removeAll: ArchiveActions["removeAll"]) => {
+  const list = (rows: Row[], empty: string, { remove, removeAll, read }: Ways) => {
     const ids = rows.filter((row) => !row.nested).map(({ chat }) => chat.id);
     return {
-      content: <ArchivedList rows={rows} projects={state.projects} empty={empty} restore={actions.unarchive} remove={remove} />,
+      content: <ArchivedList rows={rows} projects={state.projects} empty={empty} restore={actions.unarchive} remove={remove} read={read} />,
       action: ids.length > 0 && <button type="button" className="button" onClick={() => removeAll(ids)}>Delete all</button>,
     };
   };
   return {
-    chats: list(closed, "No archived sidebar items", actions.remove, actions.removeAll),
-    sessions: list(sessionRows(state.threads, byId), "No archived sessions", actions.deleteSession, actions.deleteSessions),
+    chats: list(closed, "No archived sidebar items", { remove: actions.remove, removeAll: actions.removeAll }),
+    // A session's Delete: what it asks read as it's reached, so the question shows in the click's own frame.
+    sessions: list(sessionRows(state.threads, byId), "No archived sessions", { remove: actions.deleteSession, removeAll: actions.deleteSessions, read: (id) => void readDeletion(id).catch(() => {}) }),
   };
 }
 
-type ListProps = { rows: Row[]; projects: AppState["projects"]; empty: string; restore: (id: string) => void; remove: (id: string) => void };
+type ListProps = { rows: Row[]; projects: AppState["projects"]; empty: string; restore: (id: string) => void; remove: (id: string) => void; read?: ((id: string) => void) | undefined };
 
-function ArchivedList({ rows, projects, empty, restore, remove }: ListProps) {
+function ArchivedList({ rows, projects, empty, restore, remove, read }: ListProps) {
   const apart = new Set(rows.map(({ chat }) => chat.projectId)).size > 1;
   return (
     <ul className="archived">
@@ -108,7 +111,7 @@ function ArchivedList({ rows, projects, empty, restore, remove }: ListProps) {
                 <button type="button" className="icon-button small setting-action" aria-label={`Restore ${title}`} onClick={() => restore(id)}><Undo2 size={14} /></button>
               </Tip>
               <Tip label="Delete">
-                <button type="button" className="icon-button small setting-action" aria-label={`Delete ${title}`} onClick={() => remove(id)}><Trash2 size={14} /></button>
+                <button type="button" className="icon-button small setting-action" aria-label={`Delete ${title}`} onPointerEnter={() => read?.(id)} onFocus={() => read?.(id)} onClick={() => remove(id)}><Trash2 size={14} /></button>
               </Tip>
             </>}
           </li>

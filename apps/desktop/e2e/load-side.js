@@ -289,8 +289,8 @@ for (let b = 0; b < 12; b++) {
   // ---- the background: 6 commands printing 300000 lines each, and the 12 agents' chats
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const commands = Array.from({ length: 6 }, (_, i) => tool("bash", { command: `seq 1 300000; echo BG-${i}-DONE; sleep 600`, run_in_background: true }));
-  await page.fill(".thread-composer textarea", commands.join("\n"));
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", commands.join("\n"));
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await page.waitForFunction(
     async ({ chat, n }) => ((await window.api.getState()).work[chat] ?? []).filter((w) => w.kind === "command" && w.endedAt === null).length === n,
     { chat: CHAT, n: commands.length }, { timeout: 60000, polling: 250 },

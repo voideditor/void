@@ -17,7 +17,7 @@ const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const HOME = path.join(WORK, "home");
 const OUT = path.join(TMP, "shots");
-// A repository Claude Code was used in: suggested in New project's Existing GitHub Repo.
+// A repository Claude Code was used in: suggested in New project's Existing GitHub repo.
 const REPOS = [path.join(WORK, "blog")];
 
 let failures = 0;
@@ -83,8 +83,8 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const newTask = async () => {
     await page.locator(".sidebar-top .row-main", { has: page.locator('.label:text-is("New")') }).click();
-    await page.waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 3000 }).catch(() => {});
-    return { ...(await board()), focused: await page.evaluate(() => document.activeElement?.matches(".kanban .new-chat textarea") ?? false) };
+    await page.waitForFunction(() => document.activeElement?.matches(".kanban .new-chat [role=textbox]"), null, { timeout: 3000 }).catch(() => {});
+    return { ...(await board()), focused: await page.evaluate(() => document.activeElement?.matches(".kanban .new-chat [role=textbox]") ?? false) };
   };
 
   // ---- at first, a blank project list and the All projects board
@@ -94,9 +94,9 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   check(same(await projectNames(), []), "an empty No project stays out of the sidebar", await projectNames());
   await shot("no-projects");
 
-  // ---- a project added (the sidebar's +, Existing GitHub Repo, a suggestion): its board, with no line in it (the user's call, Dec 20)
+  // ---- a project added (the sidebar's +, Existing GitHub repo, a suggestion): its board, with no line in it (the user's call, Dec 20)
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
+  await page.getByRole("menuitem", { name: "Existing GitHub repo" }).click();
   await page.getByRole("menuitem", { name: "blog" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Add “blog” as a project?" });
   await confirm.waitFor();
@@ -126,8 +126,8 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   check(same(fromNone, { ...allProjects, focused: true }), "New, with no projects: All projects, its box ready to type in", fromNone);
 
   // ---- sending from All projects while no project is picked reveals No project
-  await page.fill(".kanban .new-chat textarea", "Plan the week");
-  await page.press(".kanban .new-chat textarea", "Enter");
+  await page.fill(".kanban .new-chat [role=textbox]", "Plan the week");
+  await page.press(".kanban .new-chat [role=textbox]", "Enter");
   const threadsDir = path.join(DATA, "threads");
   let sent = null;
   for (let i = 0; i < 150 && !sent; i++) {

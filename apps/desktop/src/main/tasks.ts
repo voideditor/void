@@ -233,9 +233,9 @@ export function stopTasksOf(threadId: string): void {
   for (const task of tasks.values()) if (task.threadId === threadId) task.stop();
 }
 
-/** The app's quitting: its commands stopped. What it waits on itself is left (startWait). */
-export function stopAllTasks(): void {
-  for (const task of tasks.values()) if (!task.wait) task.stop();
+/** The app's quitting: its commands stopped. What it waits on itself is left (startWait), but for `waits` (signed out: stopSessions.ts). */
+export function stopAllTasks(waits = false): void {
+  for (const task of tasks.values()) if (waits || !task.wait) task.stop();
 }
 
 const itemOf = (id: string, task: Task, toolCallId: string): WorkItem => ({

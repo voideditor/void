@@ -75,7 +75,7 @@ function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & {
  * A team this computer doesn't share with yet (main/sharing.ts) has no link to copy till it's asked first (Create link…, Add
  * a member). Last, Create a new team.
  */
-export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectProps & { show: (el: HTMLElement) => void }) {
+export function TeamsSettings({ cloud, projects, actions, show, newTeam }: TeamProjectProps & { show: (el: HTMLElement) => void; newTeam: object | null }) {
   const billing = useBilling(cloud);
   // An owner can approve our request after we've already returned from the browser. Main publishes changes in AppState.
   useQuery({
@@ -103,7 +103,7 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
           </TeamSettings>
         </div>
       ))}
-      <CreateTeam />
+      <CreateTeam asked={newTeam} />
     </>
   );
 }
@@ -197,16 +197,17 @@ export function useTeamsRead(cloud: CloudState) {
 
 /**
  * Its last row (the user's call, Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"):
- * Add a member under its members, at their left, as every Add is under its list; Delete team (an owner's, but the account's
- * only team) or Leave team at its right.
+ * Add a member under its members, at their left, as every Add is under its list, the row's own: pointed at anywhere, the whole
+ * row's lit, and a click anywhere adds (the user's call, Dec 31: "the whole row should light up except if you're over the
+ * leave team"); Delete team (an owner's, but the account's only team) or Leave team at its right, a button of its own over it.
  */
 function TeamEnd({ owner, onAddMember, onDelete, onLeave }: { owner: boolean; onAddMember: (button: HTMLElement) => void; onDelete: (() => void) | null; onLeave: () => void }) {
   const end = owner ? onDelete : onLeave;
   return (
     <div className="share-add">
-      <button type="button" className="button add-row" onClick={(e) => onAddMember(e.currentTarget)}>
+      <button type="button" className="add-row" onClick={(e) => onAddMember(e.currentTarget)}>
         <Plus size={14} />
-        Add a member
+        <span className="label">Add a member</span>
       </button>
       {end && (
         <button type="button" className="button share-end" onClick={end}>
@@ -310,14 +311,14 @@ function InviteLink({ team, shared, link, onCreate, onReset }: { team: Team; sha
   };
   return (
     <Setting label="Invite link">
-      {shared && owner && <IconAction label="Reset link" disabled={!link} onClick={onReset}><DiscardIcon size={14} /></IconAction>}
+      {shared && owner && <IconAction label="Reset link" busy={!link} onClick={onReset}><DiscardIcon size={14} /></IconAction>}
       {shared && owner && <IconAction label={locked ? "Unlock link" : "Lock link"} onClick={lock}>{locked ? <Lock size={14} /> : <LockOpen size={14} />}</IconAction>}
       {shared && !owner && locked && (
         <Tip label="Locked by an owner">
           <span className="setting-action setting-state" role="img" aria-label="Locked"><Lock size={14} /></span>
         </Tip>
       )}
-      {shared ? <CopyField value={link} label="Invite link" /> : <button type="button" className="button" onClick={onCreate}>Create link…</button>}
+      {shared ? <CopyField value={link} label="Invite link" onCopied={() => void api.trackInviteCopied()} /> : <button type="button" className="button" onClick={onCreate}>Create link…</button>}
     </Setting>
   );
 }
@@ -341,13 +342,22 @@ function TeamName({ team }: { team: Team }) {
  * Create a new team: New team, which becomes a field for its name and Create team beside it. Enter or Create team makes it,
  * its maker its owner, and it's the team picked (theirs alone: nothing's shared with it till they invite someone, asked first:
  * main/sharing.ts); with nothing typed, nothing's made and New team's back, as on Escape or a click away. A click away with a
- * name typed leaves it as it is.
+ * name typed leaves it as it is. `asked`, a link to it (Invite people…'s New team), each afresh: its field open, ready to type
+ * in, as Add provider's list opens.
  */
-function CreateTeam() {
+function CreateTeam({ asked }: { asked: object | null }) {
   const client = useQueryClient();
   const [naming, setNaming] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [seen, setSeen] = useState<object | null>(null);
+  if (asked && asked !== seen) {
+    setSeen(asked);
+    setNaming(true);
+  }
   const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (asked) field.current?.focus();
+  }, [asked]);
   useOwnEscape(field);
   const create = () => {
     const name = field.current?.value.replace(/\s+/g, " ").trim();
@@ -372,10 +382,11 @@ function CreateTeam() {
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && !field.current?.value.trim() && setNaming(false)}
         >
           <input ref={field} className="input" aria-label="Team name" placeholder="Team name" autoFocus readOnly={creating} onKeyDown={(e) => e.key === "Escape" && setNaming(false)} />
-          <button type="submit" className="button primary" disabled={creating}>Create team</button>
+          <button type="submit" className="button primary" aria-busy={creating || undefined}>Create team</button>
         </form>
       ) : (
-        <button type="button" className="button add-row" onClick={() => setNaming(true)}>
+        // Under the teams' cards, not in one: a button of its own, as an Add looks (Settings.css).
+        <button type="button" className="button add-button" onClick={() => setNaming(true)}>
           <Plus size={14} />
           New team
         </button>

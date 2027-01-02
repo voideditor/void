@@ -4,22 +4,27 @@ import { api } from "./api";
 import { useConfirm, type Confirm } from "./ConfirmDialog";
 import { queryClient, stateKey } from "./queries";
 import { report, showError } from "./ui/ErrorPopups";
+import { LinkArrow } from "./ui/LinkArrow";
 
 /**
- * What sharing with a team does, said as it's asked (main/sharing.ts), in the user's words (Dec 20); What gets shared? shows
- * it all in Finder, one folder of the team's (main/sharedFiles.ts: Void keeps them in files of every team's).
+ * What sharing with a team does, said as it's asked (main/sharing.ts), in the user's words (Dec 20); Preview shared files ↗ opens
+ * it all in Finder, one folder of the team's made afresh each time (main/sharedFiles.ts: Void keeps them in files of every
+ * team's, so it's a copy, not a folder that's synced). A link out of the app: its arrow after it (docs/design.md, Link).
  */
 function SharingTerms({ team }: { team: Team }) {
   const show = () =>
     void api
       .sharedFiles(team.id)
       .then((folder) => api.openInEditor("finder", folder))
-      .catch((err: unknown) => showError("Couldn’t show what gets shared", err));
+      .catch((err: unknown) => showError("Couldn’t preview the shared files", err));
   return (
     <>
       Void will securely store your sessions, memories and skills so everyone in {team.name} can see them. Other teams and
       workspaces are not affected.{" "}
-      <button type="button" className="link" onClick={show}>What gets shared?</button>
+      <button type="button" className="link" onClick={show}>
+        Preview shared files
+        <LinkArrow />
+      </button>
     </>
   );
 }

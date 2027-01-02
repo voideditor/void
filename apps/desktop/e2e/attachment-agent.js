@@ -36,7 +36,7 @@ test("a CLI agent reads the exact binary and PDF snapshots without inline media"
     { filename: "notes.pdf", mediaType: "application/pdf", bytes: [...Buffer.from("%PDF-1.4\n%%EOF")] },
   ];
   const composer = page.locator(".new-chat .composer");
-  await composer.locator("textarea").focus();
+  await composer.locator("[role=textbox]").focus();
   await composer.evaluate((box, files) => {
     const dataTransfer = new DataTransfer();
     for (const { filename, mediaType, bytes } of files) dataTransfer.items.add(new File([new Uint8Array(bytes)], filename, { type: mediaType }));
@@ -86,7 +86,7 @@ test("after restart a folderless agent can read only the linked file, without a 
     window.dispatchEvent(new DragEvent("drop", { dataTransfer, cancelable: true }));
   });
   await first.page.locator(".composer .file-card").waitFor();
-  await first.page.locator(".new-chat textarea").press("Enter");
+  await first.page.locator(".new-chat [role=textbox]").press("Enter");
   await first.page.locator(".thread .reply").getByText("File received").waitFor();
   await first.page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   const [chat] = savedChats(first.data);
@@ -117,7 +117,7 @@ test("after restart a folderless agent can read only the linked file, without a 
     return seen;
   }, { offset, sibling });
   await page.locator(".kanban .task-row").click();
-  const box = page.locator(".thread-composer textarea");
+  const box = page.locator(".thread-composer [role=textbox]");
   await box.fill("Read the end of the linked file");
   await box.press("Enter");
   await page.locator(".thread .reply").getByText("Checked the tail").waitFor();

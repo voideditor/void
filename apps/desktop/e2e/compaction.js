@@ -1,4 +1,4 @@
-// Compaction, as OpenCode does it (see src/main/compaction.ts): a chat near its model's window (40k
+// Compaction, as OpenCode does it (see src/main/compaction.ts): a chat near its model's window (28k
 // tokens here, from the catalog) is compacted before its next reply's call. The model's sent the chat
 // and asked for a summary in its template; the reply goes on from the summary, with the newest messages
 // as text beside it and the message it answers after it; the reply shows Compacted, which opens to the
@@ -17,6 +17,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { typedIn } = require("./lib/box");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "compaction");
 const DATA = path.join(WORK, "data");
@@ -52,7 +53,7 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
-// The catalog: Opus 5.5's window is 40k tokens, so it's compacted at 24k (40k less 16k kept free). Sonnet 5.5's isn't known.
+// The catalog: Opus 5.5's window is 28k tokens, so it's compacted at 24k (28k less 15% kept free). Sonnet 5.5's isn't known.
 // Haiku 5.5's is 200k: compacted at 170k, a summary begun ahead (once a reply's at work) from 144.5k.
 fs.writeFileSync(
   MODELS,
@@ -63,7 +64,7 @@ fs.writeFileSync(
       npm: "@ai-sdk/anthropic",
       env: ["ANTHROPIC_API_KEY"],
       models: {
-        "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 40000, output: 8000 } },
+        "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 28000, output: 8000 } },
         "claude-sonnet-5-5": { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", tool_call: true, release_date: "2026-01-01" },
         "claude-haiku-5-5": { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 200000, output: 8000 } },
       },
@@ -127,14 +128,14 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
     if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
     await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
-    await page.locator(".thread-composer textarea").waitFor();
+    await page.locator(".thread-composer [role=textbox]").waitFor();
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   /** Sends `text` in chat `id` and waits for its reply, saved. */
   const ask = async (id, text) => {
     const before = saved(id).messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(async () => saved(id).messages.length >= before + 2 && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
     return saved(id).messages.at(-1);
   };
@@ -156,8 +157,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     made[0]?.summary,
   );
   check(
-    made[0]?.recent.includes("[User]: Long, part 29") && !made[0].recent.includes("Long, part 0\n") && made[0].recent.length < 15000 * 4 && made[0].kept === 1,
-    "beside it, the newest messages as text (some 15k tokens), and the message the reply answers after it",
+    made[0]?.recent.includes("[User]: Long, part 29") && !made[0].recent.includes("Long, part 0\n") && made[0].recent.length < 28000 * 0.15 * 4 && made[0].kept === 1,
+    "beside it, the newest messages as text (no more than 15% of the window), and the message the reply answers after it",
     { recent: made[0]?.recent.slice(0, 200), length: made[0]?.recent.length, kept: made[0]?.kept },
   );
   check(
@@ -185,8 +186,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
 
   // ---- /compact: compacted now, the summary brought up to date
   const before = saved(LONG).messages.length;
-  await page.fill(".thread-composer textarea", "/compact");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "/compact");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await until(() => compactions(LONG).length === 2, 15000);
   made = compactions(LONG);
   await until(async () => (await page.locator(".messages:not([hidden]) .compacted").count()) === 2, 5000);
@@ -225,11 +226,11 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   // reply, Compacted; and only the compaction made is kept
   await open("Slow (slow compaction)");
   const slowBefore = saved(SLOW).messages.length;
-  await page.fill(".thread-composer textarea", "Carry on.");
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", "Carry on.");
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const titles = () => page.locator(".messages:not([hidden]) .reply .compacted .tool-call-title").allInnerTexts();
   const activity = page.locator(".messages:not([hidden]) .reply-pending .tool-group-title");
-  const cubes = () => page.locator(".messages:not([hidden]) canvas.void-braille").count();
+  const cubes = () => page.locator(".messages:not([hidden]) .void-braille").count();
   const going = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 5000);
   const spun = await page.locator(".messages:not([hidden]) .reply .spin").count();
   check(!!going && (await cubes()) === 1 && spun === 0 && !(await titles()).includes("Compacting"), "Compacting is the activity line's, its one cube, no line or spinner of its own", { titles: await titles(), cubes: await cubes(), spun });
@@ -253,8 +254,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await open("Ahead");
   await watchCompacting();
   const aheadBefore = saved(AHEAD).messages.length;
-  await page.fill(".thread-composer textarea", views);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", views);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await until(async () => saved(AHEAD).messages.length >= aheadBefore + 2 && !(await replying(AHEAD)), 60000);
   reply = saved(AHEAD).messages.at(-1);
   made = compactions(AHEAD);
@@ -278,8 +279,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   // ---- its summary not done at the window: Compacting while it's awaited, then Compacted where it ends
   await open("Ahead slow (slow compaction)");
   const slowAheadBefore = saved(AHEAD_SLOW).messages.length;
-  await page.fill(".thread-composer textarea", views);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", views);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const awaited = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 15000);
   check(!!awaited && (await cubes()) === 1, "one cube, on the activity line, while waiting for compaction to finish", { titles: await titles(), cubes: await cubes() });
   await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
@@ -298,15 +299,15 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   // ---- stopped while it's awaited: nothing's compacted, nothing fails
   await open("Ahead stopped (slow compaction)");
   const stopBefore = saved(AHEAD_STOP).messages.length;
-  await page.fill(".thread-composer textarea", views);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", views);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   const stopWaiting = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 15000);
   await page.locator('.composer button[aria-label="Stop"]').click();
   // Its turn's one message: Stop resets the chat to it within 5 s of its send, its words back in the box; later, it stops it
   // (the user's calls, Dec 23). Either way, nothing's compacted.
   await until(async () => !(await replying(AHEAD_STOP)), 15000);
   await until(async () => !(await titles()).includes("Compacting") && !(await activity.count()), 5000);
-  const resetTo = async () => saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
+  const resetTo = async () => saved(AHEAD_STOP).messages.length === stopBefore && (await typedIn(page.locator(".thread-composer [role=textbox]"))) === views;
   // Stopped, its message kept (with what reply there was: none, before its summary came), stopped by the user.
   const stoppedAt = () => saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
   // Saved once the reply's ended (main/edits.ts resetChat), a moment after the page shows it: waited for.

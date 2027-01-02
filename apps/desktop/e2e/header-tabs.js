@@ -35,6 +35,8 @@ fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 }
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
+fs.mkdirSync(path.join(REPO, "pages"));
+for (let i = 1; i <= 12; i++) fs.writeFileSync(path.join(REPO, "pages", `page-${i}.md`), `# Page ${i}\n`);
 git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
@@ -101,8 +103,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     "a project's new chat's page is its Kanban: its name, no tabs",
     await header(),
   );
-  await page.locator(".new-chat textarea").fill("make a video");
-  await page.locator(".new-chat textarea").press("Enter");
+  await page.locator(".new-chat [role=textbox]").fill("make a video");
+  await page.locator(".new-chat [role=textbox]").press("Enter");
   await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
   // Shown at once, as it's made; saved once its worktree's made.
   await page.waitForFunction(() => window.api.getState().then((s) => s.threads.some((t) => t.projectId === "p-demo" && !t.making)), null, { timeout: 20000 });
@@ -152,10 +154,42 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   // Typing while the tab is focused sends the character to the input box.
   await main.focus();
   await page.keyboard.type("c");
-  const replyBox = page.locator(".thread-composer textarea:visible");
-  const typed = await replyBox.inputValue();
+  const replyBox = page.locator(".thread-composer [role=textbox]:visible");
+  const typed = await replyBox.textContent();
   check(typed === "c" && (await transcript.count()) === 1, "a key typed on the Main agent tab goes to the input box without changing the view", typed);
   await replyBox.fill("");
+
+  // ---- a tab double-clicked: its chat renamed in place, as its sidebar row is (the user's call, Dec 26: "add double click on tab
+  // to rename"): its name picked, Enter keeps what's typed (its tab and its row say so); Escape leaves it as it was.
+  const named = () => main.locator(".label").textContent();
+  const wasNamed = await named();
+  const field = page.locator(".main-tab-list .main-tab-input");
+  await main.dblclick();
+  await field.waitFor({ timeout: 3000 });
+  // Focused, its words picked, a frame after it shows (NameInput: a closing menu would pull the focus back before then).
+  const opened = await field.evaluate(async (el) => {
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    return { value: el.value, picked: el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length };
+  });
+  await field.fill("Renamed in its tab");
+  await field.press("Enter");
+  const kept = await until(async () => (await field.count()) === 0 && (await named()) === "Renamed in its tab" && (await page.locator('.project-tasks .row[data-title="Renamed in its tab"]').count()) === 1);
+  await main.dblclick();
+  await field.waitFor({ timeout: 3000 });
+  await field.fill("Not kept");
+  await field.press("Escape");
+  const left = await until(async () => (await field.count()) === 0 && (await named()) === "Renamed in its tab");
+  check(
+    opened.value === wasNamed && opened.picked && !!kept && !!left,
+    "a tab double-clicked: its name typed over in place, picked; Enter keeps it (its tab and its sidebar row); Escape leaves it as it was",
+    { wasNamed, opened, kept: await named() },
+  );
+  // Its name back, for what follows.
+  await main.dblclick();
+  await field.waitFor({ timeout: 3000 });
+  await field.fill(wasNamed ?? "");
+  await field.press("Enter");
+  await until(async () => (await named()) === wasNamed);
 
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
   // pointed at. The task's column starts hidden: opened by its button, on a new tab, and the + here.
@@ -201,6 +235,47 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
 
   // ---- the column's tabs, dragged into another order
   await openByHand(page);
+  // With ⌘ or ⇧ held, what's picked in the New tab is a tab behind, and the New tab stays; one there already isn't made again (Andrew's
+  // calls, Dec 31). With the user in the column, ⌘T is another New tab there, no agent, as ⌥⌘T is from anywhere; with them in the
+  // chat, a new agent (Andrew's and Mathew's latest call, Jan 1).
+  const start = await sideTabs();
+  const choice = (label) => page.locator('.side-body[data-place="top"] .side-new-option', { hasText: label });
+  await choice("Files").click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
+  await choice("Browser").click({ modifiers: ["Shift"] });
+  await until(async () => (await sideTabs()).length === start.length + 2);
+  await choice("Files").click({ modifiers: ["Shift"] });
+  const lit = await until(() => page.evaluate(() => document.querySelector('.side-tabs [data-linked]')?.textContent === "Files"), 3000);
+  check(!!lit, "one that's open already is lit in the bar, so the click shows where it went", lit);
+  const behind = await sideTabs();
+  check(same(behind, [...start, "Files", "Browser"]), "⌘- or ⇧-clicked, a New tab's choice opens behind, once, the New tab still in front", { start, behind });
+  const agents = () => page.locator(".main-header .main-tab-item").count();
+  const had = await agents();
+  // As main/shortcuts.ts tells the page a key was pressed (⌥⌘T, ⌘T).
+  const press = (command) => app.evaluate(({ BrowserWindow }, command) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", command, false), command);
+  await press("new-side-tab");
+  await until(async () => (await sideTabs()).length === behind.length + 1);
+  const added = await sideTabs();
+  check(added.at(-1) === "New tab*" && (await agents()) === had, "⌥⌘T in the column: a New tab there, no agent", { added, had });
+  await press("new-agent");
+  await until(async () => (await sideTabs()).length === added.length + 1);
+  const more = await sideTabs();
+  check(more.at(-1) === "New tab*" && (await agents()) === had, "⌘T in the column: a New tab there too, no agent", { more, had });
+  await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: "New tab" }).last().hover();
+  await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: "New tab" }).last().locator(".side-tab-close").click();
+  await until(async () => (await sideTabs()).length === added.length);
+  await page.locator(".thread-composer [role=textbox]:visible").first().click();
+  await press("new-agent");
+  const shownTab = () => page.evaluate(() => document.querySelector(".main-header .main-tab-item.selected")?.dataset.place ?? null);
+  const agent = await until(async () => (await agents()) === had + 1 && (await shownTab()) === `Agent ${had}`);
+  await main.click();
+  const unchanged = await until(async () => (await shownTab()) === "Main agent" && same(await sideTabs(), added));
+  check(agent && unchanged, "⌘T in the chat: a new agent, shown, no tab added beside it", { header: await header(), added, now: await sideTabs() });
+  for (const label of ["New tab", "Browser", "Files"]) {
+    await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: label }).last().hover();
+    await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: label }).last().locator(".side-tab-close").click();
+  }
+  await until(async () => (await sideTabs()).length === start.length);
+  await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: "New tab" }).last().click();
   await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Terminal" }).click();
   await until(async () => (await sideTabs()).includes("Terminal*"));
   const was = await sideTabs();
@@ -210,6 +285,74 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   check(same(now, [was.at(-1), ...was.slice(0, -1)]) && now[0] === "Terminal*", "the column's last tab, dragged first, goes first, still shown", { was, now });
   await drag(side.first(), side.last());
   check(same(await sideTabs(), was), "and back", { was, now: await sideTabs() });
+
+  // ---- more of the column's tabs than fit: they fade out at an edge with more past it, sharp at an end they're scrolled to
+  // (docs/design.md, Tabs); none while they fit
+  const sideList = page.locator('.side-tabs[data-place="top"] .side-tab-list');
+  // Scrolled once its tabs are drawn and settled: the tab shown is brought into view again as its list's size is first seen, a
+  // frame after it's shown (useShownTabInView), which would take a scroll made before that back to it.
+  const fades = (left, list = sideList) =>
+    list.evaluate(async (el, left) => {
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      el.scrollLeft = left ?? el.scrollWidth;
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      const style = getComputedStyle(el);
+      return { start: style.getPropertyValue("--fade-start"), end: style.getPropertyValue("--fade-end"), masked: style.maskImage !== "none" };
+    }, left);
+  const fitting = await fades(0);
+  for (let i = 0; i < 8; i++) await plus.click();
+  await until(async () => (await sideTabs()).length === was.length + 8);
+  const edges = { start: await fades(0), middle: await fades(100), end: await fades(null) };
+  check(
+    same(fitting, { start: "0px", end: "0px", masked: true }) &&
+      same(edges, { start: { start: "0px", end: "24px", masked: true }, middle: { start: "24px", end: "24px", masked: true }, end: { start: "24px", end: "0px", masked: true } }),
+    "more of the column's tabs than fit fade out at an edge with more past it, and only there",
+    { fitting, ...edges },
+  );
+  // As narrow as the column goes, too narrow for all the room round a tab: one picked with more after it has its end, its ×
+  // there, clear of the fade. Background's, the longest: a New tab's fits with all of it, just.
+  const pull = async (dx) => {
+    const handle = await page.locator(".main-split > .split-handle").boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + dx, handle.y + 200, { steps: 8 });
+    await page.mouse.up();
+  };
+  const wide = (await page.locator(".side").boundingBox()).width;
+  await pull(400);
+  const narrow = (await page.locator(".side").boundingBox()).width;
+  const long = side.nth(was.length + 3).locator(".side-tab-main");
+  await long.click();
+  await choice("Background").click();
+  await until(async () => (await sideTabs())[was.length + 3] === "Background*");
+  await side.nth(was.length + 4).locator(".side-tab-main").click();
+  await long.click();
+  const clear = await sideList.evaluate((el) => {
+    const [list, tab] = [el.getBoundingClientRect(), el.querySelector(".side-tab.selected").getBoundingClientRect()];
+    return { after: Math.round(list.right - tab.right), before: Math.round(tab.left - list.left), tab: Math.round(tab.width), list: Math.round(list.width) };
+  });
+  check(narrow < 270 && clear.list < 64 + clear.tab + 32 && clear.after >= 24 && clear.before >= 0, "the column at its narrowest: a tab picked has its end clear of the fade", { wide, narrow, ...clear });
+  await pull(narrow - wide);
+  for (let i = 0; i < 8; i++) {
+    await side.last().hover();
+    await side.last().locator(".side-tab-close").click();
+  }
+  await until(async () => (await sideTabs()).length === was.length);
+  // Its open files' tabs, the same.
+  await plus.click();
+  await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Files" }).click();
+  await page.locator('.file-node[data-path="pages"]').click();
+  const fileTabs = page.locator(".side-body .file-tabs");
+  await page.locator('.file-node[data-path="pages/page-1.md"]').click();
+  await fileTabs.locator(".file-tab").waitFor();
+  const oneFile = await fades(0, fileTabs);
+  for (let i = 2; i <= 12; i++) await page.locator(`.file-node[data-path="pages/page-${i}.md"]`).click();
+  await until(async () => (await fileTabs.locator(".file-tab").count()) === 12);
+  const fileEdges = { start: await fades(0, fileTabs), middle: await fades(100, fileTabs), end: await fades(null, fileTabs) };
+  check(same(oneFile, fitting) && same(fileEdges, edges), "more open files than fit fade the same", { oneFile, ...fileEdges });
+  await side.last().hover();
+  await side.last().locator(".side-tab-close").click();
+  await until(async () => (await sideTabs()).length === was.length);
 
   // ---- more tabs than fit: they scroll sideways in their bar (a scrollbar there), the page doesn't
   const tabTop = () => page.locator(".main-header .main-tab-item").first().evaluate((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);
@@ -240,6 +383,41 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     overflow.tabs && overflow.scrolls === "auto" && !overflow.pageWide && overflow.mainScrolled === 0 && topAfter === topBefore && !!thumbShown && thumbLook?.native === "none" && thumbLook.height === 3 && thumbLook.atBottom === 0 && !!faded,
     "more tabs than fit: they scroll in their own bar, the page doesn't; their scrollbar a thin thumb over the bar's bottom edge (moving none), there while they're pointed at, fading after",
     { ...overflow, topBefore, topAfter, thumbShown, thumbLook, faded },
+  );
+
+  // Scrolled to their start or their end, the + in sight at their bar's end, outside what scrolls (core controls stay put: the
+  // column beside the chat, opened, had pushed it past the chat's column's edge, Dec 31), as far from what ends their bar (the
+  // chat's column's edge, the column beside it open; its toggle, shut) as the first tab is from its left (Mathew's call, Dec 31:
+  // "this rightmost plus button ... has too much space to its right, more than the left most tab has to its left"), and all of it
+  // its own: none of it the split line's room to grab.
+  const ends = () =>
+    list.evaluate((el) => {
+      const bar = document.querySelector(".main-header").getBoundingClientRect();
+      const toggle = document.querySelector(".main-header .panel-toggles");
+      const at = (left) => {
+        el.scrollLeft = left;
+        const plus = document.querySelector(".main-header .main-tab-add").getBoundingClientRect();
+        const own = [0.5, 1.5].every((d) => document.elementFromPoint(plus.right - d, plus.top + plus.height / 2)?.closest(".main-tab-add"));
+        return { after: (toggle ? toggle.getBoundingClientRect().left : bar.right) - plus.right, own, scrolled: el.scrollLeft };
+      };
+      const [start, end] = [at(0), at(el.scrollWidth)];
+      el.scrollLeft = 0;
+      return { before: el.querySelector(".main-tab-item").getBoundingClientRect().left - bar.left, start, end, to: toggle ? "toggle" : "edge" };
+    });
+  // Each agent's tab has the column beside it as its own was left (the newest, shut): measured as it is, then the other way, then
+  // put back. The toggle is in the chat's bar only while the column's shut.
+  const toggled = async (shut) => {
+    await page.click('button[aria-label="Side panel"]');
+    return until(async () => (await page.locator(".main-header .panel-toggles").count()) === (shut ? 1 : 0));
+  };
+  const asLeft = await ends();
+  const flipped = (await toggled(asLeft.to === "edge")) && (await ends());
+  await toggled(asLeft.to === "toggle");
+  const sides = Object.fromEntries([asLeft, flipped].filter(Boolean).map((e) => [e.to === "edge" ? "open" : "shut", e]));
+  check(
+    !!sides.open && !!sides.shut && [sides.open, sides.shut].every((e) => e.before === 2 && e.end.scrolled > 0 && [e.start, e.end].every((p) => Math.abs(p.after - e.before) <= 0.5 && p.own)),
+    "their + in sight at their bar's end, scrolled to their start or their end: as far from what ends their bar as the first tab is from its left, 2: the chat's column's edge, the column beside it open, all of the + its own there; its toggle, shut",
+    sides,
   );
 
   // A tab cut off at the bar's right, clicked: its list scrolls it whole into sight (its × too), a generous 64 before it and

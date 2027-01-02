@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, Circle, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Archive, Blocks, BookOpen, Camera, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactNode } from "react";
@@ -8,17 +8,19 @@ import { askedOf } from "../shared/messages";
 import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
-import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
+import { AgentLine, AgentReport, Compacted, Fold, SentToAgent } from "./AppLines";
 import { useOpenFile } from "./fileLinks";
 import { useOpenChange } from "./TurnEdits";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
-import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
-import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
+import { BotIcon } from "./stateIcons";
+import { PlanSteps, type PlanState } from "./PlanSteps";
+import { asideOf, imagesOf, RunBody, ToolImages, ToolLines, viewPictures, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
+import { Caret } from "./ui/Caret";
 import { VoidBraille } from "./ui/VoidBraille";
 import { ActivityAtEnd, useRunOpen } from "./activity";
 import "./ToolCall.css";
@@ -75,6 +77,7 @@ const VERBS = {
   Stop: ["Stopping", "Stopped"], "Wait for": ["Waiting for", "Waited for"], Message: ["Messaging", "Messaged"], Update: ["Updating", "Updated"],
   "Hover over": ["Hovering over", "Hovered over"], Drag: ["Dragging", "Dragged"], Scroll: ["Scrolling", "Scrolled"], Press: ["Pressing", "Pressed"],
   Type: ["Typing", "Typed"], Set: ["Setting", "Set"], Upload: ["Uploading", "Uploaded"], Close: ["Closing", "Closed"], Use: ["Using", "Used"],
+  Archive: ["Archiving", "Archived"],
 } as const;
 type Verb = keyof typeof VERBS;
 
@@ -135,10 +138,10 @@ const preview: Describe = (i) => {
   const line = `Preview: ${str(i.title)}`;
   return { icon: AppWindow, verb: null, what: clip(line, 60), full: isString(i.command) ? `${line}, running ${i.command}` : line };
 };
-/** A PR reviewer's look at its commit's changes (the Changes tab's icon): some files', or all of them. */
-const commitChanges: Describe = (i) => {
+/** A PR bot's look at its pull request's changes, or an earlier version's at its commit's (the Changes tab's icon): some files', or all of them. */
+const changesOf = (of: string): Describe => (i) => {
   const paths = Array.isArray(i.paths) ? i.paths.map(str).filter(Boolean) : [];
-  return paths.length === 0 ? step(FileDiff, "Read", "the commit's changes") : step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
+  return paths.length === 0 ? step(FileDiff, "Read", `the ${of}'s changes`) : step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
 };
 /** Codex's gives a patch; Cursor's, the file. */
 const patch: Describe = (i) => {
@@ -159,7 +162,7 @@ const TOOLS: [string, Describe][] = [
   ["list list_dir list_dir_v2", on(Search, "List", file, baseName)],
   ["glob Glob file_search glob_file_search", on(Search, "Look for", pattern, clip)],
   ["grep Grep rg ripgrep_raw_search grep_search codebase_search semantic_search_full", on(Search, "Search for", pattern, clip)],
-  ["commit_diff", commitChanges],
+  ["commit_diff", changesOf("commit")], ["pr_diff", changesOf("pull request")],
   ["WebFetch webfetch web_fetch", on(Globe, "Read", field("url"), site)],
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.
@@ -169,7 +172,7 @@ const TOOLS: [string, Describe][] = [
     const { name, ended } = reportedAs(str(i.title));
     return named(Sparkles, `${clip(name, 60 - ended.length - 1)} ${ended}`);
   }],
-  // An earlier version's follow-up to a background agent (message_agent's now).
+  // An earlier version's follow-up to a background agent (send_message's now).
   ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
   ["ask_user_options ask_user ask_user_text wait_for_user", questions],
@@ -185,7 +188,7 @@ const TOOLS: [string, Describe][] = [
   ["check_background task_output", (i) => step(Timer, "Check", "terminal", str(i.id))],
   ["stop_background task_stop", on(Timer, "Stop", field("id"), short)],
   // Finished as it was asked; still going, it's a line of the Background tab's (WorkLine).
-  ["watch_checks", () => step(ListChecks, "Check", "CI")],
+  ["watch_checks", () => step(ListChecks, "Read", "the checks")],
   ["run_in_terminal", (i) => step(SquareTerminal, "Run", `${programOf(command(i))} in the terminal`, `${command(i)} in the terminal`)],
   ["read_terminal", () => step(SquareTerminal, "Read", "the terminal")],
   ["exec", () => step(SquareTerminal, "Run", "code")],
@@ -221,18 +224,24 @@ const TOOLS: [string, Describe][] = [
   ["search_chats", (i) => step(MessagesSquare, "Search", clip(`${whose(i)}chats`, 60), `for "${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
   ["list_team_tasks", () => step(Users, "List", "the team's sessions")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
-  // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
+  // An earlier version's session under its own (start_session's now), and a task's agents (names of theirs too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
-  // Look up reviewers with the magnifier. Run them with the same bot icon as on the board.
-  ["list_reviewers", () => step(Search, "Check", "on the review bots")],
+  // The project's PR bots: looked up (an earlier version's, run and written by the agent).
+  // An earlier version's: a change to one, or a new one.
+  ["propose_pr_bot_edit", (i) => named(FilePen, str(i.bot) ? `Proposed a change to ${str(i.bot)}` : `Proposed the PR bot ${str(i.name)}`)],
+  ["list_pr_bots list_reviewers", () => step(Search, "Check", "on the PR bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
-  ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
-  // A reviewer's verdict, with its magnifier (as its runs have it).
+  ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the PR bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the PR bots")],
+  // A PR bot's: what it learns, and its verdict, with its magnifier (as its runs have it).
+  ["save_learning", (i) => step(BookOpen, "Write", "a learning", `a learning: ${str(i.learning)}`)], ["delete_learning", () => step(BookOpen, "Delete", "a learning")],
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
+  // Archiving itself; an earlier version's bots.
+  ["archive_self", () => step(Archive, "Archive", "this session")],
+  ["set_bot_instructions", (i) => step(FilePen, "Write", `${str(i.bot)}’s instructions`)],
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
   ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
-  ["message_agent message_branch", on(MessagesSquare, "Message", (i) => agentLabel(pick(i, "agent branch")), clip)],
+  ["send_message message_agent message_branch", on(MessagesSquare, "Message", (i) => agentLabel(pick(i, "agent to branch")), clip)],
   ["interrupt_agent stop_agent", on(X, "Stop", (i) => agentLabel(str(i.agent)), clip)],
   ["kill_agent", on(X, "Close", (i) => agentLabel(str(i.agent)), clip)],
   // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
@@ -245,11 +254,16 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
 /** How a call's words are asked for (describeCall). */
 type View = "short" | "whole" | "waiting" | "doing";
 
+/** What check_message found, on its line. */
+const MESSAGE_IS: Partial<Record<string, string>> = { requested: "still waiting", sent: "sent", declined: "declined", revoked: "revoked" };
+
 function otherCall(name: string, part: Part, view: View): Step {
   const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
-  if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result));
+  if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result, { waiting: view === "waiting", failed: part.state === "output-error" }));
+  // What it found, once it's found: never in the activity line, which says what it does ("Checking on a message").
+  if (name === "check_message") return step(MessagesSquare, "Check", ["on a message", view !== "doing" && MESSAGE_IS[str(result.status)]].filter(Boolean).join(": "));
   const requested = str(inputOf(part).name);
-  if (name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
+  if (name === "connect_plugin" || name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
   const plugin = pluginCall(name, part.title);
   if (!plugin) return named(Blocks, part.title || name);
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
@@ -296,16 +310,8 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
-export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
-
-/** Its steps with the last done too, if every one before it is and it's still going (ChatPlan checkedOff); else as it is. */
-export function lastStepDone(part: Part): Part {
-  const input = inputOf(part);
-  const todos = todosOf(input);
-  const last = todos.at(-1);
-  if (last?.status !== "in_progress" || !todos.slice(0, -1).every((t) => t.status === "completed")) return part;
-  return { ...part, input: { ...input, todos: [...todos.slice(0, -1), { ...last, status: "completed" }] } };
-}
+/** Nothing left in it: every step done, or cancelled. */
+export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed" || t.status === "cancelled");
 
 export function showsToolCall(part: Part): boolean {
   // Don't show a partial checklist, even inline: the agent may still fail to write it.
@@ -315,7 +321,7 @@ export function showsToolCall(part: Part): boolean {
 
 // An ask can reach the transcript before its request arrives. Other tools wait only while the user is asked to allow them.
 export const PendingRequests = createContext<readonly UserRequest[]>([]);
-// propose_plugin checks the registry first and may never ask. Wait only once its card arrives.
+// connect_plugin checks the registry first and may never ask. Wait only once its card arrives.
 const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wait_for_user", "ask_user_env_var", "request_env_var"]);
 const needsInput = (part: Part, requests: readonly UserRequest[]) =>
   running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId));
@@ -339,10 +345,15 @@ export function useRows(calls: GroupItem[]) {
   return { rows, gallery, lines: addedUp(rows.map((row) => row.lines)), waiting, busy: !waiting && active };
 }
 
-/** What a finished run's calls did, for its line (runWords): each done, but plans, and what arrived (reports, compactions). */
-const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => (part.type === "compacted" || arrived(part) || part.state !== "output-available" || isTodo(part)
-  ? []
-  : [{ ...stepOf(part, "short"), name: getToolName(part), words: describeCall(part)[1] }]));
+/**
+ * What a finished run's calls did, for its line (runWords): each done but what arrived (reports, compactions); its plan as its
+ * own line says it (Made a plan, Updated the plan), never left out of its words.
+ */
+const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => {
+  if (part.type === "compacted" || arrived(part) || part.state !== "output-available") return [];
+  const todo = isTodo(part);
+  return [{ ...stepOf(part, "short"), name: getToolName(part), words: todo ? plan(inputOf(part)).what : describeCall(part)[1], plan: todo }];
+});
 
 /**
  * A run of calls in a reply, as one line, what they did ("Modified ToolCall.css, ran 2 commands"); opened, a line each. Done,
@@ -354,16 +365,14 @@ export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
   const words = busy ? "Running tools" : runWords(doneOf(calls))[1];
   return (
-    <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-aside")} open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className={clsx("tool-group", asideOf(open, gallery))} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
         <span className="tool-group-title">{waiting ? "Waiting for you" : words}</span>
         <CallState failed={false} busy={busy} waiting={waiting} />
         <ToolLines lines={lines} />
-        {chevron}
+        <Caret />
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} />
-      {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
-      {open && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
+      <RunBody open={open} gallery={gallery}>{() => rows.map(groupLine)}</RunBody>
     </Collapsible.Root>
   );
 }
@@ -371,12 +380,15 @@ export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
 /** A call's input, as it's to be given: a plugin's tool shows it to be allowed (Asks). */
 export const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
 
-/** Its right-click menu: its input to copy, and what came back, or its error. */
+/** What a call to allow would save, to read first, where it's words: a bot's instructions, which it follows on its own from then on. */
+export const wordsToAllow = (part: Part): string | undefined => (getToolName(part) === "set_bot_instructions" ? str(inputOf(part).instructions) || undefined : undefined);
+
+/** Its right-click menu: its input to copy (I), and what came back (O), or its error (E): a menu's fixed entries each have a key (Menu). */
 export function menuOf(part: Part): MenuEntry[] {
-  const copy = (label: string, text: string): MenuEntry => ({ label, run: () => void navigator.clipboard.writeText(text) });
-  const input = copy("Copy input", inputText(part));
-  if (part.state === "output-available") return [input, copy("Copy output", outputText(part.output))];
-  return part.state === "output-error" ? [input, copy("Copy error", part.errorText)] : [input];
+  const copy = (label: string, key: string, text: string): MenuEntry => ({ label, key, run: () => void navigator.clipboard.writeText(text) });
+  const input = copy("Copy input", "i", inputText(part));
+  if (part.state === "output-available") return [input, copy("Copy output", "o", outputText(part.output))];
+  return part.state === "output-error" ? [input, copy("Copy error", "e", part.errorText)] : [input];
 }
 
 /**
@@ -435,13 +447,13 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
       <span className="tool-call-title">{words}</span>
       <CallState failed={failed} busy={false} waiting={waiting} />
       <ToolLines lines={lines} />
-      {body && chevron}
+      {body && <Caret />}
     </>
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
       <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-aside")}>
-        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <OpensFile part={part} changed={!!lines && lines.added + lines.removed > 0}>{head}</OpensFile>}
+        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <OpensFile part={part} pictures={pictures} changed={!!lines && lines.added + lines.removed > 0}>{head}</OpensFile>}
         <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
@@ -450,17 +462,20 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
 }
 
 /**
- * A line with nothing under it: one that reads, writes or edits a file opens it beside the chat, clicked anywhere on it, as a
- * reply's link to it does (the user's call, Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I
- * click one IT should open that file"); one that changed it, its lines added and removed after it (`changed`), on its change, in
- * Changes (Dec 23: "when there's +- change it should take you to the diff thing not the raw file"). In an opened run of calls,
- * filled across as it's pointed at. Else it's words.
+ * A line with nothing under it: one whose call came back with pictures (a picture read, a screenshot) opens its first, bigger over
+ * the window, as its thumbnail under it does (the user's call, Dec 31: "with images you have to be able to ... click"); one that
+ * reads, writes or edits a file opens it beside the chat, clicked anywhere on it, as a reply's link to it does (the user's call,
+ * Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"), a
+ * picture, a recording or a PDF in the system's app for it (fileLinks.tsx isMedia); one that changed it, its lines added and
+ * removed after it (`changed`), on its change, in Changes (Dec 23: "when there's +- change it should take you to the diff thing
+ * not the raw file"). Else it's words.
  */
-function OpensFile({ part, changed, children }: { part: Part; changed: boolean; children: ReactNode }) {
+function OpensFile({ part, pictures, changed, children }: { part: Part; pictures: Pictures; changed: boolean; children: ReactNode }) {
   const openFile = useOpenFile();
   const openChange = useOpenChange();
   const open = changed && openChange ? openChange : openFile;
   const path = fileOf(part);
+  if (pictures.count > 0) return <button type="button" className="tool-call-head tool-call-opens" data-opens="picture" onClick={(e) => viewPictures(e.currentTarget, pictures)}>{children}</button>;
   if (!open || !path) return <div className="tool-call-head">{children}</div>;
   return <button type="button" className="tool-call-head tool-call-opens" data-file={path} data-opens={open === openChange ? "change" : "file"} onClick={() => open(path)}>{children}</button>;
 }
@@ -477,10 +492,10 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
   return (
     <MenuOn entries={() => menuOf(part)}>
       <div className={clsx("tool-call", failed && "failed")} data-work={work.id}>
-        <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
+        <button type="button" className="tool-call-head tool-call-opens tool-call-button" onClick={onOpen}>
           <span className="tool-call-title">{title}</span>
           <CallState failed={failed} busy={false} />
-          <ArrowUpRight size={12} className="tool-call-chevron" />
+          <ArrowUpRight size={12} className="tool-call-away" />
         </button>
       </div>
     </MenuOn>
@@ -490,48 +505,25 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
 /** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
 export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
-  if (request.reviewer) return { icon, about: `Review bot · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
-/** A checklist an agent keeps, as a reply wrote it (an earlier version of the plan): a line saying how far it's got, which opens to its steps. */
-export type PlanState = "working" | "waiting" | "paused";
-export const TodoList = ({ part, open = false, state = "paused" }: { part: Part; open?: boolean; state?: PlanState }) => (
-  <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
+/**
+ * A checklist an agent keeps, as a reply wrote it (an earlier version of the plan, or one whose turn is over): a line saying how
+ * far it's got, which opens to its steps as they were, its current one a circled dot, none turning.
+ */
+export const TodoList = ({ part, open = false }: { part: Part; open?: boolean }) => (
+  <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps todos={todosOf(inputOf(part))} state={null} /></Fold>
 );
 
 /**
- * The chat's current plan (ChatPlan): its line, Plan alone, never how far it's got (its steps say that), and its steps always
- * shown under it, nothing to fold (the user's calls, Dec 22: "Plan 4 of 7 done shouldnt be collapsible", "dont say plan5 of 8
- * done leave that off just say plan").
+ * The chat's current plan (ChatPlan), while its turn runs: its line, Plan alone, never how far it's got (its steps say that), and
+ * its steps always shown under it, nothing to fold (the user's calls, Dec 22: "Plan 4 of 7 done shouldnt be collapsible", "dont
+ * say plan5 of 8 done leave that off just say plan"), its current step as its reply is (`state`: working, or waiting on the user).
  */
-export const PlanBox = ({ part, state = "paused" }: { part: Part; state?: PlanState }) => (
+export const PlanBox = ({ part, state }: { part: Part; state: PlanState }) => (
   <div className="todo plan-box">
     <div className="tool-call-head"><span className="tool-call-title">Plan</span></div>
-    <PlanSteps part={part} state={state} />
+    <PlanSteps todos={todosOf(inputOf(part))} state={state} />
   </div>
 );
-
-const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: StepDoneIcon, in_progress: StepDotIcon, cancelled: CircleX };
-
-/**
- * Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). One not
- * started is a plain, solid ring (the user's call, Dec 22: "make them ... solid rings"; dashed till then).
- */
-function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
-  return (
-    <ul className="todo-list">
-      {todosOf(inputOf(part)).map((todo, i) => {
-        const turning = state === "working" && todo.status === "in_progress";
-        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? Circle;
-        return (
-          <li key={i} className={clsx("todo-step", todo.status)}>
-            <Icon size={14} className={clsx(turning && "spin")} />
-            <span>{todo.content}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-

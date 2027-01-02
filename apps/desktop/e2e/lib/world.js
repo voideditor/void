@@ -1,7 +1,7 @@
 // A world with something on every screen, for the checks that go over all of them (e2e/jitter*.js), as scripts/tour.js's:
 // a repository on GitHub (shop) with two tasks' worktrees, one with commits, changes, tests and CI, the other with
 // pull requests (a stand-in gh); a project without a folder (blog), a chat in no project; active, done and archived tasks,
-// including saved unstarted tasks and priorities; a task's agents; its Claude Code chat; PR reviewers and their runs; a
+// including saved unstarted tasks and priorities; a task's agents; its Claude Code chat; a session on a schedule; PR bots and their runs; a
 // model with effort levels; plugins' registry and curated list, here. And the app launched on it, hidden, with what reaches
 // outside it stubbed: links and editors open nowhere, sign-ins and updates go nowhere, nothing's put on the clipboard, no
 // folder's asked for.
@@ -164,9 +164,15 @@ function seed(name) {
   }
   fs.writeFileSync(path.join(claudeDir, "11111111-2222-4333-8444-555555555555.jsonl"), `${lines.map((e) => JSON.stringify(e)).join("\n")}\n`);
 
-  // Shop's PR reviewers, and their reviews of the checkout's commit (its Background tab; a bot's Runs).
+  // A session on a schedule (not due while a check runs).
+  const schedule = { every: "day", interval: 1, minute: 0, hour: 9, days: [1], date: 1 };
+  thread("summary", { title: "Morning summary", createdAt: at - 2000, triggers: [{ id: randomUUID(), kind: "schedule", schedule, nextAt: now + 86_400_000 }], messages: conversation("The summary", 1) });
+
+  // Shop's PR bots, and their reviews of the checkout's commit (its Background tab; a PR bot's Runs), each of the pull request the
+  // stand-in gh has a page for. None reviews while a check runs: what that gh lists says no commit, so no look can tell of one.
   const BOTS = { "Code quality": "Ensure tests exist to cover each change, and that the code is simple.", "UI quality": "Ensure every screen it changes looks right in light and dark.", Flash: "Ensure nothing flashes, flickers or jumps." };
-  const bots = Object.entries(BOTS).map(([botName, instructions]) => ({ id: randomUUID(), projectId: "p-shop", name: botName, instructions, runs: { kind: "local" } }));
+  const bots = Object.entries(BOTS).map(([botName, instructions]) => ({ id: randomUUID(), projectId: "p-shop", name: botName, instructions, rule: { types: ["opened", "synchronize", "ready_for_review", "reopened"], branches: ["main"] } }));
+  const pr = { number: 12, title: "Round totals to cents", url: "https://github.com/acme/shop/pull/12" };
   fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(bots));
   const sha = git(CHECKOUT, "rev-parse", "HEAD");
   const runs = bots.map((bot, i) => {
@@ -181,7 +187,7 @@ function seed(name) {
         messages: [{ id: randomUUID(), role: "user", text: `Review commit ${sha.slice(0, 7)}.`, createdAt: at }, { id: randomUUID(), role: "assistant", text: said, parts: [{ type: "step-start" }, { type: "text", text: said }], createdAt: at + 1 }],
       }),
     );
-    return { id: `run-${i}`, reviewerId: bot.id, reviewer: bot.name, projectId: "p-shop", task: CHECKOUT, commit: { sha, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
+    return { id: `run-${i}`, reviewerId: bot.id, reviewer: bot.name, projectId: "p-shop", task: CHECKOUT, pr, commit: { sha, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
   });
   fs.writeFileSync(path.join(DATA, "review-runs.json"), JSON.stringify(runs));
   return { WORK, DATA, BIN, HOME, MAIN, CHECKOUT, TOTALS, MODELS, env, ids, git };
@@ -239,17 +245,18 @@ function curated(world, registryUrl) {
 const STUBS = ["openExternal", "openInEditor", "signIn", "signUp", "verifyCode", "resendCode", "forgotPassword", "newPassword", "signInWithGoogle", "connectGitHub", "signInToGitHub", "signInPlugin", "reconnectPlugin", "installUpdate", "checkForUpdate", "browserNavigate", "previewOpen"];
 
 /**
- * The app on `world`, hidden, `width` by 800, its outside stubbed; `extra` env; `empty`, on a data folder of its own with nothing
+ * The app on `world`, hidden, `width` by 800, its outside stubbed; `extra` env, `flags` its arguments; `empty`, on a data folder of its own with nothing
  * in it (the first run: the Welcome screen). { app, page, errors }.
  */
-async function launch(world, { width = 1280, height = 800, registryUrl = null, extra = {}, empty = false, retina = false } = {}) {
+async function launch(world, { width = 1280, height = 800, registryUrl = null, extra = {}, empty = false, retina = false, flags = [] } = {}) {
   const data = empty ? path.join(world.WORK, "empty") : world.DATA;
   fs.mkdirSync(data, { recursive: true });
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai", ...(retina ? [RETINA] : [])],
+    args: [APP, "--hidden", "--mock-ai", ...(retina ? [RETINA] : []), ...flags],
     env: Object.fromEntries(
-      Object.entries({ ...world.env, PATH: `${world.BIN}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: world.MODELS, VOID_PLUGIN_HOME: world.HOME, ...(registryUrl && { VOID_MCP_REGISTRY: registryUrl, VOID_CURATED_PLUGINS: curated(world, registryUrl) }), ...extra }).filter(
+      // (Windows' own is Path: one of them alone, or which it takes is anyone's guess.)
+      Object.entries({ ...Object.fromEntries(Object.entries(world.env).filter(([key]) => !/^path$/i.test(key))), PATH: `${world.BIN}${path.delimiter}${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: world.MODELS, VOID_PLUGIN_HOME: world.HOME, ...(registryUrl && { VOID_MCP_REGISTRY: registryUrl, VOID_CURATED_PLUGINS: curated(world, registryUrl) }), ...extra }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),
       ),
     ),

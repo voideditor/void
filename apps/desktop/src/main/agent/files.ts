@@ -285,7 +285,7 @@ export function searchTools(ctx: WorktreeContext) {
         // git grep exits 1 when nothing matches; its reply stopped, it's stopped.
         const { stdout } = await exec("git", args, { cwd, maxBuffer: 32 * MB, signal: ctx.signal }).catch((err: unknown) => {
           if (err instanceof Error && "code" in err && err.code === 1) return { stdout: "" };
-          throw new Error((err instanceof Error && "stderr" in err && typeof err.stderr === "string" && err.stderr.trim()) || String(err));
+          throw err;
         });
         const lines = stdout.split("\n").filter(Boolean).map((line) => base + line);
         return { count: lines.length, matches: clip(lines.slice(0, LINES_LISTED).join("\n")), truncated: lines.length > LINES_LISTED };

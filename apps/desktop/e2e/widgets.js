@@ -79,8 +79,8 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   const send = async (id, text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(() => replying(id), 3000);
     await until(async () => !(await replying(id)), 20000);
   };
@@ -91,7 +91,7 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
   };
   await page.waitForSelector(".sidebar");
   await openTask("Draw it");
-  await page.locator(".messages:not([hidden]) .thread-composer, .thread-composer textarea").first().waitFor();
+  await page.locator(".messages:not([hidden]) .thread-composer, .thread-composer [role=textbox]").first().waitFor();
 
   // ---- in a chat: inline in the reply, as tall as what's in it, in the app's colors, its script run
   await send(CHAT, tool("show_widget", { html: BOX }));

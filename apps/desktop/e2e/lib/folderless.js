@@ -17,6 +17,8 @@ async function folderless(t, ...flags) {
   save("projects", [{ id: "no-project", name: "No project" }]);
   save("api", {});
   save("cli-agents", { codex: { found: { path: path.join(bin, "stand-in"), how: "Test" }, models: [{ id: "test", label: "Test" }] } });
+  // Ask picked, which the approval cards its checks answer need: a new install starts with Full access.
+  save("chat-settings", { autoApprove: false });
   fs.writeFileSync(path.join(bin, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
   return launch(t, home, data, bin, flags);
 }

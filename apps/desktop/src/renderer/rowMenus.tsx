@@ -1,28 +1,34 @@
 import { ArrowUpRight, UsersRound } from "lucide-react";
-import { ownsSession, type ThreadInfo, type Worktree } from "../shared/types";
+import { GROUPS_ON } from "../shared/labels";
+import { ownsSession, type AppState, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu } from "./GroupMenu";
-import { labelsOf } from "./labels";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
-import { markRead, markUnread } from "./queries";
-import { repeatMenu } from "./repeatMenu";
+import { deletionRead, markRead, markUnread, readDeletion } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
+import { canTrigger, scheduleEntries } from "./Triggers";
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
-import { linesOfRow, RowHistory, type Row } from "./TaskRow";
+import { LineCounts } from "./LineCounts";
+import { linesOf } from "./taskTabs";
+import { agentsOf, holds, RowHistory, type Row } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
 
 /* A session's row's menus and what clicking it opens, on the board and in the sidebar alike (Kanban.tsx, Sidebar.tsx). */
 
+/** What a board's rows and their menus are drawn from. */
+export type RowsContext = MenuContext & { state: AppState };
+
 export function renameMenu(chat: ThreadInfo, context: MenuContext): MenuEntry[] {
-  if (!ownsSession(chat, context.state.accountId)) return [];
+  if (!ownsSession(chat, context.accountId)) return [];
   return [{ label: "Rename", key: "r", run: () => context.rename(chat.id) }];
 }
 
 function worktreeMenu(worktree: Worktree, { openIn }: MenuContext): MenuEntry[] {
-  return [openIn(worktree.path), { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) }];
+  // Copy worktree, its name copied: shorter, so the menu's narrower (Mathew's call, Dec 31; Copy worktree name till then).
+  return [openIn(worktree.path), { label: "Copy worktree", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) }];
 }
 
 /** A menu's parts, those with something in them, a line between each (never one at its top or its end). */
@@ -30,27 +36,39 @@ const parts = (...groups: MenuEntry[][]): MenuEntry[] => groups.filter((g) => g.
 
 const projectOf = (row: Row) => row.kind === "remote" ? row.task.projectId : row.chat.projectId;
 
-/** Reveal the session on its own project's board from the sidebar or All projects. */
+/** Reveal the session's row (an agent's, its own: folded away under no other there, as it's in sight here) on its project's board from the sidebar or All projects. */
 export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
-  return { label: "View on board", key: "v", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, () => actions.openKanban(projectOf(row))) };
+  return viewOnBoardAt(row.key, projectOf(row), actions);
 }
 
+/** View on board for what has a row on its project's board by `key`: a session's, or a PR bot's (its row in the sidebar). */
+export const viewOnBoardAt = (key: string, projectId: string | null, actions: BoardActions): MenuEntry => ({
+  label: "View on board",
+  key: "v",
+  icon: <ArrowUpRight size={14} />,
+  run: () => revealOnBoard(key, () => actions.openKanban(projectId)),
+});
+
 /** Clicking a row opens the session itself; its project opened out in the sidebar as its page shows, in one frame. */
-export function openRow(row: Row, { state, actions }: MenuContext) {
+export function openRow(row: Row, { accountId, actions }: MenuContext) {
   const opened = () => {
-    if (ownsRow(row, state)) openProject(projectOf(row));
+    if (ownsRow(row, accountId)) openProject(projectOf(row));
   };
-  // Its own chat: each of its tabs is a row of its own in the sidebar, under it.
+  // Its own chat: each agent under it has a row of its own.
   if (row.kind === "local") return actions.openChat(row.chat.id, opened);
   opened();
   actions.openRemote(row.task.id);
 }
 
-/** The board and sidebar share counts, history and where a history entry opens. */
-export function rowDetails(row: Row, { statuses, actions }: MenuContext) {
+/**
+ * A row's lines and pull requests, as it's drawn, on the board and in the sidebar alike: its own alone, the agents under it folded
+ * away or not, as its dot is (the user's call, Jan 2: "i want the state of each session and item to be completely independent";
+ * from Dec 26, a folded one's had its agents' added up).
+ */
+export function rowDetails(row: Row, { statuses, actions, projects }: Pick<MenuContext, "statuses" | "actions" | "projects">) {
   return {
-    lines: linesOfRow(row, statuses),
-    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} />,
+    lines: row.kind === "local" ? <LineCounts lines={linesOf(statuses, row.worktreePath, row.overPath)} /> : null,
+    history: row.history.length > 0 && <RowHistory row={row} repo={projects.find((p) => p.id === projectOf(row))?.repo ?? null} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }
 
@@ -62,88 +80,77 @@ function openPr(row: Row, url: string, actions: BoardActions) {
 }
 
 /**
- * Its Archive: its chats closed together, its own and its tabs (and the folders they work in that the app made, once no open
- * chat works in one: main/sessionLife.ts), where its own chat works in a worktree the app made, or in no worktree, or in no
- * repository; one in a repository's own checkout, or in a worktree the app didn't make, can't be (null). Archived, it's off
- * the board: Settings has it, to restore.
- */
-function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuContext): (() => void) | null {
-  const where = projects.find((p) => p.id === chat.projectId);
-  const worktree = where?.worktrees.find((w) => w.path === worktreePath);
-  const loose = worktreePath === null || !where?.path || !where.git;
-  return worktree?.own || loose ? () => actions.archiveSession(chat.id) : null;
-}
-
-/**
  * Mark as unread, a session whose own chat finished something: new to you again, its blue dot back; while it's unread, Mark as
- * read. Its own chat alone: each of its tabs has its own state (the user's call, Dec 22). None on one with nothing finished yet.
+ * read. Its own chat alone, as each of its tabs has its own state (the user's call, Dec 22). None on one with nothing finished yet.
  */
 export function readOf({ chat, unread }: Pick<LocalRow, "chat" | "unread">): MenuEntry[] {
-  // A Repeats one's too, now its row shows it (RowState: the dot over its icon; the user's call, Dec 20: "repeats should be
-  // able to have a status (read/unread, orange)").
   if (!chat.finishedAt) return [];
-  if (unread) return [{ label: "Mark as read", key: "u", run: () => markRead([chat.id]) }];
-  return [{ label: "Mark as unread", key: "u", run: () => markUnread([chat.id]) }];
+  const finished = [chat.id];
+  if (unread) return [{ label: "Mark as read", key: "u", run: () => markRead(finished) }];
+  return [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }];
 }
 
 /**
- * The sidebar's Archive and Delete… for a task: Archive wherever it can be archived (its worktree, the app's own, or its own
- * chat), and always Delete… (in a repository's own checkout, its chats; never the checkout), as its board row's menu has it.
+ * A session's Archive and Delete…, on every one of yours, an agent's alike, wherever it works (the user's calls: Dec 19, "u should
+ * always have the ability to delete a row if it belongs to you"; Dec 25, of Archive, "add it back"). Its chats go together, its own
+ * and those of the agents under it: archived, off the board, Settings having it to restore; deleted, for good. The folders they work
+ * in that the app made go with them, once no other chat works in one (main/sessionLife.ts); a repository's own checkout stays as it
+ * is, and so does a worktree the app didn't make.
  */
-export function awayOf(row: LocalRow, context: MenuContext): MenuEntry[] {
-  const archive = archiveOf(row, context);
-  return [...(archive ? [{ label: "Archive", key: "a", run: archive }] : []), { label: "Delete…", key: "d", run: removeOf(row, context), danger: true }];
+const awayOf = ({ chat }: LocalRow, { actions }: MenuContext): MenuEntry[] => [
+  { label: "Archive", key: "a", run: () => actions.archiveSession(chat.id) },
+  // What it asks read as it's reached, so the question shows as the menu shuts; chosen before (its key, at once), once it's read.
+  { label: "Delete…", key: "d", danger: true, read: () => void readDeletion(chat.id).catch(() => {}), wait: () => (deletionRead(chat.id) ? null : readDeletion(chat.id)), run: () => actions.deleteSession(chat.id) },
+];
+
+/** Where a session's own chat works, opened or named. */
+function placeMenu({ chat, worktreePath }: LocalRow, context: MenuContext): MenuEntry[] {
+  const worktree = context.projects.find((p) => p.id === chat.projectId)?.worktrees.find((w) => w.path === worktreePath);
+  return worktree ? worktreeMenu(worktree, context) : [];
 }
 
-/**
- * What a session's Delete… does: its chats deleted, its own and its tabs, and the folders they work in that the app made and
- * no other chat works in (main/sessionLife.ts); a repository's own checkout never, nor a worktree the app didn't make (the
- * user's call, Dec 19, "u should always have the ability to delete a row if it belongs to you").
- */
-function removeOf(row: LocalRow, context: MenuContext): () => void {
-  return () => context.actions.deleteSession(row.chat.id);
-}
-
+/** A session's row's menu, `from` where it's listed: the sidebar, or a board, a project's or every one's (`all`). */
 export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "sidebar"): MenuEntry[] {
   if (row.kind === "remote") {
     const { prUrl, own } = row.task;
     const entries: MenuEntry[] = from === "project" ? [] : [viewOnBoard(row, context.actions)];
     if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
-    if (entries.length) return entries;
+    if (entries.length > 0) return entries;
     // An empty menu still belongs to the row. A session on another device may be your own.
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  const where = context.projects.find((p) => p.id === chat.projectId);
-  const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
-  const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
-  const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
-  // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
-  // one of yours, in Delete's part (the user's call, Dec 19).
-  return parts([...repeats, ...readOf(row)], worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], awayOf(row, context));
+  // Its schedule's fields, right there in the menu, no submenu (Mathew's call, Dec 31: "it should just say Schedule instead of Triggers");
+  // then its Triggers, what's coming besides, said there too.
+  const schedule: MenuEntry[] = canTrigger(chat, context.accountId) ? scheduleEntries(chat, { icons: false }) : [];
+  const group = GROUPS_ON && ownsSession(chat, context.accountId) ? [labelMenu(context.labels, [chat])] : [];
+  // Group › under Rename (the user's calls, Dec 22: "put group below rename"; Dec 26, back in the menus).
+  return parts(readOf(row), placeMenu(row, context), [...renameMenu(chat, context), ...group, ...schedule], awayOf(row, context));
 }
+
+/** Those of `rows` under none of the others: archived or deleted, one takes the agents under it with it. */
+const topmost = (rows: LocalRow[]) => rows.filter((row) => !rows.some((other) => holds(agentsOf(other), row.key)));
 
 /**
  * Right-clicking one of several sessions picked: what its own menu has (but Open in, Rename and what's a worktree's alone),
  * done to all of them: Mark as read or unread, Group ›, Archive, Delete… (asked about once).
  */
 export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm): MenuEntry[] {
-  const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.state.accountId));
+  const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.accountId));
   if (local.length === 0) return [{ note: "These are someone else's sessions", icon: <UsersRound size={14} aria-hidden /> }];
   const finished = local.filter((r) => r.chat.finishedAt).map((r) => r.chat.id);
   const unread = local.filter((r) => r.unread).map((r) => r.chat.id);
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
-  const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
-  return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
-    ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
-    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local.map((r) => r.chat.id), context.actions, confirm) },
+  return parts(read, GROUPS_ON ? [labelMenu(context.labels, local.map((r) => r.chat))] : [], [
+    { label: `Archive ${local.length}`, key: "a", run: () => topmost(local).forEach((r) => context.actions.archiveSession(r.chat.id)) },
+    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local, context.actions, confirm) },
   ]);
 }
 
 /** Several sessions deleted, asked about once: each then deleted as its own Delete… does, not asked again. */
-async function deleteAll(sessions: string[], actions: MenuContext["actions"], confirm: Confirm) {
+async function deleteAll(sessions: LocalRow[], actions: MenuContext["actions"], confirm: Confirm) {
   if (!(await confirm({ title: `Delete ${sessions.length} sessions?`, description: "Deletes their chats and worktrees. Can’t be undone.", action: "Delete", danger: true }))) return;
-  for (const id of sessions) actions.deleteSession(id, true);
+  for (const { chat } of topmost(sessions)) actions.deleteSession(chat.id, true);
 }

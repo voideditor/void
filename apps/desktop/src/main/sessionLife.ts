@@ -1,5 +1,5 @@
 import { chatFamily } from "../shared/newChat";
-import { lookup, sessionIdOf } from "../shared/sessions";
+import { lookup, sessionIdOf, upOf } from "../shared/sessions";
 import { isAside, isHiddenChat, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
 import { cutOff } from "./agent/agents";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
@@ -7,8 +7,7 @@ import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { store } from "./data";
 import { archivedFrom, archiveFolder, deleteWorktree, filesTree, git, listWorktrees, moveWorktree, worktreesOf } from "./git";
 import { serialized, sharePending } from "./layout";
-import { forgetTask } from "./prReviews";
-import { stopRepeating } from "./recurring";
+import { forgetTask } from "./prBotRuns";
 import { editLayout, ownWorktrees, stopChat } from "./state";
 import type { StoredProject } from "./store";
 import { closeTerminal } from "./terminal";
@@ -109,19 +108,34 @@ export async function toldOf(ids: readonly string[], how: "archived" | "deleted"
   }
 }
 
+/** `chat`, then the archived chats over it up its links, as far as an open one: the last, the highest. */
+function closedOver<T extends ThreadInfo>(chat: T, byId: (id: string) => T | undefined): [T, ...T[]] {
+  const over: [T, ...T[]] = [chat];
+  const seen = new Set([chat.id]);
+  for (let up = upOf(chat); up !== undefined && !seen.has(up); ) {
+    const next = byId(up);
+    if (!next?.archivedAt) break;
+    seen.add(up);
+    over.push(next);
+    up = upOf(next);
+  }
+  return over;
+}
+
 /**
- * What archiving a chat takes, or bringing it back: it, with what goes with it. Back, a chat of a session that's archived (a
- * tab, a side chat) brings its session back; those archived with it come back (not one closed before it), and the one asked for.
+ * What archiving a chat takes, or bringing it back: it, with what goes with it. Back, a chat under one that's archived (an
+ * agent, a side chat) brings the archived ones over it back, every one, however long ago each was archived, so it's never under
+ * a closed one (it'd have no row); those archived with the highest of them come back too (not one closed before it).
  */
 function archivingOf(threads: readonly ThreadInfo[], threadId: string, archived: boolean): ThreadInfo[] {
   const byId = lookup(threads);
   const asked = byId(threadId);
   if (!asked) throw new Error("Chat not found.");
-  const root = archived ? undefined : byId(sessionIdOf(asked, byId));
-  const from = root?.archivedAt ? root : asked;
+  const over = archived ? [asked] : closedOver(asked, byId);
+  const from = over.at(-1) ?? asked;
   const since = from.archivedAt ?? 0;
   const family = chatFamily(threads, from.id).flatMap((id) => byId(id) ?? []);
-  return archived ? family : family.filter((t) => t.id === from.id || t.id === asked.id || (t.archivedAt ?? 0) >= since);
+  return archived ? family : family.filter((t) => over.includes(t) || (t.archivedAt ?? 0) >= since);
 }
 
 /**
@@ -141,7 +155,10 @@ export async function archiveChat(threadId: string, archived: boolean): Promise<
   for (const t of chats) {
     const thread = await store.update(t.id, (c) => {
       if (archived) c.archivedAt ??= now;
-      else delete c.archivedAt;
+      else {
+        delete c.archivedAt;
+        delete c.selfArchived;
+      }
       return c;
     });
     if (!archived && thread.role === "background" && thread.parentId) noteBackgroundChat(thread.id, thread.parentId);
@@ -229,16 +246,13 @@ const removeFolder = sharePending(async (projectId: string, where: string): Prom
   return { deleted, failure };
 });
 
-/** Chats deleted, each with what goes with it, their parents told first; one that repeats, no longer. */
+/** Chats deleted, each with what goes with it, their parents told first. */
 async function deleteAll(ids: readonly string[]): Promise<void> {
-  const threads = await store.threads();
-  const chats = ids.flatMap((id) => threads.find((t) => t.id === id) ?? []);
   await toldOf(ids, "deleted");
   for (const id of ids) {
     stopChat(id);
     await store.deleteThread(id);
   }
-  await stopRepeating(chats);
 }
 
 /** `ids`, each with what goes with it: its family (chatFamily). */

@@ -2,9 +2,11 @@
 // dot, chip) centered on the lowercase letters beside it, none before a line's words; a question's
 // numbers in their rows' middle, where its words start; short messages at the column's right with
 // their controls below; a run of tool calls' lines in a box under its title; a background around
-// what it holds, with as much room each side; buttons in a bar the same size, on one line. Where
-// words sit is read from layout (a zero-size box on their baseline) and the font's x-height, on the
-// device's pixels as they're drawn; within 0.5px.
+// what it holds, with as much room each side; buttons in a bar the same size, on one line; an input
+// box's buttons 28, on one line, all of it on whole device pixels with a side chat beside the
+// chat too, drawn at 2x and then, in an app of its own, at 1x (boxButtons). Where words sit is read
+// from layout (a zero-size box on their baseline) and the font's x-height, on the device's pixels as
+// they're drawn; within 0.5px.
 // Usage: node e2e/align-chat.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -99,6 +101,9 @@ thread("bbbbbbbb-0000-4000-8000-000000000002", "Short messages", [
   ...Array.from({ length: 10 }, (_, i) => ({ role: "user", text: `Item ${i + 1}` })),
 ], 2, { worktreePath: REPO, worktreeLabel: "main" });
 thread("cccccccc-0000-4000-8000-000000000003", "Asks", [{ role: "user", text: "Asks" }], 3);
+// The data as it is now, for the app drawn at 1x (boxButtons), started once the 2x one's done with its own.
+const DATA_1X = path.join(WORK, "data-1x");
+fs.cpSync(DATA, DATA_1X, { recursive: true });
 
 /** In the page: where words and icons sit, as drawn. */
 const HELPERS = () => {
@@ -153,8 +158,96 @@ const HELPERS = () => {
   };
 };
 
+/** In the page: the round buttons of each box in `boxes` (by selector), and with `chat`, the chat's ↓, split and messages' column. */
+const ROUND = ([boxes, chat]) => {
+  const dpr = devicePixelRatio;
+  const q = (s, root = document) => root.querySelector(s);
+  const rect = (el) => el.getBoundingClientRect();
+  const whole = (el) => [rect(el).left, rect(el).top, rect(el).right, rect(el).bottom].every((v) => Math.abs(v * dpr - Math.round(v * dpr)) < 0.01);
+  const drawn = {};
+  const round = {};
+  for (const [name, selector] of Object.entries(boxes)) {
+    const box = q(selector);
+    const buttons = [".composer-add", ".dictation", ".send"].map((s) => q(s, box));
+    const line = [...buttons, q(".composer-actions > .pill", box)].filter(Boolean);
+    round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), marks: buttons.map((b) => rect(q("svg", b)).width), fromBottom: line.map((b) => rect(box).bottom - (rect(b).top + rect(b).bottom) / 2) };
+    drawn[name] = [box, ...buttons, ...buttons.map((b) => q("svg", b))];
+  }
+  const got = { round };
+  if (chat) {
+    const inner = q(".main-pane .messages:not([hidden]) .messages-inner"), down = q(".main-pane .scroll-down.shown"), box = q(boxes.chat);
+    Object.assign(drawn, { panes: [...document.querySelectorAll(".main-split > [data-panel]")], column: [inner], down: [down, q("svg", down)] });
+    Object.assign(got, { down: [rect(down).width, rect(down).height], column: [rect(inner).left - rect(box).left, rect(box).right - rect(inner).right] });
+  }
+  got.off = Object.entries(drawn).flatMap(([name, els]) => els.flatMap((el, i) => (whole(el) ? [] : [`${name} ${i}: ${JSON.stringify(rect(el))}`])));
+  return got;
+};
+
+/**
+ * The input boxes' buttons (docs/design.md, Aligned to the pixel; the user's call, Jan 1: "need these buttons to be very
+ * perfectly aligned nothing weird, pixel perfect"), drawn at `scale`: with a side chat in the column beside the chat, at widths
+ * the split's percents come to fractions of a pixel at; with no column, the room round the box odd and even; then the board's
+ * box. The +, the mic and Send 26 circles, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 26 too;
+ * the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels (at 2x a half
+ * pixel is a whole one: hence 1x too), the column --bar-past (20) in from the box at both sides. In Short messages, long
+ * enough to scroll up from its end, so it shows its ↓.
+ */
+async function boxButtons(app, page, scale) {
+  const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main");
+  await project.click();
+  await page.locator('.kanban .task-row[data-title="Short messages"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Short messages");
+  await page.locator('.main-tab-item[data-place="Main agent"] .main-tab').click();
+  await page.locator('.main-header .main-tab-item.selected[data-place="Main agent"]').waitFor();
+  const sidePanel = page.locator('.panel-toggles button[aria-label="Side panel"]');
+  await sidePanel.click();
+  if ((await page.locator(".side-new-option").count()) === 0) await page.click('.side-tabs button[aria-label="New tab"]');
+  await openByHand(page);
+  await page.locator(".side-new-option", { hasText: "Side Chat" }).click();
+  await page.locator('[data-pane="side"] .thread-composer [role=textbox]').waitFor();
+  const scroller = page.locator(".main-pane .messages:not([hidden])");
+  const size = async (width) => {
+    await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 540), width);
+    await page.waitForFunction((width) => innerWidth === width && innerHeight === 540, width);
+  };
+  const checked = (where, got, count) => {
+    const sizes = Object.values(got.round).flatMap((b) => b.sizes);
+    check(sizes.length === count && sizes.every(([w, h]) => w === 26 && h === 26) && (!got.down || got.down.every((n) => n === 26)), `${where}: the +, the mic and Send 26 circles in each box${got.down ? ", the ↓ 26 too" : ""}`, got);
+    check(Object.values(got.round).every((b) => b.marks.join() === "16,20,16"), `${where}: their marks 16, 20 and 16`, got.round);
+    check(Object.values(got.round).every((b) => b.fromBottom.every((d) => d === 22)), `${where}: their middles${count === 3 && !got.down ? " and Just me's" : ""} on one line, 22 from the box's bottom`, got.round);
+    check(got.off.length === 0, `${where}: ${got.down ? "the split's panes, each box, their buttons and marks, the ↓ and the messages' column" : "the box, its buttons and their marks"} on whole device pixels`, got.off);
+    if (got.column) check(got.column.every((inset) => inset === 20), `${where}: the messages' column 20 in from the box at both sides`, got.column);
+  };
+  for (const [width, beside] of [[1400, true], [1333, true], [1517, true], [1400, false], [1401, false]]) {
+    if (!beside && (await page.locator(".main-split > .split-handle").count())) {
+      await sidePanel.click();
+      await page.locator(".main-split > .split-handle").waitFor({ state: "detached" });
+    }
+    await size(width);
+    // From its end, scrolled up by the wheel, as a person would: the chat lets go of its end (as it wouldn't for a scroll of the
+    // page's own while it's keeping up with the window's resizing), and shows its ↓.
+    await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const chat = await scroller.boundingBox();
+    await page.mouse.move(chat.x + chat.width / 2, chat.y + chat.height / 2);
+    await page.mouse.wheel(0, -1000);
+    await page.locator(".main-pane .scroll-down.shown").waitFor();
+    const boxes = { chat: ".main-pane .thread-composer .composer-box", ...(beside && { "side chat": '[data-pane="side"] .thread-composer .composer-box' }) };
+    const got = await page.evaluate(ROUND, [boxes, true]);
+    await page.locator(".main-pane .scroll-down.shown").click();
+    checked(`${scale}, at ${width} wide${beside ? ", a side chat beside it" : ""}`, got, beside ? 6 : 3);
+  }
+  await project.click();
+  await page.locator(".kanban .new-chat .composer-box").waitFor();
+  for (const width of [1400, 1401]) {
+    await size(width);
+    checked(`${scale}, the board's box at ${width} wide`, await page.evaluate(ROUND, [{ board: ".kanban .new-chat .composer-box" }, false]), 3);
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+}
+
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  // Dictation's mocked, so every box has its mic.
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", "--mock-dictation", RETINA], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   const logs = [];
@@ -193,9 +286,14 @@ const HELPERS = () => {
 
   // ---- a conversation: tool calls' lines, a run of them, a checklist, files sent, a shell block, the composer
   await open("Conversation");
-  await page.locator(".messages .reply .tool-group").waitFor({ timeout: 10000 });
-  await page.locator(".reply .tool-group > .tool-group-head").click();
+  await page.locator(".messages .reply .tool-group").first().waitFor({ timeout: 10000 });
+  await page.locator(".reply .tool-group > .tool-group-head").first().click();
   await page.locator(".reply .tool-group-body .tool-call-head").first().waitFor();
+  // Its plan, its turn over, a line in its reply's second run, not a box (the user's call, Dec 31: "also when stopped the plan
+  // shouldnt show up"): that run opened, and the line, to its steps as they were.
+  await page.locator(".reply .tool-group > .tool-group-head").nth(1).click();
+  await page.locator(".reply .tool-group-body .todo > .tool-call-head").click();
+  await page.locator(".reply .todo .todo-step").first().waitFor();
   await themes("conversation", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
@@ -218,32 +316,34 @@ const HELPERS = () => {
         // Edited... etc those colapsible lines", "dont start with a link or number or icon"); what's after them, a failed
         // call's mark, on their lowercase letters' middle, as carets are.
         first: heads.filter((h) => h.firstElementChild !== label(h)).map((h) => h.textContent),
-        icons: heads.flatMap((h) => [...h.querySelectorAll(":scope > svg:not(.tool-call-chevron, .caret)")].map((svg) => a.off(svg, label(h)))),
-        chevrons: heads.flatMap((h) => [...h.querySelectorAll(".tool-call-chevron, .caret")].map((c) => a.off(c, label(h)))),
+        icons: heads.flatMap((h) => [...h.querySelectorAll(":scope > svg:not(.caret)")].map((svg) => a.off(svg, label(h)))),
+        chevrons: heads.flatMap((h) => [...h.querySelectorAll(".caret")].map((c) => a.off(c, label(h)))),
         narrow,
         disclosure: [a.box(message).right - a.box(caret).right, message.offsetHeight - q(".tool-group-head", group).offsetHeight],
         // Opened, a run's lines in a box under its line, never along a rule (the user's call, Dec 22: "for dropdown subitems
-        // never use quote lines |"): the box's edge where the line's words start; its rows 4 in from its hairline, their words
-        // 8 into them, so all in one column.
-        runLines: [...body.querySelectorAll(":scope > * > .tool-call-head")].flatMap((h) => [a.round(a.box(h).left - inside - 4), a.round(a.words(label(h)).left - a.box(h).left - 8)]),
+        // never use quote lines |"): the box's edge where the line's words start; its lines 12 in from its hairline, as they are outside
+        // it (Andrew's call, Dec 29), so all in one column.
+        runLines: [...body.querySelectorAll(":scope > * > .tool-call-head")].flatMap((h) => [a.round(a.box(h).left - inside - 12), a.round(a.words(label(h)).left - a.box(h).left), h.offsetHeight - q(".tool-group-head", group).offsetHeight]),
         box: a.round(a.box(body).left - a.words(q(".tool-group-title", group)).left),
-        steps: [...document.querySelectorAll(".messages-inner > .chat-plan:last-child .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
+        steps: [...document.querySelectorAll(".messages .reply .todo .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
         // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
         sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
         sentFileInChip: a.centered(q(".messages .file-card-open"), q(".messages .file-card-words")),
-        // A one-line command's Run in terminal under it (the user's call, Dec 23: "the command on 1 line then the 2 buttons on
-        // next line"): its icon's left at the command's first letter, on the line below; 0 when so.
+        // A one-line command's Run in terminal and Copy at its top right, on its line, as every code block's Copy is (the user's
+        // call, Dec 31: "do whatever is standard / looks best"): their row's middle on its line's lowercase letters' middle and 8 from
+        // its right; 0 when so.
         runButton: (() => {
-          const icon = a.box(q(".messages .run-button svg"));
-          const words = a.words(q(".messages .code-block code"));
-          return icon.top >= words.baseline ? a.round(icon.left - words.left) : 99;
+          const block = q(".messages .code-block.runnable");
+          const actions = a.box(q(".code-block-actions", block));
+          const words = a.words(q("code", block));
+          return Math.abs(actions.mid - words.xMid) <= 1.5 ? a.round(a.box(block).right - actions.right - 8) : 99;
         })(),
       };
     });
-    // The composer's text (a textarea's isn't in the page's tree): its line's baseline worked out from its box.
+    // The composer's text, none in it yet: its line's baseline worked out from its box.
     const send = await page.evaluate(() => {
       const a = window.__align;
-      const area = document.querySelector(".thread-composer textarea");
+      const area = document.querySelector(".thread-composer [role=textbox]");
       const s = getComputedStyle(area);
       const mark = document.createElement("div");
       mark.style.cssText = `position:fixed;visibility:hidden;font:${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily};line-height:${s.lineHeight};white-space:nowrap`;
@@ -255,17 +355,17 @@ const HELPERS = () => {
       const xMid = a.words(mark).xMid;
       mark.remove();
       const send = a.box(document.querySelector(".thread-composer .send")), box = a.box(document.querySelector(".thread-composer .composer-box"));
-      // ↵ on the line's lowercase letters' middle; its circle as far in from the box's right as from its top and bottom.
+      // ↑ on the line's lowercase letters' middle; its button as far in from the box's right as from its top and bottom.
       return { off: a.round(a.box(document.querySelector(".thread-composer .send svg")).mid - xMid), inset: [send.top - box.top, box.bottom - send.bottom, box.right - send.right] };
     });
     check(got.first.length === 0 && near(got.icons) && near(got.chevrons), `${theme}: tool and message lines start with their words, no icon before them; a failed call's mark and carets centered on lowercase letters`, { first: got.first, icons: got.icons, chevrons: got.chevrons });
     check(near(got.disclosure), `${theme}: a received message's header stops at the caret and is as tall as a tool group's`, got.disclosure);
     check(got.narrow, `${theme}: the chat name truncates before its arrow and the caret in a narrow chat`);
-    check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its rows 4 in, their words 8 into them`, { runLines: got.runLines, box: got.box });
+    check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its lines 12 in, as tall as one outside it`, { runLines: got.runLines, box: got.box });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
-    check(near([got.runButton]), `${theme}: a shell block's run button under its command, at its first letter`, got.runButton);
-    check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
+    check(near([got.runButton]), `${theme}: a shell block's run and copy buttons at its top right, on its line, 8 from its right`, got.runButton);
+    check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↑ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
 
   // ---- questions waiting at the end of the chat, one at a time in a box (the user's calls, Dec 22: "dont show all the
@@ -274,8 +374,8 @@ const HELPERS = () => {
   // in its last row, its arrows on its words' lowercase letters' middle
   await open("Asks");
   const asked = { questions: [{ question: "Which store?", header: "Store", options: [{ label: "Zustand", description: "Small" }, { label: "Redux" }] }, { question: "Which router?", header: "Router", options: [{ label: "TanStack" }, { label: "React Router" }] }] };
-  await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify(asked)}`);
-  await page.press(".thread-composer textarea", "Enter");
+  await page.fill(".thread-composer [role=textbox]", `/tool ask_user_options ${JSON.stringify(asked)}`);
+  await page.press(".thread-composer [role=textbox]", "Enter");
   await page.locator(".asks .question-option").first().waitFor({ timeout: 15000 });
   await themes("questions", async (theme) => {
     const got = await page.evaluate(() => {
@@ -288,7 +388,10 @@ const HELPERS = () => {
       // its box: no padding, no border).
       const own = q(".question-option-other", shown);
       const place = (row) => a.box(q(".question-place", row));
+      // Over the box, the orange dot, then what it waits for (Andrew's latest call, Jan 1).
+      const head = q(".asks-head", shown), dot = q(":scope > .activity-dot", head), waits = q(":scope > span:not(.activity-dot)", head);
       return {
+        head: { first: head.firstElementChild === dot, at: [a.round(a.box(waits).left - a.box(dot).right - 8), a.off(dot, waits)] },
         middles: rows.map((row) => a.centered(row, q(".question-place", row))),
         columns: [
           ...rows.map((row) => a.round(place(row).left - title.left)),
@@ -302,6 +405,7 @@ const HELPERS = () => {
     check(got.middles.length === 3 && near(got.middles), `${theme}: a question's numbers, Something else's too, in the middle of their rows`, got.middles);
     check(got.last && near(got.columns), `${theme}: the numbers where the question's words start, 10 before their options' words; Something else the last, what's typed in it where an option's words are`, got);
     check(got.pager.length === 2 && near(got.pager), `${theme}: "‹ 1 of 2 ›" in the box's last row, its arrows on its words' lowercase letters' middle`, got.pager);
+    check(got.head.first && near(got.head.at), `${theme}: over the box, the orange dot, then what it waits for, 8 after it, the dot on its words' lowercase letters' middle`, got.head);
   });
   // Skip passes over the question shown; past the last, none's left, and the box goes.
   await page.locator('.asks button:text-is("Skip")').click();
@@ -377,9 +481,9 @@ const HELPERS = () => {
         // The shown tab: a background, as a picked row's, no line under it.
         underline: tabs.filter((t) => t.classList.contains("selected")).map((t) => getComputedStyle(t).backgroundColor !== "rgba(0, 0, 0, 0)" && ["none", "normal"].includes(getComputedStyle(t, "::after").content)),
         tree: nodes.flatMap((el) => [...el.querySelectorAll(":scope > svg, :scope > .file-icon, .file-node-unsaved")].map((icon) => a.off(icon, q(".file-node-name", el)))),
-        // A folder's files and folders with their chevrons under its icon; a row as far in on each side.
-        nested: a.round(a.box(q(".file-node-chevron", node("src/util"))).center - a.box(q(".file-node-chevron + svg", node("src"))).center),
-        rowSides: a.round(a.box(q(".file-node-chevron", node("src"))).left - a.box(node("src")).left - (a.box(node("src")).right - a.box(q(".file-node-unsaved", node("src"))).right)),
+        // A folder's files and folders with their icons under its name, its caret right after that; a row as far in on each side.
+        nested: a.round(a.box(q(":scope > svg", node("src/util"))).left - a.box(q(".file-node-name", node("src"))).left),
+        rowSides: a.round(a.box(q(":scope > svg", node("src"))).left - a.box(node("src")).left - (a.box(node("src")).right - a.box(q(".file-node-unsaved", node("src"))).right)),
         open: [a.off(q(".file-tab-unsaved", tab), q(".label", tab)), a.off(q(".file-tab-close", tab), q(".label", tab))],
         openLine: getComputedStyle(tab).backgroundColor !== "rgba(0, 0, 0, 0)" && ["none", "normal"].includes(getComputedStyle(tab, "::after").content),
       };
@@ -387,7 +491,7 @@ const HELPERS = () => {
     check(near(got.tabs), `${theme}: the column's tabs' icons and ×s, its + and its buttons on the tabs' words' lowercase letters' middle`, got.tabs);
     check(got.underline.length > 0 && got.underline.every(Boolean) && got.openLine, `${theme}: the shown tab and the open file's tab: a background, as a picked row's, no line under them`, { tab: got.underline, file: got.openLine });
     check(near(got.tree) && near(got.open), `${theme}: the file tree's chevrons, icons and dots, and an open file's dot and ×, on their names' lowercase letters' middle`, { tree: got.tree, open: got.open });
-    check(near([got.nested, got.rowSides]), `${theme}: a folder's files with their chevrons under its icon; a row as far in on each side`, { nested: got.nested, sides: got.rowSides });
+    check(near([got.nested, got.rowSides]), `${theme}: a folder's files with their icons under its name; a row as far in on each side`, { nested: got.nested, sides: got.rowSides });
   });
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await page.locator(".side .review-bar").waitFor({ timeout: 10000 });
@@ -404,9 +508,9 @@ const HELPERS = () => {
         // Its pickers' icons on their words' lowercase letters' middle, and their words and its totals on the bar's middle.
         pills: pills.map((p) => a.off(q("svg", p), q(".pill-label", p))),
         middles: [...pills.map((p) => q(".pill-label", p)), q(".review-totals", bar)].map((el) => a.round(a.words(el).xMid - a.box(bar).mid)),
-        // Its totals at its end, 8 in.
-        end: a.round(a.box(bar).right - a.box(q(".review-totals .removed", bar)).right),
-        header: [header.querySelector(".changed-file-chevron"), header.querySelector(".file-icon"), ...buttons.map((b) => q("svg", b))].map((icon) => a.off(icon, q(".changed-file-name", header))),
+        // Its totals at its end, 8 in (the last drawn: a side with none isn't, docs/design.md, Line counts).
+        end: a.round(a.box(bar).right - a.box(q(".review-totals > :last-child", bar)).right),
+        header: [header.querySelector(".changed-file-name > .caret"), header.querySelector(".file-icon"), ...buttons.map((b) => q("svg", b))].map((icon) => a.off(icon, q(".changed-file-name", header))),
         // Its ⋯ (its last button) as far in from its end as from its top and bottom (docs/design.md, Hover buttons).
         headerEnd: (() => {
           const row = a.box(header), last = a.box(buttons.at(-1));
@@ -422,6 +526,9 @@ const HELPERS = () => {
       got,
     );
   });
+
+  // ---- the input boxes' round buttons, drawn at 2x (and at 1x, in an app of its own, below)
+  await boxButtons(app, page, "2x");
 
   // ---- a new chat: the project's Kanban's box (its row in the sidebar opening it; no project picker, the project's the Kanban's),
   // on a new worktree and on a worktree picked in it: all pills' icons on their words, the footer's pills on one line
@@ -454,6 +561,18 @@ const HELPERS = () => {
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();
+
+  // ---- the round buttons again, drawn at 1x, where 2x's whole device pixels can be half ones (as CI's screen is)
+  const one = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", "--mock-dictation", "--force-device-scale-factor=1"], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA_1X } });
+  const onePage = await one.firstWindow();
+  await one.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+  const oneLogs = [];
+  onePage.on("console", (m) => (m.type() === "error" || m.type() === "warning") && oneLogs.push(`[${m.type()}] ${m.text()}`));
+  onePage.on("pageerror", (e) => oneLogs.push(`[pageerror] ${e.message}`));
+  await onePage.waitForSelector(".sidebar");
+  await boxButtons(one, onePage, "1x");
+  check(oneLogs.length === 0, "1x: no errors or warnings in the page", oneLogs);
+  await one.close();
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");
   process.exit(failures ? 1 : 0);
 })().catch((err) => {

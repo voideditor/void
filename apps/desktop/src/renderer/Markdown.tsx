@@ -1,17 +1,20 @@
 import clsx from "clsx";
-import { AppWindow, ArrowUpRight, Check, Copy, Play } from "lucide-react";
+import { AppWindow, Check, Copy, Play } from "lucide-react";
 import { cloneElement, createContext, Fragment, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
-import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type UrlTransform } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type Options, type UrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { linkedChat, linkedPreview } from "../shared/chatLinks";
 import { api, platform } from "./api";
 import type * as CodeHighlight from "./codeHighlight";
-import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
+import { decoded, FileLink, linkedPath, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
+import { previewFailed } from "./previewFailed";
 import { useAppState } from "./queries";
 import { crumbsOf, taskOf } from "./chatCrumbs";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
+import { LinkArrow } from "./ui/LinkArrow";
 import { showError } from "./ui/ErrorPopups";
+import { lineBreaks, markdownTables } from "./markdownTables";
 import "./Markdown.css";
 
 const remarkPlugins = [remarkGfm];
@@ -25,7 +28,7 @@ const SHELLS = new Set(platform === "win32" ? ["powershell", "pwsh", "ps1", "ps"
 
 type Run = (command: string) => void;
 /** What a reply's code blocks, code spans and links do: run in the terminal, and open the files it mentions. */
-const Reply = createContext<{ links: ReturnType<typeof useFileLinks>; onRun?: Run | undefined }>({ links: null });
+const Reply = createContext<{ links: ReturnType<typeof useFileLinks>; onRun?: Run | undefined; text?: string }>({ links: null });
 
 /**
  * A file a reply names, as its link shows it: its name alone, with the line it's at as written (`github.ts:226`), as other
@@ -51,19 +54,34 @@ function FileOf({ path, plain, children }: { path: string; plain: ReactNode; chi
 /** A fenced block's language (its fence's word, if it has one) and its words, with no newline at their end. */
 type Block = { language: string | null; text: string };
 
-/** The block `children` (a pre's) is; null if it's no fenced block. */
+/** The block `children` (a pre's) is, one with no words yet too (only its opening fence come); null if it's no fenced block. */
 function blockOf(children: ReactNode): Block | null {
-  if (!isValidElement<{ className?: string; children?: ReactNode }>(children) || typeof children.props.children !== "string") return null;
-  return { language: /language-(\S+)/.exec(children.props.className ?? "")?.[1] ?? null, text: children.props.children.replace(/\n$/, "") };
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(children)) return null;
+  const words = children.props.children;
+  if (words !== undefined && typeof words !== "string") return null;
+  return { language: /language-(\S+)/.exec(children.props.className ?? "")?.[1] ?? null, text: (words ?? "").replace(/\n$/, "") };
 }
 
-/** The command in a one-line bash (or sh, zsh…) block. */
-const runnable = (block: Block | null): string | null =>
-  block?.language && SHELLS.has(block.language) && block.text.trim() && !block.text.includes("\n") ? block.text.trim() : null;
+/** A bash (or sh, zsh…) block's: what its fence says it is. */
+const isShell = (block: Block | null): boolean => !!block?.language && SHELLS.has(block.language);
+
+/** The command in a one-line shell block. */
+const runnable = (block: Block | null): string | null => (isShell(block) && block?.text.trim() && !block.text.includes("\n") ? block.text.trim() : null);
+
+/**
+ * Whether the fenced block `node` (a pre's, in its reply's `text`) is whole, its closing fence come: one still streaming in has
+ * none yet, its last line maybe a command half written ("npm "). Where it can't be told, whole.
+ */
+function whole(text: string | undefined, node: ExtraProps["node"]): boolean {
+  const { start, end } = node?.position ?? {};
+  if (text === undefined || start?.offset === undefined || end?.offset === undefined) return true;
+  // Its last line a fence alone, in a quote ("> ```") or a list's room too.
+  return /\n[ \t>]*(?:`{3,}|~{3,})[ \t]*$/.test(text.slice(start.offset, end.offset));
+}
 
 /** The highlighter (codeHighlight.ts), loaded apart from the chat as the app starts, with the common languages; null till then. */
 let highlighter: typeof CodeHighlight | null = null;
-const highlighting = import("./codeHighlight").then((loaded) => (highlighter = loaded));
+const highlighting = import("./codeHighlight").then((loaded) => (highlighter = loaded), () => null);
 
 /** A block's words colored by its language: at once once that's loaded, else as they are (null) till it has. */
 function useColored(block: Block | null): ReactNode[] | null {
@@ -74,7 +92,7 @@ function useColored(block: Block | null): ReactNode[] | null {
   useEffect(() => {
     if (!waiting || !language) return;
     let shown = true;
-    void highlighting.then((h) => h.load(language)).then((known) => known && shown && loaded());
+    void highlighting.then((h) => h?.load(language)).then((known) => known && shown && loaded());
     return () => {
       shown = false;
     };
@@ -82,15 +100,19 @@ function useColored(block: Block | null): ReactNode[] | null {
   return colored;
 }
 
-/** A reply's code block (docs/design.md, Code block): colored by its language; Copy at its top right, Run in terminal before it on a one-line shell command. */
-function Pre({ children, node: _node, ...props }: ComponentProps<"pre"> & ExtraProps) {
-  const { onRun } = useContext(Reply);
+/**
+ * A reply's code block (docs/design.md, Code block): colored by its language; Copy at its top right, Run in terminal before it on a
+ * one-line shell command once it's whole, never while it streams in. A shell block has Run's room from its first frame, Run or not
+ * (a second line may come), so Copy never moves.
+ */
+function Pre({ children, node, ...props }: ComponentProps<"pre"> & ExtraProps) {
+  const { onRun, text } = useContext(Reply);
   const block = blockOf(children);
   const colored = useColored(block);
-  const command = onRun ? runnable(block) : null;
+  const command = onRun && whole(text, node) ? runnable(block) : null;
   return (
-    <div className={clsx("code-block", command && "runnable")}>
-      <pre {...props}>{colored && isValidElement(children) ? cloneElement(children, undefined, ...colored, "\n") : children}</pre>
+    <div className={clsx("code-block", onRun && isShell(block) && "runnable")}>
+      <pre {...props}>{colored && isValidElement(children) ? cloneElement(children, undefined, colored, "\n") : children}</pre>
       {block && (
         <div className="code-block-actions">
           {onRun && command && <Tip label="Run in terminal"><button type="button" className="icon-button small run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={14} fill="currentColor" /></button></Tip>}
@@ -122,9 +144,11 @@ export function CopyButton({ text, className, what = "the code", tip = true }: {
 }
 
 function Code({ children, node: _node, ...props }: ComponentProps<"code"> & ExtraProps) {
+  // A file's own words stay as it has them (MarkdownFile); a reply's path is its file's name.
+  const asWritten = useContext(Reply).links?.target.folder !== undefined;
   const code = <code {...props}>{children}</code>;
   // Code spans only: a block's text ends in a newline.
-  return typeof children === "string" && !children.includes("\n") ? <FileOf path={children} plain={code}><code {...props}>{fileName(children)}</code></FileOf> : code;
+  return typeof children === "string" && !children.includes("\n") ? <FileOf path={children} plain={code}><code {...props}>{asWritten ? children : fileName(children)}</code></FileOf> : code;
 }
 
 /** Inside a reply's link: an image there is its words alone, in that link (a link in a link, or in a button, is none). */
@@ -140,13 +164,14 @@ function Anchor(props: ComponentProps<"a"> & ExtraProps) {
  * beside the chat; to a file the worktree has; or to the web.
  */
 function LinkTo({ children, href, node: _node, ...props }: ComponentProps<"a"> & ExtraProps) {
+  const folder = useContext(Reply).links?.target.folder;
   const chat = href ? linkedChat(href) : null;
   const preview = href ? linkedPreview(href) : null;
   if (preview) return <PreviewLink chat={preview.chat} id={preview.id}>{children}</PreviewLink>;
   const link = <a href={href} {...props} className="link">{children}</a>;
   // Its words the path itself: shown as a file's name, as a code span's are.
   const named = typeof children === "string" && href && parseFileRef(children)?.path === parseFileRef(decoded(href))?.path ? fileName(children) : children;
-  if (!chat) return href ? <FileOf path={decoded(href)} plain={link}>{named}</FileOf> : link;
+  if (!chat) return href ? <FileOf path={linkedPath(href, folder)} plain={link}>{named}</FileOf> : link;
   return <ChatLink chat={chat}>{children}</ChatLink>;
 }
 
@@ -180,14 +205,14 @@ function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
 }
 
 /**
- * A link in a reply or a message between sessions: an arrow after its words (ArrowUpRight), as every link to a chat has (the
+ * A link in a reply or a message between sessions: an arrow after its words (LinkArrow), as every link to a chat has (the
  * user's call, Dec 22). `away`, where its chat is, whole, if it's in another task: that on hover, crumb › crumb.
  */
 export function ChatButton({ chat, children, cut = false, away = null }: { chat: WindowEventMap["void:open-chat"]["detail"]; children: ReactNode; cut?: boolean; away?: readonly string[] | null | undefined }) {
   const button = (
     <button type="button" className={clsx("chat-link link", cut && "cut")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
       {cut ? <span className="label">{children}</span> : children}
-      <ArrowUpRight size={12} className="away" aria-hidden />
+      <LinkArrow />
     </button>
   );
   if (away) return <Tip label={away.map((crumb, i) => <Fragment key={i}>{i > 0 && <CrumbSeparator />}<bdi>{crumb}</bdi></Fragment>)}>{button}</Tip>;
@@ -207,7 +232,7 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
   const title = useAppState()?.threads.find((t) => t.id === chat)?.title;
   // Its agent, unless it's the chat it's in (or one this computer doesn't have): by its chat's name.
   const agent = chat === here ? undefined : title;
-  const open = () => void api.previewOpen(id, here).catch((err: unknown) => showError("Couldn’t open the preview", err));
+  const open = () => void api.previewOpen(id, here).catch(previewFailed);
   return (
     <button type="button" className="chat-link link preview-link" onClick={open}>
       {agent !== undefined && (
@@ -222,13 +247,19 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
   );
 }
 
+/** A reply's table (docs/design.md, Table), scrolled sideways where it's wider than the reply. */
+function Table({ node: _node, ...props }: ComponentProps<"table"> & ExtraProps) {
+  return <div className="table-scroll"><table {...props} /></div>;
+}
+
 /** The same for every reply, so its text is parsed once (see `parsed`): what they do comes from `Reply`. */
-const components: Components = { pre: Pre, code: Code, a: Anchor, img: Img };
+const components: Components = { pre: Pre, code: Code, a: Anchor, img: Img, table: Table };
+const rehypePlugins: Options["rehypePlugins"] = [lineBreaks, [markdownTables, { shown: fileName }]];
 
 /** Texts as parsed, latest last, a few long chats' worth: a chat shown again, or a reply drawn again as its links come, isn't parsed again. */
 const parsed = new Map<string, ReactElement>();
 function markdown(text: string): ReactElement {
-  const element = parsed.get(text) ?? ReactMarkdown({ children: text, remarkPlugins, components, urlTransform });
+  const element = parsed.get(text) ?? ReactMarkdown({ children: text, remarkPlugins, rehypePlugins, components, urlTransform });
   parsed.delete(text);
   parsed.set(text, element);
   for (const old of parsed.keys()) {
@@ -241,6 +272,6 @@ function markdown(text: string): ReactElement {
 /** A reply, with links to the files it mentions where the chat's worktree has them. Earlier replies aren't drawn again as a new one streams. */
 export const Markdown = memo(function Markdown({ text, onRun }: { text: string; onRun?: Run | undefined }) {
   const links = useFileLinks(text);
-  const reply = useMemo(() => ({ links, onRun }), [links, onRun]);
+  const reply = useMemo(() => ({ links, onRun, text }), [links, onRun, text]);
   return <div className="markdown"><Reply.Provider value={reply}>{markdown(text)}</Reply.Provider></div>;
 });

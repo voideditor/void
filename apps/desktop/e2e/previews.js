@@ -19,6 +19,7 @@ const { TMP } = require("./lib/scratch");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { savedChats } = require("./lib/saved");
 const { quiet } = require("./lib/quiet");
+const { fadesOver } = require("./lib/fades");
 const WORK = path.join(TMP, "previews");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -70,6 +71,8 @@ fs.writeFileSync(path.join(MAIN, "slow.js"), `setTimeout(() => require("http").c
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
+// Ask picked, for the servers and files outside the worktree it allows: a new install starts with Full access.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: false }));
 const threads = () => savedChats(DATA);
 const saved = (id) => threads().find((t) => t.id === id);
 
@@ -97,8 +100,8 @@ const saved = (id) => threads().find((t) => t.id === id);
   /** Sends `text` in the open chat and waits for its whole reply to be saved; `answer` answers an approval it asks for. */
   async function ask(text, { answer } = {}) {
     const before = threadId ? saved(threadId).messages.length : 0;
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat")).id;
     let asked = null;
     if (answer) {
@@ -243,10 +246,18 @@ const saved = (id) => threads().find((t) => t.id === id);
 
   // ---- an empty browser tab beside it: the previews its replies linked (the mock's quote each call's), one picked in that tab
   await page.click('.side-tabs button[aria-label="New tab"]');
-  await page.locator(".side-new-option", { hasText: "Browser" }).click();
+  const browser = page.locator(".side-new-option", { hasText: "Browser" });
+  const counted = await browser.locator(".count").textContent({ timeout: 8000 }).catch(() => null);
+  await browser.click();
   await page.locator(".side .browser-view .linked-previews").waitFor({ timeout: 8000 });
-  const offered = await page.locator(".linked-previews .list-item").allTextContents();
+  const offered = await page.locator(".linked-previews .list-item > .label").allTextContents();
+  // Each with how long ago the last message to link it was, at its right (Andrew's call, Dec 31).
+  const ages = await page.locator(".linked-previews .list-item > .list-time:last-child").allTextContents();
+  check(ages.length === offered.length && ages.every((age) => /^(just now|\d+m ago)$/.test(age)), "each says how long ago it was last linked, at its right", ages);
   check(JSON.stringify(offered) === JSON.stringify(["Demo app", "Pricing cards", "Outside notes", "Work page", "Peek"]), "an empty browser tab offers the previews its chat's replies linked: each once, the last linked first, none this computer doesn't have", offered);
+  check(counted === String(offered.length), "the new tab said how many after Browser", counted);
+  const listWide = await page.locator(".linked-previews").evaluate((el) => ({ list: el.getBoundingClientRect().width, room: el.parentElement.clientWidth }));
+  check(listWide.list >= 280 && listWide.list <= 480, "the list is 280 wide at least, 480 at most", listWide);
   const tabCount = await page.locator(".side .side-tab").count();
   await page.locator(".linked-previews .list-item", { hasText: "Pricing cards" }).click();
   await until(async () => (await shownAddress()).includes(`/${cards}/`), "the preview picked", 8000);
@@ -259,8 +270,8 @@ const saved = (id) => threads().find((t) => t.id === id);
   /** The Main agent once `n` reports are in, answered, and it's done. */
   const reported = (n) => until(async () => reportsIn() >= n && saved(threadId).messages.at(-1).role === "assistant" && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "its agent's report, answered", 40000);
   let reports = reportsIn();
-  const started = (await ask(tool("start_agent", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }))).reply;
-  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_agent")?.worktree);
+  const started = (await ask(tool("start_session", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }))).reply;
+  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_session")?.worktree);
   await reported(++reports);
   r = await call("list_agents", {});
   const listed = r.out?.agents?.[0];
@@ -272,25 +283,34 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(saved(threadId).messages.some((m) => m.text.startsWith("[agent report] Add pricing finished") && m.text.includes("- Previews: [Pricing](void-desktop://chat/")), "its report gives its previews' links too", saved(threadId).messages.slice(-4).map((m) => m.text.slice(0, 80)));
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
   const crumb = previewLinks().last();
-  const parts = await crumb.evaluate((el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) }));
+  /** What names a preview: its words, and its icons as they come. */
+  const naming = (el) => ({ text: [...el.childNodes].filter((n) => !(n instanceof Element && n.matches(".list-time"))).map((n) => n.textContent).join(""), icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) });
+  const parts = await crumb.evaluate(naming);
   check(parts.text === "Add pricingPricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is (its session's name) › the preview, no bot icon", parts);
   const sep = await crumb.evaluate((el) => ({ sep: getComputedStyle(el.querySelector(".crumb-sep")).color, words: getComputedStyle(el).color }));
   check(sep.sep === sep.words, "its › in its words' color, not dimmed", sep);
   await checkCrumbSpacing(crumb.locator(".crumb-sep"), "The preview link", check, 8);
   const line = await crumb.evaluate((el) => ({ decoration: getComputedStyle(el).textDecorationLine, line: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize, cursor: getComputedStyle(el).cursor }));
   check(line.decoration === "none" && line.line.startsWith("linear-gradient") && line.size === "100% 1px" && line.cursor === "pointer", "it reads as one link: one line under all of it, icons and chevron too, not the words' own underline, the hand over it", line);
+  // An empty browser tab, opened for this alone, offers it by the same names.
+  await page.click('.side-tabs button[aria-label="New tab"]');
+  await browser.click();
+  const offer = await page.locator(".linked-previews .list-item", { hasText: "Add pricing" }).evaluate(naming);
+  check(offer.text === parts.text && JSON.stringify(offer.icons) === JSON.stringify(["lucide-app-window", "lucide-chevron-right"]), "an empty browser tab offers it so too: its agent's name › the preview", offer);
+  await page.locator(".side .side-tab.selected").hover();
+  await page.locator(".side .side-tab.selected .side-tab-close").click();
   const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => "");
   await crumb.click();
   await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Main agent's chat", 10000);
   const revealed = { tab: await shownTab(), address: await shownAddress() };
   check(revealed.tab === "Main agent" && revealed.address.includes(`/${/preview\/([0-9a-f-]{36})/.exec(listed?.previews?.[0]?.link ?? "")?.[1]}/`), "clicked, it opens in the Main agent's own column, in front, the user staying where they are (no switching to the agent)", revealed);
-  await ask(tool("message_agent", { agent: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }));
+  await ask(tool("send_message", { to: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }));
   const asked = await until(() => page.evaluate((chat) => window.api.getState().then((s) => s.requests.find((q) => q.threadId === chat)?.id ?? null), branchChat?.id), "the branch's agent to ask to run its server");
   await page.evaluate((id) => window.api.answerRequest(id, true), asked);
   await reported(++reports);
   const slowLink = (await call("list_agents", {})).out?.agents?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
   await ask(`The slow one: ${slowLink}`);
-  await ask(tool("message_agent", { agent: listed?.branch, message: "/system" }));
+  await ask(tool("send_message", { to: listed?.branch, message: "/system" }));
   // Its report quotes its system prompt, which the mock would quote back word by word for minutes: in, its reply to it going
   // (not just asked of the page: a stop then is no stop), then stopped.
   await until(() => reportsIn() > reports, "its report on its system prompt");
@@ -298,7 +318,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await page.evaluate((id) => window.api.stopReply(id), threadId);
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Main agent's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("start a preview with start_preview") && !/wrap_up|start_agent|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
+  check(told.includes("start a preview with start_preview") && !/wrap_up|start_session|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
 
   // ---- the Main agent reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it
@@ -345,7 +365,13 @@ const saved = (id) => threads().find((t) => t.id === id);
   const opened = Date.now() - clicked;
   await until(async () => /^http:\/\/localhost:\d+\/$/.test(await shownAddress()) && (await shownAddress()) !== url, "its address in its tab", 2000);
   const meanwhile = { address: await shownAddress(), spinning: await spinning(), empty: await page.locator(".side:visible .browser-view .empty-state").count() };
+  const cube = page.locator(".side:visible .browser-viewport .page-loading:has(.void-braille)");
+  const seen = await until(() => cube.evaluate((el) => Number(getComputedStyle(el).opacity) > 0), "the cube in its box", 2000).catch(() => false);
+  // Over a picture of its page: nothing of the app's is drawn over the page itself.
+  const fades = fadesOver(page, ".side .browser-viewport > img");
   await until(async () => (await spinning()) === 0 && (await served(await shownAddress())).includes("Slow"), "its page, once its server serves", 20000);
+  check(seen && (await fades), "the Void cube turns in its box once that's taken a moment, then fades out over its page", { seen, fades: await fades });
+  await until(async () => (await page.locator(".page-loading-mark, .side .browser-viewport > img").count()) === 0, "nothing in its box, its page over it", 5000);
   check(
     opened < 1000 && meanwhile.spinning === 1 && meanwhile.empty === 0 && (await tabNow()) === "Main agent",
     "a link to a stopped server: at once its tab in the Main agent's column, where the user stays, loading (its address, Reload turning) till the page comes",

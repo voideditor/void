@@ -1,3 +1,4 @@
+import { onFirstAccount } from "./providers";
 import type { AiSettings, ChatDefaults, Effort, ModelOption, Thread } from "./types";
 
 /**
@@ -34,6 +35,11 @@ type Chat = OwnSettings & Pick<Thread, "role">;
 export const kindOf = (thread: Pick<Thread, "role">): SettingsKind => (thread.role === "side" ? "side" : "main");
 const latestOf = (ai: AiSettings, kind: SettingsKind): ChatDefaults => (kind === "side" ? ai.side : ai);
 const optionOf = (ai: AiSettings, id: string | null | undefined) => ai.models.find((m) => m.id === id);
+/** The first model there is to reply: not one whose provider's lost, but where every one's is. */
+export const firstModel = (models: ModelOption[]): ModelOption | undefined => models.find((m) => !m.off) ?? models.at(0);
+/** The same model on another of its provider's accounts: the one it was on removed, or on another computer. */
+export const onAnotherAccount = (models: ModelOption[], id: string | null | undefined): ModelOption | undefined =>
+  id ? models.find((m) => !m.off && onFirstAccount(m.id) === onFirstAccount(id)) : undefined;
 /** `effort`, where `option` has it. */
 const levelOf = (option: ModelOption, effort: Effort | null | undefined) => (effort && option.efforts.includes(effort) ? effort : undefined);
 
@@ -51,18 +57,19 @@ function latestFor(ai: AiSettings, kind: SettingsKind, option: ModelOption): Own
 /** What a new chat of `kind` starts with: its kind's latest. */
 export function newSettings(ai: AiSettings, kind: SettingsKind): OwnSettings {
   const latest = latestOf(ai, kind);
-  const option = optionOf(ai, latest.model) ?? optionOf(ai, ai.model) ?? ai.models.at(0);
+  const option = optionOf(ai, latest.model) ?? optionOf(ai, ai.model) ?? firstModel(ai.models);
   return { ...(option && latestFor(ai, kind, option)), autoApprove: latest.autoApprove };
 }
 
 /**
  * A chat's settings, as its replies go by them: its own; a chat from before each had its own (no autoApprove saved), the
- * app's as they were then. A model whose provider's gone: its kind's latest's.
+ * app's as they were then. A model whose provider was removed: the same on another of its accounts, else its kind's latest's.
+ * One whose provider's only lost (signed out, say: `off`) stays the chat's, disabled: never another in its place unasked.
  */
 export function settingsOf(thread: Chat, ai: AiSettings): ChatSettings {
   const own = thread.autoApprove !== undefined;
   const defaults = own ? latestOf(ai, kindOf(thread)) : ai.before;
-  const option = optionOf(ai, thread.model) ?? optionOf(ai, defaults.model) ?? optionOf(ai, ai.model) ?? ai.models.at(0);
+  const option = optionOf(ai, thread.model) ?? onAnotherAccount(ai.models, thread.model) ?? optionOf(ai, defaults.model) ?? optionOf(ai, ai.model) ?? firstModel(ai.models);
   const autoApprove = thread.autoApprove ?? defaults.autoApprove;
   if (!option) return { option, effort: undefined, fast: false, autoApprove };
   const effort = levelOf(option, thread.effort) ?? (own ? undefined : levelOf(option, defaults.efforts[option.id]));

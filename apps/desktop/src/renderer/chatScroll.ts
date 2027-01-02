@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { useStickToBottom, type StickToBottomInstance } from "use-stick-to-bottom";
 import { useShown } from "./kept";
 import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
@@ -37,53 +38,33 @@ export function readingTop(scroll: HTMLElement, saved?: ChatPosition): number | 
 
 /**
  * The chat's scrolling box's way to stop keeping it at its bottom (the library's), for a message gone to in it (scroll.ts
- * stopFollowing); again once it's `hidden` no more, as a view's box is only there once it's first shown.
+ * stopFollowing); again once it's `hidden` no more, as a view's box is only there once it's first shown. What the user opens or
+ * closes in it (a tool's line, a run, a message, a long one's rest: whatever folds) stops it too, as scrolling up does, before
+ * it opens: it grows down from where it is, the chat where it was, at its end too (the user's call, Jan 1: "when i expand a long
+ * menu it brings me to bottom instead of keeping me where i was"). Back at its end, scrolled there or sent there, it's kept
+ * there again (the library's).
  */
-function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBottomInstance, hidden: boolean, followed: RefObject<number>) {
+function useStops({ scrollRef, stopScroll }: StickToBottomInstance, hidden: boolean, measure: () => void) {
   useEffect(() => {
     const scroll = scrollRef.current;
     if (!scroll || hidden) return;
-    stopsWith(scroll, stopScroll);
-    // Check before the disclosure grows. Afterwards the new gap looks just like a user scrolling up; so does what a chat kept at
-    // its bottom has grown since it was last followed (a reply streaming in, followed in the next frame or once the mouse is up).
+    stopsWith(scroll, stopScroll, measure);
     const toggle = (event: MouseEvent) => {
-      if (!clickedDisclosure(event)) return;
-      const unseen = state.isAtBottom ? Math.max(0, scroll.scrollHeight - followed.current) : 0;
-      if (state.targetScrollTop - unseen - scroll.scrollTop > 1) stopScroll();
-      else if (!state.isAtBottom) void scrollToBottom("instant");
+      if (clickedDisclosure(event)) stopScroll();
     };
     scroll.addEventListener("click", toggle, true);
     return () => scroll.removeEventListener("click", toggle, true);
-  }, [scrollRef, hidden, state, stopScroll, scrollToBottom, followed]);
+  }, [scrollRef, hidden, stopScroll, measure]);
 }
 
 /**
- * A chat's scrolling: at its bottom as it grows, unless the user scrolls up; there before it's first drawn, once `ready`. The
- * library's first scroll, and its keeping up as the chat grows, come a frame late and wait while a mouse button is down (as it
- * is while a tab is pressed): this keeps up in the frame the chat changes, before the library's observer (made after this one)
- * looks. What the user opens or closes stays where it is: the chat keeps to its bottom only if it was there. While `hidden`,
- * neither looks: shown again, it's where it was, or at its bottom. `fromTop`: one read from its start (a review's: the user's
- * call, Dec 18, "dont make it scroll you down to the verdict, start at the top"), at its top first, not following its bottom.
+ * Scrolled up from its bottom by the user in a way the library hears of only a moment later (its scrollbar dragged, a key; not
+ * the wheel): no longer at its bottom from then on, before the messages that brings in sight are laid out (a long chat's are
+ * only near where it's scrolled: styles.css), which it would take for the chat growing at its bottom and follow back down. Up,
+ * not down (where the library, and what grows above, take it), and not the app's own (a kept chat put back where it was: the
+ * library takes it to its bottom, as ever).
  */
-export function useChatScroll(ready: boolean, fromTop = false) {
-  // A detached tab measures zero high. Observing that shrink would put it back into follow mode.
-  const hidden = !useShown();
-  const savedTop = useContext(InitialChatTop);
-  const initial = useRef(savedTop);
-  const stick = useStickToBottom({ initial: "instant", resize: "instant" });
-  const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = stick;
-  /** How tall the chat was as it was last followed: its observer's last look, but while it waits on a mouse button. */
-  const followed = useRef(0);
-  useStops(stick, hidden, followed);
-  const opened = useRef(false);
-  const follow = useRef<ResizeObserver | null>(null);
-  const content = useRef<HTMLElement | null>(null);
-  const hiddenNow = useRef(hidden);
-  // Scrolled up from its bottom by the user in a way the library hears of only a moment later (its scrollbar dragged, a key;
-  // not the wheel): no longer at its bottom from then on, before the messages that brings in sight are laid out (a long chat's
-  // are only near where it's scrolled: styles.css), which it would take for the chat growing at its bottom and follow back
-  // down. Up, not down (where the library, and what grows above, take it), and not the app's own (a kept chat put back where
-  // it was: the library takes it to its bottom, as ever).
+function useScrolledUp({ scrollRef, state, stopScroll }: StickToBottomInstance, hidden: boolean, hiddenNow: RefObject<boolean>) {
   useEffect(() => {
     const scroll = scrollRef.current;
     let last = scroll?.scrollTop ?? 0;
@@ -95,20 +76,108 @@ export function useChatScroll(ready: boolean, fromTop = false) {
     };
     scroll?.addEventListener("scroll", away, { passive: true });
     return () => scroll?.removeEventListener("scroll", away);
-  }, [scrollRef, hidden, state, stopScroll]);
+  }, [scrollRef, hidden, hiddenNow, state, stopScroll]);
+}
+
+/** Its own box, which the library doesn't follow: made shorter or taller (the window, the input box), at its bottom, it stays there. */
+function useBoxResized({ scrollRef, state }: StickToBottomInstance, hidden: boolean, measure: () => void) {
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || hidden) return;
+    const resized = new ResizeObserver(() => {
+      if (state.isAtBottom && !selecting(scroll)) scrollQuietly(scroll, state);
+      flushSync(measure);
+    });
+    resized.observe(scroll);
+    return () => resized.disconnect();
+  }, [scrollRef, hidden, state, measure]);
+}
+
+/**
+ * Says (`data-drawn`) the chat's been on screen a frame, each time it's shown: what shows by where it's scrolled (ScrollDown)
+ * fades from then on, and is just there in the frame the chat opens in, or comes back in. Two frames on: one asked for before a
+ * frame's drawn comes before it.
+ */
+function useDrawn(scrollRef: RefObject<HTMLElement | null>, shown: boolean) {
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || !shown) return;
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => (scroll.dataset["drawn"] = ""))));
+    return () => {
+      cancelAnimationFrame(frame);
+      delete scroll.dataset["drawn"];
+    };
+  }, [scrollRef, shown]);
+}
+
+/** Near its end: within 70 of it, as the library has it (its isNearBottom). */
+const NEAR = 70;
+
+/**
+ * Whether a chat's view is more than 70 from its end, as it's laid out: measured as it scrolls, and (`measure`) as what's in it
+ * grows or shrinks and as the chat's shown or put back where it was, before that's drawn, so what shows by it (a button back down:
+ * ScrollDown) is there in the chat's first frame, never a frame or two on, as the library's own sense of it comes. From an
+ * observer of a size, at once (flushSync): React draws an update made there a frame on, and a run opened at the chat's end has
+ * its ↓ in the frame it opens. Measured over a long reply streaming in: a look takes ~10 µs, none a long task, no frame slower.
+ */
+function useAway(scrollRef: RefObject<HTMLElement | null>, hiddenNow: RefObject<boolean>) {
+  const [away, setAway] = useState(false);
+  // What it last was: set only as it changes, so drawing it at once (flushSync) draws anything only as the ↓ comes or goes, never
+  // the chat again for a look that found it as it was (each of a streaming reply's growths).
+  const was = useRef(false);
+  const measure = useCallback(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || hiddenNow.current) return;
+    const now = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > NEAR;
+    if (now === was.current) return;
+    was.current = now;
+    setAway(now);
+  }, [scrollRef, hiddenNow]);
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    scroll?.addEventListener("scroll", measure, { passive: true });
+    return () => scroll?.removeEventListener("scroll", measure);
+  }, [scrollRef, measure]);
+  return { away, measure };
+}
+
+/**
+ * A chat's scrolling: at its bottom as it grows, unless the user scrolls up; there before it's first drawn, once `ready`. The
+ * library's first scroll, and its keeping up as the chat grows, come a frame late and wait while a mouse button is down (as it
+ * is while a tab is pressed): this keeps up in the frame the chat changes, before the library's observer (made after this one)
+ * looks. What the user opens or closes stays where it is, and the chat's no longer kept at its bottom (useStops). While `hidden`,
+ * neither looks: shown again, it's where it was, or at its bottom. `fromTop`: one read from its start (a review's: the user's
+ * call, Dec 18, "dont make it scroll you down to the verdict, start at the top"), at its top first, not following its bottom.
+ */
+export function useChatScroll(ready: boolean, fromTop = false) {
+  // A detached tab measures zero high. Observing that shrink would put it back into follow mode.
+  const hidden = !useShown();
+  const savedTop = useContext(InitialChatTop);
+  const initial = useRef(savedTop);
+  const stick = useStickToBottom({ initial: "instant", resize: "instant" });
+  const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = stick;
+  const opened = useRef(false);
+  const follow = useRef<ResizeObserver | null>(null);
+  const content = useRef<HTMLElement | null>(null);
+  const hiddenNow = useRef(hidden);
+  const { away, measure } = useAway(scrollRef, hiddenNow);
+  useStops(stick, hidden, measure);
+  useScrolledUp(stick, hidden, hiddenNow);
+  useBoxResized(stick, hidden, measure);
+  useDrawn(scrollRef, ready && !hidden);
   const follows = useCallback(() => {
     follow.current ??= new ResizeObserver(() => {
       const scroll = scrollRef.current;
       if (!scroll || selecting(scroll)) return;
-      followed.current = scroll.scrollHeight;
       // At its bottom, or past where the library keeps it (a pixel short of the end), which it would scroll back to.
       if (state.isAtBottom || scroll.scrollTop > state.targetScrollTop) scrollQuietly(scroll, state);
+      flushSync(measure);
     });
     const shown = hiddenNow.current ? null : content.current;
     follow.current.disconnect();
     if (shown) follow.current.observe(shown);
     stickTo(shown);
-  }, [scrollRef, state, stickTo]);
+  }, [scrollRef, state, stickTo, measure]);
   const contentRef = useCallback(
     (element: HTMLElement | null) => {
       content.current = element;
@@ -123,22 +192,15 @@ export function useChatScroll(ready: boolean, fromTop = false) {
     // ChatPlace has restored the offset. Don't let a reply that grew out of sight pull the reader past it.
     if (!hidden && opened.current && !fromTop && scrollRef.current) {
       const top = readingTop(scrollRef.current, savedTop);
-      if (top !== undefined && top < state.targetScrollTop) return stopScroll();
-      // Restore before paint, even when the new bottom is above the old one (a taller window or a shorter reply).
-      scrollQuietly(scrollRef.current, state);
-      void scrollToBottom("instant");
+      if (top !== undefined && top < state.targetScrollTop) stopScroll();
+      else {
+        // Restore before paint, even when the new bottom is above the old one (a taller window or a shorter reply).
+        scrollQuietly(scrollRef.current, state);
+        void scrollToBottom("instant");
+      }
     }
-  }, [hidden, follows, scrollRef, savedTop, fromTop, state, stopScroll, scrollToBottom]);
-  // Its own box, which the library doesn't follow: made shorter or taller (the window, the input box), at its bottom, it stays there.
-  useLayoutEffect(() => {
-    const scroll = scrollRef.current;
-    if (!scroll || hidden) return;
-    const resized = new ResizeObserver(() => {
-      if (state.isAtBottom && !selecting(scroll)) scrollQuietly(scroll, state);
-    });
-    resized.observe(scroll);
-    return () => resized.disconnect();
-  }, [scrollRef, hidden, state]);
+    measure();
+  }, [hidden, follows, scrollRef, savedTop, fromTop, state, stopScroll, scrollToBottom, measure]);
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
     if (!ready || hidden || opened.current || !scroll) return;
@@ -148,8 +210,18 @@ export function useChatScroll(ready: boolean, fromTop = false) {
       stopScroll();
       scrollQuietly(scroll, top);
     } else scrollQuietly(scroll, state);
-  }, [ready, scrollRef, state, hidden, fromTop, stopScroll]);
-  return { scrollRef, contentRef, scrollToBottom };
+    measure();
+  }, [ready, scrollRef, state, hidden, fromTop, stopScroll, measure]);
+  // At its very bottom at once, wherever it was, in the frame it's asked (the library's own comes a frame later), and kept there
+  // as it grows: what a click brings back at its end (Undo reset) shown with it, never a frame of the chat where it was.
+  const toEnd = useCallback(() => {
+    void scrollToBottom("instant");
+    if (scrollRef.current) scrollQuietly(scrollRef.current, state);
+    measure();
+  }, [scrollRef, scrollToBottom, state, measure]);
+  // Kept at its end (the library's: even as what's added outruns it a moment), or within 70 of it as it's laid out (useAway): what a
+  // button back down shows by (ScrollDown), from the chat's first frame.
+  return { scrollRef, contentRef, scrollToBottom, toEnd, atBottom: state.isAtBottom || !away };
 }
 
 /** Chromium also clicks after dragging across a button's text. Keep the selection, not a toggle or an answer. */
@@ -164,7 +236,10 @@ function clickedDisclosure(event: MouseEvent) {
   return !!event.target.closest("[aria-expanded]:not([aria-haspopup])");
 }
 
-/** A mouse button is down over a selection the chat moving would change (as the library sees it). */
+/**
+ * A mouse button is down over a selection the chat moving would change (as the library sees it). Not one in the plan's steps: at
+ * the chat's end, under what the reply's writing, they stay where they are by its following that end.
+ */
 let mouseDown = false;
 document.addEventListener("mousedown", () => (mouseDown = true));
 document.addEventListener("mouseup", () => (mouseDown = false));
@@ -172,5 +247,6 @@ document.addEventListener("click", () => (mouseDown = false));
 function selecting(scroll: HTMLElement): boolean {
   const selection = mouseDown ? getSelection() : null;
   const within = selection?.rangeCount ? selection.getRangeAt(0).commonAncestorContainer : null;
-  return !!within && (within.contains(scroll) || scroll.contains(within));
+  if (!within || (within instanceof Element ? within : within.parentElement)?.closest(".chat-plan")) return false;
+  return within.contains(scroll) || scroll.contains(within);
 }

@@ -1,48 +1,39 @@
-import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, TriangleAlert, type LucideIcon } from "lucide-react";
+import { createLucideIcon, TriangleAlert } from "lucide-react";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
-import { boardGroupName, type BoardGroup } from "../shared/kanban";
-
-/**
- * The board's states, each one icon, drawn the same wherever it's shown: on a row where its status goes and by its name in a
- * Status menu (docs/design.md, State icon): its groups' (Done, In progress, Repeats, Todo, Backlog, Canceled), and Bots'.
- * Lucide's at 14, Bots' our own, all one gray, --muted, but Done's green check (styles.css). In progress's a gray dot alone,
- * no ring (the user's call, Dec 19: "the icon for in progress should be a gray dot not with the circle around it");
- * Recurring's a cycle with a dot in it.
- */
-export type BoardState = BoardGroup | "bots";
 
 /** What a task's agents are doing, by its row's dot: at work (breathing), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
 
 /**
- * Bots' robot, our own, drawn as Claude's icons are: a squircle head (17 by 12.5, between a square and an oval, curved all
- * the way round: the user's pick, Dec 20, robot 20 of the icon gallery), a short antenna with a dot on it, two upright eyes;
- * round caps and joins, lucide's weight. Its head in its box's middle (12.5, as words' lowercase letters are beside it; the
- * antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly"). Made a lucide
- * icon, so it's drawn as theirs are wherever a robot is (an agent's chat linked, a subagent's step).
+ * A session's schedule, wherever it's named (its mark, Schedule in its menus, the box's, the board's filter, an agent's card): a media
+ * player's repeat, two arrows round a rounded rectangle, their heads solid, Mathew's pick for Repeats of Dec 20 (22 of the icon gallery,
+ * "use 22 repeats instead"), back for what runs again by itself (his call, Dec 31: "for scheduled either use the one we were using a bit
+ * back or custom make it"; lucide's Radio, a signal "no wifi-looking icon anywhere", till then). A PR bot's is the pull request's own.
  */
-export const BotIcon = createLucideIcon("Bot", [
-  ["path", { d: "M20.5 12.5C20.5 17.5 18.8 18.75 12 18.75C5.2 18.75 3.5 17.5 3.5 12.5C3.5 7.5 5.2 6.25 12 6.25C18.8 6.25 20.5 7.5 20.5 12.5Z", key: "head" }],
-  ["path", { d: "M12 6.25V3.95", key: "antenna" }],
-  // Its dot a bit bigger than lucide's 1.5 (the user's call, Dec 20: "the dot on the antenna ought to be bit bigger").
-  ["circle", { cx: "12", cy: "2.1", r: "1.85", fill: "currentColor", stroke: "none", key: "tip" }],
-  ["path", { d: "M9.25 11.75v1.5M14.75 11.75v1.5", key: "eyes" }],
-]);
-
-/**
- * A Session's (what the box makes, a chat that runs: Makes', New ›'s): two speech bubbles, one over the other (the user's
- * pick, Dec 20: "two bubbles is good we should use that"; lucide's Play till then). Drawn as Claude's icons are.
- */
-/**
- * Repeats' (what the box makes, a session on a schedule; the board's Repeats rows): a media player's repeat, two arrows round
- * a rounded rectangle, their heads solid (the user's pick, Dec 20: 22 of the icon gallery, "use 22 repeats instead"; 24, a
- * square of them, a moment before; lucide's RotateCw till then, which stays the browser's Reload and an error's Retry).
- */
-export const RepeatsIcon = createLucideIcon("Repeats", [
+export const ScheduleIcon = createLucideIcon("Schedule", [
   ["path", { d: "M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5h10", key: "top" }],
   ["path", { d: "M17.5 4.25 20.5 6.5 17.5 8.75Z", fill: "currentColor", key: "top-head" }],
   ["path", { d: "M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5h-10", key: "bottom" }],
   ["path", { d: "M6.5 15.25 3.5 17.5 6.5 19.75Z", fill: "currentColor", key: "bottom-head" }],
+]);
+
+/**
+ * A bot's robot, our own, drawn in the app's icon style: a squircle head (15.5 by 12, between a square and an oval, curved all
+ * the way round: the user's pick, Dec 20, robot 20 of the icon gallery, made taller), an ear on each side, a short antenna with a
+ * dot on it, two round eyes; round caps and joins, lucide's weight. Ears and round eyes so it reads as a robot's head at 14 (the
+ * user's call, Dec 31: "the bot icon looks like shit"; a wide head on its stick, its eyes two short strokes, read as a power
+ * button till then). Its head in its box's middle (12.5, as words' lowercase letters are beside it; the antenna light above:
+ * the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly"). Made a lucide icon, so it's drawn as
+ * theirs are wherever a robot is (an agent's chat linked, a subagent's step).
+ */
+export const BotIcon = createLucideIcon("Bot", [
+  ["path", { d: "M19.75 12.5C19.75 17.3 18.2 18.5 12 18.5C5.8 18.5 4.25 17.3 4.25 12.5C4.25 7.7 5.8 6.5 12 6.5C18.2 6.5 19.75 7.7 19.75 12.5Z", key: "head" }],
+  ["path", { d: "M2.75 11.25v2.5M21.25 11.25v2.5", key: "ears" }],
+  ["path", { d: "M12 6.5V4", key: "antenna" }],
+  // Its dot a bit bigger than lucide's 1.5 (the user's call, Dec 20: "the dot on the antenna ought to be bit bigger").
+  ["circle", { cx: "12", cy: "2.25", r: "1.7", fill: "currentColor", stroke: "none", key: "tip" }],
+  ["circle", { cx: "9.25", cy: "12.5", r: "1.5", fill: "currentColor", stroke: "none", key: "left-eye" }],
+  ["circle", { cx: "14.75", cy: "12.5", r: "1.5", fill: "currentColor", stroke: "none", key: "right-eye" }],
 ]);
 
 /**
@@ -56,8 +47,9 @@ export const DiscardIcon = createLucideIcon("Discard", [
 ]);
 
 /**
- * A plan's current step while its reply waits on the user or has stopped: lucide's CircleDot, its dot filled and twice as wide,
- * 8 of its 24 across (the user's call, Dec 22: "the dot needs to be bigger"; lucide's is 4).
+ * A plan's current step while its reply waits on the user's answer, and in a plan's line in its reply (PlanSteps): lucide's
+ * CircleDot, its dot filled and twice as wide, 8 of its 24 across (the user's call, Dec 22: "the dot needs to be bigger"; lucide's
+ * is 4).
  */
 export const StepDotIcon = createLucideIcon("StepDot", [
   ["circle", { cx: "12", cy: "12", r: "10", key: "ring" }],
@@ -73,6 +65,10 @@ export const StepDoneIcon = createLucideIcon("StepDone", [
   ["path", { d: "m7.5 12.5 3 3 6-6.5", className: "step-done-check", key: "check" }],
 ]);
 
+/**
+ * A Session's (New ›'s): two speech bubbles, one over the other (the user's pick, Dec 20: "two bubbles is good we should use
+ * that"; lucide's Play till then). Drawn as Claude's icons are.
+ */
 export const SessionIcon = createLucideIcon("Session", [
   ["path", { d: "M6 8.5h6a3.5 3.5 0 0 1 3.5 3.5v2a3.5 3.5 0 0 1-3.5 3.5H8.5l-3 2.5v-2.6A3.5 3.5 0 0 1 2.5 14v-2A3.5 3.5 0 0 1 6 8.5Z", key: "front" }],
   ["path", { d: "M9 8.5V7a3.5 3.5 0 0 1 3.5-3.5h5.5A3.5 3.5 0 0 1 21.5 7v2A3.5 3.5 0 0 1 18 12.5h-2.5", key: "back" }],
@@ -80,46 +76,16 @@ export const SessionIcon = createLucideIcon("Session", [
 
 const ACTIVITY: Record<Activity, string> = { running: "Running", asking: "Needs feedback", new: "New" };
 
-const ICONS: Record<Exclude<BoardState, "in_progress">, LucideIcon> = {
-  done: CircleCheck,
-  todo: Circle,
-  backlog: CircleDashed,
-  recurring: RepeatsIcon,
-  // Linear's: a ring with an x in it.
-  canceled: CircleX,
-  bots: BotIcon,
-};
-
-/**
- * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
- * sidebar's rows have it, under its heading's arrow, and in a Status menu; never on a heading (the user's calls, Dec 17:
- * its arrow in the icon's place). A Todo or Backlog row's at work, asking or new to you: its dot over it (`activity`, in its
- * ring; RowState: the user's call, Dec 19, "todo/backlog should show the dot overlayed on the status symbol keep that").
- */
-export function StateIcon({ state, activity = null }: { state: BoardState; activity?: Activity | null }) {
-  const label = state === "bots" ? "Bots" : boardGroupName(state);
-  if (state === "in_progress") {
-    return (
-      <span className="state-icon" data-state={state} role="img" aria-label={label}>
-        <span className="state-icon-progress" />
-      </span>
-    );
-  }
-  const Icon = ICONS[state];
-  // No dot of its own in Repeats' arrows (the user's call, Dec 20: "the repeats shouldnt have a dot in it"): a row's activity
-  // dot alone, while it's for you (TaskRow's overOf), fading in and out over them.
-  return (
-    <IconIn className="state-icon" data-state={state} role="img" aria-label={label} shows={activity ?? ""} icon={activity && <ActivityDot activity={activity} />}>
-      <Icon size={14} />
-    </IconIn>
-  );
-}
+/** A session's state, as a filter names it (BoardFilter.tsx): idle, none of the others. */
+export type SessionState = Activity | "interrupted" | "idle";
+const STATES: Record<SessionState, string> = { ...ACTIVITY, interrupted: "Interrupted", idle: "Idle" };
+export const stateName = (state: SessionState): string => STATES[state];
 
 /**
  * Where a state's icon goes (`className`, one grid cell: a row's, a tab's, a run's), showing `icon`, which `shows` names: an
- * Activity, "interrupted", or another. Changed, the new one's there at once and the old gone, nothing fading (the user's call,
+ * Activity, "interrupted", or another. Changed, the new one's there at once and the old gone, nothing fading (the user's calls,
  * Dec 23: "the fadein and out effect of the status dot things is stupid it should immediately appear eg if i click mark as read,
- * blue dot should immeidately appear"; a crossfade from Dec 22). `children`: what's there whatever it shows (Repeats' arrows,
+ * blue dot should immeidately appear"; Dec 26, again over a fade). `children`: what's there whatever it shows (Repeats' arrows,
  * under its dot).
  */
 export function IconIn({ shows, icon, children, ...props }: ComponentProps<"span"> & { shows: string; icon: ReactNode }) {
@@ -150,13 +116,13 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 /**
  * A row's or a tab's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray,
  * breathing, every dot in step), asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once
- * you've seen it: a row's place blank, on the board and in the sidebar (the user's call, Dec 17, after a faint dot there: "no
- * longer put a dot if it should be blank"); a tab's (`quiet`), the at-work dot's quiet twin, still and fainter than that one ever
- * gets (styles.css .status-none), so a tab never changes width as a reply begins and ends (Andrew's call, Dec 22: "on tabs ... no
- * blank status"; tabs had no status till then).
+ * you've seen it: its place blank, on the board, in the sidebar and on a tab (the user's calls, Dec 17, after a faint dot
+ * there: "no longer put a dot if it should be blank"; Dec 24, on tabs: "never replace what should be "blank" with "darkish
+ * dot""; Dec 26, again, a faint one tried once more that day), its room kept: a tab's is its ×'s (panels.css .tab-mark), so it never changes width as a reply begins
+ * and ends.
  */
-export function ActivityDot({ activity, quiet = false }: { activity: Activity | null; quiet?: boolean }) {
-  if (!activity) return quiet ? <span className="status-none" aria-hidden /> : null;
+export function ActivityDot({ activity }: { activity: Activity | null }) {
+  if (!activity) return null;
   return (
     <span
       ref={activity === "running" ? syncBeacon : undefined}
@@ -169,9 +135,9 @@ export function ActivityDot({ activity, quiet = false }: { activity: Activity | 
   );
 }
 
-export function InterruptedIcon() {
-  return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
+export function InterruptedIcon({ label = "Interrupted" }: { label?: string }) {
+  return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label={label} />;
 }
 
-/** A chat's state's icon (sessionState.ts), on its row and its tab alike (`quiet`, a tab's: ActivityDot), and what it shows (IconIn's `shows`): with none, nothing (""). */
-export const markOf = (state: Activity | "interrupted" | null, quiet = false) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} quiet={quiet} /> });
+/** A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, nothing (""). */
+export const markOf = (state: Activity | "interrupted" | null) => ({ shows: state ?? "", icon: state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} /> });

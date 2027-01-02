@@ -22,6 +22,12 @@ export function useMessageFold(text: string, title?: string | null) {
   const words = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
+  // Other words in its place (a message edited), not more of the same (one still being written), fold again as any do at first.
+  const [read, setRead] = useState(text);
+  if (read !== text) {
+    setRead(text);
+    if (!text.startsWith(read)) setOpen(false);
+  }
   useLayoutEffect(() => {
     const el = words.current;
     if (!el || open) return;

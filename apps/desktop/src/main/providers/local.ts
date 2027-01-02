@@ -20,8 +20,11 @@ const OPENAI_LIKE = [
   { id: "vllm", name: "vLLM", baseURL: "http://127.0.0.1:8000/v1" },
 ];
 
+/** The runtimes looked for here, by their IDs. */
+export const LOCAL_RUNTIMES = ["ollama", ...OPENAI_LIKE.map((runtime) => runtime.id)];
+
 /** Whether a model runs on this computer, by its ID: a runtime's here, or one an agent runs on it (OpenCode's `opencode-cli/ollama/…`). Its replies need no internet. */
-export const isLocal = (model: string): boolean => model.split("/").some((part) => part === "ollama" || OPENAI_LIKE.some((runtime) => runtime.id === part));
+export const isLocal = (model: string): boolean => model.split("/").some((part) => LOCAL_RUNTIMES.includes(part));
 
 async function json<T>(url: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(1500) });
@@ -62,12 +65,12 @@ async function look(env: Env, forChecks: boolean): Promise<LocalRuntime[]> {
   return runtimes.flat();
 }
 
-/** Ollama, LM Studio and vLLM, while they're running here, with their models; looked for at most every 30 seconds. */
-export function localRuntimes(forChecks: boolean): (env: Env) => Promise<LocalRuntime[]> {
+/** Ollama, LM Studio and vLLM, while they're running here, with their models; looked for at most every 30 seconds, but `again`, now. */
+export function localRuntimes(forChecks: boolean): (env: Env, again?: boolean) => Promise<LocalRuntime[]> {
   let found: Promise<LocalRuntime[]> | null = null;
   let foundAt = 0;
-  return (env) => {
-    if (!found || Date.now() - foundAt > FRESH_MS) {
+  return (env, again = false) => {
+    if (!found || again || Date.now() - foundAt > FRESH_MS) {
       foundAt = Date.now();
       found = look(env, forChecks);
     }

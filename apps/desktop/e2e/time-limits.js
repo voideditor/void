@@ -33,12 +33,12 @@ function mock(name, exports) {
 }
 const never = () => new Promise(() => {});
 const page = new EventEmitter(); // what it's told
-let projects = [{ path: dir, mergeInto: "next" }];
+let projects = [{ path: dir }];
 mock("electron", { app: { isPackaged: false } });
 mock("ipc", { emit: (event) => page.emit(event), stateAnswer: (state) => state });
 mock("ai", { replyingThreads: () => [], stoppingThreads: () => [], steeringThreads: () => [], replyStarts: () => ({}) });
 mock("agent/reports", {});
-mock("cloud", { cloudSession: () => null, cloudState: () => ({ currentTeam: "team" }), projectByRepo: new Map(), remoteTasks: () => [] });
+mock("cloud", { cloudSession: () => null, cloudState: () => ({ currentTeam: "team", teams: [] }), projectByRepo: new Map(), remoteTasks: () => [] });
 mock("data", {
   dataFile: (name, empty) => jsonFile(() => path.join(dir, name), empty),
   store: {
@@ -53,18 +53,20 @@ mock("browser", {
 });
 const { browserTools } = require("../dist/main/agent/browser");
 const { historyTools } = require("../dist/main/agent/history");
-const { messageChatTool } = require("../dist/main/agent/messageChat");
+const { sendToChat } = require("../dist/main/agent/messageChat");
 const { webTools } = require("../dist/main/agent/web");
+const { newestOf } = require("../dist/main/branches");
 const { checkpoint } = require("../dist/main/checkpoints");
 const { Cdp } = require("../dist/main/browserCdp");
-const { git, hasCommit, isRepository, worktreesOf } = require("../dist/main/git");
+const { exec, execError } = require("../dist/main/children");
+const { git, hasCommit, isRepository, slowGit, worktreesOf } = require("../dist/main/git");
 const { repoOf } = require("../dist/main/gitHubRepos");
 const { serialized } = require("../dist/main/layout");
 const { PluginHub } = require("../dist/main/plugins/hub");
 const { makePreview } = require("../dist/main/previews");
 const { projectHandlers } = require("../dist/main/projects");
 const { loadState } = require("../dist/main/state");
-const { branchFor, defaultBranchOf, diffSince } = require("../dist/main/status");
+const { diffSince } = require("../dist/main/status");
 const { run } = require("../dist/main/tasks");
 const { listedIn } = require("../dist/main/teamProjects");
 const { signal } = new AbortController();
@@ -164,18 +166,38 @@ function fakeGit(t) {
 test("git that's stuck", QUICK, async (t) => {
   const does = fakeGit(t);
   does("exec sleep 60");
-  const worktree = path.join(dir, "worktree");
-  fs.mkdirSync(worktree);
   // An error, not "no": a project taken for one with no repository would have its shared tasks taken off its team, or a message
   // sent to a chat of one the team removed; a folder taken for a plain one, the agent's grep would search its ignored files; and
   // its worktrees as git last listed them, one deleted, moved or chatted in may be another's now.
-  const asked = [git(dir, "status"), hasCommit(dir), isRepository(dir), worktreesOf(dir), repoOf(dir), listedIn("team", [{ id: "stuck", path: dir }]), defaultBranchOf(worktree), diffSince(dir, "HEAD")];
+  const asked = [git(dir, "status"), hasCommit(dir), isRepository(dir), worktreesOf(dir), repoOf(dir), listedIn("team", [{ id: "stuck", path: dir }]), newestOf(dir, "main"), diffSince(dir, "HEAD")];
   await Promise.all(asked.map((answer) => assert.rejects(answer, /git .* timed out after 120 s/)));
-  assert.equal(await branchFor(dir, "next"), "next");
   assert.equal(await checkpoint(dir, "chat"), null);
-  // Going again, it's asked again whose the worktree is: its project's found, and the branch that merges into.
-  does(`echo "${dir}/.git"`);
-  assert.equal(await defaultBranchOf(worktree), "next");
+});
+
+test("a command that failed says why in its program's words, never the command", async (t) => {
+  const does = fakeGit(t);
+  /** Why git failed, asked to fetch (as long as it takes: how soon isn't what's checked). */
+  const why = (cwd = dir) => slowGit(cwd, "-c", "a.b=c", "fetch", "--quiet", "origin", "refs/pull/7/head").then(() => assert.fail("it didn't fail"), (err) => err);
+  const says = (stderr, code = 1) => does(`cat >&2 <<'SAID'\n${stderr}\nSAID\nexit ${code}`);
+  says("hint: try again\nwarning: redirecting\nfatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com", 128);
+  const offline = await why();
+  assert.equal(offline.message, "unable to access 'https://github.com/a/b/': Could not resolve host: github.com");
+  // What ran is kept for the log, and its exit code and words for what reads them.
+  assert.ok(offline.command.endsWith("fetch --quiet origin refs/pull/7/head") && offline.code === 128 && offline.stderr.includes("hint:"), offline.command);
+  says("cow_worktree: warning: doing a regular checkout\ncow_worktree: fatal: 'main' is already used by worktree at '/a'");
+  assert.equal((await why()).message, "'main' is already used by worktree at '/a'");
+  says("Traceback (most recent call last):\n  File \"cow_worktree.py\", line 1, in <module>\nOSError: [Errno 28] No space left on device: '/a'");
+  assert.equal((await why()).message, "No space left on device: '/a'");
+  says("warning: only this");
+  assert.equal((await why()).message, "warning: only this");
+  does("exit 3");
+  assert.equal((await why()).message, "git fetch failed (exit code 3).");
+  assert.equal((await why(path.join(dir, "gone"))).message, `${path.join(dir, "gone")} isn’t there any more.`);
+  // No such program: it alone is named, not what it was asked.
+  await assert.rejects(exec("void-no-such-program", ["--version"]), { message: "void-no-such-program isn’t installed, or Void can’t find it.", code: "ENOENT" });
+  await assert.rejects(exec("git", ["init"], { env: { PATH: path.join(dir, "gone") } }), { message: "git isn’t installed, or Void can’t find it." });
+  const late = execError({ file: "/opt/homebrew/bin/gh", args: ["repo", "clone", "acme/shop", "/a"], timeout: 30 * 60_000 }, { killed: true, message: "" }, "", "");
+  assert.equal(late.message, "gh repo clone timed out after 30 minutes.");
 });
 
 test("the board, with git stuck in one project", QUICK, async (t) => {
@@ -214,7 +236,7 @@ test("the board, with git stuck in one project", QUICK, async (t) => {
     repoOf(repo, true), // asked again, as if it was stuck from the start
     projectHandlers.archiveWorktree("gone", `${repo}-1`, true),
     projectHandlers.setProjectFolder("gone", null),
-    messageChatTool({ threadId: "from", signal }, store).execute({ id: "to", message: "Hello" }, call),
+    sendToChat({ threadId: "from", signal }, store, { id: "to", message: "Hello" }, call.toolCallId),
   ];
   const save = promises.setImmediate().then(() => serialized(async () => "saved"));
   assert.equal(await Promise.race([save, ...acts.map((act) => act.catch(() => "late"))]), "saved");

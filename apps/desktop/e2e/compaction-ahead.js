@@ -23,9 +23,9 @@ const COUNT = Number(process.argv[2] ?? 500);
 const SEED = Number(process.argv[3] ?? 20261213);
 const SYSTEM = "You are a test agent: grow the chat as you're told, then say you're done.";
 const W = 200_000;
-// The rule, as docs/design.md says it: compacted at the window less 15% of it (at least 16k), a summary begun ahead 15% of
-// that before it (at most 60k).
-const capOf = (window) => window - Math.max(Math.floor(window * 0.15), window >= 32_000 ? 16_000 : 0);
+// The rule (src/main/compaction.ts): compacted at the window less 15% of it (at least 16k of one of 64k or more), a summary
+// begun ahead 15% of that before it (at most 60k).
+const capOf = (window) => window - Math.max(Math.floor(window * 0.15), window >= 64_000 ? 16_000 : 0);
 const beginOf = (window) => capOf(window) - Math.min(60_000, Math.floor(capOf(window) * 0.15));
 
 let failures = 0;
@@ -188,7 +188,8 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
     const room = Math.max(capOf(s.window ?? 200e3), (s.window ?? 200e3) - 16_000);
     const past = kind === "carried" && (run.sizes.at(-1) ?? 0) > room - 4_000;
     if ((kind === "ahead" || kind === "carried") && s.window >= 120e3 && !past) check(!asText, `${where}: a summary begun ahead is sent the chat as it is`, { kind, mode, input, sizes: run.sizes });
-    check(call.prompt[0]?.role === "system" && call.prompt[0].content === SYSTEM && (call.tools ?? []).some((t) => t.name === "grow"), `${where}: a summary's request starts as the reply's calls do (its cache)`);
+    // Sent as text, nothing of it's cached, so it's offered no tools.
+    check(call.prompt[0]?.role === "system" && call.prompt[0].content === SYSTEM && (call.tools ?? []).some((t) => t.name === "grow") === !asText, `${where}: a summary's request starts as the reply's calls do (its cache)`, { asText, tools: call.tools?.length });
     if (kind === "ahead" || kind === "carried") record.update = isCheckpoint(said[0]);
     try {
       if (mode === "late" || mode === "late-fail") await orAbort(run.nextWait(), call.abortSignal);

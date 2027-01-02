@@ -3,12 +3,13 @@
   overflow: hidden;
 }
 
-/* In from the column's edges as Changes' rows are, with as much room before its chevron as after its last part. Pointed at, or
+/* In from the column's edges as Changes' rows are, with as much room before its icon as after its last part. Pointed at, or
    while its right-click menu is open, --hover behind it (ui.css). */
 .file-node {
   display: flex;
   align-items: center;
   gap: 5px;
+  --fold-gap: 5px;
   height: var(--control-sm);
   margin: 0 0 0 6px;
   padding-right: var(--inset-row);
@@ -21,12 +22,8 @@
   color: var(--muted);
 }
 
-.file-node-chevron {
+.file-node > :first-child {
   margin-left: 8px;
-}
-
-.file-node-chevron.leaf {
-  visibility: hidden;
 }
 
 /* Lifted a pixel (styles.css): its lowercase letters' middle on its icons' and dot's, in the row's middle. */
@@ -48,19 +45,39 @@
   margin-left: auto;
 }
 
+.file-tree-pane,
 .file-editor-pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.file-tabs {
+/* Over the file in front: the open files' tabs, then a Markdown file's button (its source, or as it reads), 2 in from the bar's
+   end as from its top and bottom. */
+.file-bar {
   display: flex;
   flex: none;
+  align-items: center;
   height: calc(var(--tab-bar) + 1px);
-  overflow-x: auto;
   border-bottom: 1px solid var(--border);
+}
+
+.file-tab-room {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.file-tabs {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
   scrollbar-width: none;
+}
+
+.file-source {
+  flex: none;
+  margin: 0 2px;
 }
 
 /* An open file's tab, as every tab: --hover behind it pointed at, --selected the one in front; its words never darker. */
@@ -102,6 +119,39 @@
 
 .code-editor {
   height: 100%;
+}
+
+/* A Markdown file as it reads (docs/design.md, A Markdown file): its words as a reply's, 720 wide at most, in the middle. */
+.markdown-file {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 24px 24px;
+  overflow-y: auto;
+  outline: none;
+}
+
+.markdown-pieces {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* A long one's pieces (markdownPieces.ts), as far apart as its blocks are: 12, over a heading 20. */
+.markdown-piece + .markdown-piece {
+  padding-top: 12px;
+}
+
+.markdown-piece + .markdown-piece > .markdown > :is(h1, h2, h3, h4):first-child {
+  margin-top: 8px;
+}
+
+/* A task's box in its bullet's place. */
+.markdown-file .task-list-item {
+  list-style: none;
+}
+
+.markdown-file .task-list-item > input {
+  margin: 0 6px 0 -20px;
+  vertical-align: -1px;
 }
 
 .file-image {

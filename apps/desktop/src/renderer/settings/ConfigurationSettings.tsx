@@ -1,11 +1,11 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MessageDirection } from "../../shared/teams";
-import type { SearchEngine, TeammateMessages, Theme } from "../../shared/types";
+import type { NotificationSetting, SearchEngine, TeammateMessages, Theme } from "../../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
 import { api, platform } from "../api";
 import { Picker } from "../Picker";
-import { updateStatus, useAppUpdate, useDrawnWithChanges } from "../queries";
+import { updateStatus, useAiSettings, useAppUpdate, useDrawnWithChanges } from "../queries";
 import { showError } from "../ui/ErrorPopups";
 import { Switch } from "../ui/Switch";
 import { Setting } from "./ProjectSettings";
@@ -23,6 +23,7 @@ export function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T
   return { value, change };
 }
 
+/** A choice of a few, by its label; never dimmed or disabled: till it's read, a click does nothing. */
 function PickerSetting<T extends string>({ label, options, get, set }: { label: string; options: { value: T; label: string }[]; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
   const { value, change } = useSetting(label, get, set);
   const pick = (next: string) => {
@@ -30,8 +31,8 @@ function PickerSetting<T extends string>({ label, options, get, set }: { label: 
     if (picked) change(picked.value);
   };
   return (
-    <Setting label={label} className="setting-choice" disabled={!value}>
-      <Picker label={label} value={value ?? ""} disabled={!value} options={options} onChange={pick} align="end" />
+    <Setting label={label} className="setting-choice">
+      <Picker label={label} value={value ?? ""} waiting={!value} options={options} onChange={pick} align="end" />
     </Setting>
   );
 }
@@ -58,19 +59,20 @@ type Choice = { label: string; value: boolean };
 /**
  * Something on or off whose row's label doesn't name what's on (While agents are running), as a dropdown of the two, each by
  * what it does (docs/design.md, On or off): `tip` saying more. Its row from the first frame, picked once it's read: nothing under it moves as it comes.
+ * Never dimmed or disabled: till it's read, a click does nothing.
  */
 function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string; tip?: string; query: string; choices: [Choice, Choice]; get: () => Promise<boolean>; set: (value: boolean) => Promise<boolean> }) {
   const { value, change } = useSetting(query, get, set);
   const options = choices.map((choice) => ({ label: choice.label, value: String(choice.value) }));
   return (
-    <Setting label={label} tip={tip} className="setting-choice" disabled={value === undefined}>
-      <Picker label={label} value={value === undefined ? "" : String(value)} disabled={value === undefined} options={options} onChange={(next) => change(next === "true")} align="end" />
+    <Setting label={label} tip={tip} className="setting-choice">
+      <Picker label={label} value={value === undefined ? "" : String(value)} waiting={value === undefined} options={options} onChange={(next) => change(next === "true")} align="end" />
     </Setting>
   );
 }
 
 /**
- * Something on or off whose row's label names what's on (Analytics, Interrupt review bots): a switch, black and white
+ * Something on or off whose row's label names what's on (Analytics, Interrupt PR reviews): a switch, black and white
  * (docs/design.md, On or off; the user's call, Dec 20), `tip` saying more. Its row from the first frame, its switch seen once
  * it's read: nothing under it moves as it comes. `on`: the value its switch on sets.
  */
@@ -121,8 +123,14 @@ export function TeammateSettings({ account }: { account: string | undefined }) {
 function MessagePermission({ account, direction, label, tip }: { account: string | undefined; direction: MessageDirection; label: string; tip: string }) {
   const client = useQueryClient();
   const query = teammateSettingsQuery(account, direction);
-  const { data, isError } = useQuery(query);
+  const { data, error, refetch } = useQuery(query);
   const [saving, setSaving] = useState<TeammateMessages>();
+  // Never dimmed or disabled (Mathew's call, Dec 31: "in place never disabled"): read or saved meanwhile, a click does nothing
+  // more; not read (Void's servers out of reach), clicked, an error popup says why, and it's read again.
+  const unavailable = (err: Error) => {
+    showError("Couldn’t load the setting", err);
+    void refetch();
+  };
   const change = async (next: TeammateMessages) => {
     setSaving(next);
     try {
@@ -140,8 +148,9 @@ function MessagePermission({ account, direction, label, tip }: { account: string
       <Picker
         label={label}
         value={saving ?? data ?? ""}
-        disabled={!data || !!saving}
-        placeholder={isError ? "Unavailable" : ""}
+        waiting={!!saving || (!data && !error)}
+        instead={!data && error ? () => unavailable(error) : undefined}
+        placeholder={error ? "Unavailable" : ""}
         options={[{ value: "ask", label: "Ask" }, { value: "immediate", label: "Allow" }]}
         onChange={(next) => void change(next === "immediate" ? "immediate" : "ask")}
         align="end"
@@ -150,9 +159,9 @@ function MessagePermission({ account, direction, label, tip }: { account: string
   );
 }
 
-/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): on at first. */
+/** Whether a PR bot's review is canceled once its pull request has a newer commit (main/prBotRuns.ts): on at first. */
 export const ReviewSettings = () => (
-  <SwitchSetting label="Interrupt review bots" tip="Should we cancel old review bots?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
+  <SwitchSetting label="Interrupt PR bots" tip="Should we cancel old PR reviews?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
 );
 
 export const CommitCreditSetting = () => (
@@ -165,9 +174,30 @@ export const CommitCreditSetting = () => (
   />
 );
 
+/** Whether Cursor's told to trust the projects it works in, which it won't start in otherwise (main/projectTrust.ts): on at first. Only where Cursor's a provider. */
+export function ProjectTrustSetting() {
+  const cursor = useAiSettings()?.providers.some((provider) => provider.id === "cursor-agent");
+  if (!cursor) return null;
+  return <SwitchSetting label="Trust projects in Cursor" tip="Let Cursor start in your projects and run their hooks." query="project-trust" get={api.getProjectTrust} set={api.setProjectTrust} />;
+}
+
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */
 export const CaffeinateSettings = () => (
   <ChoiceSetting label="While agents are running" query="caffeinate" choices={[{ label: "Caffeinate", value: true }, { label: "Don’t caffeinate", value: false }]} get={api.getCaffeinate} set={api.setCaffeinate} />
+);
+
+/** One of Notifications' switches (main/notify.ts). */
+const NotificationSwitch = ({ label, tip, kind }: { label: string; tip: string; kind: NotificationSetting }) => (
+  <SwitchSetting label={label} tip={tip} query={`notify-${kind}`} get={() => api.getNotification(kind)} set={(on) => api.setNotification(kind, on)} />
+);
+
+/** Popups as the AI needs the user and as its turn ends (off at first), and their sound. The icon's badge is always on. */
+export const NotificationSettings = () => (
+  <>
+    <NotificationSwitch label="Needs you" tip="Show a popup when the AI needs your permission or asked you for something." kind="asks" />
+    <NotificationSwitch label="Finished" tip="Show a popup when the AI’s turn ends." kind="finished" />
+    <NotificationSwitch label="Sound" tip="Play a notification sound." kind="sound" />
+  </>
 );
 
 export function UpdateSettings() {

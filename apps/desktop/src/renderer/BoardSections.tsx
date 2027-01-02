@@ -1,129 +1,85 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import type { AppState, ThreadInfo } from "../shared/types";
+import { unfoldOnBoard } from "./foldedSessions";
 import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
-import type { Row } from "./TaskRow";
-import { Caret } from "./ui/Caret";
+import { savedIds, saveIds } from "./savedIds";
+import type { useDropTarget } from "./sessionDrag";
+import { agentsOf, holds, type Row } from "./TaskRow";
+import { FoldHeading } from "./ui/ExpandButton";
 import { holdHover } from "./ui/holdHover";
 
-export type Person = NonNullable<ThreadInfo["creator"]>;
-export type SessionGroup = { person: Person | null; own: boolean; rows: Row[] };
-
-/** Keep the board's rank order within each account. Names can coincide; the same person can use several computers. */
-export function byCreator(state: AppState, rows: Row[]): SessionGroup[] {
-  const mine: SessionGroup = { person: state.cloud.me, own: true, rows: [] };
-  const others = new Map<string, SessionGroup & { person: Person }>();
-  for (const row of rows) {
-    const person = row.kind === "remote" ? { id: row.task.creatorId, name: row.task.creatorName } : row.chat.creator;
-    if (ownsRow(row, state) || !person) {
-      mine.person ??= person ?? null;
-      mine.rows.push(row);
-      continue;
-    }
-    const group = others.get(person.id);
-    if (group) group.rows.push(row);
-    else others.set(person.id, { person, own: false, rows: [row] });
-  }
-  const groups: SessionGroup[] = [...others.values()].sort(({ person: a }, { person: b }) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  if (mine.rows.length) groups.unshift(mine);
-  return groups;
-}
-
 /**
- * The board's sections under its Bots: Repeats (those asked again on a schedule), then Sessions, all the rest, whatever
- * they're doing: no statuses to sort them into (the user's call, Dec 21: "all sessions should just go in Sessions").
+ * The board's sections, top to bottom (the user's call, Dec 26: "so just pr bots, my sessions, team sessions"; what repeats, and what were
+ * bots, are sessions with triggers): each folds.
  */
-export const SECTIONS = [["recurring", "Repeats"], ["sessions", "Sessions"]] as const;
-export type SectionId = (typeof SECTIONS)[number][0];
-export const sectionOf = (row: Row): SectionId => (row.group === "recurring" ? "recurring" : "sessions");
+export type SectionId = "reviews" | "sessions" | "team";
 
-/** One heading per section. Each person's rows are a list of their own; yours and your teammates' are its two parts (partsOf). */
-export function sectionsOf(creators: SessionGroup[], person: Person | null) {
-  const visible = person ? creators.filter((c) => c.person?.id === person.id) : creators;
-  return SECTIONS.flatMap(([id, label]) => {
-    const lists = visible.map((c) => ({ ...c, rows: c.rows.filter((row) => sectionOf(row) === id) })).filter((c) => c.rows.length);
-    const count = lists.reduce((sum, list) => sum + list.rows.length, 0);
-    return count ? [{ id, label, lists, count }] : [];
-  });
+/** Which sections are folded, each board's its own (`board`, whose): kept on this computer as they're left, as folded sessions are (the user's call, Dec 27). */
+const FOLDED = "board-folded-sections";
+let left = savedIds(FOLDED);
+
+export function useFoldedSections(board: string) {
+  const [all, setAll] = useState(left);
+  useEffect(() => {
+    if (all === left) return;
+    left = all;
+    saveIds(FOLDED, all);
+  }, [all]);
+  const keyOf = (id: SectionId) => `${board}:${id}`;
+  const has = (id: SectionId) => all.has(keyOf(id));
+  /** Folded, or opened. */
+  const toggle = (id: SectionId) => setAll(new Set(has(id) ? [...all].filter((key) => key !== keyOf(id)) : [...all, keyOf(id)]));
+  return { has, toggle, open: (id: SectionId) => has(id) && toggle(id) };
+}
+
+/** The teammate whose session it is; null, yours. */
+export function teammateOf(state: AppState, row: Row): ThreadInfo["creator"] | null {
+  if (ownsRow(row, state.accountId)) return null;
+  return row.kind === "remote" ? { id: row.task.creatorId, name: row.task.creatorName } : (row.chat.creator ?? null);
+}
+
+/** The section a session's in. */
+export function sectionOf(state: AppState, row: Row): SectionId {
+  return teammateOf(state, row) ? "team" : "sessions";
+}
+
+/** Teammates' sessions (newest written to first), each one's together, A–Z. Names can coincide; one person can use several computers. */
+export function byTeammate(state: AppState, rows: Row[]): Row[] {
+  const who = (row: Row) => teammateOf(state, row) ?? { id: "", name: "" };
+  return [...rows].sort((a, b) => who(a).name.localeCompare(who(b).name) || who(a).id.localeCompare(who(b).id));
 }
 
 /**
- * How many of a part's sessions show at first, as the sidebar's (Sidebar.tsx), and how many more each See more shows (the
+ * How many of a section's sessions show at first, as the sidebar's (Sidebar.tsx), and how many more each See more shows (the
  * user's call, Dec 22: "see more on the project board should show 50 more chats at a time"; the sidebar's stays ten).
  */
 const FIRST = 10;
 const MORE = 50;
 
-/**
- * A section's sessions in two parts, a line between them and each with its See more (the user's calls, Dec 22): yours, then
- * your teammates'.
- */
-export type Part = "yours" | "team";
-const PARTS = ["yours", "team"] as const;
-
-/** How many pages each section's parts show, by `${section}:${part}`: one (its first ten), if it's not there. */
-type Pages = Readonly<Record<string, number>>;
-const NO_PAGES: Pages = {};
-const pagesOf = (pages: Pages, group: SectionId, part: Part) => pages[`${group}:${part}`] ?? 1;
+/** How many See mores deep each section is: one, its first ten, if it's not there. */
+type Pages = Readonly<Partial<Record<SectionId, number>>>;
+const FIRST_PAGES: Pages = {};
 /** How many sessions so many pages show: the first ten, then fifty for each See more. */
 const shownBy = (pages: number) => FIRST + (pages - 1) * MORE;
-/** The pages that show the session `at` (from 0) in its part. */
+/** The pages that show the session `at` (from 0) in its section. */
 const pagesTo = (at: number) => (at < FIRST ? 1 : Math.ceil((at + 1 - FIRST) / MORE) + 1);
 
-/** A person's list as it shows: its first `shown` rows. */
-export type ShownList = SessionGroup & { shown: number };
-
-/**
- * A section's lists in their two parts, each showing as many sessions as its pages do (shownBy; a teammate past those not
- * at all), and whether there are more past them: its See more.
- */
-function partsOf(group: SectionId, lists: SessionGroup[], pages: Pages): Record<Part, { lists: ShownList[]; more: boolean }> {
-  const partOf = (part: Part) => {
-    let left = shownBy(pagesOf(pages, group, part));
-    const shown: ShownList[] = [];
-    for (const list of lists.filter((l) => l.own === (part === "yours"))) {
-      const count = Math.min(left, list.rows.length);
-      if (count > 0) shown.push({ ...list, shown: count });
-      left -= list.rows.length;
-    }
-    return { lists: shown, more: left < 0 };
-  };
-  return { yours: partOf("yours"), team: partOf("team") };
-}
-
-/** A section's rows as they're drawn, top to bottom: each part's first, none past its See more (what ⇧ picks along). */
-export function drawnOf({ id, lists }: { id: SectionId; lists: SessionGroup[] }, pages: Pages): Row[] {
-  const { yours, team } = partsOf(id, lists, pages);
-  return [...yours.lists, ...team.lists].flatMap((list) => list.rows.slice(0, list.shown));
-}
-
-/**
- * Each board's See mores, as they were left (`board`, whose), and `show`: its parts' See mores opened as far as rows that must
- * show (one View on board goes to, or one come into its section), only when they're not shown already, so it can run as the
- * board's drawn.
- */
-export function usePages(board: string, sections: readonly { id: SectionId; lists: SessionGroup[] }[]) {
+/** Each board's See mores, as they were left (`board`, whose); `show`: a section's gone on to as far as the session `at`, only when it isn't already, so it can run as the board's drawn. */
+export function usePages(board: string) {
   const [all, setAll] = useState<Readonly<Record<string, Pages>>>({});
-  const pages = all[board] ?? NO_PAGES;
-  const set = (next: Pages) => setAll((was) => ({ ...was, [board]: next }));
-  const more = (group: SectionId, part: Part) => set({ ...pages, [`${group}:${part}`]: pagesOf(pages, group, part) + 1 });
-  const show = (keys: ReadonlySet<string>) => {
-    let next: Record<string, number> | null = null;
-    for (const { id, lists } of sections) {
-      for (const part of PARTS) {
-        const rows = lists.filter((l) => l.own === (part === "yours")).flatMap((l) => l.rows);
-        const at = rows.reduce((last, row, i) => (keys.has(row.key) ? i : last), -1);
-        const need = pagesTo(at);
-        if (at >= 0 && need > pagesOf(next ?? pages, id, part)) (next ??= { ...pages })[`${id}:${part}`] = need;
-      }
-    }
-    if (next) set(next);
+  const pagesOf = (id: SectionId) => (all[board] ?? FIRST_PAGES)[id] ?? 1;
+  const set = (id: SectionId, to: number) => setAll((was) => ({ ...was, [board]: { ...was[board], [id]: to } }));
+  return {
+    /** Those of a section's rows that show. */
+    shown: (id: SectionId, rows: Row[]) => rows.slice(0, shownBy(pagesOf(id))),
+    more: (id: SectionId) => set(id, pagesOf(id) + 1),
+    show: (id: SectionId, at: number) => at >= 0 && pagesTo(at) > pagesOf(id) && set(id, pagesTo(at)),
   };
-  return { pages, more, show };
 }
 
-/** A part's See more, under its rows, as the sidebar's: its words in --muted where their titles start; clicked, MORE more. */
-function SeeMore({ onClick }: { onClick: () => void }) {
+/** A section's See more, under its rows, as the sidebar's: its words in --muted where their titles start; clicked, MORE more. */
+export function SeeMore({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" className="list-item kanban-more" onClick={(e) => { holdHover(e); onClick(); }}>
       <span className="label">See more</span>
@@ -131,54 +87,58 @@ function SeeMore({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** A section's sessions (`list` draws each person's): yours, a line, then your teammates', each part with its See more. */
-export function SessionParts({ group, lists, pages, onMore, list }: { group: SectionId; lists: SessionGroup[]; pages: Pages; onMore: (part: Part) => void; list: (list: ShownList) => ReactNode }) {
-  const { yours, team } = partsOf(group, lists, pages);
-  return (
-    <>
-      {yours.lists.map(list)}
-      {yours.more && <SeeMore onClick={() => onMore("yours")} />}
-      {yours.lists.length > 0 && team.lists.length > 0 && <hr className="kanban-divider" />}
-      {team.lists.map(list)}
-      {team.more && <SeeMore onClick={() => onMore("team")} />}
-    </>
-  );
-}
+/** The chats over `chat` in `row`'s tree, `row`'s first. */
+const over = (row: Row, chat: string): string[] => {
+  const next = agentsOf(row).find((agent) => holds([agent], chat));
+  return next ? [row.key, ...over(next, chat)] : [];
+};
 
-type Revealed = { folded: ReadonlySet<SectionId | "bots">; person: Person | null; unfold: (id: SectionId) => void; unfilter: () => void; show: (keys: ReadonlySet<string>) => void };
-
-/** View on board opens the task's section and reveals its row even when filtered out or past its part's See more. */
-export function useRevealed(creators: SessionGroup[], board: Revealed) {
+/** What's gone to on the board (View on board, `asked`; or Back), an agent's by its session's, till it's shown: told (`show`) as the board's drawn, so what's still in its way each time (a fold, a filter, a See more) is cleared; the sessions it's under, folded on the board, opened out for one asked for. */
+export function useGoneTo(rows: Row[], show: (row: Row, asked: boolean) => void): void {
   const revealing = useRevealing();
-  if (!revealing) return;
-  for (const { person, rows } of creators) {
-    const shown = rows.find((r) => r.key === revealing);
-    if (!shown) continue;
-    if (board.folded.has(sectionOf(shown))) board.unfold(sectionOf(shown));
-    if (board.person && person?.id !== board.person.id) board.unfilter();
-    board.show(new Set([revealing]));
-    return;
-  }
+  const row = revealing ? rows.find((r) => holds([r], revealing.key)) : undefined;
+  if (revealing && row) show(row, revealing.asked);
+  useLayoutEffect(() => {
+    if (row && revealing?.asked) unfoldOnBoard(over(row, revealing.key));
+  }, [revealing, row]);
 }
 
-/** A group: its heading, folding its rows (`children`), and what's at the heading's right end (`add`, a + that adds to it: Bots'). */
-export function BoardSection({ group, name, count, folded, onFold, add, children }: {
-  group: string;
+/** A PR bot gone to on its board (View on board, from its row in the sidebar), till it's shown: PR bots opened (`open`) if they're folded. */
+export function useBotGoneTo(bots: readonly { id: string }[], open: () => void): void {
+  const revealing = useRevealing();
+  if (revealing?.asked && bots.some((bot) => bot.id === revealing.key)) open();
+}
+
+/**
+ * Something added to the board (`show`n: its section opened, if it's folded; the user's call, Dec 17: "if something gets added to
+ * a category ... it should always do this"): a bot, a session. Not as a board's first drawn, or another's shown in its place
+ * (`scope`), nor for a teammate's first seen (synced in as the app opens).
+ */
+export function useOpenAdded<Item extends { key: string; synced: boolean }>(scope: string, items: readonly Item[], show: (item: Item) => void): void {
+  const keys = new Set(items.map((i) => i.key));
+  const [seen, setSeen] = useState({ scope, keys });
+  if (seen.scope === scope && seen.keys.size === keys.size && items.every((i) => seen.keys.has(i.key))) return;
+  setSeen({ scope, keys });
+  if (seen.scope !== scope) return;
+  for (const item of items) if (!item.synced && !seen.keys.has(item.key)) show(item);
+}
+
+/** A section: its heading, all of it folding what's in it (`children`), and at its right end what adds to it (`tools`: a +). */
+export function BoardSection({ id, name, count, folded, onFold, tools, drop, children }: {
+  id: SectionId;
   name: string;
   count: number;
   folded: boolean;
   onFold: () => void;
-  add?: ReactNode;
+  tools?: ReactNode;
+  /** As a place a drag can end (sessionDrag.tsx). */
+  drop?: ReturnType<typeof useDropTarget>;
   children: ReactNode;
 }) {
   return (
-    <section className="kanban-group" data-group={group}>
-      <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
-        <Caret open={!folded} />
-        <span className="label">{name}</span>
-        <span className="kanban-count">{count}</span>
-      </button>
-      {add}
+    <section className="kanban-group" data-group={id} {...drop}>
+      <FoldHeading name={name} count={count} open={!folded} onToggle={onFold} />
+      <div className="heading-tools">{tools}</div>
       {!folded && children}
     </section>
   );

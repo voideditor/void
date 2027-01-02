@@ -209,9 +209,9 @@ begin
     values (own::text, chat, 1, 'user', prompt, host, own, true);
   perform public.respond_chat_message(own, second_device, 'deliver');
   reset role;
-  if (select count(*) from void_plan_private.team_sends where org_id = team) <> 2
-    or not exists (select from void_plan_private.team_sends where org_id = team and sender_id = peer and message_id = item::text and published)
-    or not exists (select from void_plan_private.team_sends where org_id = team and sender_id = host and message_id = own::text and published)
+  if (select count(*) from void_private.team_sends where org_id = team) <> 2
+    or not exists (select from void_private.team_sends where org_id = team and sender_id = peer and message_id = item::text and published)
+    or not exists (select from void_private.team_sends where org_id = team and sender_id = host and message_id = own::text and published)
   then raise exception 'Wrong account or charge count for agent sends'; end if;
   set local role authenticated;
   -- A local chat-to-chat message made offline may have no sender attribution.
@@ -324,9 +324,9 @@ begin
   if (select count(*) from public.messages where inbox_id = item and sender_id = peer and not via_chat) <> 2
   then raise exception 'Wrong human attribution'; end if;
   reset role;
-  if (select count(*) from void_plan_private.team_sends where org_id = team) <> 1
-    or not exists (select from void_plan_private.team_sends where org_id = team and sender_id = peer and message_id = item::text and published)
-    or exists (select from void_plan_private.team_trials where org_id = team) then
+  if (select count(*) from void_private.team_sends where org_id = team) <> 1
+    or not exists (select from void_private.team_sends where org_id = team and sender_id = peer and message_id = item::text and published)
+    or exists (select from void_private.team_trials where org_id = team) then
     raise exception 'Retry or publication charged the wrong account or started the trial';
   end if;
   set local role authenticated;
@@ -450,10 +450,10 @@ begin
   -- Give the team one remaining send. A last-slot retry is allowed, a new request is not.
   update public.tasks set status = 'working' where id = task;
   reset role;
-  update void_plan_private.team_trials set started_at = now() - interval '169 hours' where org_id = team;
+  update void_private.team_trials set started_at = now() - interval '169 hours' where org_id = team;
   if not found then raise exception 'Second sender did not start the team trial'; end if;
-  insert into void_plan_private.team_sends(org_id, sender_id, message_id)
-    select team, host, gen_random_uuid()::text from generate_series(1, 9 - (select count(*) from void_plan_private.team_sends where org_id = team));
+  insert into void_private.team_sends(org_id, sender_id, message_id)
+    select team, host, gen_random_uuid()::text from generate_series(1, 9 - (select count(*) from void_private.team_sends where org_id = team));
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', other_member::text, true);
   item := public.send_chat_message(chat, 'Hello', retry);
@@ -479,8 +479,8 @@ begin
     raise exception 'Copied a prompt while sync was paused';
   exception when sqlstate 'PT402' then null; end;
   reset role;
-  if (select count(*) from void_plan_private.team_sends where org_id = team) <> 10
-    or not exists (select from void_plan_private.team_sends where org_id = team and sender_id = other_member and message_id = item::text and published) then
+  if (select count(*) from void_private.team_sends where org_id = team) <> 10
+    or not exists (select from void_private.team_sends where org_id = team and sender_id = other_member and message_id = item::text and published) then
     raise exception 'Final publication missing or charged twice';
   end if;
 end;

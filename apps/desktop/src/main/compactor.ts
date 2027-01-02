@@ -110,7 +110,7 @@ export async function carry(chat: string, o: CarryOptions): Promise<void> {
   if (!o.window || size < aheadOf(o.window) || boundary === undefined || !hasHistory(messages)) return;
   const stop = new AbortController();
   const summary = summarize({ ...o, messages: basis, update: compaction !== null, budget: budgetOf(o.window), asText: false, signal: stop.signal }).then(
-    (text): Compaction => ({ summary: text, recent: recentText(basis.slice(isCheckpoint(basis[0]) ? 1 : 0), !!compaction?.recent), kept: 0 }),
+    (text): Compaction => ({ summary: text, recent: recentText(basis.slice(isCheckpoint(basis[0]) ? 1 : 0), !!compaction?.recent, o.window), kept: 0 }),
     () => null,
   );
   const carried: Carried = { boundary, length: basis.length, hash: fingerprint(basis), stop, summary, done: undefined };
@@ -135,12 +135,12 @@ export async function compactIdle(o: CarryOptions): Promise<Compaction | null> {
 }
 
 /** `promise`, or the signal's reason once it's aborted. */
-const untilAborted = <T>(promise: Promise<T>, signal: AbortSignal) =>
+export const untilAborted = <T>(promise: Promise<T>, signal: AbortSignal) =>
   new Promise<T>((resolve, reject) => {
     const stopped = () => reject(signal.reason instanceof Error ? signal.reason : new Error("Stopped."));
     if (signal.aborted) return stopped();
     signal.addEventListener("abort", stopped, { once: true });
-    void promise.then(resolve);
+    void promise.then(resolve, reject);
   });
 
 /**
@@ -276,7 +276,7 @@ export class Compactor {
     const stop = new AbortController();
     const signal = AbortSignal.any([this.o.signal, stop.signal]);
     const summary = summarize({ ...this.o, messages: basis, update: latest !== null, budget: budgetOf(this.o.window), asText: false, signal }).then(
-      (text): Compaction => ({ summary: text, recent: recentText(basis.slice(isCheckpoint(basis[0]) ? 1 : 0), !!latest?.recent), kept }),
+      (text): Compaction => ({ summary: text, recent: recentText(basis.slice(isCheckpoint(basis[0]) ? 1 : 0), !!latest?.recent, this.o.window), kept }),
       () => null,
     );
     const ahead: Ahead = { id: randomUUID(), basis, kept, step, carried: false, made: this.made, stop, summary, done: undefined };
@@ -334,7 +334,7 @@ export class Compactor {
       // Sent as it is while it fits the window less the summary's room; rejected, as text, a share of what was.
       const budget = rejected === null ? budgetOf(this.o.window) : Math.min(this.cap, Math.floor(rejected * SHRINK));
       const summary = await summarize({ ...this.o, messages: conversation, update: this.latest !== null, budget, asText: rejected !== null });
-      const data: Compaction = { summary, recent: recentText(conversation.slice(isCheckpoint(conversation[0]) ? 1 : 0), !!this.latest?.recent), kept };
+      const data: Compaction = { summary, recent: recentText(conversation.slice(isCheckpoint(conversation[0]) ? 1 : 0), !!this.latest?.recent, this.o.window), kept };
       this.made++;
       this.latest = data;
       this.compactedAt = at;

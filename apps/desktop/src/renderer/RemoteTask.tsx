@@ -1,15 +1,19 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
+import { placeOf } from "../shared/teams";
 import type { OutgoingMessage, RemoteChat, RemoteTask } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import { IncomingMessage } from "./ChatMessage";
+import { ScrollDown } from "./ChatPane";
 import { agentTabValue, MainTabs } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
+import { Edited } from "./Edited";
 import { Find } from "./find/FindBar";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
+import { WORDS } from "./MessageField";
 import { openProject } from "./openProjects";
 import { remoteKey, remoteQuery } from "./remoteReads";
 import { queryClient, useDrawnWithChanges } from "./queries";
@@ -133,21 +137,25 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
   );
 }
 
+/** A teammate's chat, as shared: followed at its end as it grows, and, scrolled up or let go there, its way back down as any chat's. */
 function SharedChat({ task, chat, viewer, thinking }: RemoteProps & { thinking: boolean }) {
   const messages = useMemo(() => savedLog(chat.messages), [chat.messages]);
-  const { scrollRef, contentRef } = useChatScroll(true);
+  const scroll = useChatScroll(true);
   return (
-    <div className="messages" ref={scrollRef} data-replying={thinking || undefined}>
-      <RightClickMenus>
-        {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
-        <Remote.Provider value>
-          <div className="messages-inner" ref={contentRef}>
-            <MessageList messages={messages} working={thinking} />
-            <Outbox task={task} chat={chat} viewer={viewer} />
-          </div>
-        </Remote.Provider>
-      </RightClickMenus>
-    </div>
+    <>
+      <div className="messages" ref={scroll.scrollRef} data-replying={thinking || undefined}>
+        <RightClickMenus>
+          {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
+          <Remote.Provider value>
+            <div className="messages-inner" ref={scroll.contentRef}>
+              <MessageList messages={messages} working={thinking} />
+              <Outbox task={task} chat={chat} viewer={viewer} />
+            </div>
+          </Remote.Provider>
+        </RightClickMenus>
+      </div>
+      <ScrollDown atBottom={scroll.atBottom} onDown={scroll.toEnd} />
+    </>
   );
 }
 
@@ -168,7 +176,7 @@ function Outbox({ task, chat, viewer }: RemoteProps) {
   const missing = attempts.filter(({ entry }) => !entries.some((m) => m.id === entry.id) && !chat.messages.some((m) => m.id === entry.id));
   const revoke = async (entry: OutgoingMessage, button: HTMLButtonElement) => {
     if (queryClient.getQueryData<Revocation[]>(key)?.some((a) => a.entry.id === entry.id && a.busy)) return;
-    const composer = button.closest(".kept-chat")?.querySelector<HTMLTextAreaElement>(".thread-composer textarea");
+    const composer = button.closest(".kept-chat")?.querySelector<HTMLElement>(WORDS);
     const queryKey = remoteKey(task, viewer);
     const mark = (busy: boolean | null) => queryClient.setQueryData<Revocation[]>(key, (current = []) => {
       const rest = current.filter((a) => a.entry.id !== entry.id);
@@ -197,11 +205,13 @@ function Outbox({ task, chat, viewer }: RemoteProps) {
     void queryClient.invalidateQueries({ queryKey });
     if (composer?.isConnected && (document.activeElement === button || document.activeElement === document.body)) composer.focus();
   };
+  const places = new Set(entries.map(placeOf));
   return [...entries, ...missing.map((a) => a.entry)].map((entry) => {
     const attempt = attempts.find((a) => a.entry.id === entry.id);
     const canRevoke = entry.status === "pending" && !!task.canMessage;
     return (
-      <div key={entry.id} className="outgoing-request" data-status={entry.status}>
+      // Edited, it stays the one it was, open if it was.
+      <div key={!entries.includes(entry) && places.has(placeOf(entry)) ? `gone:${entry.id}` : placeOf(entry)} className="outgoing-request" data-status={entry.status}>
         <OutboxRow entry={entry}>
           {canRevoke && (
             <button type="button" className="button small" disabled={attempt?.busy} onClick={(e) => void revoke(entry, e.currentTarget)}>
@@ -215,12 +225,12 @@ function Outbox({ task, chat, viewer }: RemoteProps) {
 }
 
 function OutboxRow({ entry, children }: { entry: OutgoingMessage; children: ReactNode }) {
-  const { id, text, senderName, viaChat, status } = entry;
+  const { id, text, senderName, viaChat, status, edited } = entry;
   if (status === "declined") return <DeclinedMessage text={text} senderName={senderName} viaChat={viaChat} />;
   const row = status === "pending" ? "message-row pending-request" : "message-row";
   const actions = (
     <div className="message-edit-buttons outgoing-actions">
-      <span className="field-about" role="status">{statusText[status]}</span>
+      <span className="field-about"><span role="status">{statusText[status]}</span>{edited && status === "pending" && <> · <Edited at={edited.at} /></>}</span>
       {children}
     </div>
   );
@@ -264,6 +274,7 @@ function RemoteComposer({ task, chat, viewer }: RemoteProps) {
         text={draft.text}
         onTextChange={(text) => update((current) => ({ ...current, text }))}
         onSubmit={submit}
+        answeredElsewhere
         busy={false}
         saving={!!draft.saving}
         error={draft.error ?? null}

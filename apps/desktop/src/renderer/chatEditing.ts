@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { cutOffOf, type CutOff } from "../shared/cutOff";
 import { RESUME_WORDS, savedLog, withStopped } from "../shared/messages";
 import { localInput, putBackOf } from "../shared/newChat";
@@ -10,15 +10,18 @@ import { replyGoing, showAs, stopReply } from "./chat";
 import type { useDraft } from "./chatDraft";
 import { heldMessages } from "./making";
 import { openProject } from "./openProjects";
-import { queryClient, sendQueued, stateKey, updateState, useStableCallbacks } from "./queries";
+import { queryClient, stateKey, updateState, useStableCallbacks } from "./queries";
+import { sendQueued } from "./sendQueued";
 import { taskRootOf } from "./shell";
+import { shownIds } from "./Steers";
 import type { Resetting } from "./UserBubble";
 
-/** Sending to a session (including one of its agents) only expands its project if the session is mine. */
+/** Sending to a session (including one of its agents) only expands its project if the session is mine, and so listed there. */
 export function openChatProject(chat: Pick<Thread, "id" | "projectId">) {
   const state = queryClient.getQueryData<AppState>(stateKey);
   const info = state?.threads.find((t) => t.id === chat.id);
-  if (state && info && ownsSession(taskRootOf(state, info), state.accountId)) openProject(chat.projectId);
+  const root = state && info && taskRootOf(state, info);
+  if (root && ownsSession(root, state.accountId)) openProject(chat.projectId);
 }
 
 /** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to reset to. */
@@ -80,8 +83,8 @@ const asStopped = (messages: Message[]): Message[] => messages.map((m, i) => {
  * and all after it taken out, its words and files back in the input box above what's typed, the worktree's files as they are.
  * An older edit's Undo edit as it was. None for one only to read (archived).
  */
-export function useChatReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>) {
-  return { resetting: useResetting(thread, readOnly, draft), undoReset: useUndoReset(thread, readOnly, draft) };
+export function useChatReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>, end: { shown: number; toEnd: () => void }) {
+  return { resetting: useResetting(thread, readOnly, draft), undoReset: useUndoAtEnd(useUndoReset(thread, readOnly, draft), end.shown, end.toEnd) };
 }
 
 function useResetting(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>): Resetting | null {
@@ -132,12 +135,32 @@ const RESET_WITHIN_MS = 5000;
 export function stopOrReset(thread: Thread, messages: UIMessage[], resetting: Resetting | null): void {
   const steers = thread.steers ?? [];
   const lone = loneMessage(thread, messages);
-  const queued = steers.filter((s) => localInput(s) && s.queue && !s.sending).map((s) => s.id);
+  const had = unread(thread, messages).filter((id) => !stoppedFor.has(id));
+  const waiting = [...steers.filter((s) => localInput(s) && s.queue).map((s) => s.id), ...had];
   if (lone && resetting) void resetting.reset(lone.id, false).catch(() => stopReply(thread.id));
-  // With the user's messages queued, and none being sent (the reply already stopping for them, which Stop halts): they all go
-  // now, as their queues' sends would, the reply stopping for them, answered next; never its Stop then their send.
-  else if (queued.length > 0 && !steers.some((s) => s.sending)) void sendQueued(thread.id, queued).catch(() => stopReply(thread.id));
-  else stopReply(thread.id);
+  // With the user's messages queued, or sent and waiting for the agent's next step (a long command's end), and none sent now (what
+  // the agent's doing already cut for them, which Stop halts): they all go now, as their Send now would have them, answered next;
+  // never its Stop then their send.
+  else if (waiting.length > 0 && !steers.some((s) => s.atOnce)) {
+    for (const id of had) stoppedFor.add(id);
+    void sendQueued(thread.id, waiting).catch(() => stopReply(thread.id));
+  } else stopReply(thread.id);
+}
+
+/** Messages a Stop here has sent now, their agent having had them already: Stop again halts it (a queued one's says so: Steer.atOnce). */
+const stoppedFor = new Set<string>();
+
+/**
+ * The user's messages sent as the reply goes that its agent has but hasn't read, as the page can tell: a call under way as each was
+ * sent still is, and it reads them as its calls end (main/cli-agents/delivery.ts). One the reply doesn't have yet is waiting for that.
+ */
+function unread(thread: Thread, messages: UIMessage[]): string[] {
+  const live = messages.at(-1);
+  if (live?.role !== "assistant") return [];
+  const call = live.parts.findIndex((p) => "toolCallId" in p && (p.state === "input-streaming" || p.state === "input-available"));
+  if (call < 0) return [];
+  const read = shownIds([...messages.slice(0, -1), { ...live, parts: live.parts.slice(0, call) }]);
+  return thread.messages.filter((m) => m.steered && localInput(m) && !read.has(m.id)).map((m) => m.id);
 }
 
 /**
@@ -172,4 +195,30 @@ function useUndoReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeo
   };
   const stable = useStableCallbacks({ undo });
   return !readOnly && thread.reset && thread.messages.length === thread.reset.at ? stable.undo : null;
+}
+
+/**
+ * Undo reset (`undo`), its messages back at the chat's end, and the chat at its very bottom with them (`toEnd`), wherever it was
+ * scrolled, in the frame they're drawn: once there are more than the `shown` there were as it was clicked (the user's call,
+ * Dec 24: "when u clcik undo reset it should scroll u down to very boottom").
+ */
+function useUndoAtEnd(undo: (() => Promise<void>) | null, shown: number, toEnd: () => void): (() => Promise<void>) | null {
+  const asked = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (asked.current === null || shown <= asked.current) return;
+    asked.current = null;
+    toEnd();
+  }, [shown, toEnd]);
+  return useMemo(
+    () =>
+      undo &&
+      (() => {
+        asked.current = shown;
+        return undo().catch((err: unknown) => {
+          asked.current = null;
+          throw err;
+        });
+      }),
+    [undo, shown],
+  );
 }

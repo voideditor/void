@@ -1,6 +1,7 @@
 import { agentTurnEnded } from "./agent/agents";
 import { aiSettings, isBusy, lookAgainFor, replyTo } from "./ai";
 import { online, onNetwork } from "./connection";
+import { repliesHeld } from "./replies";
 import { hasItsModel, mayGoOn } from "./resumeAfterQuit";
 import { stateChanged } from "./state";
 import type { Store } from "./store";
@@ -69,7 +70,8 @@ async function look(store: Store): Promise<void> {
 /** As the connection cuts a reply off, and as the app starts: looks for it to be back till no chat waits for it. */
 export function goOnOnceOnline(store: Store): void {
   timer ??= setInterval(() => {
-    if (looking) return;
+    // Signed out, they wait till someone's in again (stopSessions.ts).
+    if (looking || repliesHeld()) return;
     looking = true;
     void look(store)
       .catch((err: unknown) => console.error("Couldn't look for the connection:", err))

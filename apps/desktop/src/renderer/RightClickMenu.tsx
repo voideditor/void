@@ -2,50 +2,86 @@ import clsx from "clsx";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useImperativeHandle, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { runOnceRead } from "./menuWait";
 import { NearRows, NearView, runsOf, type Run } from "./near";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
+import { isForText, leaveToText } from "./textMenu";
+import { Tip, tipTook } from "./Tip";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
 
 /**
  * `detail`: what it's on, at its right, faint (a commit's hash and when, a file's folder and lines); `id`, its own when
- * its label may not be (two commits of one subject).
- * `key`: pressed while its menu's open (a submenu too), it's chosen; a submenu's entry's opens its submenu, the focus in it,
- * as → gives (Group's G, then a group's number: the user's call, Dec 22). `keep`: chosen, the menu stays open, its entries
- * changed in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it
+ * its label may not be (two commits of one subject) or changes while it's shown (a trigger's).
+ * `key`: pressed while its menu's open (a submenu too), it's chosen. Never on an entry with a submenu, which has a › and no letter
+ * (Mathew's call, Dec 31: "when a menu entry has › it shouldn't be allowed to have a letter too"; Group's G till then): → opens it, as
+ * a pointer on it does. `keep`: chosen, the menu stays open, its entries changed in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it
  * shows, read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of
  * the group under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in
  * its first entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick
  * (Empty). `note`: words with an icon, in --muted, nothing to pick (a task's history's pushes), its `detail` at its right too.
+ * `tag`: right after its label, faint (a pull request's number, after its title), its label cut short first; `brief`, at 140,
+ * with its `detail` or without it yet (a row's history's pull requests, whose lines and age come once GitHub lists it). `wait`: what
+ * it shows read first (a session's Delete…'s question), none once read: chosen before, its menu shuts with it (menuWait.ts).
+ * `opens`, in place of `run`: chosen, what it opens takes the menu's own place, its entries gone, the menu open till it shuts (a
+ * session's Schedule: its fields, never a submenu, Mathew's call, Dec 31: "no nested hierarchy in menu"); opened again, its entries.
  */
 export type MenuEntry =
-  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }
-  | { label: string; submenu: MenuEntry[]; key?: string; icon?: ReactNode }
-  // Fields of its own in the menu (a recurring task's schedule): what's typed or picked in it stays in it.
+  | ({ label: string; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; tag?: ReactNode; brief?: true; id?: string; read?: () => void; wait?: () => Promise<unknown> | null } & ({ run: () => void; opens?: undefined } | { opens: ReactNode; run?: undefined }))
+  | { label: string; submenu: MenuEntry[]; key?: never; icon?: ReactNode; id?: string }
+  // Fields of its own in the menu (a trigger's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
   | { heading: string }
   | { note: string; icon: ReactNode; detail?: ReactNode; id?: string }
   | { empty: string }
   | "separator";
 
+/** What an entry's told apart by in its menu, as it's drawn. */
+const drawnAs = ({ id, label }: { id?: string; label: string }) => id ?? label;
+
 /** An entry's key by its place in its menu (`i`, from 0): 1 to 9, none past 9 (Open in's editors, Group's groups). */
 export const numbered = (i: number): { key?: string } => (i < 9 ? { key: String(i + 1) } : {});
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
 
-/** The menu a panel's in (a right-click one or a ⋯ one): its buttons are that menu's entries (MenuButton). */
-const KitOf = createContext<Kit>(DropdownMenu);
+/** The menu a panel's in (a right-click menu's parts, or a ⋯ one's), so what's in the panel can be entries of it (PanelItem). */
+const KitIn = createContext<Kit>(DropdownMenu);
+export const usePanelKit = () => useContext(KitIn);
 
 /**
- * In a menu's panel, a button that does what it says and closes the menu, as its entries do: one of them (pointed at,
- * --hover's film; Enter picks it too). Repeats' Save, say.
+ * A panel's entry's pointer moving over it or leaving it while a field of its menu has the keys (a branch half typed): they stay there,
+ * as on a page. Radix's menu would put them on each entry the pointer crosses, and on the menu as it leaves one, ending what's typed;
+ * the entry shows it's pointed at all the same (`.panel-item:hover`).
  */
-export function MenuButton({ label, onSelect }: { label: string; onSelect: () => void }) {
-  const kit = useContext(KitOf);
+export function keepTyping(event: PointerEvent<HTMLElement>): void {
+  const on = document.activeElement;
+  const typing = on instanceof HTMLElement && on.matches("input:not([type=checkbox], [type=radio]), textarea") && !!event.currentTarget.closest('[role="menu"]')?.contains(on);
+  if (event.pointerType === "mouse" && typing) event.preventDefault();
+}
+
+/**
+ * An entry of a panel's own, among its fields (a trigger's row, what adds one): a menu's entry as any other, lit as it's
+ * pointed at, come to by ↑ and ↓ and what's typed, picked by a click or Enter (`onPick`), its menu staying open.
+ */
+export function PanelItem({ className, onPick, onPointerMove, onPointerLeave, ...props }: Omit<ComponentProps<typeof DropdownMenu.Item>, "onSelect"> & { onPick?: () => void }) {
+  const kit = useContext(KitIn);
   return (
-    <kit.Item className="button primary small menu-button" onSelect={onSelect}>
-      {label}
-    </kit.Item>
+    <kit.Item
+      {...props}
+      className={clsx("menu-item panel-item", className)}
+      onPointerMove={(event) => {
+        onPointerMove?.(event);
+        keepTyping(event);
+      }}
+      onPointerLeave={(event) => {
+        onPointerLeave?.(event);
+        keepTyping(event);
+      }}
+      onSelect={(event) => {
+        event.preventDefault();
+        onPick?.();
+      }}
+    />
   );
 }
 
@@ -160,8 +196,8 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
 }
 
 /**
- * A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at. Its key, if
- * it has one, before its chevron.
+ * A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at, or by →. Its chevron
+ * right after its words (ui.css .menu-sub-chevron), and never a key's letter (MenuEntry's `key`).
  */
 function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { submenu: MenuEntry[] }>; kit: Kit; level: Way; render: (level: Way) => (entry: MenuEntry, i: number) => ReactNode }) {
   const bounds = usePopupBounds();
@@ -169,10 +205,9 @@ function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { s
   const sub = useInstantSub(level);
   return (
     <kit.Sub open={sub.open} onOpenChange={sub.onOpenChange}>
-      <kit.SubTrigger className="menu-item" data-key={entry.key} aria-keyshortcuts={entry.key?.toUpperCase()} {...sub.trigger}>
+      <kit.SubTrigger className="menu-item" {...sub.trigger}>
         {entry.icon}
         <span className="label">{entry.label}</span>
-        {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
         <ChevronRight size={12} className="menu-sub-chevron" />
       </kit.SubTrigger>
       <kit.Portal>
@@ -264,24 +299,72 @@ function chooseByKey(event: KeyboardEvent<HTMLElement>): void {
 }
 
 /**
+ * Escape with a tooltip showing in a menu shuts the tooltip alone (Radix gives the key to what's in front, and no more): said
+ * again once the tooltip's gone (two frames: it's left Radix's count of what's in front by then), it shuts the menu, as it would
+ * with none showing (docs/design.md, Menu). A menu's content's `onKeyDown`.
+ */
+export function escapeAgain(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Escape" || !tipTook(event.nativeEvent)) return;
+  const menu = event.currentTarget;
+  requestAnimationFrame(() => requestAnimationFrame(() => menu.isConnected && document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))));
+}
+
+/** An entry to choose: one that runs, or one that opens what it has in its menu's place. */
+type PlainEntry = Exclude<MenuEntry, "separator" | { submenu: MenuEntry[] } | { panel: ReactNode } | { heading: string } | { note: string } | { empty: string }>;
+
+/** A plain entry, `chose` as it's chosen: its icon, its words, what it's on (`detail`) and its key. */
+function PlainItem({ kit, level, entry, chose }: { kit: Kit; level: Way; entry: PlainEntry; chose: (entry: PlainEntry, event: Event) => void }) {
+  return (
+    <kit.Item
+      onPointerMove={steady(level)}
+      onPointerLeave={steady(level, false)}
+      className={clsx("menu-item", entry.danger && "danger")}
+      disabled={entry.disabled}
+      data-key={entry.key}
+      data-checked={entry.checked || undefined}
+      aria-keyshortcuts={entry.key?.toUpperCase()}
+      onPointerEnter={entry.read}
+      onFocus={entry.read}
+      onSelect={(event) => chose(entry, event)}
+    >
+      {entry.icon}
+      <span className={clsx("label", entry.brief && "brief")}>{entry.label}</span>
+      {entry.tag !== undefined && <span className="menu-tag">{entry.tag}</span>}
+      {entry.detail !== undefined && <span className="menu-value">{entry.detail}</span>}
+      {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
+    </kit.Item>
+  );
+}
+
+/**
  * A menu's entries and its content's props, for a right-click menu and a ⋯ one alike (Radix's parts are the same). Once an
  * entry's chosen, the focus stays where it put it (a rename's input, say), not on what opened the menu; a picker's
- * (`back`) goes back to it, as a select's does.
+ * (`back`) goes back to it, as a select's does. One that `opens` puts what it opens in the entries' place (`opened`) till its
+ * menu shuts (`reset`).
  */
-function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
+export function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const chosen = useRef(false);
   const [top] = useState<Way>(() => ({ current: null, trail: [] }));
+  const [opened, setOpened] = useState<string | null>(null);
   const long = entries.length > LONG;
   const { reach, onKey } = useReach(entries);
+  const chose = (entry: PlainEntry, event: Event) => {
+    const reading = entry.wait?.() ?? null;
+    if (entry.keep || entry.opens !== undefined || reading) event.preventDefault();
+    else chosen.current = true;
+    if (entry.opens !== undefined) setOpened(drawnAs(entry));
+    if (reading) runOnceRead(event.target, reading, chosen, () => entry.run?.());
+    else entry.run?.();
+  };
   // Each menu's entries, with its own way to a submenu (`level`): a submenu's entries, its own.
   const render = (level: Way) => {
     const item = (entry: MenuEntry, i: number): ReactNode => {
       if (entry === "separator") return <kit.Separator key={i} className="menu-separator" />;
       if ("panel" in entry) {
         return (
-          <KitOf.Provider key={entry.id} value={kit}>
-            <div>{entry.panel}</div>
-          </KitOf.Provider>
+          <div key={entry.id}>
+            <KitIn.Provider value={kit}>{entry.panel}</KitIn.Provider>
+          </div>
         );
       }
       if ("heading" in entry) return <kit.Label key={`heading:${entry.heading}`} className="menu-label">{entry.heading}</kit.Label>;
@@ -301,31 +384,8 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
           </div>
         );
       }
-      if ("submenu" in entry) return <SubEntry key={entry.label} entry={entry} kit={kit} level={level} render={render} />;
-      return (
-        <kit.Item
-          key={entry.id ?? entry.label}
-          onPointerMove={steady(level)}
-          onPointerLeave={steady(level, false)}
-          className={clsx("menu-item", entry.danger && "danger")}
-          disabled={entry.disabled}
-          data-key={entry.key}
-          data-checked={entry.checked || undefined}
-          aria-keyshortcuts={entry.key?.toUpperCase()}
-          onPointerEnter={entry.read}
-          onFocus={entry.read}
-          onSelect={(event) => {
-            if (entry.keep) event.preventDefault();
-            else chosen.current = true;
-            entry.run();
-          }}
-        >
-          {entry.icon}
-          <span className="label">{entry.label}</span>
-          {entry.detail !== undefined && <span className="menu-value">{entry.detail}</span>}
-          {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
-        </kit.Item>
-      );
+      if ("submenu" in entry) return <SubEntry key={drawnAs(entry)} entry={entry} kit={kit} level={level} render={render} />;
+      return <PlainItem key={drawnAs(entry)} kit={kit} level={level} entry={entry} chose={chose} />;
     };
     return item;
   };
@@ -333,6 +393,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const content = {
     className: clsx("menu", long && "long-menu"),
     onKeyDown(event: KeyboardEvent<HTMLElement>) {
+      escapeAgain(event);
       if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1) chooseByKey(event);
     },
     // Before the entry the focus is on takes it (Radix's, going by the entries there are then).
@@ -345,7 +406,9 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       if (!back) event.preventDefault();
     },
   };
-  return { items: long ? <LongItems entries={entries} item={render(top)} reach={reach} /> : entries.map(render(top)), content };
+  const shown = opened === null ? undefined : entries.find((e): e is PlainEntry => typeof e === "object" && "opens" in e && e.opens !== undefined && drawnAs(e) === opened);
+  const items = long ? <LongItems entries={entries} item={render(top)} reach={reach} /> : entries.map(render(top));
+  return { items: shown ? <KitIn.Provider value={kit}>{shown.opens}</KitIn.Provider> : items, content, opened: !!shown, reset: () => setOpened(null) };
 }
 
 /**
@@ -362,11 +425,17 @@ function DropdownContent({ ref, ...props }: ComponentProps<typeof DropdownMenu.C
   return <DropdownMenu.Content ref={ref} {...props} {...bounds} />;
 }
 
+/** `children`'s right-click menu; in a field in it, or on words selected in it, text's own opens instead (textMenu.ts). */
 export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; returnFocus?: boolean; children: ReactNode }) {
   const menu = useMenu(entries, ContextMenu, returnFocus);
   return (
-    <ContextMenu.Root onOpenChange={onOpenChange}>
-      <ContextMenu.Trigger asChild disabled={disabled}>
+    <ContextMenu.Root
+      onOpenChange={(open) => {
+        if (!open) menu.reset();
+        onOpenChange?.(open);
+      }}
+    >
+      <ContextMenu.Trigger asChild disabled={disabled} onContextMenu={(event) => !disabled && isForText(event) && leaveToText(event)}>
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
@@ -380,7 +449,8 @@ const Shared = createContext<WeakMap<Element, () => MenuEntry[]> | null>(null);
 
 /**
  * One right-click menu for every element inside with one (`MenuOn`), rather than one each: a long chat has hundreds.
- * Right-clicking one opens the innermost's; anywhere else, none.
+ * Right-clicking one opens the innermost's; anywhere else, or on words selected, text's own, if it has one there
+ * (textMenu.ts).
  */
 export function RightClickMenus({ children }: { children: ReactElement }) {
   const [menus] = useState(() => new WeakMap<Element, () => MenuEntry[]>());
@@ -388,15 +458,15 @@ export function RightClickMenus({ children }: { children: ReactElement }) {
   const menu = useMenu(entries, ContextMenu);
   return (
     <Shared.Provider value={menus}>
-      <ContextMenu.Root>
+      <ContextMenu.Root onOpenChange={(open) => !open && menu.reset()}>
         <ContextMenu.Trigger
           asChild
           onContextMenu={(event) => {
             for (let el = event.target instanceof Element ? event.target : null; el && el !== event.currentTarget; el = el.parentElement) {
               const of = menus.get(el);
-              if (of) return setEntries(of());
+              if (of && !isForText(event)) return setEntries(of());
             }
-            event.preventDefault();
+            leaveToText(event);
           }}
         >
           {children}
@@ -431,18 +501,21 @@ const NONE: MenuEntry[] = [];
  * A menu from `trigger`, or opened from elsewhere (`open`), lined up with its `align` edge. `picker`: a pill's list, as
  * Picker's is (6 under it, at least as wide, the focus back on it once one's picked).
  */
-export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false, disabled = false }: { entries: Entries; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean }) {
+export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false, disabled = false, tip }: { entries: Entries; disabled?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean; tip?: ReactNode }) {
   const [own, setOwn] = useState(false);
   const shown = open ?? own;
   const made = shown && typeof entries === "function" ? entries() : NONE;
   const menu = useMenu(typeof entries === "function" ? made : entries, DropdownMenu, picker);
   const change = (next: boolean) => {
     setOwn(next);
+    if (!next) menu.reset();
     onOpenChange?.(next);
   };
+  // Its tooltip (`tip`), over its trigger, as an icon button's is.
+  const button = <DropdownMenu.Trigger asChild disabled={disabled}>{trigger}</DropdownMenu.Trigger>;
   return (
     <DropdownMenu.Root open={shown} onOpenChange={change}>
-      <DropdownMenu.Trigger asChild disabled={disabled}>{trigger}</DropdownMenu.Trigger>
+      {tip ? <Tip label={tip}>{button}</Tip> : button}
       <DropdownMenu.Portal>
         <DropdownContent align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
           {menu.items}

@@ -1,6 +1,6 @@
 // GitHub, asked for only where it's used (docs/design.md, Connect GitHub): the app opens signed out of GitHub, with no page to
 // sign in on and nothing asking. Settings › New projects is where new projects and worktrees go (the default, or a folder chosen),
-// nothing of GitHub's; Settings › Account has GitHub as one row: Not connected, with Connect. New GitHub Repo, named, asks first
+// nothing of GitHub's; Settings › Account has GitHub as one row: Not connected, with Connect. New private repo, named, asks first
 // in a dialog, saying why: Cancel makes nothing. Connect GitHub: 1 of 2, the GitHub CLI's code (copied, GitHub's page opened),
 // approved there, git signed in with it too; 2 of 2, Void authorized on GitHub (the CLI's account suggested on its page), the
 // account linked; then the dialog closes and the repository's made: a private repository on GitHub, in a folder of its name
@@ -231,11 +231,11 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
 
-  // ---- New GitHub Repo, named: GitHub asked for first, in a dialog saying why; Cancel makes nothing, asks nothing of GitHub
+  // ---- New private repo, named: GitHub asked for first, in a dialog saying why; Cancel makes nothing, asks nothing of GitHub
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const newProject = async (name) => {
     await page.locator('.sidebar-head button[aria-label="New project"]').click();
-    await page.getByRole("menuitem", { name: "New GitHub Repo" }).click();
+    await page.getByRole("menuitem", { name: "New private repo" }).click();
     await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
     await page.keyboard.type(name);
     await page.keyboard.press("Enter");
@@ -250,7 +250,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   const ask = await asked();
   check(
     ask.title === "Connect GitHub" && ask.words === "We’ll make a new private Hello World repository on your GitHub account." && same(ask.buttons, ["Cancel", "Connect GitHub"]),
-    "New GitHub Repo, named, not connected: Connect GitHub asked for first, saying why (We’ll make a new private Hello World repository on your GitHub account.), Cancel and Connect GitHub",
+    "New private repo, named, not connected: Connect GitHub asked for first, saying why (We’ll make a new private Hello World repository on your GitHub account.), Cancel and Connect GitHub",
     ask,
   );
   check((await dialog.locator(".alert-buttons .button.primary svg").count()) === 1, "Connect GitHub, the primary button, with GitHub's mark before its words");
@@ -427,7 +427,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await until(async () => (await dialog.locator(".alert-description").textContent().catch(() => "")).startsWith("Your pull requests"), 10000);
   const two = await asked();
   check(
-    two.words === "Your pull requests open as @octo, but Void has @octo-personal, so review bots won’t see them." && same(two.buttons, ["Keep @octo-personal", "Use @octo"]),
+    two.words === "Your pull requests open as @octo, but Void has @octo-personal, so PR bots can’t comment as Void on them." && same(two.buttons, ["Keep @octo-personal", "Use @octo"]),
     "another account than the GitHub CLI's picked on GitHub's page: said so, with Keep @octo-personal and Use @octo",
     two,
   );

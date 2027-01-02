@@ -5,6 +5,8 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { FileCards, useFileTarget } from "./FileCards";
 import { CopyButton } from "./Markdown";
 import { MessageText } from "./MessageText";
+import { useSentAt } from "./sentTimes";
+import { sentAt } from "./time";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 
@@ -76,6 +78,7 @@ export function UserBubble({ id, title, text, files = [], row = "message-row", b
     <div className={row} data-message={id}>
       {before}
       <MessageText title={title} text={text} files={files} sender={sender} />
+      {!hideCopy && <MessageTime id={id} />}
       {!hideCopy && <MessageCopy title={title} text={text} />}
     </div>
   );
@@ -110,6 +113,7 @@ function ResettableBubble({ resetting, id, title, text, files, row, before }: Us
         </Tip>
         {before}
         <MessageText title={title} text={text} files={files} />
+        <MessageTime id={id} />
         <MessageCopy title={title} text={text} />
         {resetting.undoableEdit === id && (
           <button type="button" className="link undo-edit" onClick={() => run("undo the edit", () => resetting.undoEdit(id))}>
@@ -139,6 +143,17 @@ export function UndoReset({ onUndo }: { onUndo: () => Promise<void> }) {
 /** A message's Copy (docs/design.md, Editing a message): its words as typed, its name their first line if it has one. */
 function MessageCopy({ title, text }: { title: string | null; text: string }) {
   return <CopyButton className="message-copy" text={[title, text].filter(Boolean).join("\n")} what="the message" tip={false} />;
+}
+
+/**
+ * When it was sent, left of its buttons, faint, shown with them as it's pointed at or one of them has the keyboard's focus (the
+ * user's call, Dec 31: "messages should say when they were sent, when you hover, to the left of all of the buttons"): its room
+ * kept, so nothing moves. None till it's saved (sentTimes.tsx).
+ */
+function MessageTime({ id }: { id: string | undefined }) {
+  const at = useSentAt(id);
+  if (at === undefined) return null;
+  return <time className="message-time" dateTime={new Date(at).toISOString()}>{sentAt(at)}</time>;
 }
 
 /**
@@ -198,6 +213,7 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
         {draft === null ? (
           <>
             <MessageText title={title} text={shown} files={shownFiles} />
+            <MessageTime id={id} />
             <MessageCopy title={title} text={shown} />
             {editing.undoable === id && (
               <button type="button" className="link undo-edit" onClick={undo}>

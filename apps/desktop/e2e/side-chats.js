@@ -110,6 +110,7 @@ function installRecorder() {
       rec.on = true;
       requestAnimationFrame(tick);
     },
+    count: () => rec.frames.length,
     stop() {
       rec.on = false;
       return rec.frames.map((f) => JSON.parse(f));
@@ -162,6 +163,8 @@ function installRecorder() {
   const switched = async (label, act) => {
     await page.evaluate(() => window.recorder.start());
     await sleep(120);
+    // The frame before it, recorded: a busy Mac can draw none in that time, and the first is then the one after (flicker.js).
+    await page.waitForFunction(() => window.recorder.count() > 0);
     await act();
     await until(async () => (await shownTab()) === label);
     await sleep(300);
@@ -175,11 +178,11 @@ function installRecorder() {
     page.evaluate(() => ({
       id: document.querySelector('[data-pane="side"] .thread')?.dataset.chat ?? null,
       tab: document.querySelector('.side-tab.selected[data-side-tab="chat"] .label')?.textContent ?? null,
-      focused: !!document.activeElement?.matches('[data-pane="side"] .thread-composer textarea'),
+      focused: !!document.activeElement?.matches('[data-pane="side"] .thread-composer [role=textbox]'),
     }));
   /** Sends `text` in the side chat in front, and waits for its reply, saved. */
   const sayInSide = async (id, text) => {
-    const box = page.locator('[data-pane="side"] .thread-composer textarea');
+    const box = page.locator('[data-pane="side"] .thread-composer [role=textbox]');
     await box.fill(text);
     await box.press("Enter");
     return until(() => byId(id)?.messages.some((m) => m.role === "assistant" && m.parts?.some((p) => p.type === "tool-bash" && p.state === "output-available")), 30000);
@@ -189,7 +192,7 @@ function installRecorder() {
   // ---- the Main agent's column: hidden, as every chat's starts, nothing beside the chat; opened on a new tab, a Terminal
   // in it (the task's worktree's)
   await openTask();
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator(".thread-composer [role=textbox]").waitFor({ timeout: 5000 }).catch(() => {});
   check(
     same(await tabs(), ["Main agent"]) && !(await side()).shown && (await side()).pressed === "false" && (await page.locator(".board-pane").count()) === 0,
     "the task: its Main agent, its column hidden, nothing beside the chat",
@@ -203,7 +206,7 @@ function installRecorder() {
   // ---- +: an agent on a branch of its own, its column its own: hidden, no tabs
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1");
-  const agent = await until(() => saved().find((t) => t.role === "agent" && t.worktreePath && t.worktreePath !== TASK), 15000);
+  const agent = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.worktreePath && t.worktreePath !== TASK), 15000);
   await page.waitForTimeout(300);
   const agentSide = await side();
   check(!!agent && !agentSide.shown && agentSide.pressed === "false", "+ makes Agent 1 on a branch of its own; its column is its own, hidden though the Main agent's is shown", { agent: agent?.worktreePath, agentSide });
@@ -230,6 +233,32 @@ function installRecorder() {
   check(!/agent\.txt/.test(managerChanges), "the Main agent's Changes: the task's worktree's, not its agent's branch's", managerChanges);
   const toAgent = await switched("Agent 1", () => page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click());
   check(toAgent.between.length === 0 && toAgent.last.tabs === "Files Changes*", "Agent 1 again: its column as it was left, in the frame it's clicked", toAgent);
+
+  // ---- a tab gone back to is lit (docs/design.md, Lit), in its own chat's column alone; by what shows and hides the column, it isn't
+  const litTab = () => page.evaluate(() => document.querySelector(".side-tab[data-linked]")?.dataset.sideTab ?? null);
+  const command = (name) => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", name, false), name);
+  // Gone back to from a New tab, as the column's other ways there have no key of their own now (the user's call, Jan 1: only
+  // Side Chat and Terminal keep one): picked with one open already, behind it, that one shows, lit.
+  await newTab();
+  await choose("Changes");
+  const gone = await until(litTab, 3000);
+  await showTab("Main agent");
+  check(gone === "changes" && (await side()).tabs.includes("Changes*") && (await litTab()) === null, "Changes lit beside Agent 1, then the Main agent's shown: its own Changes isn't lit", { gone, lit: await litTab(), side: await side() });
+  await command("toggle-side");
+  await page.locator('[data-pane="side"]').waitFor({ state: "detached" });
+  await command("toggle-side");
+  await page.locator('[data-pane="side"]').waitFor();
+  await sleep(200);
+  const toggled = await litTab();
+  await command("toggle-terminal");
+  const terminal = await until(litTab, 3000);
+  await command("toggle-terminal");
+  await page.locator('[data-pane="side"]').waitFor({ state: "detached" });
+  await command("toggle-terminal");
+  await page.locator('[data-pane="side"]').waitFor();
+  await sleep(200);
+  check(toggled === null && terminal === "terminal" && (await litTab()) === null, "Terminal brought forward by its key is lit; the column shown again, by its key or Terminal's, lights none", { toggled, terminal, shown: await litTab() });
+  await showTab("Agent 1");
 
   // ---- widths: the Main agent's column dragged narrower is its own; Agent 1's keeps its own
   const agentWidth = (await side()).width;
@@ -281,8 +310,8 @@ function installRecorder() {
   // A plain chat, though it's in the task's own worktree: not its lead (no branches of its own to start).
   const replies = (id) => byId(id)?.messages.filter((m) => m.role === "assistant") ?? [];
   const asked = replies(chat1.id).length;
-  await page.locator('[data-pane="side"] .thread-composer textarea').fill("/system");
-  await page.locator('[data-pane="side"] .thread-composer textarea').press("Enter");
+  await page.locator('[data-pane="side"] .thread-composer [role=textbox]').fill("/system");
+  await page.locator('[data-pane="side"] .thread-composer [role=textbox]').press("Enter");
   await until(async () => replies(chat1.id).length > asked && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), chat1.id)), 20000);
   const prompt = replies(chat1.id).at(-1)?.text ?? "";
   check(/coding agent in Void/.test(prompt) && !/you lead it/.test(prompt), "a plain chat, not the task's lead: none of the Main agent's branches in its prompt", prompt.slice(0, 400));
@@ -318,15 +347,15 @@ function installRecorder() {
   const back = await switched("Main agent", () => page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click());
   check(back.between.length === 0 && back.last.sideChat === chat2.id && back.last.tabs === "Terminal Changes Side Chat 1 Side Chat 2*", "the Main agent's column again, its Side Chat 2 in front as it was left", back);
 
-  // ---- not an agent: + makes Agent 2, after Agent 1; the board has the task's row alone
+  // ---- not an agent: + makes Agent 2, after Agent 1; the board has the task's row, its agents' under it, and none for them
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 2");
-  const agent2 = await until(() => saved().find((t) => t.role === "agent" && t.id !== agent.id), 15000);
+  const agent2 = await until(() => saved().find((t) => (!!t.parentId && !t.role) && t.id !== agent.id), 15000);
   check(agent2?.title === "New session" && same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]), "+ again: another tab, New session till its first message (side chats aren't agents)", { title: agent2?.title, tabs: await tabs() });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   const rows = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
-  check(same(rows, [MANAGER.title]), "the board: the task's row alone, no side chat's", rows);
+  check(rows.length === 3 && rows[0] === MANAGER.title && (await page.locator(".kanban .task-row.sub").count()) === 2 && !rows.some((title) => title.startsWith("Side Chat")), "the board: the task's row, its two agents' under it, no side chat's", rows);
   await openTask();
   await until(async () => (await sideChat()).id === chat2.id);
   check((await sideChat()).id === chat2.id, "back on the task, the Main agent's column as it was left", await sideChat());
@@ -341,6 +370,9 @@ function installRecorder() {
   // Shown, and saved as open again (a moment after, on a busy computer).
   await until(async () => (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt);
   check((await shownTab()) === "Main agent" && (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt, "a link to it: open again, its chat shown, its column on it", { tab: await shownTab(), side: await sideChat() });
+  const fromAgent = await litTab();
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), chat2.id);
+  check(fromAgent === null && (await until(litTab, 3000)) === "chat", "the link again, its chat's page shown already: its tab's lit; from another chat's, it wasn't", { fromAgent, lit: await litTab() });
 
   // ---- archived with its chat, and back with it; one closed before stays closed
   await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Side Chat 2" }).hover();

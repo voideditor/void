@@ -4,6 +4,7 @@ import "@xterm/xterm/css/xterm.css";
 import { useLayoutEffect, useRef } from "react";
 import { api, on } from "../api";
 import { themeFromPage, TERMINAL_FONT } from "../TerminalView";
+import { terminalText } from "../textMenu";
 
 /** Its rows (the main process starts it with as many: signInTerminal.ts). */
 const ROWS = 12;
@@ -28,6 +29,7 @@ export function SignInTerminal() {
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);
+    terminalText(term);
     const size = () => {
       const cols = fit.proposeDimensions()?.cols;
       if (!cols || cols === term.cols) return;

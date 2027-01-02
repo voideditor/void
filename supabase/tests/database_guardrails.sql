@@ -15,14 +15,16 @@ declare
   response text;
 begin
   if peer is null then raise exception 'Two accounts required'; end if;
+  if exists(select from pg_namespace where nspname in ('void_access','void_plan_private','void_chat_private','void_git_private','private')) then
+    raise exception 'What only the server touches belongs in void_private'; end if;
   if exists(select from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
     and (not c.relrowsecurity or has_table_privilege('anon',c.oid,'select,insert,update,delete,truncate')
       or has_table_privilege('authenticated',c.oid,'truncate,trigger,references'))) then
     raise exception 'Unexpected table privileges'; end if;
   if has_column_privilege('authenticated','public.profiles','github_id','update')
-    or has_table_privilege('authenticated','void_access.usage_windows','insert,update,select')
+    or has_table_privilege('authenticated','void_private.usage_windows','insert,update,select')
     or has_function_privilege('anon','public.create_team(text)','execute')
-    or has_function_privilege('authenticated','void_access.charge(uuid,text,text,bigint,bigint,bigint,bigint)','execute')
+    or has_function_privilege('authenticated','void_private.charge(uuid,text,text,bigint,bigint,bigint,bigint)','execute')
     or exists(select from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef
       and (has_function_privilege('authenticated',p.oid,'execute') or has_function_privilege('anon',p.oid,'execute')))
     then raise exception 'Unexpected privileged API'; end if;
@@ -40,7 +42,7 @@ begin
   insert into public.task_chats(id,task_id,kind) values(chat,task,'manager');
   insert into public.messages(id,chat_id,seq,role,parts) values(chat::text,chat,1,'user','[]');
   reset role;
-  select writes into used from void_access.usage_windows where subject=me and scope='hourly write';
+  select writes into used from void_private.usage_windows where subject=me and scope='hourly write';
   set local role authenticated;
   insert into public.messages(id,chat_id,seq,role,parts) values(chat::text,chat,1,'user','[{}]')
     on conflict (id) do update set parts=excluded.parts;
@@ -57,7 +59,7 @@ begin
     raise exception 'Rank batch accepted';
   exception when sqlstate 'PT413' then null; end;
   reset role;
-  if (select writes from void_access.usage_windows where subject=me and scope='hourly write') is distinct from used+1 then
+  if (select writes from void_private.usage_windows where subject=me and scope='hourly write') is distinct from used+1 then
     raise exception 'Upsert was not billed exactly once'; end if;
 
   set local role authenticated;
@@ -76,7 +78,7 @@ begin
   perform set_config('request.jwt.claim.sub',me::text,true);
   update public.tasks set deleted_at=null where id=task;
   reset role;
-  update void_access.usage_windows set writes=2000 where subject=me and scope='per-minute write';
+  update void_private.usage_windows set writes=2000 where subject=me and scope='per-minute write';
   set local role authenticated;
   perform public.remove_member(team,peer);
   perform set_config('request.jwt.claim.sub',peer::text,true);
@@ -87,7 +89,7 @@ begin
   exception when raise_exception then null; end;
   reset role;
 
-  update void_access.usage_windows set writes=1999 where subject=me and scope='per-minute write';
+  update void_private.usage_windows set writes=1999 where subject=me and scope='per-minute write';
   perform set_config('request.jwt.claim.sub',me::text,true);
   set local role authenticated;
   begin
@@ -108,28 +110,28 @@ begin
   perform set_config('request.jwt.claim.sub',peer::text,true);
   perform public.create_team('Independent');
   reset role;
-  update void_access.usage_windows set started=started-interval '1 minute' where subject=me and scope='per-minute write';
+  update void_private.usage_windows set started=started-interval '1 minute' where subject=me and scope='per-minute write';
   perform set_config('request.jwt.claim.sub',me::text,true);
   set local role authenticated;
   update public.profiles set analytics_enabled=true where id=me;
   if public.invite_link(team) is not distinct from token then raise exception 'Invite did not rotate'; end if;
   reset role;
-  update void_access.usage_windows set bytes=134217728 where subject=me and scope='daily data growth';
+  update void_private.usage_windows set bytes=134217728 where subject=me and scope='daily data growth';
   set local role authenticated;
   begin
     perform public.create_team('Growth');
     raise exception 'Failed to limit daily growth';
   exception when sqlstate 'PT429' then null; end;
   reset role;
-  update void_access.usage_windows set bytes=0 where subject=me and scope='daily data growth';
-  update void_access.usage_windows set writes=10 where subject=me and scope='daily orgs creation';
+  update void_private.usage_windows set bytes=0 where subject=me and scope='daily data growth';
+  update void_private.usage_windows set writes=10 where subject=me and scope='daily orgs creation';
   set local role authenticated;
   begin
     perform public.create_team('Extra');
     raise exception 'Failed to limit daily team creation';
   exception when sqlstate 'PT429' then null; end;
   reset role;
-  update void_access.usage_windows set bytes=536870912 where subject=me and scope='hourly write';
+  update void_private.usage_windows set bytes=536870912 where subject=me and scope='hourly write';
   set local role authenticated;
   begin
     perform public.create_team('Too much');

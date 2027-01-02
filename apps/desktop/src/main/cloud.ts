@@ -6,15 +6,14 @@ import path from "node:path";
 import type { CloudState, RemoteTask, Team } from "../shared/types";
 import { cloudClient, currentAccount, ok, onAccountChange, registerDevice, type Cloud, type TaskRow } from "./account";
 import { followInbox, registerInbox } from "./chatInbox";
-import { installId } from "./analytics";
+import { installId, track, trackJoined } from "./analytics";
 import { boardFound, boardKnownWhen } from "./boardKnown";
 import { forgetSent, gitHubProjects, isSent, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
 import { followBoard, readBoard, type Shared } from "./remoteBoard";
 import { keptFile, readKept, type Kept } from "./cloudKept";
-import { botsChanged, botsOf, deleteBot } from "./cloudBots";
 import { watchTranscript } from "./remoteWatch";
 import { refreshSyncPlans } from "./teamSync";
-import { rateDelay } from "./cloudLimits";
+import { rateDelay, ROUND } from "./cloudLimits";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { inviteHandlers } from "./cloudInvites";
@@ -29,9 +28,6 @@ import { forgetDeleted, keepTeamProjects, listedRepos, placeProjects, readTeamPr
 // What's shared with the account's teams (orgs, to the database): this computer's shared tasks, sent as they change
 // (cloudSync.ts), and others' in the team picked, followed live. Supabase's row level security says who
 // reads and writes what.
-
-/** A round of sharing every 1.5 s; for the checks (--mock-ai), as often as VOID_SHARE_EVERY_MS says (cloudSync.ts counts them). */
-const EVERY = (process.argv.includes("--mock-ai") && Number(process.env.VOID_SHARE_EVERY_MS)) || 1500;
 
 let session: Session | null = null;
 let followed: ReturnType<typeof followBoard> | null = null;
@@ -117,6 +113,7 @@ const readTeams = async (client: Cloud): Promise<Team[]> => ok(await client.rpc(
 /** The account's teams, every one, and which this computer shares with (sharing.ts): what's made in the others stays here. */
 function sortedInto(s: Session, sorted: Sorted): void {
   noteSharing(s.unshared ? s : kept, sorted);
+  trackJoined(s.me.id, sorted.teams);
   s.teams = sorted.teams;
   s.shared = sorted.shared;
   s.ask = sorted.ask;
@@ -309,7 +306,7 @@ async function follow(s: Session, team: string | null, version = accountVersion)
     forgetSent(false);
   }
   projectByRepo = listedRepos(team, projects);
-  const active = followBoard(s, team, initial, { ownRank, changed, botsChanged, revoked: accountChanged });
+  const active = followBoard(s, team, initial, { ownRank, changed, revoked: accountChanged });
   followed = active;
   board = active.board;
   // Keep project reads in the same queue as team switches, including on reconnect.
@@ -417,7 +414,7 @@ export function registerCloud(deps: Deps) {
   // Signed out, it isn't: the window has getting started, not a board, till someone's in. The checks have no cloud to wait for.
   boardKnownWhen(() => !!session || !!kept || !cloudClient());
   void restart().catch((err: unknown) => console.error("couldn't open the team's board:", why(err)));
-  setInterval(() => void sendShared(session, deps), EVERY);
+  setInterval(() => void sendShared(session, deps), ROUND);
   app.on("browser-window-focus", () => void refreshTeams("focus").catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {
     ...registerInbox(need),
@@ -427,6 +424,7 @@ export function registerCloud(deps: Deps) {
     createTeam: async (name) => {
       const s = need();
       const team = ok(await s.client.rpc("create_team", { name }));
+      track("team_created");
       await teamsWork(async () => {
         if (s !== session) return;
         await resort(s);
@@ -439,7 +437,9 @@ export function registerCloud(deps: Deps) {
     shareTeam: async (team) => {
       const s = need();
       if (!s.teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
+      const already = s.shared?.includes(team);
       await (s.unshared ? setTeamSharing(s, team, true) : shareWith(s.me.id, team));
+      if (!already) track("team_sharing_on");
       await teamsWork(async () => {
         if (s === session) await sharedNow(s, team);
       });
@@ -483,7 +483,5 @@ export function registerCloud(deps: Deps) {
       wanted = taskId ? { taskId, chatIds } : null;
       await updateWatch();
     }),
-    bots: botsOf,
-    deleteBot,
   } satisfies Partial<Handlers>;
 }

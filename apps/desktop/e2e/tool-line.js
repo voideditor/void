@@ -31,7 +31,7 @@ function watch(page) {
       const box = line?.getBoundingClientRect();
       frames.push({
         t: performance.now(),
-        cubes: pane.querySelectorAll("canvas.void-braille").length,
+        cubes: pane.querySelectorAll(".void-braille").length,
         lines: inner.querySelectorAll(".reply-pending").length,
         words: fading ? fading.textContent : (title?.textContent ?? null),
         was: fading ? title.dataset.was : null,
@@ -40,7 +40,7 @@ function watch(page) {
         below: !!box && above.every((el) => el.getBoundingClientRect().bottom <= box.top + 0.5),
         belowPlan: !plan || (!!box && plan.getBoundingClientRect().bottom <= box.top + 0.5),
         left: box ? Math.round(box.left - inner.getBoundingClientRect().left) : null,
-        opens: !!line?.querySelector(":scope > .tool-group-head > .tool-call-chevron"),
+        opens: !!line?.querySelector(":scope > .tool-group-head > .caret"),
       });
     };
     tick();
@@ -101,11 +101,11 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
   const log = page.locator(".messages:not([hidden])");
   const line = log.locator(".messages-inner > .reply-pending");
   const lineSays = (words) => line.locator(".tool-group-title", { hasText: new RegExp(`^${words}$`) }).waitFor();
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   const send = async (text) => {
     await control.evaluate((c) => c.next());
     await input.fill(text);
-    await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+    await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
     await input.press("Enter");
     await control.evaluate((c) => c.started.promise);
   };
@@ -150,7 +150,8 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
     // "Instead of saying Running tools, we would say {current tool in tool group that's running}ing"), never Thinking
     // between calls.
     await plan(`plan-${motion}`, 0);
-    // Its current step turns while the reply works (a circled dot as it waits or once it's over: newtools.js).
+    // Its current step turns while its reply works (a circled dot while it waits on the user; once its turn's over, no plan box,
+    // its call a line in its reply: newtools.js).
     await log.locator(".chat-plan .todo-step.in_progress > svg.spin").waitFor();
     for (const [i, id] of ["a", "b", "c"].map((n) => `${n}-${motion}`).entries()) {
       await read(id);
@@ -170,7 +171,7 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
     await ran.waitFor();
     assert.equal(await ran.getAttribute("data-state"), "open");
     await lineSays("Thinking");
-    assert.equal(await line.locator(".tool-call-chevron").count(), 0);
+    assert.equal(await line.locator(".caret").count(), 0);
 
     // A compaction says so on the line, then the next run after the plan's update.
     await emit({ type: "compaction", state: "started" });
@@ -188,7 +189,7 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
     await page.waitForTimeout(300);
     const frames = await watching.evaluate((w) => w.stop());
     const fade = await end();
-    assert.equal(await log.locator("canvas.void-braille").count(), 0, "the cube goes with the reply");
+    assert.equal(await log.locator(".void-braille").count(), 0, "the cube goes with the reply");
     if (motion === "reduce") assert.deepEqual(fade, [], "with reduced motion, the line's gone at once");
     else {
       assert.ok(fade.some((f) => f.opacity > 0.05 && f.opacity < 0.95), `it fades out, partway in some frame: ${JSON.stringify(fade)}`);
@@ -214,7 +215,7 @@ test("one activity line at the chat's end: Thinking, then the run's call by name
   assert.deepEqual(errors, []);
 });
 
-test("answered as its line fades out, a reply's line is straight back; a message sent as it runs tools waits above it, which says Thinking as the reply stops", async (t) => {
+test("answered as its line fades out, a reply's line is straight back; a message sent now as it runs tools waits above it, which says Thinking as the reply stops", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
   const control = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -232,9 +233,9 @@ test("answered as its line fades out, a reply's line is straight back; a message
   });
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
   const log = page.locator(".messages:not([hidden])");
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Look around");
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await control.evaluate((c) => c.started.promise);
   const lineSays = (words) => log.locator(".messages-inner > .reply-pending .tool-group-title", { hasText: new RegExp(`^${words}$`) }).waitFor();
@@ -278,12 +279,13 @@ test("answered as its line fades out, a reply's line is straight back; a message
   assert.ok(after.slice(at).every((f) => f.line && !f.left && f.opacity === 1), `opaque, alone, from the first frame it's back: ${seen}`);
   await log.locator(".asks").waitFor({ state: "detached" });
 
-  // A run of calls, then a message sent as it works: the reply stops for it, its run in it, no longer live, and its line says
+  // A run of calls, then a message sent now as it works: the reply stops for it, its run in it, no longer live, and its line says
   // Thinking; the message waits between them, and the line stays the chat's last.
   await emit({ type: "tool-start", id: "slow", server: null, name: "bash", input: { command: "sleep 30" } });
   await lineSays("Running sleep");
   await input.fill("Also check the footer");
   await input.press("Enter");
+  await log.locator(".steer-queue-actions").last().getByRole("button", { name: /^Send/ }).click();
   await log.locator(".steers").waitFor();
   const order = await log.locator(".messages-inner").evaluate((inner) => [...inner.children].map((el) => el.className.split(" ")[0]));
   assert.ok(order.indexOf("steers") >= 0 && order.indexOf("steers") < order.indexOf("reply-pending") && order.filter((c) => c === "reply-pending").length === 1, JSON.stringify(order));
@@ -291,8 +293,8 @@ test("answered as its line fades out, a reply's line is straight back; a message
   // Shown as it'll be saved from the frame it's sent (shared/messages.ts withStopped): its one call's line, Stopped.
   assert.equal(await log.locator(".messages-inner > .reply").last().locator(".tool-call-title", { hasText: "Run sleep" }).count(), 1, "the run's in its reply as it stops");
   assert.equal(await log.locator(".tool-group-head", { hasText: "Running tools" }).count(), 0, "shown stopped already: nothing still running");
-  assert.equal(await log.locator(".reply-pending .tool-call-chevron").count(), 0, "and not on the line");
-  assert.equal(await log.locator("canvas.void-braille").count(), 1);
+  assert.equal(await log.locator(".reply-pending .caret").count(), 0, "and not on the line");
+  assert.equal(await log.locator(".void-braille").count(), 1);
   // Its turn over, its call ends stopped, and the message waiting goes as the next turn, which ends at once too; then
   // there's no line.
   await control.evaluate((c) => c.end.resolve());
@@ -324,9 +326,9 @@ test("come back to while a call of its run still goes, the New line over it: eac
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
   const log = page.locator(".messages:not([hidden])");
   const line = log.locator(".messages-inner > .reply-pending");
-  const input = page.locator(".composer textarea:visible");
+  const input = page.locator(".composer [role=textbox]:visible");
   await input.fill("Look around");
-  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await page.locator('.composer button[aria-label="Send"][data-ready]').waitFor();
   await input.press("Enter");
   await control.evaluate((c) => c.started.promise);
   // Two calls done and a third going: the run, on the line.

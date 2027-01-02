@@ -1,10 +1,14 @@
 import type { ThreadInfo } from "../shared/types";
+import { isMarkdown } from "./markdownPieces";
 
 /** A kind of tab beside the chat that opens once: another of it shows that one instead. */
 type SingleKind = "changes" | "ci" | "terminal";
 
-/** The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes. */
-export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };
+/**
+ * The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes; and
+ * its Markdown files shown as their `source`, not as they read (docs/design.md, A Markdown file).
+ */
+export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number; source?: string[] };
 
 /** A background agent or command (in its chat), a review, or the list (null, or a request to reveal a review's row). */
 export type RunningPick = { kind: "work"; chat: string; id: string } | { kind: "run"; id: string } | { kind: "reveal"; id: string } | null;
@@ -25,7 +29,8 @@ export type SideTab = { key: string } & (
   | { kind: "browser"; id: string }
   | { kind: "chat"; id: string }
   | { kind: "running"; pick: RunningPick }
-  | { kind: "pr"; url: string | null; part: PrPart }
+  /** `reveal`: a comment there a link was to, gone to once for each click. */
+  | { kind: "pr"; url: string | null; part: PrPart; reveal?: { comment: string } }
   | Omit<FilesTab, "key">
 );
 
@@ -106,6 +111,12 @@ function show(panes: Panes, tab: SideTab): Panes {
   return inHalf(panes, tab.key, (half) => (half.shown === tab.key ? half : { ...half, shown: tab.key }));
 }
 
+/** The tab a change brought to the front (`next`, from `was`), if it was there already: lit, so the click shows where it went (shell.ts goToTab). None if it's new. */
+export function wentBackTo(was: Panes, next: Panes): string | null {
+  const front = (next.at === "low" && next.low ? next.low : next).shown;
+  return front !== null && tabsOf(was).some((t) => t.key === front) ? front : null;
+}
+
 /** The tab `key` shown, in its half. */
 export const showKey = (panes: Panes, key: string): Panes => inHalf(panes, key, (half) => (half.shown === key ? half : { ...half, shown: key }));
 
@@ -115,12 +126,21 @@ export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: str
   return show(panes, open || tabOf(kind, url));
 }
 
-/** A new tab at the end of a half, shown (its + clicked). */
-export const openNew = (panes: Panes, at: Place): Panes =>
-  inHalf(panes, at, (half) => {
-    const tab = tabOf("new");
-    return { side: [...half.side, tab], shown: tab.key };
-  });
+/** A pull request a link opens, in its one tab: by a link to a comment (a PR bot's), at it in its conversation (a line's opens on GitHub: shellActions.ts openUrl). */
+export function openPrLink(panes: Panes, link: string): Panes {
+  const [url = link, at = ""] = link.split("#");
+  const opened = openSide(panes, "pr", url);
+  const tab = at && tabsOf(opened).find((t) => t.kind === "pr" && t.url === url);
+  if (!tab) return opened;
+  if (!at.startsWith("issuecomment")) return opened;
+  return inHalf(opened, tab.key, (half) => ({ ...half, side: half.side.map((t) => (t.key === tab.key && t.kind === "pr" ? { ...t, part: "conversation", reveal: { comment: at } } : t)) }));
+}
+
+/** A new tab, its key its own: for what's made in one as it's added (a side chat, by its key: sideKeys.ts). */
+export const newTab = (): SideTab => tabOf("new");
+
+/** A new tab (`tab`, else another) at the end of a half, shown (its + clicked, or ⌥⌘T). */
+export const openNew = (panes: Panes, at: Place, tab = newTab()): Panes => inHalf(panes, at, (half) => ({ side: [...half.side, tab], shown: tab.key }));
 
 /** Changes the Files tab (added at the end if there's none), and shows it. */
 function withFiles(panes: Panes, change: (tab: FilesTab) => FilesTab): Panes {
@@ -130,8 +150,24 @@ function withFiles(panes: Panes, change: (tab: FilesTab) => FilesTab): Panes {
   return inHalf(panes, was.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
 
-export const openFile = (panes: Panes, path: string, line: number | null): Panes =>
-  withFiles(panes, (tab) => ({ ...tab, open: tab.open.includes(path) ? tab.open : [...tab.open, path], active: path, line, at: ++opened }));
+/** A Markdown file's source shown, or the file as it reads. */
+const withSource = (tab: FilesTab, path: string, on: boolean): FilesTab => {
+  const others = (tab.source ?? []).filter((p) => p !== path);
+  return { ...tab, source: on ? [...others, path] : others };
+};
+
+/**
+ * Opens a file in front, at a `line` if it's given one. A Markdown file opened to `edit` shows its source; else it's as it was,
+ * or as it reads, which has no lines to go to.
+ */
+export const openFile = (panes: Panes, path: string, line: number | null, edit = false): Panes =>
+  withFiles(panes, (was) => {
+    const tab = edit && isMarkdown(path) ? withSource(was, path, true) : was;
+    const reads = isMarkdown(path) && !tab.source?.includes(path);
+    return { ...tab, open: tab.open.includes(path) ? tab.open : [...tab.open, path], active: path, line: reads ? null : line, at: ++opened };
+  });
+
+export const showSource = (panes: Panes, path: string, on: boolean): Panes => withFiles(panes, (tab) => ({ ...withSource(tab, path, on), line: null }));
 
 export const showFile = (panes: Panes, path: string): Panes => withFiles(panes, (tab) => ({ ...tab, active: path, line: null }));
 
@@ -140,7 +176,7 @@ export function closeFile(panes: Panes, path: string): Panes {
   return withFiles(panes, (tab) => {
     const i = tab.open.indexOf(path);
     const open = tab.open.filter((p) => p !== path);
-    return { ...tab, open, active: tab.active === path ? (open.at(i) ?? open.at(i - 1) ?? null) : tab.active, line: null };
+    return { ...withSource(tab, path, false), open, active: tab.active === path ? (open.at(i) ?? open.at(i - 1) ?? null) : tab.active, line: null };
   });
 }
 
@@ -231,17 +267,32 @@ export function chooseSide(panes: Panes, key: string, kind: SingleKind | "pr" | 
   return replace(panes, key, kind === "files" ? NO_FILES : tabOf(kind));
 }
 
+/**
+ * What's picked in the new tab `key` with ⌘ or ⇧ held, in a tab of its own at the end of its half, behind: the page in front stays, as a browser
+ * opens a link (Andrew's call, Dec 31). One of a kind that's open already is there.
+ */
+export const addBehind = (panes: Panes, key: string, tab: SideTab): Panes =>
+  tabsOf(panes).some((t) => t.key === tab.key) ? panes : inHalf(panes, key, (half) => ({ ...half, side: [...half.side, tab] }));
+/** A tab of `kind` as it first is. */
+export function firstOf(kind: SingleKind | "pr" | "files" | "running"): SideTab {
+  if (kind === "running") return { kind, key: RUNNING_KEY, pick: null };
+  return kind === "files" ? NO_FILES : tabOf(kind);
+}
+
 /** A new tab becomes the Background tab, on its list; one open already shows instead, and the new tab goes. */
 export function chooseRunning(panes: Panes, key: string): Panes {
   if (tabsOf(panes).some((t) => t.key === RUNNING_KEY)) return openRunning(closeSide(panes, key), null);
   return replace(panes, key, { kind: "running", key: RUNNING_KEY, pick: null });
 }
 
-export const chooseBrowser = (panes: Panes, key: string, id: string): Panes => replace(panes, key, { kind: "browser", key: `browser:${id}`, id });
+export function chooseBrowser(panes: Panes, key: string, id: string, behind = false): Panes {
+  const tab: SideTab = { kind: "browser", key: `browser:${id}`, id };
+  return behind ? addBehind(panes, key, tab) : replace(panes, key, tab);
+}
 
 /** A new tab becomes the side chat `id`'s; or, the chat couldn't be made, its tab a new tab again. */
-export const chooseChat = (panes: Panes, key: string, id: string): Panes => replace(panes, key, chatTab(id));
-export const unchooseChat = (panes: Panes, id: string): Panes => replace(panes, chatTab(id).key, tabOf("new"));
+export const chooseChat = (panes: Panes, key: string, id: string, behind = false): Panes => (behind ? addBehind(panes, key, chatTab(id)) : replace(panes, key, chatTab(id)));
+export const unchooseChat = (panes: Panes, id: string, behind: boolean): Panes => (behind ? closeSide(panes, chatTab(id).key) : replace(panes, chatTab(id).key, tabOf("new")));
 
 export const choosePullRequest = (panes: Panes, key: string, url: string): Panes =>
   inHalf(panes, key, (half) => ({ ...half, side: half.side.map((t) => (t.key === key && t.kind === "pr" ? { ...t, url } : t)) }));
@@ -291,14 +342,15 @@ export function withoutBoard(panes: Panes): Panes {
   return joined(without({ side: panes.side, shown: panes.shown }, board), low);
 }
 
-/** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */
+/** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, its width once it's dragged (a percent), and whether it has all of the chat's room (Full screen). */
 export interface Side {
   open: boolean;
   panes: Panes;
   size?: number;
+  full?: boolean;
 }
 /** A column till it's first changed: hidden, with no tabs (docs/design.md, The side column). */
 export const closedSide: Side = { open: false, panes: noPanes };
 
-/** Closing the last tab hides the column. An explicit open can precede its first tab (a browser page being made). */
-export const withPanes = (side: Side, panes: Panes, open?: boolean): Side => ({ ...side, panes, open: open ?? (side.open && panes.side.length > 0) });
+/** Closing the last tab hides the column. An explicit open can precede its first tab (a browser page being made). Hidden, it's full screen no more: shown again, it's beside the chat. */
+export const withPanes = (side: Side, panes: Panes, open = side.open && panes.side.length > 0): Side => ({ ...side, panes, open, full: open && side.full === true });

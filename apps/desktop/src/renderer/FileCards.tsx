@@ -10,6 +10,7 @@ import { attachmentText, OpenAttachment, previewImage } from "./attachmentFiles"
 import { attachmentsOf, droppedFiles, FOLDER_TYPE, TURNED_AWAY } from "./attachments";
 import { imageMenu } from "./imageMenu";
 import { useImageZoom, ZoomControls } from "./ImageZoom";
+import { WORDS } from "./MessageField";
 import { MenuOn, RightClickMenu } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { DialogClose } from "./ui/DialogClose";
@@ -56,16 +57,26 @@ function LinkedFile({ file, name }: { file: Attachment; name: string }) {
 function CardContent({ file, name }: { file: Attachment; name: string }) {
   const open = useContext(OpenAttachment);
   if (file.mediaType === LINKED_FILE) return <LinkedFile file={file} name={name} />;
-  if (previewImage(file.mediaType)) return (
-    <MenuOn entries={() => imageMenu(file)}>
-      <button type="button" className="file-card-open" aria-label={name} onClick={(e) => viewFrom([file], e.currentTarget)}>
+  if (previewImage(file.mediaType)) return <ImageCard file={file} name={name} />;
+  const label = <FileLabel icon={file.mediaType === FOLDER_TYPE ? Folder : FileText} name={name} from={file.from || UNKNOWN_FROM} />;
+  if (!open) return <span className="file-card-open">{label}</span>;
+  return <button type="button" className="file-card-open" aria-label={name} onClick={() => open(file)}>{label}</button>;
+}
+
+/** An image's card: clicked, or opened from its menu, bigger over the window. */
+function ImageCard({ file, name }: { file: Attachment; name: string }) {
+  // The card its menu's for: right-clicked just before (its menu's MenuOn's, which keeps a ref of its own).
+  const clicked = useRef<HTMLElement | null>(null);
+  const view = () => {
+    if (clicked.current) viewFrom([file], clicked.current);
+  };
+  return (
+    <MenuOn entries={() => imageMenu(file, view)}>
+      <button type="button" className="file-card-open" aria-label={name} onContextMenu={(e) => (clicked.current = e.currentTarget)} onClick={(e) => viewFrom([file], e.currentTarget)}>
         <img src={file.url} alt="" draggable={false} />
       </button>
     </MenuOn>
   );
-  const label = <FileLabel icon={file.mediaType === FOLDER_TYPE ? Folder : FileText} name={name} from={file.from || UNKNOWN_FROM} />;
-  if (!open) return <span className="file-card-open">{label}</span>;
-  return <button type="button" className="file-card-open" aria-label={name} onClick={() => open(file)}>{label}</button>;
 }
 
 /**
@@ -192,10 +203,20 @@ function Viewer({ files, start, from }: Viewing) {
   const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MS;
   useLayoutEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButton.current?.focus({ preventScroll: true });
+    const focusIn = () => closeButton.current?.focus({ preventScroll: true });
+    focusIn();
+    // Opened from a menu (an image's Open), that menu shuts as it opens, taking the focus with it: the viewer's again a frame on,
+    // so its keys (Escape, the arrows) are its own.
+    const frame = requestAnimationFrame(() => {
+      if (!closeButton.current?.parentElement?.contains(document.activeElement)) focusIn();
+    });
     if (from?.isConnected && image.current) image.current.animate([asCard(from, image.current), AS_ITSELF], { duration: ms, easing: EASE });
     dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE });
-    return () => before?.focus({ preventScroll: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      // Back where it was; that gone (the menu's entry it was opened from), on the card or thumbnail it was opened from.
+      (before?.isConnected ? before : from?.closest("button"))?.focus({ preventScroll: true });
+    };
   }, [from, ms]);
   useLayoutEffect(() => {
     if (!from || index !== start) return;
@@ -321,11 +342,16 @@ async function addTo(target: Target, files: (File | PickedAttachment)[]) {
   target.turnedAway(turnedAway ? TURNED_AWAY : null);
 }
 
+/** A field files can be given to: an input box's (MessageField), or a message's edit box's. */
+const FIELD = `${WORDS}, .message.editing textarea`;
+export const fieldOf = (box: HTMLElement | null) => box?.querySelector<HTMLElement>(FIELD);
+const locked = (field: Element) => field.matches("[readonly], [aria-readonly=true]");
+
 export async function pickFor(box: HTMLElement | null, kind?: "file" | "folder") {
   const target = [...targets].find((item) => item.element === box);
-  const field = box?.querySelector("textarea");
-  // Not while its button is off either: during dictation the picker would take the focus and end it.
-  if (!target || !field || field.readOnly || box?.querySelector(".composer-add:disabled")) return;
+  const field = fieldOf(box);
+  // Not while its button is off either (the box sending). Dictating, the picker takes the focus, which ends it, its words kept.
+  if (!target || !field || locked(field) || box?.querySelector(".composer-add:disabled")) return;
   try {
     await addTo(target, await api.pickAttachments(kind));
   } catch (err) {
@@ -343,18 +369,18 @@ export function isAttachShortcut(event: KeyboardEvent) {
 function shortcut(event: KeyboardEvent) {
   if (!isAttachShortcut(event)) return;
   const el = document.activeElement;
-  if (!el?.matches("textarea, button, body") || el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm')) return;
+  if (!el?.matches(`${WORDS}, textarea, button, body`) || el.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .xterm')) return;
   const target = targetNow();
   if (!target || (el.closest("textarea, .composer, .message.editing") && !target.element.contains(el))) return;
   event.preventDefault();
   if (!event.repeat) void pickFor(target.element);
 }
 
-/** Clipboard files are only available during paste. Leave text pastes (including undo and selection) to Chromium. */
+/** Clipboard files are only available during paste. Leave text pastes (including undo and selection) to the field. */
 function paste(event: ClipboardEvent) {
   const data = event.clipboardData;
-  const field = event.target;
-  if (!data || event.defaultPrevented || !(field instanceof HTMLTextAreaElement) || field.readOnly) return;
+  const field = event.target instanceof Element && event.target.closest(FIELD);
+  if (!data || event.defaultPrevented || !field || locked(field)) return;
   const target = [...targets].find((item) => item.element.contains(field));
   if (!target) return;
   const files = droppedFiles(data);
@@ -418,7 +444,8 @@ export function useWindowDrops() {
       void addTo(target, droppedFiles(e.dataTransfer));
     };
     window.addEventListener("keydown", shortcut);
-    window.addEventListener("paste", paste);
+    // Before the field's own: an input box's editor takes every paste as text.
+    window.addEventListener("paste", paste, true);
     window.addEventListener("dragenter", entered);
     window.addEventListener("dragover", over);
     window.addEventListener("dragleave", left);
@@ -426,7 +453,7 @@ export function useWindowDrops() {
     window.addEventListener("drop", dropped);
     return () => {
       window.removeEventListener("keydown", shortcut);
-      window.removeEventListener("paste", paste);
+      window.removeEventListener("paste", paste, true);
       window.removeEventListener("dragenter", entered);
       window.removeEventListener("dragover", over);
       window.removeEventListener("dragleave", left);

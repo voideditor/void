@@ -30,7 +30,7 @@ export function lastKnown<Args extends [folder: string, ...rest: unknown[]], T>(
       again.delete(key);
       const began = performance.now();
       const answer = await ask(...args).then((said) => ({ said }), () => null);
-      // Past git's own limit it's an error, or a guess (worktreesOf, branchFor), not what git said.
+      // Past git's own limit it's an error, or a guess (worktreesOf, repoDefaultBranch), not what git said.
       const stuck = !answer || performance.now() - began >= GIT_MS;
       news = stuck || !isDeepStrictEqual(answer.said, known.get(key));
       if (!stuck) known.set(key, answer.said);

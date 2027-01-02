@@ -9,10 +9,12 @@ import { latestTurn } from "./changesScope";
 import { chatIn } from "./chatMessages";
 import { KeptChats, ReadingChat, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
+import { WORDS } from "./MessageField";
 import { answer, changeSettings, chatOriginQuery, goingOn, putState, queryClient, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
-import { chooseChat, isKept, openRunning, openTurn, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
+import { lightSide } from "./moved";
+import { chatTab, chooseChat, isKept, openRunning, openTurn, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
 import { chatRepo } from "./target";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
@@ -85,26 +87,27 @@ export function shownSideChats({ sideShown, panes }: Shell): string[] {
 }
 
 /** The side chat in front: its input box ready to type in, once it's drawn. */
-export const focusSideChat = () => requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-pane="side"] .thread-composer textarea')?.focus());
+export const focusSideChat = () => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-pane="side"] ${WORDS}`)?.focus());
 
 /**
  * New side chat, in place of the new tab `key`: beside the chat shown, in its worktree, there at once as it'll be saved
- * (making.ts), its input box ready to type in; if it can't be made, the new tab again.
+ * (making.ts), its input box ready to type in; if it can't be made, the new tab again. `behind`, in a tab after it, the new tab still in front.
  */
-export function newSideChat(s: Shell, key: string) {
+export function newSideChat(s: Shell, key: string, behind = false) {
   const beside = s.thread;
   if (!beside || beside.worktreePath === null || beside.making) return;
   const chat = sideChatBeingMade(s.state, beside, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), ai: s.aiSettings });
   const done = startMaking(chat);
-  s.updatePanes((p) => chooseChat(p, key, chat.id), beside.id);
-  focusSideChat();
+  s.updatePanes((p) => chooseChat(p, key, chat.id, behind), beside.id);
+  if (behind) lightSide(beside.id, chatTab(chat.id).key);
+  else focusSideChat();
   api.createSideChat(beside.id, chat.id).then(
     ({ state: next }) => {
       putState(next);
       done(true);
     },
     (err: unknown) => {
-      s.updatePanes((p) => unchooseChat(p, chat.id), beside.id);
+      s.updatePanes((p) => unchooseChat(p, chat.id, behind), beside.id);
       done(false);
       report(err);
     },

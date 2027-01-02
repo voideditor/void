@@ -29,6 +29,32 @@ try {
   assert.equal(limits.paused("a", "t"), false);
   assert.equal(limits.defer("a", "t", { code: "42501" }), false);
   console.log("ok  Oversized uploads delay only their task. Other errors keep their usual retry behavior.");
+
+  // Refused by the server's rules: again next round (1.5 s), then after twice as long and a round each time, up to an hour.
+  const waitAfter = (error) => {
+    limits.refused("a", "t", error);
+    let wait = 0;
+    while (limits.paused("a", "t")) {
+      wait += 1500;
+      now += 1500;
+    }
+    return wait / 1000;
+  };
+  const refusal = { status: 403, code: "42501" };
+  assert.deepEqual(Array.from({ length: 6 }, () => waitAfter(refusal)), [0, 1.5, 4.5, 10.5, 22.5, 46.5]);
+  for (let i = 0; i < 10; i++) waitAfter(refusal);
+  assert.equal(waitAfter(refusal), 3600);
+  limits.refused("a", "t", refusal);
+  assert.deepEqual(["other", ""].map((task) => limits.paused("a", task)), [false, false]);
+  assert.equal(limits.paused("b", "t"), false);
+  now += 3_600_000;
+  limits.went("a", "t");
+  assert.deepEqual([waitAfter(refusal), waitAfter(refusal)], [0, 1.5]);
+  // Offline, the server failing, or a sign-in to renew: tried every round, as ever.
+  for (const error of [new TypeError("fetch failed"), { status: 0 }, { status: 503 }, { status: 401 }, null]) {
+    for (let i = 0; i < 5; i++) assert.equal(waitAfter(error), 0);
+  }
+  console.log("ok  What the server refuses is tried ever less often, down to once an hour, and only what it refused.");
 } finally {
   Date.now = original;
 }

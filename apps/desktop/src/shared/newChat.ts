@@ -18,7 +18,7 @@ export function putBackOf(message: Message, steers: Steer[] = []): { text: strin
 }
 
 /** A chat's requests a message the user sends puts away, skipped (main/requests.ts questionsAtSend): the agent was waiting on them. */
-export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "message", "plugin", "session", "merge"]);
+export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "message", "plugin", "session", "merge", "trigger", "archive", "pr-bot"]);
 
 export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
 
@@ -28,12 +28,12 @@ export function queueSteer(queue: Steer[], next: Steer): Steer[] {
 }
 
 /**
- * The user's own queued messages (`ids`) being sent, all at once (Steer.sending): as the window shows them from the frame it's
+ * The user's own queued messages (`ids`) sent now, all at once (Steer.atOnce): as the window shows them from the frame it's
  * asked, and as they're saved. In the order they're shown waiting, the send-now queue's before the later one's.
  */
 export function sendingAtOnce(steers: Steer[], ids: ReadonlySet<string>): Steer[] {
   const asShown = [...steers.filter((s) => s.queue !== "later"), ...steers.filter((s) => s.queue === "later")];
-  return asShown.map((s) => (ids.has(s.id) && localInput(s) ? { ...s, queue: "now", sending: true } : s));
+  return asShown.map((s) => (ids.has(s.id) && localInput(s) ? { ...s, queue: "now", sending: true, atOnce: true } : s));
 }
 
 /** A prompt is still replaceable during Thinking, but never once the model has spoken, called a tool or taken more input. */
@@ -51,10 +51,10 @@ export function extendPrompt(first: Message, next: Steer): Message {
   return { ...original, ...userMessage({ id: next.id, createdAt: next.createdAt, typed: joinedText(first.text, next.text), files }) };
 }
 
-/** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
- * background agents) and theirs, and their side chats. The window hides the same chats that main removes. */
+/** What goes with an archived or deleted chat: the agents under it (background agents too) and theirs, at any depth, and
+ * their side chats. The window hides the same chats that main removes. */
 export function chatFamily(threads: readonly ThreadHead[], threadId: string): string[] {
-  const ids = new Set([threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)]);
+  const ids = new Set([threadId]);
   // Iteration also reaches children added along the way, including agents called from a side chat.
   for (const id of ids) for (const t of threads) if (t.parentId === id || t.sideOf === id) ids.add(t.id);
   return [...ids];
@@ -87,7 +87,6 @@ export const namedAfter = (text: string, files: FileUIPart[]): string => text ||
 /** A new chat's title: the name given, else the first line of what it's named after, 80 characters at most. */
 export const chatTitle = (given: string, name: string): string => (given || (name.split("\n")[0] ?? "").trim()).slice(0, 80);
 
-/** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
 /**
  * A new worktree's branch, of what it's named after: e.g. "Fix the login bug" -> "fix-the-login-bug-3f9a", its four hex digits
  * random, or a new task's chat's ID's first four (`id`, random as well). Here, so the page names a new task's branch from its
@@ -100,6 +99,7 @@ export function branchName(text: string, id?: string): string {
   return `${slug || "worktree"}-${hex}`;
 }
 
+/** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
 export function namesOf(input: CreateThreadInput, text: string, files: FileUIPart[]) {
   const given = input.title?.trim() ?? "";
   const name = namedAfter(text, files);
@@ -113,7 +113,7 @@ export function savedFiles(given: Attachment[] = []): Attachment[] {
 }
 
 /** With files, keep the parts as the AI SDK sends them: the files, then the text. */
-export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app"> & { typed: string; files: FileUIPart[] }): Message {
+export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app" | "quiet" | "title"> & { typed: string; files: FileUIPart[] }): Message {
   const { typed: text, files, ...source } = sent;
   const parts = [...files, ...(text ? [{ type: "text" as const, text }] : [])];
   return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };
@@ -122,11 +122,11 @@ export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | 
 /** A model ID a chat can keep (main/ai.ts isModel). */
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
-/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, status and recurring task. */
+/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, and status. */
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
@@ -134,5 +134,4 @@ export const givenOf = (
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
   ...(input.status && placedAt(input.status, Date.now(), false)),
-  ...(input.recurringId ? { recurringId: input.recurringId } : {}),
 });

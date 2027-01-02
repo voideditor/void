@@ -76,13 +76,13 @@ const launch = async () => {
   await page.waitForSelector(".sidebar .row");
   // The worktree's task, on the project's Kanban (the app opens on it), named for its chat.
   await page.locator('.kanban .task-row[data-title="Work"]').click();
-  await page.locator(".thread-composer textarea").waitFor();
+  await page.locator(".thread-composer [role=textbox]").waitFor();
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
   /** Sends `text` and waits for its reply. */
   const ask = async (text) => {
     const before = saved().messages.length;
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
+    await page.fill(".thread-composer [role=textbox]", text);
+    await page.press(".thread-composer [role=textbox]", "Enter");
     await until(async () => saved().messages.length >= before + 2 && saved().messages.at(-1).role === "assistant" && !(await replying()), 20000);
   };
   /** Starts a command in the background, one in the chat's worktree's terminal, and returns their marks. */
@@ -126,23 +126,25 @@ const launch = async () => {
   };
   const pids = () => count("sleep 27183");
   await ask(tool("bash", { command: "for i in $(seq 1 400); do sleep 27183 & done; wait", run_in_background: true }));
-  const flooded = await until(() => pids() > 256 && pids(), 15000);
+  // Seen running at all, not past the limit: the guard can stop it before it's counted there. They sleep for hours, so only it ends them.
+  const flooded = await until(pids, 15000);
   const stoppedAll = await until(() => pids() === 0, 20000);
   const told = await until(() => saved().messages.find((m) => m.role === "user" && (m.text ?? "").startsWith("[agent report] ") && m.text.includes("Stopped by the app")), 15000);
   check(
-    flooded > 256 && !!stoppedAll && !!told && told.text.includes("past its limit of 256 processes"),
+    flooded > 0 && !!stoppedAll && !!told && told.text.includes("past its limit of 256 processes"),
     "a command that runs away (400 processes) is stopped, all of it, and its chat's told why",
     { flooded, left: pids(), told: told?.text?.slice(0, 400) },
   );
   if (pids()) execFileSync("pkill", ["-f", "sleep 27183"]);
   // What a command started that outlives it (its shell gone, as a dev server outlives the npm that started it): still
   // watched, so a runaway's stopped, all of it; and what's left ends with the app.
-  // Counted as the chat replies (its command's report comes at once, its shell gone), not after: the guard's within 5 s.
+  // Seen as the chat replies (its command's report comes at once, its shell gone), not after: the guard's within 5 s. What's left by one that
+  // isn't a runaway goes on (the next), so it's the guard that ends these.
   const asking = ask(tool("bash", { command: "for i in $(seq 1 400); do sleep 27184 >/dev/null 2>&1 & done; exit 0", run_in_background: true }));
-  const leftFlood = await until(() => count("sleep 27184") > 256 && count("sleep 27184"), 15000);
+  const leftFlood = await until(() => count("sleep 27184"), 15000);
   const leftStopped = await until(() => count("sleep 27184") === 0, 20000);
   await asking;
-  check(leftFlood > 256 && !!leftStopped, "a runaway its command left behind (its shell ended at once) is stopped too, all of it", { leftFlood, left: count("sleep 27184") });
+  check(leftFlood > 0 && !!leftStopped, "a runaway its command left behind (its shell ended at once) is stopped too, all of it", { leftFlood, left: count("sleep 27184") });
   if (count("sleep 27184")) execFileSync("pkill", ["-f", "sleep 27184"]);
   await ask(tool("bash", { command: "sleep 31416 >/dev/null 2>&1 & exit 0", run_in_background: true }));
   const leftover = await until(() => running("sleep 31416"), 10000);

@@ -67,7 +67,8 @@ const device = () => ({ install: installId(), platform: process.platform, arch: 
 let backend: Backend;
 /** The checks' stand-in on data used before (seeded): getting started counts as gone through, so they open on the app. */
 let seeded = false;
-let accountChanged: (account: string | null) => void = () => {};
+const accountListeners: ((account: string | null) => void)[] = [];
+const accountChanged = (account: string | null): void => accountListeners.forEach((listener) => listener(account));
 let stopBrowser = (): void => {};
 /** The page a sign-in in the browser waits on, to open again (GitHub's Open GitHub). */
 let browserPage: string | null = null;
@@ -318,7 +319,7 @@ export function teammateMessages(direction: MessageDirection = "incoming", value
   return backend.teammateMessages(direction === "outgoing" ? "outgoing_agent_messages" : "teammate_messages", value);
 }
 
-export const onAccountChange = (listener: (account: string | null) => void): void => void (accountChanged = listener);
+export const onAccountChange = (listener: (account: string | null) => void): void => void accountListeners.push(listener);
 
 /**
  * The app's usage data goes to the account's person in PostHog. Kept on the account, not waited for (offline, next time):
@@ -403,8 +404,8 @@ const gitHubLink = {
   },
 } satisfies Partial<Handlers>;
 
-/** Getting started, shown instead of the app, in the dark theme: call it after the saved theme's applied, before the window opens. */
-export async function registerSetup(dir: string) {
+/** Getting started, shown instead of the app, in the dark theme: call it after the saved theme's applied, before the window opens. `sessions`: the chats' work, stopped as the user signs out, let start again once someone's in. */
+export async function registerSetup(dir: string, sessions: { stop: () => void; allow: () => void }) {
   const suggestedEmail = await emailGiven(dir);
   // Each done once on this computer; it is where its old last step, usage data, was answered.
   const progress = path.join(dir, "getting-started.json");
@@ -422,6 +423,7 @@ export async function registerSetup(dir: string) {
     return { email: account?.email ?? null, connectionsDone, needed, suggestedEmail };
   };
   const signedInState = async () => {
+    sessions.allow();
     await signedIn();
     return state();
   };
@@ -451,6 +453,7 @@ export async function registerSetup(dir: string) {
     ...gitHubLink,
     signOut: async () => {
       await backend.signOut();
+      sessions.stop();
       identify(null);
       accountChanged(null);
       return state();

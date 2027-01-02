@@ -65,6 +65,8 @@ fs.writeFileSync(path.join(REPO, "conf.js"), `var CONF = "IN-WORKTREE-JS";`);
 fs.writeFileSync(path.join(WORK, "outside", "other.txt"), "OTHER\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
+// Ask picked, for the uploads and files outside the worktree it allows and denies: a new install starts with Full access.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: false }));
 const earlier = randomUUID();
 fs.writeFileSync(
   path.join(DATA, "threads", `${earlier}.json`),
@@ -87,7 +89,7 @@ const threads = () => savedChats(DATA);
 // ---- a local site: something for each tool to do
 const LAB = `<!doctype html><html><head><title>Lab</title>
 <style>body { margin: 0; font: 14px sans-serif } .box { width: 140px; height: 36px; margin: 6px; border: 1px solid #888 }</style></head><body>
-<h1>Lab</h1>
+<h1 style="-webkit-app-region: drag">Lab</h1>
 <div class="box" onmouseenter="this.textContent = 'hovered'">hover me</div>
 <div class="box" oncontextmenu="event.preventDefault(); this.textContent = 'right-clicked'">right-click me</div>
 <div class="box" ondblclick="this.textContent = 'double-clicked'">double-click me</div>
@@ -184,8 +186,8 @@ const server = http.createServer((req, res) => {
   /** Sends `text` and waits for the whole reply to be saved; `answer` answers an approval it asks for. */
   async function ask(text, { answer } = {}) {
     const before = threadId ? threads().find((t) => t.id === threadId).messages.length : 0;
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    await page.fill(".composer [role=textbox]", text);
+    await page.press(".composer [role=textbox]", "Enter");
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat")).id;
     let asked = null;
     if (answer) {
@@ -236,6 +238,10 @@ const server = http.createServer((req, res) => {
   const refOf = (pattern) => /^\[(e\d+)\]/.exec(lines.find((l) => pattern.test(l)) ?? "")?.[1];
   const [fieldRef, sizeRef, agreeRef, queryRef, fileRef] = [/textbox "Field"/, /combobox "Size"/, /checkbox "Agree"/, /textbox "Query"/, /file "Avatar"/].map(refOf);
   check(out?.page === 1 && out?.pages === 1 && fieldRef && sizeRef && agreeRef && queryRef && fileRef, "browser_snapshot lists the page's fields, a hidden file input too, on one page", lines);
+
+  // ---- a page's own draggable header, as a desktop app's has
+  const region = await js("getComputedStyle(document.querySelector('h1')).getPropertyValue('app-region')");
+  check(region === "none", "a page's header doesn't move the app's window", region);
 
   // ---- clicks: by ref with a button, a count or keys held; by a point in the screenshot
   let r = await call("browser_click", { ref: await ref("right-click me"), button: "right" });

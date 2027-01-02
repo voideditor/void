@@ -40,7 +40,8 @@
 
 /* Over its box, on nothing, 6 above it, its start the box's (the user's call, Dec 22: "needs an answer should not be part of that
    box but floating above it freely"); its words --text, not faded: they say what waits on you (the user's call, Dec 23: "organdot
-   then chat request row text looks faded it should looj like nromal text for this type of thing"). */
+   then chat request row text looks faded it should looj like nromal text for this type of thing"). Its dot before them, 8
+   from them (Andrew's latest call, Jan 1). */
 .asks-head {
   display: flex;
   align-items: center;
@@ -49,6 +50,11 @@
   color: var(--text);
   white-space: nowrap;
   user-select: none;
+}
+
+/* When, as any time is. */
+.asks-head > .field-about {
+  color: var(--faint);
 }
 
 .asks-box {
@@ -69,12 +75,6 @@
   overflow-y: auto;
 }
 
-/* An earlier version's chat text question, answered in the input box (no line of its own): its last line as far from the box's
-   bottom as its first is from its top. */
-.asks-body:only-child:has(> .asks-about + .asks-title:last-child) {
-  padding-block: 12px;
-}
-
 .asks-about,
 .asks-title {
   cursor: auto;
@@ -88,12 +88,23 @@
 }
 
 .asks-about {
+  flex: none;
   margin: 0 0 -4px;
   overflow: hidden;
   color: var(--muted);
   font-size: var(--text-md);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Over the box's body, which scrolls, rather than in it (the message one to send replaces): always in sight. As far from the box's
+   edges, and from what's under it, as it is in there. */
+.asks-box > .asks-about {
+  margin: 12px 14px 0;
+}
+
+.asks-box > .asks-about + .asks-body {
+  padding-top: 4px;
 }
 
 /* Its question, in the chat's words, nothing bold. */
@@ -354,6 +365,13 @@
 
 .asks-plugin-source {
   color: var(--muted);
+}
+
+/* When it'd run by itself, by its trigger's icon. */
+.asks-runs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* A message in it (one to send): its line, and its words opened under it, in their box. */

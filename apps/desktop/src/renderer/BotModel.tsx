@@ -1,32 +1,52 @@
 import { useQuery } from "@tanstack/react-query";
-import { reviewerBranch } from "../shared/reviewRuns";
+import { ChevronDown, GitPullRequest } from "lucide-react";
 import type { Effort, RepoReviewer } from "../shared/types";
 import { api } from "./api";
 import { ModelPicker } from "./ModelPicker";
-import { setReviewerMergeInto, setReviewerSettings, useAiSettings, useAppState } from "./queries";
-import { PillMenu, type MenuEntry } from "./RightClickMenu";
-import { BotIcon } from "./ui/BotIcon";
+import { PrRulePill } from "./PrRule";
+import { setReviewerRule, setReviewerSettings, useAiSettings } from "./queries";
+import { Dropdown, type MenuEntry } from "./RightClickMenu";
+import { showError } from "./ui/ErrorPopups";
 
 /**
- * When the user would have it run, first at the foot of its Instructions tab, its robot before it (the user's call, Dec 21:
- * "bots should just have an option of being run when something is about to be merged into a branch ... the picker of when it
- * will run should simply ask which branch"): Runs before merging into <branch>, with the project's default branch selected
- * until another is picked. Nothing runs a bot by itself: the Main agent's told
- * of it in its system prompt, and runs it then (run_reviewers).
+ * Which pull requests it reviews, first at the foot of its Instructions tab (docs/design.md, PR bots): a pull request's icon before
+ * it, as its row's mark on its board has (14, as a pill's icon is, in the line's --muted).
  */
-export function BotTiming({ bot }: { bot: RepoReviewer }) {
-  const project = useAppState()?.projects.find((p) => p.id === bot.projectId);
-  const { data, refetch } = useQuery({ queryKey: ["into-branches", bot.projectId, project?.path], queryFn: () => api.intoBranches(bot.projectId), staleTime: 0 });
-  const picked = reviewerBranch(bot, project);
-  const branches = data?.branches ?? (picked ? [picked] : []);
-  // Keep the selected branch visible even if it no longer exists.
-  const listed = picked && !branches.includes(picked) ? [picked, ...branches] : branches;
-  const fallback = project?.defaultBranch ?? null;
-  const entries: MenuEntry[] = listed.length
-    ? listed.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === fallback && { detail: "Default" }), run: () => setReviewerMergeInto(bot.id, b === fallback ? null : b) }))
-    : [{ empty: "No branches" }];
-  const text = picked ? `Runs before merging into ${picked}` : "Runs before merging";
-  return <PillMenu label="When it runs" icon={<BotIcon color={undefined} size={14} />} text={text} entries={entries} onOpenChange={(open) => open && void refetch()} />;
+export const BotTrigger = ({ bot }: { bot: RepoReviewer }) => <PrRulePill align="start" icon={<GitPullRequest size={14} />} rule={bot.rule} projectId={bot.projectId} onChange={(rule) => setReviewerRule(bot.id, rule)} />;
+
+/**
+ * Review PR, at its title bar's right (the user's call, Dec 26: "can also manually trigger if really want"), its words saying what it
+ * does and its caret that it's a menu ("▶ Run" till Dec 31, a play button whose effect couldn't be told: his rule, no floating play
+ * buttons): its project's open pull requests, anyone's; one picked, reviewed now, its Runs shown (`onRun`). Never off (his rule, Dec 15:
+ * "disabling ... is shit ux"): with nothing to check by yet, its one entry is Write instructions, which takes you to them (`onWrite`).
+ */
+export function RunBot({ bot, onRun, onWrite }: { bot: RepoReviewer; onRun: () => void; onWrite: () => void }) {
+  // Asked of GitHub only as its menu opens.
+  const { data, isError, refetch } = useQuery({ queryKey: ["open-prs", bot.projectId], queryFn: () => api.openPullRequests(bot.projectId), enabled: false });
+  const none = isError ? "Couldn’t reach GitHub" : "No open pull requests";
+  const written = bot.instructions.trim() !== "";
+  const run = (number: number) => {
+    onRun();
+    api.runPrBot(bot.id, number).catch((err: unknown) => showError("Couldn’t run the PR bot", err));
+  };
+  // Each as its tab and the history menu name a pull request (Mathew's call, Dec 31, "basically always"): its title, then its number,
+  // faint (`tag`), the title cut short first.
+  const prs: MenuEntry[] = data?.length ? data.map(({ number, title, url }) => ({ id: url, label: title, tag: `#${number}`, run: () => run(number) })) : [{ empty: data || isError ? none : "Loading…" }];
+  return (
+    <Dropdown
+      align="end"
+      entries={written ? prs : [{ label: "Write instructions", key: "w", run: onWrite }]}
+      onOpenChange={(open) => open && written && void refetch()}
+      trigger={
+        <button type="button" className="button small run-bot">
+          Review PR
+          <span className="pill-chevron">
+            <ChevronDown size={12} aria-hidden />
+          </span>
+        </button>
+      }
+    />
+  );
 }
 
 /**

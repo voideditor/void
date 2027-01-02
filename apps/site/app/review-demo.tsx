@@ -1,12 +1,17 @@
 "use client";
 
 import { useRef } from "react";
-import { LuGitCommitHorizontal, LuGitMerge, LuGitPullRequest } from "react-icons/lu";
+import { LuGitCommitHorizontal, LuGitMerge } from "react-icons/lu";
 import { useBeats } from "./alive";
+import { BotRobot, type BotColor } from "./app-window";
 import styles from "./review-demo.module.css";
 import { StatusMark, StatusWords, type MarkState } from "./status-mark";
 
-export const reviewers = ["Code quality", "UI quality", "Flash"];
+export const reviewers: { name: string; color: BotColor }[] = [
+  { name: "Code quality", color: "blue" },
+  { name: "UI quality", color: "purple" },
+  { name: "Flash", color: "teal" },
+];
 
 // Reviewers start, pass from top to bottom, then the change lights up as ready to merge.
 const BEATS = [250, 1400, 2100, 2800, 3300];
@@ -28,7 +33,7 @@ export default function ReviewDemo() {
       className={styles.panel}
       data-alive={alive || undefined}
       role="img"
-      aria-label="Three PR reviewers check commit f87db24, Stabilize orbits at high speeds. Code quality, UI quality and Flash pass in turn, and the change is ready to merge."
+      aria-label="Three reviewer agents check commit f87db24, Stabilize orbits at high speeds. Code quality, UI quality and Flash pass in turn, and the change is ready to merge."
     >
       <div className={styles.diagram} data-joined={joined || undefined} aria-hidden="true">
         <div className={styles.commit}>
@@ -42,12 +47,12 @@ export default function ReviewDemo() {
         </div>
         <Branches lit={reviewers.map(() => beat >= 1)} trunk={beat >= 1} />
         <div className={styles.reviewers}>
-          <div className={styles.label}>PR reviewers</div>
-          {reviewers.map((name, i) => {
+          <div className={styles.label}>Reviewer agents</div>
+          {reviewers.map(({ name, color }, i) => {
             const state = passed[i] ? "passed" : "running";
             return (
               <div className={styles.row} key={name} data-passed={passed[i] || undefined}>
-                <LuGitPullRequest className={styles.reviewer} size={18} />
+                <BotRobot className="aw-bot" data-color={color} size={22} />
                 {name}
                 <span className={styles.status}>
                   <StatusWords state={state} words={WORDS} />

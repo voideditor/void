@@ -3,12 +3,13 @@ import path from "node:path";
 import { NO_PROJECT, type TeamProjectScope } from "../shared/types";
 import { ok } from "./account";
 import type { ProjectRow } from "./cloudRows";
-import { projectRepo, projectRow, repoOf, replaceProjectRow, type Session } from "./cloudSync";
+import { projectRepo, repoOf, type Session } from "./cloudSync";
 import { store } from "./data";
 import { projectRoot } from "./git";
 import { cloneRepo } from "./github";
 import { oneAtATime, serialized } from "./layout";
 import { retainMemoryProjects } from "./memoryCache";
+import { projectRow, replaceProjectRow } from "./projectRows";
 import type { Shared } from "./remoteBoard";
 import type { StoredProject } from "./store";
 

@@ -1,17 +1,20 @@
 import type { UIMessage } from "ai";
 import clsx from "clsx";
-import { use, useId, useState } from "react";
+import { use, useContext, useEffect, useId, useState } from "react";
 import { senderLabel } from "../shared/messages";
+import { saidNo } from "../shared/saidNo";
 import type { Message, MessagePermission } from "../shared/types";
 import { AskFoot, AskHead } from "./AskPager";
-import { ChatButton, CopyButton, useAway } from "./Markdown";
+import { api } from "./api";
+import { ChatButton, ChatOf, CopyButton, useAway } from "./Markdown";
 import { useMessageReceipt } from "./messageReceipts";
 import { MessageSender, useMessageFold } from "./MessageText";
 import { useAppState } from "./queries";
 import { MenuOn } from "./RightClickMenu";
 import { useSharedChat } from "./sharedChatLink";
 import { Tip } from "./Tip";
-import { CallState, failedCall, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
+import { CallState, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
+import { str } from "./ToolOutput";
 import { Caret } from "./ui/Caret";
 
 type Source = NonNullable<Message["viaChat"]>;
@@ -45,20 +48,22 @@ export function IncomingMessage({ viaChat, sender, ...props }: IncomingProps) {
 }
 
 /**
- * Your agent asking to message a teammate's (docs/design.md, Asks), as every ask is: over its box, Message permission; in it, the
+ * Your agent asking to message a teammate's (docs/design.md, Asks), as every ask is: over its box, Needs your permission; in it, the
  * line and its words opened; Reject and Approve in its last row, Approve last, filled. Only the checked request provides these
  * controls. The tool input is never an authorization.
  */
 export function SendMessage({ request, answer }: { request: MessagePermission; answer: (send: boolean) => void }) {
-  const { chatId, by, title, text } = request;
+  const { chatId, by, title, text, replaces } = request;
   // A teammate's chat by its shared id and its owner; one of the user's own by its id, linked as a sent message's is.
   const destination = by ? { sharedId: chatId, sender: by } : { id: chatId };
   return (
-    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={by ? `Send message to ${by}’s agent ${title}` : `Send message to ${title}`}>
-      <AskHead what="Message permission" />
+    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={`${replaces === undefined ? "Send" : "Replace"} message to ${by ? `${by}’s agent ` : ""}${title}`}>
+      <AskHead what="Needs your permission" />
       <div className="asks-box">
+        {/* Over what scrolls, so it's in sight however long the new words are. */}
+        {replaces !== undefined && <Tip cut label={<bdi>{replaces.slice(0, 600)}</bdi>}><p className="asks-about">Waiting now: “{replaces}”</p></Tip>}
         <div className="asks-body">
-          <ChatMessage {...destination} title={title} text={text} status="confirm" defaultOpen hideCopy />
+          <ChatMessage {...destination} title={title} text={text} status={replaces === undefined ? "confirm" : "replace"} defaultOpen hideCopy />
         </div>
         <AskFoot>
           <button type="button" className="button" onClick={() => answer(false)}>Reject</button>
@@ -71,10 +76,20 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
 
 const sendHeadline = "Send a message to";
 const LABEL = {
-  confirm: sendHeadline, requested: `Requested · ${sendHeadline}`,
+  confirm: sendHeadline, replace: "Replace the waiting message to", requested: `Requested · ${sendHeadline}`,
   sending: "Sending a message to", waiting: "Waiting for you", sent: "Sent a message to", queued: "Queued a message for",
   declined: "Declined ·", revoked: "Revoked ·", failed: "Couldn’t send a message to", unknown: "Delivery unconfirmed ·",
+  unsent: "Not sent ·", stopped: "Stopped sending a message to",
 };
+
+const ENDED = ["sent", "queued", "requested", "declined"] as const;
+
+/** Declined only where someone said no. Stopped, with nothing on whether it left: till its chat's saved as it was, an earlier version's, or one a quit cut off. */
+function endedBy(error: string): "failed" | "stopped" | "declined" {
+  const no = saidNo(error);
+  if (no === null) return "failed";
+  return no === "Stopped" ? "stopped" : "declined";
+}
 
 /** A completed tool call need not mean a sent message. Only the actual result can say that. */
 function statusOf(part: Part, status: unknown, waiting: boolean): keyof typeof LABEL {
@@ -82,10 +97,19 @@ function statusOf(part: Part, status: unknown, waiting: boolean): keyof typeof L
   if (running(part) || (part.state === "output-available" && part.preliminary)) return "sending";
   if (part.state === "approval-responded") return part.approval.approved ? "sending" : "declined";
   if (part.state === "output-denied") return "declined";
-  if (part.state === "output-error") return failedCall(part) ? "failed" : "declined";
-  if (status === "sent" || status === "queued" || status === "requested" || status === "declined") return status;
-  return "unknown";
+  if (part.state === "output-error") return endedBy(part.errorText);
+  return ENDED.find((known) => known === status) ?? (status === "not-sent" ? "unsent" : "unknown");
 }
+
+/** Whose chat it's to: as its result says, else as it was asked (`id`, an earlier version's message_chat), once that's all written. */
+function recipient(part: Part, input: Record<string, unknown>, output: Record<string, unknown>): string {
+  if (part.state === "input-streaming") return "";
+  const target = output.id ?? input.to ?? input.id;
+  return typeof target === "string" ? target : "";
+}
+
+/** Whether what becomes of it is still to come: asked of a teammate; or, its ID known, queued for another of the user's own computers. */
+const followed = (status: keyof typeof LABEL, inboxId: unknown) => status === "requested" || (status === "queued" && typeof inboxId === "string");
 
 export function OutgoingMessage({ part }: { part: Part }) {
   const input = inputOf(part);
@@ -93,21 +117,30 @@ export function OutgoingMessage({ part }: { part: Part }) {
   const request = running(part) && use(PendingRequests).find((r) => r.id === part.toolCallId);
   if (request && request.kind === "message") return null;
   const status = statusOf(part, output.status, !!request);
-  const target = output.id ?? input.id;
-  const id = typeof target === "string" ? target : "";
-  const title = typeof output.title === "string" ? output.title : "";
-  const by = typeof output.by === "string" ? output.by : "";
+  const id = recipient(part, input, output);
+  const title = str(output.title);
+  const by = str(output.by);
   const destination = by ? { title, sharedId: id, sender: by } : { title, id };
-  const props = { ...destination, text: typeof input.message === "string" ? input.message : "", call: part };
-  if (status !== "requested") return <ChatMessage {...props} status={status} />;
+  const props = { ...destination, text: str(input.message), call: part };
+  const unsure = output.status === "unconfirmed";
+  const follows = unsure || followed(status, output.inboxId);
+  const inboxId = follows && id && typeof output.inboxId === "string" ? output.inboxId : null;
   // Older sends lack a receipt. Two messages with identical text can have opposite decisions.
-  if (typeof output.inboxId !== "string" || !id) return <ChatMessage {...props} status="unknown" />;
-  return <RequestedMessage {...props} inboxId={output.inboxId} sharedId={id} />;
+  return <FollowedMessage {...props} status={follows && !inboxId ? "unknown" : status} inboxId={inboxId} chatId={id} unsure={unsure} />;
 }
 
-function RequestedMessage({ inboxId, ...props }: ChatMessageProps & { inboxId: string; sharedId: string }) {
-  const status = useMessageReceipt(inboxId, props.sharedId);
-  return <ChatMessage {...props} status={status} />;
+/** One row all along, so it stays open or folded as what's known of its message changes. */
+function FollowedMessage({ inboxId, chatId, unsure, ...props }: ChatMessageProps & { inboxId: string | null; chatId: string; unsure: boolean }) {
+  const receipt = useMessageReceipt(inboxId, chatId, unsure);
+  const chat = useContext(ChatOf);
+  const callId = props.call?.toolCallId;
+  useEffect(() => {
+    if (unsure && chat && callId) void api.followSent(chat, callId).catch(() => {});
+  }, [unsure, chat, callId]);
+  if (inboxId === null) return <ChatMessage {...props} />;
+  // One to a chat of the user's own, on another computer, isn't asked of anyone: it waits for that computer.
+  const waits = !props.sender && (receipt === "requested" || (receipt === "unknown" && !unsure));
+  return <ChatMessage {...props} status={waits ? "queued" : receipt} />;
 }
 
 interface ChatMessageProps extends Omit<IncomingProps, "viaChat"> {
@@ -141,15 +174,29 @@ function SharedRoute(props: RouteProps & { sharedId: string }) {
   return <RouteLabel {...props} {...shared} />;
 }
 
+/** Those a chat whose name isn't known here goes without. */
+const UNNAMED = new Set(["sending", "failed", "stopped"]);
+
+/**
+ * What a header says happened, and the chat's name. On its way, or not sent, one whose name isn't known here goes without, never
+ * "another chat": it could be one of its own session's (SentMessage).
+ */
+function wording({ status, sender, title }: RouteProps): { said: string; name: string } {
+  const said = status ? LABEL[status] : "Received a message from";
+  if (sender || title) return { said, name: title };
+  if (status === "unsent") return { said: "Message not sent", name: "" };
+  return status && UNNAMED.has(status) ? { said: said.replace(/ (?:to|·)$/, ""), name: "" } : { said, name: "another chat" };
+}
+
 /** The name opens the chat (`away`: where it is, whole, if it's in another task). The rest of the header, through the caret, toggles the message. */
 function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"]["detail"]; away?: readonly string[] | null | undefined }) {
-  const { sender, title, chat, away, status, text, open, toggle } = props;
-  const name = sender ? title : title || "another chat";
+  const { sender, chat, away, status, text, open, toggle } = props;
+  const { said, name } = wording(props);
   const labelId = useId();
   const link = status !== "waiting" && chat;
   const label = (
     <>
-      {status ? LABEL[status] : "Received a message from"}
+      {said}
       {sender && <> <bdi>{sender}</bdi>’s agent</>}
       {status !== "waiting" && !link && name && <> <bdi>{name}</bdi></>}
     </>

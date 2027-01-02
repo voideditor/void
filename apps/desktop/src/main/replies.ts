@@ -2,7 +2,7 @@ import type { UIMessage, UIMessageChunk } from "ai";
 import type { StopBy } from "../shared/cutOff";
 import { awaitsReply } from "../shared/messages";
 import { SAID_NO } from "../shared/saidNo";
-import type { Thread } from "../shared/types";
+import type { ModelOption, Thread } from "../shared/types";
 import type { Steered } from "./agent/loop";
 import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
@@ -21,6 +21,8 @@ export interface Going extends Steered {
   since: number | null;
   message: UIMessage | null;
   draft?: ReplyDraft;
+  /** The model it was picked, before it's made: one that can't start is counted by it (analytics.ts). */
+  picked?: ModelOption;
   /** Withdrawn before the first answer: discard any late chunks, including cancellation errors. */
   withdrawn?: boolean;
   /** Stopped explicitly: don't restart automatically for a message from another chat. */
@@ -31,12 +33,14 @@ export interface Going extends Steered {
   over?: boolean;
   /** Asked for again as it settled (a message sent meanwhile): another follows. */
   more?: boolean;
-  /** Stopped for a message the user sent (threads.ts interruptFor): its end sends the message, and the next reply answers it. */
+  /** Stopped for a message the user sent (queues.ts interruptFor): its end sends the message, and the next reply answers it. */
   interrupted?: boolean;
   /** Stopped again by the user's Stop as it ended for their message: the message is kept, and no reply follows (ai.ts settle). */
   halted?: boolean;
   /** Calls it had going were ended as it was stopped (endedAsStopped). */
   cut?: boolean;
+  /** What its calls end with if it's stopped now, where that isn't only that they were (agent/context.ts ToolContext). */
+  ends?: Map<string, () => unknown>;
   /** It failed: why, in its agent's or provider's words, saved with its chat as it's over (saveFailure). */
   failure?: string | undefined;
   /** The connection was lost as it ended: it goes on by itself once that's back (backOnline.ts). */
@@ -114,7 +118,7 @@ export async function stopGoing(threadId: string, reply: Going | undefined, keep
   for (let waited = 0; replies.get(threadId) === reply && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
   // Calls it had going ended, Stopped, as saved: a page that stopped reading it (its own Stop) left them going there, so it
   // shows it as saved. An edit's shows the chat as the edit leaves it.
-  if (reply.cut && !keepSteers) emit("chat:saved", threadId);
+  if ((reply.cut || reply.ends?.size) && !keepSteers) emit("chat:saved", threadId);
 }
 
 /** What a call going as the chat's reply is stopped ends with: who stopped it (its parent, or the user). */
@@ -136,7 +140,10 @@ export function endedAsStopped(chunks: ReadableStream<UIMessageChunk>, reply: Go
   const end = (controller: TransformStreamDefaultController<UIMessageChunk>) => {
     if (!reply.controller.signal.aborted || closing || going.size === 0) return;
     const errorText = stoppedWords(threadId);
-    for (const toolCallId of going) controller.enqueue({ type: "tool-output-error", toolCallId, errorText });
+    for (const toolCallId of going) {
+      const output = reply.ends?.get(toolCallId)?.();
+      controller.enqueue(output === undefined ? { type: "tool-output-error", toolCallId, errorText } : { type: "tool-output-available", toolCallId, output });
+    }
     going.clear();
     reply.cut = true;
   };
@@ -235,6 +242,11 @@ export function stopRepliesOnQuit(): void {
   for (const entry of replies.values()) if (entry.state === "going") entry.controller.abort();
 }
 
+/** Signed out (stopSessions.ts): no reply starts till someone's signed in again. */
+let held = false;
+export const repliesHeld = (): boolean => held;
+export const holdReplies = (on: boolean): void => void (held = on);
+
 /** A renderer can still be closing the previous stream or reloading. Only retry the original request,
  * and only while the saved conversation still has something for the renderer to reply to. */
 export function askPage(threadId: string, read: () => Promise<Thread | null>, ask: () => void, changed: () => void): void {
@@ -281,6 +293,7 @@ export function takingInput(reply: Steered, on: boolean): void {
   if (!!reply.takesInput === on) return;
   reply.takesInput = on;
   emit("state:changed");
+  if (on) reply.onTakesInput?.();
 }
 
 /** Whether a reply's going in the chat: being set up, or streaming. */

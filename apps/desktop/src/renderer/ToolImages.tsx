@@ -1,4 +1,6 @@
 import type { FileUIPart } from "ai";
+import { Collapsible } from "radix-ui";
+import { useRef, type ReactNode } from "react";
 import { CHAT_IMAGE } from "../shared/chatImages";
 import { viewFrom } from "./FileCards";
 import { imageMenu } from "./imageMenu";
@@ -55,24 +57,56 @@ export function ToolImages(pictures: Pictures) {
   );
 }
 
+/**
+ * Under a run's line: folded, all its pictures; opened, its calls (`children`), each with its own under its line, never the run's there too
+ * (Andrew's call, Dec 29: "when a tool group is expanded, its grouped images disappear"). Folded, no body, rather than Radix's hidden one,
+ * nor its rows made: a long chat has hundreds of runs.
+ */
+export function RunBody({ open, gallery, children }: { open: boolean; gallery: FileUIPart[]; children: () => ReactNode }) {
+  if (open) return <Collapsible.Content className="tool-group-body">{children()}</Collapsible.Content>;
+  return <ToolImages gallery={gallery} start={0} count={gallery.length} />;
+}
+
+/** A call's pictures opened from its line (`line`), bigger over the window, at its first, as its thumbnail under it opens them. */
+export function viewPictures(line: HTMLElement, { gallery, start }: Pictures) {
+  const thumbnail = line.parentElement?.querySelector<HTMLElement>(".tool-thumbnail");
+  if (thumbnail) viewFrom(gallery, thumbnail, start);
+}
+
+/** A run's class for the row its pictures take under its line, while they're there (RunBody). */
+export const asideOf = (open: boolean, gallery: FileUIPart[]) => !open && gallery.length > 0 && "with-aside";
+
 /** Each of them, never a +N in place of some: they've the row under the line to themselves (the user's call, Dec 23: "don't say +1 etc just show them all since we have the space"). */
 function Thumbnails({ gallery, start, count }: Pictures) {
   if (!count) return null;
   return (
     <div className="tool-images">
-      {gallery.slice(start, start + count).map((file, i) => (
-        <MenuOn key={i} entries={() => imageMenu(file)}>
-          <button
-            type="button"
-            className="tool-thumbnail"
-            aria-haspopup="dialog"
-            aria-label={`View ${file.filename ?? "image"} (${start + i + 1} of ${gallery.length})`}
-            onClick={(e) => viewFrom(gallery, e.currentTarget, start + i)}
-          >
-            <img src={file.url} alt="" loading="lazy" draggable={false} />
-          </button>
-        </MenuOn>
-      ))}
+      {gallery.slice(start, start + count).map((_, i) => <Thumbnail key={i} gallery={gallery} at={start + i} />)}
     </div>
+  );
+}
+
+/** One, clicked or opened from its menu, bigger over the window, the run's others a key away (FileCards.tsx viewFrom). */
+function Thumbnail({ gallery, at }: { gallery: FileUIPart[]; at: number }) {
+  // The one its menu's for: right-clicked just before (its menu's MenuOn's, which keeps a ref of its own).
+  const clicked = useRef<HTMLElement | null>(null);
+  const file = gallery[at];
+  if (!file) return null;
+  const view = () => {
+    if (clicked.current) viewFrom(gallery, clicked.current, at);
+  };
+  return (
+    <MenuOn entries={() => imageMenu(file, view)}>
+      <button
+        type="button"
+        className="tool-thumbnail"
+        aria-haspopup="dialog"
+        aria-label={`View ${file.filename ?? "image"} (${at + 1} of ${gallery.length})`}
+        onContextMenu={(e) => (clicked.current = e.currentTarget)}
+        onClick={(e) => viewFrom(gallery, e.currentTarget, at)}
+      >
+        <img src={file.url} alt="" loading="lazy" draggable={false} />
+      </button>
+    </MenuOn>
   );
 }

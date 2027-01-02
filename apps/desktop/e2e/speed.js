@@ -6,7 +6,7 @@
 // Each interaction is timed a few times; its median and its slowest are under limits, with room for
 // other tests and builds running alongside: a switch at 100ms and 300ms (100ms is where it stops
 // feeling instant); a chat of 500 messages, or the 6000-line diff, drawn again (or laid out again,
-// the side panel shown or hidden beside the chat) at 250ms and 500ms (the chat lays out 9000
+// the side panel shown, hidden or full screen beside the chat) at 250ms and 500ms (the chat lays out 9000
 // elements), and the chat the first time, its text parsed, at 350ms and 600ms; making something at
 // 150ms and 400ms; and what waits on git (a new worktree, a new project) has its click answered (its page
 // there at once) within a switch's limits, then what's made within 3s and 8s. And find (⌘F) in the chat of 500 messages and
@@ -561,7 +561,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
    * The Kanban of the project `name` (titled "Project" and its name), or of the chats in no project (its title their name), its
    * input box at its bottom.
    */
-  const kanbanShown = (name) => [`${name}`, name].includes(document.querySelector(".kanban .board-title")?.textContent) && !!document.querySelector(".kanban .new-chat .composer textarea");
+  const kanbanShown = (name) => [`${name}`, name].includes(document.querySelector(".kanban .board-title")?.textContent) && !!document.querySelector(".kanban .new-chat .composer [role=textbox]");
   /** The project's Kanban, from its row in the sidebar, unless it's shown. */
   const toKanban = async (name) => {
     if (await page.evaluate(kanbanShown, name)) return;
@@ -666,7 +666,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
         messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1
       );
     };
-    // Notes two, a chat of its own in a project without a folder: its crumb, its project's Kanban (⌘W is its tab's ×, asking first).
+    // Notes two, a chat of its own in a project without a folder: its crumb, its project's Kanban (⌘W's too).
     const byKey = [];
     for (let i = 0; i < 3; i++) {
       await show(notesTwo);
@@ -895,6 +895,24 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const [e] = await rounds(3, [[() => shortcut("J", "meta"), sideShown, "terminal"], [() => clickOn(sideTab("files")), sideShown, "files"]]);
     within("⌘J, the terminal", e, SWITCH);
   }
+  // ---- the column full screen, the chat of 500 messages put away, then beside it again: the chat laid out again, and the
+  // column at its new width each way, on the file of 6000 lines, then the changes' diffs
+  {
+    const button = (label) => () => clickOn(page.locator(`.side .panel-toggles button[aria-label="${label}"]`));
+    const full = () => !!document.querySelector('.side .panel-toggles button[aria-label="Exit full screen"]') && !document.querySelector(".main-pane");
+    const beside = () => !!document.querySelector(".side .side-tab") && !!document.querySelector(".main-pane .chat-place .messages:not([hidden]) .messages-inner > [data-message]");
+    for (const [what, kind] of [["a file of 6000 lines", "files"], ["the changes' diffs", "changes"]]) {
+      await click(sideTab(kind));
+      await page.waitForFunction(sideDrawn, kind);
+      await idle();
+      const [a, b] = await rounds(3, [[button("Full screen"), full], [button("Exit full screen"), beside]]);
+      within(`Full screen, ${what} beside a chat of 500 messages`, a, LONG);
+      within(`out of full screen, ${what} beside a chat of 500 messages again`, b, LONG);
+    }
+    await click(sideTab("files"));
+    await page.waitForFunction(sideShown, "files");
+    await idle();
+  }
   // ---- another chat, with the column open on a file beside it: Back to the Kanban, a short chat's row there, and Back again to
   // this one's
   {
@@ -959,6 +977,33 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
         within(`resizing beside a chat of 500 messages and ${beside}: ${what}, each frame`, gaps, FRAME);
       }
     }
+    // More of the column's tabs than fit, scrolled to their start and their end, a step a frame, fading at their edges.
+    const tabs = page.locator(".side-tab");
+    const had = await tabs.count();
+    for (let i = 0; i < 12; i++) await click(page.locator('.side-tabs button[aria-label="New tab"]'));
+    await page.waitForFunction((n) => document.querySelectorAll(".side-tab").length === n, had + 12);
+    await idle();
+    const bar = await page.locator(".side-tab-list").boundingBox();
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+    const scrolled = () => page.locator(".side-tab-list").evaluate((el) => ({ left: el.scrollLeft, room: el.scrollWidth - el.clientWidth }));
+    const from = await scrolled();
+    await start();
+    for (const dx of [-40, 40]) {
+      for (let i = 0; i < 20; i++) {
+        await page.mouse.wheel(dx, 0);
+        await frame();
+      }
+    }
+    const gaps = await stop();
+    check(from.room > 200, "more of the column's tabs than fit, to scroll", from);
+    within("the tabs beside a chat of 500 messages scrolled, each frame", gaps, FRAME);
+    while ((await tabs.count()) > had) {
+      await tabs.last().hover();
+      await click(tabs.last().locator(".side-tab-close"));
+    }
+    await click(sideTab("changes"));
+    await page.waitForFunction(sideDrawn, "changes");
+    await idle();
   }
 
   // ---- Settings: opened, its sections, closed
@@ -1208,7 +1253,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       !document.querySelector('.thread-composer button[aria-label="Stop"]') &&
       document.querySelectorAll(".messages:not([hidden]) .turn-edits").length === count;
     const reply = async (command, mark, count) => {
-      await page.fill(".thread-composer textarea", `/tool bash ${JSON.stringify({ command })}`);
+      await page.fill(".thread-composer [role=textbox]", `/tool bash ${JSON.stringify({ command })}`);
       await sleep(100);
       const time = await timed(key("Enter"), ended, [mark, count]);
       await idle();
@@ -1231,7 +1276,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       const times = [];
       for (let i = 0; i < n; i++) {
         const text = `/tool bash {"command":"echo sent ${i}"}`;
-        await page.fill(".thread-composer textarea", text);
+        await page.fill(".thread-composer [role=textbox]", text);
         await sleep(100);
         times.push(await timed(key("Enter"), sent, text));
         await quiet();
@@ -1250,16 +1295,16 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       await toKanban("proj0");
       await pickWorktree("task0");
       const text = `/tool bash {"command":"echo new ${i}"}`;
-      await page.fill(".new-chat .composer textarea", text);
+      await page.fill(".new-chat .composer [role=textbox]", text);
       await sleep(100);
-      // As new chats start: the message last. Beside task0's chats, it's the task's agent:
-      // its page the task's, and its tab over the chat an agent's.
+      // As new chats start: the message last. Beside task0's chats, it's the task's agent, opened on its tab on the task's bar
+      // (the user's call, Dec 31: "it should show everything down from root agent in tabs"), the task's title over it.
       created.push(
         await timed(
           key("Enter"),
           ([task, text]) =>
             document.querySelector(".page-title .bar-title")?.textContent === task &&
-            /^Agent \d+$/.test(document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place ?? "") &&
+            document.querySelector(".main-header .main-tab-item.selected")?.dataset.place !== "Main agent" &&
             [...document.querySelectorAll(".messages:not([hidden]) .message")].at(-1)?.textContent === text,
           [heavyA.title, text],
         ),
@@ -1275,10 +1320,10 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const madeIn = [];
     for (let i = 0; i < 3; i++) {
       await heading.hover();
-      pages.push(await timed(await clickOn(heading), () => !!document.querySelector(".new-chat .composer textarea") && document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === "main"));
+      pages.push(await timed(await clickOn(heading), () => !!document.querySelector(".new-chat .composer [role=textbox]") && document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === "main"));
       await idle();
       const text = `Speed worktree ${i}`;
-      await page.fill(".new-chat .composer textarea", text);
+      await page.fill(".new-chat .composer [role=textbox]", text);
       await sleep(100);
       // Answered by the chat's page, at once, whole, named for it (its worktree's made meanwhile); made, its reply's first words.
       const [shown, replied] = await timed(
@@ -1304,7 +1349,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     for (let i = 0; i < 3; i++) {
       // New project, at the sidebar's top: its menu, how it's made.
       menus.push(await timed(await clickOn(page.locator('.sidebar-head button[aria-label="New project"]')), () => !!document.querySelector(".menu .menu-item")));
-      await click(page.getByRole("menuitem", { name: "New GitHub Repo" }));
+      await click(page.getByRole("menuitem", { name: "New private repo" }));
       await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
       await page.keyboard.type(`Speed project ${i}`);
       // Answered at once: its row, and its page (quiet until it's made); made, its Kanban.
@@ -1325,7 +1370,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     // Made with a folder, a git repository and its GitHub one (a stand-in here), it waits on git.
     within("a new project, named: made (it waits on git)", projectsMade, GIT);
 
-    // A project from a folder: New project's Existing GitHub Repo (no repositories to suggest, in the test's home: the folder
+    // A project from a folder: New project's Existing GitHub repo (no repositories to suggest, in the test's home: the folder
     // picker at once), the folder picked (the dialog stands in): its row and page at once, as a project made's; then its Kanban.
     const addedAnswered = [];
     const added = [];
@@ -1335,9 +1380,9 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       }, dir);
       await toKanban("proj0");
       await click(page.locator('.sidebar-head button[aria-label="New project"]'));
-      await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).waitFor();
+      await page.getByRole("menuitem", { name: "Existing GitHub repo" }).waitFor();
       const [answer, made] = await timed(
-        await clickOn(page.getByRole("menuitem", { name: "Existing GitHub Repo" })),
+        await clickOn(page.getByRole("menuitem", { name: "Existing GitHub repo" })),
         [
           (name) => [...document.querySelectorAll(".tree .row .label")].some((l) => l.textContent === name) && document.querySelector(".page-pending .bar-title")?.textContent === `${name}`,
           (name) => document.querySelector(".kanban .board-title")?.textContent === `${name}` && [...document.querySelectorAll(".tree .row .label")].some((l) => l.textContent === name),

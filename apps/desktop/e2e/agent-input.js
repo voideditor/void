@@ -942,6 +942,39 @@ test("a chat the quit cut off whose model wasn't there as its providers were las
   assert.deepEqual([...resuming].sort(), [chats[0].id, chats[2].id].sort());
 });
 
+test("a chat waiting for its model says again what it waits for as that changes: signed in, its model still not there", async (t) => {
+  const { waitSaid } = require("../dist/main/resumeAfterQuit");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-said-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const id = randomUUID();
+  const why = "Claude Code isn't signed in. Sign in again in Settings › Providers.";
+  await store.saveThread({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Go on", createdAt: 1, updatedAt: 1, model: "claude-code/opus", failed: { at: 1, why, offline: true, model: true }, messages: [user("Go on")] });
+  // Signed in again, its model not listed yet: it says it waits for that, no more to sign in.
+  const signedIn = { models: [], providers: [{ id: "claude-code", name: "Claude Code", how: "Claude Max", agent: true }] };
+  await waitSaid(store, await store.need(id), signedIn);
+  assert.equal((await store.need(id)).failed.why, "waiting for opus (Claude Code)");
+  // Signed out again: as it was.
+  await waitSaid(store, await store.need(id), { models: [{ id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true }], providers: [{ ...signedIn.providers[0], off: "signed-out" }] });
+  assert.deepEqual([(await store.need(id)).failed.why, (await store.need(id)).failed.model], [why, true]);
+});
+
+test("a model picked for a chat waiting for its own ends the wait; anything else changed keeps its own model, in main and the page alike", () => {
+  const { endsModelWait, keptWhileWaiting } = require("../dist/shared/chatSettings");
+  const waiting = { model: "codex/test", failed: { at: 1, why: "waiting for test (Codex)", offline: true, model: true } };
+  // Its settings fall back to another meanwhile (changedSettings): not saved as its model for an effort or Full access changed.
+  const fallback = { model: "codex/other", autoApprove: true };
+  assert.deepEqual(keptWhileWaiting(waiting, fallback, { autoApprove: true }), { model: "codex/test", autoApprove: true });
+  assert.equal(endsModelWait(waiting, { autoApprove: true }), false);
+  // Another picked: it waits no more (Interrupted, for Resume on that one), with that one as its model.
+  assert.equal(endsModelWait(waiting, { model: "codex/other" }), true);
+  assert.deepEqual(keptWhileWaiting(waiting, fallback, { model: "codex/other" }), fallback);
+  // Its own picked again, or one not waiting: as ever.
+  assert.equal(endsModelWait(waiting, { model: "codex/test" }), false);
+  assert.deepEqual([keptWhileWaiting({ model: "codex/test" }, fallback, { autoApprove: true }), endsModelWait({ model: "codex/test" }, { model: "codex/other" })], [fallback, false]);
+});
+
 test("a provider connected, removed or looked for again has what waits for its model looked for at once, not at the next of its looks", async () => {
   const { goOnOnceOnline, lookForModels } = require("../dist/main/backOnline");
   let reads = 0;

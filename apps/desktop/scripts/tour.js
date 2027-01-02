@@ -1336,7 +1336,7 @@ async function teamScreens() {
   await page.locator(".page.settings").waitFor({ state: "detached" });
   await signedOut.getByRole("button", { name: "Close" }).click();
 
-  // Signed out of GitHub, the account not linked: the app as it is. New GitHub Repo, named, asks first (Connect GitHub, saying
+  // Signed out of GitHub, the account not linked: the app as it is. New private repo, named, asks first (Connect GitHub, saying
   // why); then its steps: 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub. Settings › Account's GitHub row,
   // Not connected; Connect, another account picked on GitHub's page than the CLI's: said so; Use @octo, the row @octo.
   const GH = path.join(WORK, "gh");
@@ -1355,7 +1355,7 @@ async function teamScreens() {
   await page.reload();
   await page.waitForSelector(".sidebar");
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await page.getByRole("menuitem", { name: "New GitHub Repo" }).click();
+  await page.getByRole("menuitem", { name: "New private repo" }).click();
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
   await page.keyboard.type("shop-api");
   await page.keyboard.press("Enter");

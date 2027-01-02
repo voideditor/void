@@ -3946,11 +3946,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The sidebar's top and bottom** have the team switcher and New (`Plus`, ⌘N) at the top and Settings and any
   available update at the bottom. Open New project with the + by Projects or by right-clicking under the projects.
   Double-clicking empty space does nothing. The menu lists Existing GitHub Repo (E)
-  and New GitHub Repo (N), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
+  and New private repo (N: Mathew's call, Jan 1, "new github repo should say New private repo instead"; New GitHub Repo till then), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
   projects' folder, no repository on GitHub). Existing GitHub Repo lists Choose folder… (`FolderPlus`) first,
   then the suggested repositories (`Folder`). With no suggestions it opens the system folder picker immediately.
   Selecting a suggestion asks for confirmation,
-  naming the folder and current team. Cancel keeps the board and draft as they were. New GitHub Repo and New folder then name it, in a row under the projects; named, its row
+  naming the folder and current team. Cancel keeps the board and draft as they were. New private repo and New folder then name it, in a row under the projects; named, its row
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.

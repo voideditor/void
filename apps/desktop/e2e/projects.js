@@ -1,5 +1,5 @@
 // Projects, a row each in the sidebar, with a folder or none: New project (New folder) named in place, made with a folder of
-// its own (a git repository; New GitHub Repo's on GitHub too, as github.js checks); its Existing GitHub Repo, the
+// its own (a git repository; New private repo's on GitHub too, as github.js checks); its Existing GitHub Repo, the
 // repositories suggested in its menu's place; its settings (name, folder), the ⋯ on its row, and chats with no folder, in a
 // project without one (from before new projects had folders), its Kanban's tasks. No project, a project as any other (its
 // own repository, in the app's folder), the chats saved in none its; its box's project picker opens the project picked, or
@@ -159,7 +159,7 @@ const threads = () =>
     await page.waitForSelector('.composer button[aria-label="Send"]', { timeout: 15000 });
   };
 
-  // ---- New project, a row at the sidebar's top: how it's made (Existing GitHub Repo, New GitHub Repo, Existing folder, New folder), then, made
+  // ---- New project, a row at the sidebar's top: how it's made (Existing GitHub Repo, New private repo, Existing folder, New folder), then, made
   // here, its name
   /** New project's row, clicked, then how: its menu's entries, as they are before one's chosen. */
   const newProject = async (how) => {
@@ -173,7 +173,7 @@ const threads = () =>
   const bottom = await page.locator(".sidebar-bottom .row .label").allInnerTexts();
   check(same(top, ["New"]) && same(bottom, ["Settings"]), "New project is the + by Projects; New at the sidebar's top, Settings at its bottom", { top, bottom });
   const ways = await newProject("New folder");
-  check(same(ways, ["Existing GitHub Repo", "New GitHub Repo", "Existing folder", "New folder"]), "it's made from an existing GitHub repo, a new one, an existing folder or a new one", ways);
+  check(same(ways, ["Existing GitHub Repo", "New private repo", "Existing folder", "New folder"]), "it's made from an existing GitHub repo, a new one, an existing folder or a new one", ways);
   const nameInput = page.locator(".tree .row-input");
   /** The sidebar's list, top to bottom: each project's name (No project's, a project), then the one being typed ("…"). */
   const inList = () => page.locator(".tree .tree-projects > .group").evaluateAll((groups) => groups.map((g) => (g.querySelector(".row-input") ? "…" : g.querySelector(".label")?.textContent)));

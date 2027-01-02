@@ -1349,7 +1349,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     for (let i = 0; i < 3; i++) {
       // New project, at the sidebar's top: its menu, how it's made.
       menus.push(await timed(await clickOn(page.locator('.sidebar-head button[aria-label="New project"]')), () => !!document.querySelector(".menu .menu-item")));
-      await click(page.getByRole("menuitem", { name: "New GitHub Repo" }));
+      await click(page.getByRole("menuitem", { name: "New private repo" }));
       await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
       await page.keyboard.type(`Speed project ${i}`);
       // Answered at once: its row, and its page (quiet until it's made); made, its Kanban.

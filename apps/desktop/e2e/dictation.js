@@ -194,10 +194,12 @@ async function check(app) {
     await stop.locator(".dictation-meter").waitFor();
     const [voice, sends, drawn] = [await stop.boundingBox(), await send.boundingBox(), await meter.boundingBox()];
     assert.ok(voice.width === sends.width && voice.height === sends.height && voice.x + voice.width <= sends.x && Math.abs(voice.y + voice.height / 2 - (sends.y + sends.height / 2)) <= 0.5, JSON.stringify({ voice, sends }));
-    // 8 apart (the user's call, Jan 1: "spacing between dictate and send is too small i think?"), and Send on the same pixel in a
-    // board's box and a chat's ("need these buttons to be very perfectly aligned nothing weird, pixel perfect").
-    assert.equal(sends.x - (voice.x + voice.width), 8, JSON.stringify({ voice, sends }));
-    // Send a circle, its faint one with nothing to send (Mathew's calls, Jan 1: "circle back at 26 without a doubt", "why does
+    // 4 apart, the mic's mark 8 clear of Send's circle (Mathew's calls, Jan 2: "now send and dictate buttons are spaced too far
+    // apart"; Jan 1: "spacing between dictate and send is too small i think?"), and Send on the same pixel in a board's box and a
+    // chat's ("need these buttons to be very perfectly aligned nothing weird, pixel perfect").
+    assert.equal(sends.x - (voice.x + voice.width), 4, JSON.stringify({ voice, sends }));
+    // Send a circle, its faint one with nothing to send (Mathew's calls, Jan 2: "send and dictate butons should be 28 not 26 i
+    // think"; Jan 1: "circle back at 26 without a doubt", "why does
     // send button look prominent when no text and cannot send"), and the mic's a circle too.
     const look = (el) => ((s) => ({ corner: s.borderRadius, fill: s.backgroundColor, film: s.backgroundImage }))(getComputedStyle(el));
     const faint = await send.evaluate((el) => {

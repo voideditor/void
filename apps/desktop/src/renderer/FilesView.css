@@ -68,9 +68,13 @@
   min-width: 0;
 }
 
+/* The first tab 2 in from the bar's left, as from its top and bottom, as every bar's of tabs is (Mathew's calls, Jan 2:
+   "horizontal space between tab and wall is too big in right sidebar compared to main session tabs", "you dindt fix this in
+   general"; against the bar's edge till then); inside what scrolls, so scrolled, tabs run right to the edge. */
 .file-tabs {
   display: flex;
   height: 100%;
+  padding-left: 2px;
   overflow-x: auto;
   scrollbar-width: none;
 }

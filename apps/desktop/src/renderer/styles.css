@@ -1723,13 +1723,14 @@ svg.interrupted-icon {
 /*
  * Its + (AddFiles), the grid's first column: on one line, before the words; stacked, at the bottom left, as Send is at the
  * bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
- * bars ... also projectboard"). 7 before what follows it, the grid having no gaps: its +'s room to the words about as to
- * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left").
+ * bars ... also projectboard"). 6 before what follows it, the grid having no gaps, its + 12 before the words (7 from a 26
+ * circle's edge till Jan 2, the words where they were): its +'s room to the words about as to the box's edge (the user's call,
+ * Dec 20: "+ button in chat have more space to its right than left").
  */
 .composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
-  margin-right: 7px;
+  margin-right: 6px;
 }
 
 .composer.stacked .composer-box > .composer-add {
@@ -1813,19 +1814,21 @@ svg.interrupted-icon {
 }
 
 /*
- * The mic clear of Send, pointed at and pressed too: 8 apart, about as far as Send is from the box's edge (Send's button in its
- * larger place: .send; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?").
+ * The mic 4 from Send, pointed at and pressed too, so its mark, inside its 28, is 8 clear of Send's circle: between the 6 found
+ * too close and the 11 too far (Mathew's calls, Jan 2: "now send and dictate buttons are spaced too far apart", with both 28; Jan
+ * 1: "spacing between dictate and send is too small i think?", 4 apart at 24 then; 8 apart at 26 till now). Send's button is in
+ * its larger place (.send).
  */
 .composer-actions > .dictation {
   width: var(--control-round);
   height: var(--control-round);
-  margin-right: calc(8px - (var(--control-lg) - var(--control-round)) / 2);
+  margin-right: calc(4px - (var(--control-lg) - var(--control-round)) / 2);
   cursor: pointer;
 }
 
 /*
- * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle 26 across, the mic's
- * size (--control-round), its mark in the middle, in a large control's place: its middle 22 in from the box's corner, level with
+ * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle 28 across, the mic's
+ * size (--control-round; Mathew's call, Jan 2: "send and dictate butons should be 28 not 26 i think"), its mark in the middle, in a large control's place: its middle 22 in from the box's corner, level with
  * the + and the line's middle. Send and Stop filled with the text's color, their marks the page's, as a primary button (Mathew's
  * calls, Jan 1: "circle back at 26 without a doubt but with the custom icon we made"; Dec 31: "It needs to be a solid circle"; a
  * plain arrow at 28 for a day, Andrew's); Resume, less than they are, a faint fill ("It needs a faint background at least").
@@ -1861,15 +1864,19 @@ svg.interrupted-icon {
 }
 
 /*
- * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, a circle as big
- * (26), its middle as far in from the box's edge (22: 6 into the words' 15) and on one line's middle as Send's (3 up from the
- * bottom, as Send's circle is); the words 7 after it, where they've always been. Files picked show above, where dropped ones do.
+ * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, as big (28), an
+ * icon button's rounded square, as every icon button is, the circles Send's and the mic's, and the ↓ floating over the chat as
+ * Send's pair (Mathew's call, Jan 2: "the +
+ * button bg hover should be rounded sqaure bg like before not cirlce; rounded square default pretty much everywher just
+ * send/dictate circles"; a circle from Jan 1). Its middle as far in from the box's edge (22: 6 into the words' 15) and on one
+ * line's middle as Send's (2 up from the bottom, as Send's circle is); its + and the words after it where they've always been,
+ * its square 6 short of them. Files picked show above, where dropped ones do.
  */
 .composer-add {
   width: var(--control-round);
   height: var(--control-round);
-  margin: 0 0 3px -7px;
-  border-radius: 50%;
+  margin: 0 0 2px -8px;
+  border-radius: var(--radius-sm);
 }
 
 /* The hand while it takes a click, as the mic and Send beside it show it; not while what's sent is saved (busy, off). */
@@ -2563,7 +2570,7 @@ svg.interrupted-icon {
 /*
  * A chat scrolled up from its end (ScrollDown): a round button 8 over the end of its messages (over its input box, in a chat),
  * in the middle, over the messages, from a place of no height between them and the box, so it never covers the box nor moves a
- * thing; 26 across, as Send is, the box's color, a hairline of --edge-strong round it, seen on the chat's color in dark too
+ * thing; 28 across, as Send is, the box's color, a hairline of --edge-strong round it, seen on the chat's color in dark too
  * (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"; a 1px --border till then), and
  * a small shadow, `ScrollDownIcon` in --text; pointed at, --hover over its color, so it stays solid. It fades in and out (Andrew's call, Jan 1: "smoothly fades
  * in/out instead of abruptly appearing/disappearing"): hidden at the chat's end, out of reach once it's faded.

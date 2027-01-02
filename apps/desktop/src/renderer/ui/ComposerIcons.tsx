@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 /**
  * An input box's own marks, Send's arrow, its +, Stop's square and dictation's microphone (docs/design.md, An input box's marks),
  * and the chat's way back down: ours, not lucide's (the user's call, Dec 31: "this icon looks really shitty ... custom make those";
- * Mathew's, Jan 1, of Send's: "with the custom icon we made", lucide's for a day). Each for 16, its box, in a circle 26 across
+ * Mathew's, Jan 1, of Send's: "with the custom icon we made", lucide's for a day). Each for 16, its box, in a button 28 across
  * (the mic for 20), a unit of their grid a pixel, their lines 2 wide with round caps and joins: the one width whose edges fall on
  * whole pixels at 1x and at 2x; the two arrows' 1.75 (Mathew's call, Jan 1: "slightly thinner fill"). Each about its box's middle,
  * so they sit level, side by side. Drawn at another size, their lines scale with them.

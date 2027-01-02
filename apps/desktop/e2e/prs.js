@@ -373,6 +373,14 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   const files = await page.locator(".pr-files .changed-file-toggle").evaluateAll((els) => els.map((el) => [el.querySelector(".changed-file-name").textContent, el.querySelector(".changed-file-folder")?.textContent ?? ""]));
   check(JSON.stringify(files) === JSON.stringify([["app.ts", "src"], ["README.md", ""]]), "Files changed shows first, file by file: each one's name, then its folder", files);
   check((await page.locator(".pr-tab", { hasText: "Files changed" }).innerText()).includes("2"), "with their count on its tab");
+  // Its parts' first tab 2 in from their bar's left, as from its top, as every bar's of tabs is (Mathew's call, Jan 2: "you dindt
+  // fix this in general still in PR subtabs"; 6 till then).
+  const partsInset = await page.evaluate(() => {
+    const bar = document.querySelector(".pr-tab-list");
+    const [b, t] = [bar, bar.querySelector(".pr-tab")].map((el) => el.getBoundingClientRect());
+    return { left: Math.round((t.left - b.left) * 10) / 10, top: Math.round((t.top - b.top) * 10) / 10 };
+  });
+  check(partsInset.left === 2 && partsInset.top === 2, "its parts' first tab 2 in from their bar's left, as from its top, as the chat's are", partsInset);
 
   // Line comments go under their lines: the reply in its thread, the old line's on the removed line, outdated ones under the file.
   const rowOf = (text) => page.locator(".pr-files tr.diff-line", { hasText: text });

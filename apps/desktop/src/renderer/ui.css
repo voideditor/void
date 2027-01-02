@@ -1123,13 +1123,16 @@ svg.group-icon {
 
 /* Tabs: words in --text, pointed at or shown alike; --hover behind one pointed at, --selected behind the one shown, as rows
    have them (no line under it). Inside a pane, in a .tab-bar (28 tall over its line), 24 tall, as an open file's are; in
-   the chat's bar and its column's, 28. Each one the pointing hand, the bar behind them not. */
+   the chat's bar and its column's, 28. Each one the pointing hand, the bar behind them not. The first 2 in from the bar's
+   left, as from its top and bottom, as every bar's of tabs is (Mathew's calls, Jan 2: "horizontal space between tab and wall
+   is too big in right sidebar compared to main session tabs", "you dindt fix this in general still in PR subtabs"; 6 till
+   then). */
 .tab-bar {
   display: flex;
   flex: none;
   align-items: stretch;
   height: calc(var(--tab-bar) + 1px);
-  padding: 0 6px;
+  padding: 0 2px;
   border-bottom: 1px solid var(--border);
 }
 

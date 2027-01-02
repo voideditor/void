@@ -278,8 +278,8 @@ type PrEvent = Extract<RowEvent, { kind: "pr" }>;
  * A history as its menu lists it: but the pushes a pull request has, to its branch while it took them (an open one's, all; a
  * merged or closed one's, till then: its `at`, prAt), seen in it (the user's call, Jan 1: "no point in showing the pushes/commits
  * that came immediately before a PR/merge, because one can see that inside of the PR itself"; every push, Andrew's of Dec 20, till
- * then). Those none has stay: after its merge (on a new branch, or its own), an agent's on a folded row (rowMenus.tsx rowDetails),
- * before any.
+ * then), a folded row's agents' too (rowMenus.tsx rowDetails). Those none has stay: after it merged or closed (on a new branch, or
+ * its own), to a branch while none's been opened from it yet.
  */
 function listedOf(history: RowEvent[]): RowEvent[] {
   const prs = history.filter((event): event is PrEvent => event.kind === "pr");

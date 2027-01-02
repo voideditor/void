@@ -1011,8 +1011,8 @@ session"; on the session's row too from Dec 20, when agents had none). Show each
 closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. The pushes a PR has aren't listed,
 as it shows them: to its branch while it took them, an open one's all of them, a merged or closed one's till it merged or closed (the user's
 call, Jan 1: "no point in showing the pushes/commits that came immediately before a PR/merge, because one can see that inside of the PR
-itself"; every push listed till then, Andrew's call of Dec 20). Those no PR has are: after it merged or closed (on a new branch, or its
-own), an agent's on a folded row, or before any. PRs are read again as an
+itself"; every push listed till then, Andrew's call of Dec 20); on a folded row, its agents' PRs hold theirs too. Those no PR has are listed:
+after it merged or closed (on a new branch, or its own), and to a branch no PR's been opened from yet. PRs are read again as an
 agent's command that may have changed one ends (a push, `gh pr merge`), as a reply ends, and as you come back to the window,
 else once a minute while their project's shown; GitHub not reached, they stay as last read. Pushes one after another
 are one line (“3 pushes”, the newest's age), picked, its branch's pushes on GitHub, in the browser outside: its activity

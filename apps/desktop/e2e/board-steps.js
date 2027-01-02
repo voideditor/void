@@ -229,12 +229,12 @@ const bots = () => {
   await page.mouse.move(0, 0);
 
   // ---- Its button shows what's still open (the user's call, Jan 1): an open PR, though pushes came after it (they're its own),
-  // else the newest, a merge here (pushes after one, below, show with how many).
+  // else the newest, a merge here (pushes after one, below, show with how many); by a PR's icon, how many PRs its menu lists.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "" && /\bopen\b/.test(prs.totals.icon ?? "") &&
-      prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows an open PR's icon alone though 2 pushes came after it, and a merge's alone where it's the newest",
+    prs.totals.label === "See history" && prs.totals.words === "2" && /\bopen\b/.test(prs.totals.icon ?? "") &&
+      prs.login.label === "See history" && prs.login.words === "1" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
+    "history shows an open PR's icon and its 2 PRs though 2 pushes came after it, and a merge's and 1 where it's the newest",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -284,29 +284,24 @@ const bots = () => {
   const tags = await page.locator(".menu .menu-item .menu-tag").allInnerTexts();
   // Each line's age at its right, in one column and one look: a push's, and a pull request's after its lines, since it was merged or
   // closed, else opened (the user's calls, Jan 1: "for pr like here include time too to right", "pr/merge obviously").
-  const ages = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((el) => {
+  const agesOf = () => page.locator(".menu .menu-item").evaluateAll((items) => items.map((el) => {
     const value = el.querySelector(".menu-value");
     const when = value?.querySelector(":scope > .menu-when") ?? value;
     const look = when && getComputedStyle(when);
     return { age: when?.textContent ?? null, right: value && Math.round(value.getBoundingClientRect().right), last: !!when && (when === value || value.lastElementChild === when), look: look && `${look.color} ${look.fontSize}`, lines: !!value?.querySelector(":scope > .line-counts") };
   }));
-  check(
-    ages.length === 3 && ages.every((a) => /^(now|\d+[ywdhm])$/.test(a.age ?? "") && a.last) && new Set(ages.map((a) => a.right)).size === 1 && new Set(ages.map((a) => a.look)).size === 1,
-    "history: every line's age at its right, in one column and one look, a pull request's after its lines",
-    ages,
-  );
+  const inOneColumn = (ages) => ages.every((a) => /^(now|\d+[ywdhm])$/.test(a.age ?? "") && a.last) && new Set(ages.map((a) => a.right)).size === 1 && new Set(ages.map((a) => a.look)).size === 1;
+  const ages = await agesOf();
+  check(ages.length === 2 && inOneColumn(ages), "history: every line's age at its right, in one column and one look, a pull request's after its lines", ages);
   const openBackground = await background();
   check(openBackground !== plain, "its history's menu open: a pressed button's background", openBackground);
-  // A push's line, its age at its right, opens its branch's pushes on GitHub (the user's call, Dec 31: "you should be able to click on it").
+  // What opens outside, kept here (a push's line, below).
   await app.evaluate(({ shell }) => void (shell.openExternal = async (url) => void (globalThis.openedOutside = url)));
-  const pushLine = page.locator(".menu .menu-item", { hasText: "2 pushes" });
-  const pushLook = await pushLine.evaluate((el) => ({ note: el.matches(".menu-note, [data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
-  await pushLine.click();
+  await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  const outside = await app.evaluate(() => globalThis.openedOutside ?? null);
-  check(!pushLook.note && !!pushLook.age && outside === "https://github.com/acme/demo/activity?ref=in-pr", "a push in history is a line with its age, opening its branch's pushes on GitHub", { ...pushLook, outside });
-  // A pull request as its tab names it: its title, its number after it (the user's call, Dec 31).
-  check(same(listed, ["2 pushes", "Totals, first go", "In a PR"]) && same(tags, ["#5", "#7"]), "history: the latest pushes, one after another, in one line, over both pull requests, each its title then its number; a closed one by when it closed", { listed, tags });
+  // A pull request as its tab names it: its title, its number after it (the user's call, Dec 31); the pushes to #7's branch not
+  // listed, as #7 has them (the user's call, Jan 1: "one can see that inside of the PR itself").
+  check(same(listed, ["Totals, first go", "In a PR"]) && same(tags, ["#5", "#7"]), "history: both pull requests, each its title then its number, a closed one by when it closed; the 2 pushes its open one has, not listed", { listed, tags });
   const counts = row("Fix the totals").locator(".task-marks > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   // A side with none isn't drawn (docs/design.md, Line counts: never +3 −0).
@@ -418,7 +413,7 @@ const bots = () => {
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
   const mergedHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
-  check(same(mergedHistory, ["Ship the login", "1 push"]), "a merged PR stays above its earlier push", mergedHistory);
+  check(same(mergedHistory, ["Ship the login"]), "a merged PR alone: its push before its merge not listed, as it has it", mergedHistory);
   await page.locator(".menu .menu-item", { hasText: "#3" }).click();
   const beside = await until(() => page.locator(".side-tab", { hasText: "PR 3" }).count(), 5000);
   const loginPage = await page.locator(".page-title .bar-title").textContent();
@@ -455,7 +450,7 @@ const bots = () => {
   const lastPrs = await prsOf("Ship the login").catch((err) => String(err));
   check(!!onward && same(kept, ["merged"]) && base && !!still, "written to once its pull request merged: on a new branch, merged-2, off main; its old one kept, its pull request still listed", { onward, kept, base, still, lastPrs });
   // Its new branch pushed, after the merge: its button the push's, with how many, as no pull request has that work yet (the
-  // user's call, Jan 1); the merge still listed under it.
+  // user's call, Jan 1); listed over the merge, which has the push before it.
   execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/merged-2", "merged-2"], {
     cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt + 120} +0000` },
   });
@@ -465,9 +460,15 @@ const bots = () => {
   }, 15000);
   await row("Ship the login").locator(".row-pr").click();
   const afterMerge = await page.locator(".menu .menu-item .label").allInnerTexts();
-  await page.keyboard.press("Escape");
+  const afterAges = await agesOf();
+  check(!!pushedAfter && same(afterMerge, ["1 push", "Ship the login"]) && inOneColumn(afterAges), "pushed after its merge: its history shows the push icon and 1, the push over the merge, their ages in one column and one look", { pushedAfter, afterMerge, afterAges, was: await prsOf("Ship the login") });
+  // A push's line, its age at its right, opens its branch's pushes on GitHub (the user's call, Dec 31: "you should be able to click on it").
+  const pushLine = page.locator(".menu .menu-item", { hasText: "1 push" });
+  const pushLook = await pushLine.evaluate((el) => ({ note: el.matches(".menu-note, [data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
+  await pushLine.click();
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(!!pushedAfter && same(afterMerge, ["1 push", "Ship the login", "1 push"]), "pushed after its merge: its history shows the push icon and 1, the merge listed under it", { pushedAfter, afterMerge, was: await prsOf("Ship the login") });
+  const outside = await app.evaluate(() => globalThis.openedOutside ?? null);
+  check(!pushLook.note && !!pushLook.age && outside === "https://github.com/acme/demo/activity?ref=merged-2", "a push in history is a line with its age, opening its branch's pushes on GitHub", { ...pushLook, outside });
 
   // ---- shown, it's seen: Add the receipt's dot gone
   await row("Add the receipt").click();

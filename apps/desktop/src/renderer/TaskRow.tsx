@@ -272,23 +272,35 @@ function runsOf(history: RowEvent[]): EventRun[] {
   return runs;
 }
 
+type PrEvent = Extract<RowEvent, { kind: "pr" }>;
+
+/**
+ * A history as its menu lists it: but the pushes a pull request has, to its branch while it took them (an open one's, all; a
+ * merged or closed one's, till then: its `at`, prAt), seen in it (the user's call, Jan 1: "no point in showing the pushes/commits
+ * that came immediately before a PR/merge, because one can see that inside of the PR itself"; every push, Andrew's of Dec 20, till
+ * then). Those none has stay: after its merge (on a new branch, or its own), an agent's on a folded row (rowMenus.tsx rowDetails),
+ * before any.
+ */
+function listedOf(history: RowEvent[]): RowEvent[] {
+  const prs = history.filter((event): event is PrEvent => event.kind === "pr");
+  const held = (push: { at: number; branch: string }) => prs.some(({ pr, at }) => pr.headRefName === push.branch && (pr.state === "OPEN" || push.at <= (at ?? 0)));
+  return history.filter((event) => event.kind === "pr" || !held(event));
+}
+
 /**
  * What its button shows, what's still open (the user's call, Jan 1, of four shown: "should we show pushes if there are prior
- * merges/prs?"): an open pull request (a draft too; the newest, if more) while there's one, pushes to its branch being its own;
- * but the menu's first line where that's pushes and one went where no open one has it (after a merge; an agent's, on a folded
- * row: rowMenus.tsx rowDetails), as work no pull request has yet; with none open, the menu's first line, a merged or closed one
- * or the pushes since. The newest alone till then, pushes to an open one too (Andrew's call, Dec 20).
+ * merges/prs?"): the menu's first line where that's pushes, no pull request's (listedOf), as work none has yet; else an open
+ * one (a draft too; the newest, if more), and with none open, the first line, a merged or closed one. The newest alone till
+ * then, pushes to an open one too (Andrew's call, Dec 20).
  */
-function shownOf(history: RowEvent[], runs: EventRun[]): EventRun | undefined {
+function shownOf(runs: EventRun[]): EventRun | undefined {
   const [first] = runs;
-  const open = runs.find(({ event }) => event.kind === "pr" && event.pr.state === "OPEN");
-  if (!open || first?.event.kind !== "push") return open ?? first;
-  const branches = new Set(runs.flatMap(({ event }) => (event.kind === "pr" && event.pr.state === "OPEN" ? [event.pr.headRefName] : [])));
-  // The first line's pushes: the history's first events, as many.
-  return history.slice(0, first.pushes).some((event) => event.kind === "push" && !branches.has(event.branch)) ? first : open;
+  if (first?.event.kind === "push") return first;
+  return runs.find(({ event }) => event.kind === "pr" && event.pr.state === "OPEN") ?? first;
 }
 
 const pushesWord = (n: number) => (n === 1 ? "1 push" : `${n} pushes`);
+const prsWord = (n: number) => (n === 1 ? "1 pull request" : `${n} pull requests`);
 
 /**
  * Where a branch's pushes are on GitHub (`repo`, github.com/owner/name): its activity, each push there with what it sent, kept once
@@ -325,19 +337,21 @@ function prEnd(pr: RowPr, at: number | null): ReactNode {
 }
 
 /**
- * Show what's still open on the history button (shownOf): its icon and, for pushes, how many right after it, both the button
- * (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a pull request's icon alone, as a number by it reads as
- * its own. The menu lists every event in order: a pull request as its tab names it, its title cut short, its number after it, faint,
- * and its lines at its right (the user's call, Dec 31: "see how the pull request is displayed here ... the title and then the number
- * more dimly"), opening it; pushes one after another as one line ("3 pushes", the newest's age), opening its branch's on GitHub, the
- * project's repository there (`repo`; none, only said).
+ * Show what's still open on the history button (shownOf): its icon and how many right after it, both the button (Andrew's call,
+ * Dec 28: "just put the number 18 to the immediate right"): pushes, that line's; a pull request, how many the menu lists, open,
+ * merged and closed alike (the user's call, Jan 1: "the number of PRs+merges in the menu total to the right of the icon"; its icon
+ * alone till then, as a number by it would read as its own). The menu lists its events in order (listedOf): a pull request as its
+ * tab names it, its title cut short, its number after it, faint, and its lines at its right (the user's call, Dec 31: "see how the
+ * pull request is displayed here ... the title and then the number more dimly"), opening it; pushes one after another as one line
+ * ("3 pushes", the newest's age), opening its branch's on GitHub, the project's repository there (`repo`; none, only said).
  */
 export function RowHistory({ row, repo, onOpen }: { row: Row; repo: string | null; onOpen: (url: string) => void }) {
   const { menu, entry, loading } = useReadMenu();
-  const { history } = row;
-  const runs = runsOf(history);
-  const shown = shownOf(history, runs);
+  const runs = runsOf(listedOf(row.history));
+  const shown = shownOf(runs);
   if (!shown) return null;
+  const prs = runs.filter(({ event }) => event.kind === "pr").length;
+  const count = shown.event.kind === "push" ? shown.pushes : prs;
   const entries = runs.map(({ event, pushes }, index): MenuEntry => {
     if (event.kind === "push") {
       const said = { id: `push ${event.at} ${index}`, icon: <EventIcon event={event} />, detail: since(event.at) };
@@ -352,9 +366,9 @@ export function RowHistory({ row, repo, onOpen }: { row: Row; repo: string | nul
     return { id: url, label: title, tag: `#${number}`, brief: true, icon, ...(end !== undefined && { detail: end }), ...pick };
   });
   const button = (
-    <button type="button" className="row-button row-pr" aria-label="See history" aria-description={shown.event.kind === "push" ? pushesWord(shown.pushes) : undefined}>
+    <button type="button" className="row-button row-pr" aria-label="See history" aria-description={shown.event.kind === "push" ? pushesWord(count) : prsWord(count)}>
       <EventIcon event={shown.event} />
-      {shown.event.kind === "push" && <span className="row-pushes">{shown.pushes}</span>}
+      <span className="history-count">{count}</span>
     </button>
   );
   return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;

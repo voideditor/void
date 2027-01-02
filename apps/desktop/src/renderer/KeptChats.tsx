@@ -63,8 +63,7 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
     if (!id || !box) return;
     if (box.parentNode !== el) {
       el.appendChild(box);
-      const words = wordsLeft.get(box);
-      if (words) scrollWordsBack(box, words);
+      scrollWordsBack(box, wordsLeft.get(box));
     }
     // Restore a reader's place. Leave the bottom to useChatScroll: it follows a pixel short of the very end.
     const scroll = scrollerOf(box);

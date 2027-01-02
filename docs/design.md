@@ -521,13 +521,12 @@ lines (`--text-lg`, the board's `--text-md`, 21 a line), its spelling checked, n
 keeps no indent; with nothing selected, copy and cut take nothing; text pasted or dropped goes in where it's put, files
 to the box), its caret where it was as it's focused again: a chat come back to (its tab, its row), whatever else in it was
 clicked before it was left, has it at the end of what was typed, or where it was put in it, its words scrolled as they
-were (past 240 they scroll), never at the start (Mathew's report, Jan 1: "when i switch tabs the cursor should goto the
-end of the text not the start in the messagebox"). Words the app sets go in with the caret at their end, scrolled to it:
-the board's box's, made again as the board's come back to; a chat's past those `KeptChats` keeps, drawn again (As it was
-left); a draft put back. What's typed shows with all it changes
-(Send back in Stop's or Resume's place, the placeholder gone, the buttons under it) in one frame. Other fields (an
-answer's, a message's edit box, instructions) are
-the browser's own.
+were (past 240 they scroll), never at the start (Mathew's call, Jan 1: "when i switch tabs the cursor should goto the end
+of the text not the start in the messagebox"). A box made again as it's come back to has it at the end of its words, as
+that call has it, scrolled to them: the board's, and a chat's past those `KeptChats` keeps (As it was left); as words the
+app sets do (a draft put back). Each of those scrolls is a scroll put back, its thumb hidden (Space), in the frame the box
+shows in. What's typed shows with all it changes (Send back in Stop's or Resume's place, the placeholder gone, the buttons
+under it) in one frame. Other fields (an answer's, a message's edit box, instructions) are the browser's own.
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`), `MessageField`
 

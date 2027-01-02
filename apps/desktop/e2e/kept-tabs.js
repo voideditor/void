@@ -108,40 +108,59 @@ async function run(page, app) {
   const replaced = await typedIn(taskBox);
   check(replaced === "Round the sums", "typed then, it takes the selected words' place", replaced);
   // A draft taller than the box (its words scroll past 240): back scrolled as they were, at their end, where the caret is;
-  // scrolled up to their start, there still. The board's box, made again as the board's come back to: at their end.
+  // scrolled up to their start, there still. The board's box, made again as the board's come back to: at their end. Each
+  // scrolled so quietly, its scrollbar's thumb not shown (docs/design.md, Space: "Restoring a scroll position quietly keeps its
+  // thumb hidden").
   const long = Array.from({ length: 20 }, (_, i) => `Line ${i + 1} of a long draft`).join("\n");
-  /** How far a box's words are scrolled, whether to their end, and whether they scroll at all. */
+  /** How far a box's words are scrolled, whether to their end, whether they scroll at all, and whether their thumb's hidden. */
   const wordsScroll = (box) =>
     box.evaluate((el) => {
       const words = el.closest(".cm-scroller");
-      return { scrolls: words.scrollHeight > words.clientHeight, top: Math.round(words.scrollTop), end: words.scrollHeight - words.clientHeight - words.scrollTop <= 1 };
+      return { scrolls: words.scrollHeight > words.clientHeight, top: Math.round(words.scrollTop), end: words.scrollHeight - words.clientHeight - words.scrollTop <= 1, quiet: !words.hasAttribute("data-scrolling") };
     });
+  /**
+   * A box's words' thumb gone again after a scroll of the test's own or typing's, so what shows as it's back is the app's: that
+   * scroll heard first (its event comes a frame after it, typing's a frame later still), then the thumb gone (800 ms after).
+   */
+  const thumbGone = (box) =>
+    box.evaluate(
+      (el) =>
+        new Promise((gone) => {
+          const words = el.closest(".cm-scroller");
+          const look = () => (words.hasAttribute("data-scrolling") ? requestAnimationFrame(look) : gone());
+          requestAnimationFrame(() => requestAnimationFrame(look));
+        }),
+    );
   await taskBox.fill(long);
-  const longWas = await wordsScroll(taskBox);
+  const longWas = { ...(await wordsScroll(taskBox)), quiet: true };
   check(longWas.scrolls && longWas.end, "a draft taller than the box: its words scroll, at their end as it's typed", longWas);
+  await thumbGone(taskBox);
   await foldClicked();
   await toAgent();
-  await back("a draft taller than the box, then the agent's tab and back: scrolled as it was, at its end", mainTab("Main agent"), () => wordsScroll(taskBox), longWas);
+  await back("a draft taller than the box, then the agent's tab and back: scrolled as it was, at its end, quietly", mainTab("Main agent"), () => wordsScroll(taskBox), longWas);
   await taskBox.evaluate((el) => (el.closest(".cm-scroller").scrollTop = 0));
+  await thumbGone(taskBox);
   await foldClicked();
   await toAgent();
-  await back("scrolled up to its start, then the agent's tab and back: there still", mainTab("Main agent"), () => wordsScroll(taskBox), { scrolls: true, top: 0, end: false });
+  await back("scrolled up to its start, then the agent's tab and back: there still, quietly", mainTab("Main agent"), () => wordsScroll(taskBox), { scrolls: true, top: 0, end: false, quiet: true });
   await taskBox.fill("");
   await showBoard();
   const boardBox = page.locator(".kanban .composer [role=textbox]");
   await boardBox.fill(long);
-  const boardWas = await wordsScroll(boardBox);
+  const boardWas = { ...(await wordsScroll(boardBox)), quiet: true };
+  await thumbGone(boardBox);
   await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
   await page.waitForFunction(() => !document.querySelector(".kanban"));
-  await back("the board's box, a long draft in it, the board come back to: at its words' end", shop, () => wordsScroll(boardBox), boardWas);
+  await back("the board's box, a long draft in it, the board come back to: at its words' end, quietly", shop, () => wordsScroll(boardBox), boardWas);
   // Set again in the box it's in (another worktree picked in it, its draft going along): at their end, though scrolled up.
   const worktree = page.locator('.kanban .new-chat button[aria-label="Worktree"]');
   const onBoard = async () => ({ on: await worktree.textContent(), words: await typedIn(boardBox), ...(await wordsScroll(boardBox)) });
   const wasOn = await worktree.textContent();
   await boardBox.evaluate((el) => (el.closest(".cm-scroller").scrollTop = 0));
+  await thumbGone(boardBox);
   await worktree.click();
   const option = (label) => page.getByRole("option", { name: label, exact: true });
-  await back("another worktree picked in the board's box, scrolled up, its long draft going along: at its end", option("fix-totals"), onBoard, { on: "fix-totals", words: long, ...boardWas });
+  await back("another worktree picked in the board's box, scrolled up, its long draft going along: at its end, quietly", option("fix-totals"), onBoard, { on: "fix-totals", words: long, ...boardWas });
   await worktree.click();
   await option(wasOn).click();
   await page.waitForFunction((label) => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent === label, wasOn);

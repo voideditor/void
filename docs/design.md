@@ -100,8 +100,8 @@ new, and GitHub's for pull requests.
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is. A sidebar row shown, pointed at: `--hover` over its `--selected`, darker, never the lighter `--hover` alone (the user's calls, Dec 24: "hovering over active element should dakren it not dim it"; Dec 26, again) |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--selection` | Text selected, where it isn't the system's own color: code (Changes, a file), and an input box's words with a skill called among them |
-| `--border` | Every line and outline |
-| `--edge`, `--edge-strong` | A hairline's (`--hairline`, 0.5): `--edge` round the chat's boxes (a question, a run of tool calls, a turn's edits); `--edge-strong`, twice it, round what floats over the chat, its ↓ (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it") |
+| `--border` | Every line and outline, but the hairlines of the next row's |
+| `--edge`, `--edge-strong` | A hairline's (`--hairline`, 0.5): `--edge` round the chat's boxes (a question, a run of tool calls, a turn's edits); `--edge-strong` (22%, to `--edge`'s 10, 11 in dark) round the chat's ↓ alone, which sits over the messages on the chat's own color, where a `--border` line all but vanished in dark (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it"). The input box under it, ⌘F's bar and menus keep their `--border` line |
 | `--text` | Text |
 | `--muted` | Secondary text: details, descriptions, inactive tabs, icons in rows, empty states |
 | `--faint` | Hints: placeholders, keys, timestamps, section labels |

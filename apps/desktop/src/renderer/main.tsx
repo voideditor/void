@@ -130,7 +130,14 @@ let windowShown = false;
 function showWindow(): void {
   if (windowShown) return;
   windowShown = true;
-  requestAnimationFrame(() => requestAnimationFrame(() => void api.windowDrawn()));
+  let said = false;
+  const drawn = () => {
+    if (!said) void api.windowDrawn();
+    said = true;
+  };
+  requestAnimationFrame(() => requestAnimationFrame(drawn));
+  // On Wayland a window not shown yet is given no frames, so it'd never say so, nor ever show.
+  if (platform === "linux") setTimeout(drawn, 250);
 }
 
 // The loader fades in only after 300ms (a quick start shows none), then stays 600ms at least, so it never flashes, and

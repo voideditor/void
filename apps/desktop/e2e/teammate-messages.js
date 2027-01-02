@@ -353,8 +353,8 @@ async function caller(cloud, page, who) {
       assert.equal(await ask.locator(".chat-message-route").textContent(), (replaces ? "Replace the waiting message to" : "Send a message to") + " Sam Rivera’s agent Review totals");
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
-      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, the orange dot and
-      // Needs your permission; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
+      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, Needs your permission
+      // and its orange dot; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
       // "needs an answer should not be part of that box but floating above it freely", "the <n of N> should go in last row,
       // skip/select on right in that row").
       const shown = await ask.evaluate((el) => {
@@ -365,8 +365,14 @@ async function caller(cloud, page, who) {
         const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
         return {
           head: head?.textContent,
-          // First, at the box's left edge, its words after it (Andrew's call, Dec 31).
-          dot: !!head?.firstElementChild?.matches('.activity-dot[data-activity="asking"]') && Math.abs(head.firstElementChild.getBoundingClientRect().left - box.left) < 1,
+          // Its words first, at the box's left edge, the dot right after them, 7 on (Mathew's call, Jan 1: "make orange dot goto
+          // immediate right of text, not to left"; first, before them, from Andrew's call of Dec 31).
+          dot: (() => {
+            const [words, dot] = [head?.firstElementChild, head?.lastElementChild];
+            if (!words || words === dot || !dot?.matches('.activity-dot[data-activity="asking"]')) return false;
+            const [w, d] = [words.getBoundingClientRect(), dot.getBoundingClientRect()];
+            return Math.abs(w.left - box.left) < 1 && Math.abs(d.left - w.right - 7) < 1;
+          })(),
           over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
           buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),
           atRight: !!first && !!last && first.right <= last.left && last.left - first.right < 8 && box.right - last.right < 20,

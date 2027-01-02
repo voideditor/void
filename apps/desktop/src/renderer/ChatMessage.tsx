@@ -13,7 +13,7 @@ import { useAppState } from "./queries";
 import { MenuOn } from "./RightClickMenu";
 import { useSharedChat } from "./sharedChatLink";
 import { Tip } from "./Tip";
-import { CallState, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
+import { AnsweredAsks, CallState, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
 import { str } from "./ToolOutput";
 import { Caret } from "./ui/Caret";
 
@@ -116,7 +116,9 @@ export function OutgoingMessage({ part }: { part: Part }) {
   const output = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   const request = running(part) && use(PendingRequests).find((r) => r.id === part.toolCallId);
   if (request && request.kind === "message") return null;
-  const status = statusOf(part, output.status, !!request);
+  // Allowed after a quit, its reply to go on once the rest it asked is answered: waiting with that, not sent yet (AnsweredAsks).
+  const answered = running(part) && use(AnsweredAsks).has(part.toolCallId);
+  const status = statusOf(part, output.status, !!request || answered);
   const id = recipient(part, input, output);
   const title = str(output.title);
   const by = str(output.by);

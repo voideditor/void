@@ -268,6 +268,8 @@ async function goOnWith(thread: Thread, ctx: ToolContext, store: Store, entry: G
   await store.update(thread.id, (t) => {
     delete t.asking;
   });
+  // Its reply has them now: the page reads the chat as asking no more (its calls that asked running, not waiting with the rest).
+  emit("state:changed");
   const at = thread.messages.map((m) => m.role).lastIndexOf("assistant");
   const reply = thread.messages[at];
   const calls = new Map((reply?.parts ?? []).filter(isCall).map((part) => [part.toolCallId, part]));

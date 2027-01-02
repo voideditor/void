@@ -318,7 +318,8 @@ function createWindow(): BrowserWindow {
     // where its page would be with VOID_PROJECT_PAGE=board (e2e/run.js): the page View on board opens, as they were written for.
     webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: [...dictationWindow.args(), ...(process.argv.includes("--mock-ai") && process.env.VOID_PROJECT_PAGE === "board" ? ["--void-project-page=board"] : [])] },
   });
-  // Closing the last window quits on Windows and Linux. Keep it open until the user decides.
+  // Closing the last window quits on Windows and Linux. With an update ready and replies going, it's kept open for the app's own
+  // quit (prepareQuit), which asks nothing (Mathew's call, Jan 1) and keeps what they were doing to go on once it's back.
   if (process.platform !== "darwin") win.on("close", (event) => {
     if (quitNow || !updateReady() || !replyingThreads().length) return;
     event.preventDefault();

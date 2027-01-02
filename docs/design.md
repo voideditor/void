@@ -782,7 +782,8 @@ or, its provider lost (signed out, not on this computer, its key gone), what to 
 (“Interrupted: Claude Code isn't signed in. Sign in again in Settings › Providers.”; “Interrupted: waiting for Sonnet.
 OpenRouter isn't connected. Connect it in Settings.”), said again as that changes (the model menu meanwhile shows what Resume
 would go on with; another picked there, it waits no more: Interrupted, for Resume on that one; anything else changed there, it
-waits on, on its own), and goes on by itself once
+waits on, on its own; one whose provider, or its account, was removed in Settings can't come back by itself, so it's Interrupted,
+for Resume, never waited for), and goes on by itself once
 that's back, never on another (Mathew's call, Jan 2, over Andrew's of Dec 22, which left it for Resume): looked for again every
 30 s (`main/backOnline.ts`), and at once as a provider's connected or signed in to. Not a PR bot's review (its run settles it),
 nor one just stopped (its Stop not yet saved): those keep Interrupted and Resume.
@@ -4068,7 +4069,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Notifications** (Andrew's, Jan 1; `main/notify.ts`, `main/badge.ts`), outside the window, the system's own:
   - **The icon's badge**, always on, no setting: how many sessions have something for the user, each once, by its dots, its
     own chat's and its agents': asking (orange), new (blue) or Interrupted (the yellow triangle), but one the connection cut off, which
-    goes on by itself. Only those the user can see: the team shown's, and any a teammate's request is in; none signed out. On the Dock,
+    goes on by itself (one waiting for its model after a quit counts: a provider to sign in to, say). Only those the user can see: the team shown's, and any a teammate's request is in; none signed out. On the Dock,
     and on Linux's docks that have badges (Ubuntu's, KDE's). Windows has none for an app like this: a picture over the taskbar
     button's corner, the same red and white (not the dot's orange: "just do the same thing for Windows that you do for Mac
     and Linux"), 9+ past 9 (`scripts/badges.mjs` draws them).

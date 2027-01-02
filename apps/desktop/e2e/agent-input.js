@@ -1017,8 +1017,9 @@ test("a chat waiting for its model as Void starts says what for: its provider lo
   assert.equal(connect.slice(providerWanted(connect)), "Settings.");
   assert.equal(waitWords("ollama/llama3", ai), "waiting for Llama 3");
   assert.equal(waitWords("codex/test", ai), "waiting for test (Codex)");
-  // A provider that isn't listed at all: its model, and its provider by its ID, never one ID for both.
-  assert.equal(waitWords("gone/anthropic/sonnet-4", ai), "waiting for anthropic/sonnet-4 (gone)");
+  // Its provider removed, or its account: it can't come back by itself, so it isn't waited for (it's Interrupted, for Resume).
+  const { mayComeBack } = require("../dist/main/resumeAfterQuit");
+  assert.deepEqual(["claude-code/opus", "codex/test", "gone/anthropic/sonnet-4", "claude-code@abc123/opus"].map((model) => mayComeBack(model, ai)), [true, true, false, false]);
 });
 
 test("a reply the last run left, quit or crashed, is taken in as the app starts: what it asked left asking, any other call under way ended as cut off", async (t) => {

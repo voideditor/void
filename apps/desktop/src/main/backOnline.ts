@@ -2,7 +2,7 @@ import { agentTurnEnded } from "./agent/agents";
 import { aiSettings, isBusy, lookAgainFor, replyTo } from "./ai";
 import { online, onNetwork } from "./connection";
 import { repliesHeld } from "./replies";
-import { hasItsModel, mayGoOn, waitSaid } from "./resumeAfterQuit";
+import { hasItsModel, mayComeBack, mayGoOn, waitSaid } from "./resumeAfterQuit";
 import { stateChanged } from "./state";
 import type { Store } from "./store";
 
@@ -57,8 +57,9 @@ async function goOn(store: Store, id: string): Promise<void> {
   // Its agent looked for while offline can have lost its models; one that waits for its model is looked for again.
   if (chat.model && !hasItsModel(chat, await aiSettings())) await lookAgainFor(chat.model).catch(() => null);
   const ai = await aiSettings();
-  // Still not there: it says what it waits for now (signed in, its model not listed yet, say).
-  if (chat.failed.model && !hasItsModel(chat, ai)) return waitSaid(store, chat, ai);
+  // Still not there: it says what it waits for now (signed in, its model not listed yet, say); its provider removed meanwhile, it
+  // can't come back by itself, so it waits no more.
+  if (chat.failed.model && !hasItsModel(chat, ai)) return mayComeBack(chat.model ?? "", ai) ? waitSaid(store, chat, ai) : leave(store, id);
   if (await mayGoOn(store, chat, ai)) replyTo(id, chat.model);
   else await leave(store, id);
 }

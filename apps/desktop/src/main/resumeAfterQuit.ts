@@ -104,6 +104,20 @@ async function waitForModel(store: Store, chat: Thread, ai: AiSettings): Promise
 }
 
 /**
+ * Whether a chat's own model, not there now, may come back by itself: it's listed (its provider lost, signed out, not running), or
+ * its provider is; not one whose provider, or whose provider's account, was removed, which only the user brings back.
+ */
+export const mayComeBack = (model: string, ai: Pick<AiSettings, "models" | "providers">): boolean =>
+  ai.models.some((m) => m.id === model) || ai.providers.some((p) => p.id === model.split("/")[0]);
+
+/** One whose own model isn't there: it waits for it (waitForModel), one that may come back; else it's left Interrupted, for Resume. */
+async function waitOrLeave(store: Store, chat: Thread, ai: AiSettings): Promise<void> {
+  if (mayComeBack(chat.model ?? "", ai)) return waitForModel(store, chat, ai);
+  await notResumed(store, chat.id);
+  stateChanged();
+}
+
+/**
  * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), by what to do about that, named,
  * where in Settings a link (a coding agent's: lostWords; another's, after its model: reconnect); else (a local one not running
  * yet, say) its model, by name.
@@ -148,7 +162,7 @@ export async function waitForModels(store: Store): Promise<void> {
     if (!chat?.model || chat.stopped?.by !== "quit" || chat.asking?.length || hasItsModel(chat, ai) || !(await goesOnBySelf(store, chat))) continue;
     waiting.delete(id);
     goingOnSoon.delete(id);
-    await waitForModel(store, chat, ai);
+    await waitOrLeave(store, chat, ai);
   }
 }
 
@@ -180,7 +194,7 @@ async function resumeOne(store: Store, id: string, ai: AiSettings | null): Promi
   if (stoppedSoon(id)) return;
   const last = chat.messages.at(-1);
   if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !goes) return notResumed(store, id);
-  if (!hasItsModel(chat, ai)) return waitForModel(store, chat, ai);
+  if (!hasItsModel(chat, ai)) return waitOrLeave(store, chat, ai);
   // Its model checked again as its reply picks one, however long that waits: it may have gone since (replies.ts onItsModel).
   // Resume's words, the app's, its reply asked for on its model alone, after what waited in its queue, as Resume has them
   // (steering.ts addSteer), what was sent as it was about to go on too (waitsToGoOn), never waiting with them.

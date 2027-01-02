@@ -32,7 +32,8 @@ import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
 import { ChatPlan, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import type { ChatRepo } from "./target";
-import { inputOf, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
+import { CallsWaitOn } from "./CallsWaitOn";
+import { inputOf, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { ReplyTurn, TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
@@ -328,11 +329,9 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   }, [thread.messages, thread.steers]);
   const edits = useMemo(() => new Map(thread.messages.flatMap((m) => (m.edits ? [[m.id, m.edits] as const] : []))), [thread.messages]);
   const edited = useTurnEditsActions(thread.worktreePath, onOpenEdits);
-  // What a quit left it asking, answered, its call to end as its reply goes on (allowed, a key): waiting for the rest, not running.
-  // Not a message, whose line says it's being sent from the press, as a live reply's does (ChatMessage.tsx OutgoingMessage).
-  const waitingOn = useMemo(() => [...requests, ...(thread.asking ?? []).flatMap((a) => (a.answered && a.request.kind !== "message" ? [a.request] : []))], [requests, thread.asking]);
+  // What its calls wait on, a quit's answered asks with the rest (allowed, a key, a message): waiting, never running.
   return (
-    <PendingRequests.Provider value={waitingOn}>
+    <CallsWaitOn requests={requests} asking={thread.asking}>
       <TurnEditsOf.Provider value={edited}>
         <SentTimes messages={thread.messages}>
           <MessageList plan={plan && { part: plan, state: planState(working) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting || goingOn} stopping={stopping} end={end} saved={thread.messages} mark={mark}>
@@ -342,7 +341,7 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
           </MessageList>
         </SentTimes>
       </TurnEditsOf.Provider>
-    </PendingRequests.Provider>
+    </CallsWaitOn>
   );
 }
 

@@ -61,7 +61,8 @@ export function runningSessions(state: AppState): number {
 /**
  * How many sessions have something for the user, the app icon's badge (docs/design.md, Notifications): each once, if its own
  * chat or an agent's under it is asking, interrupted or new to them, as its dot says. Those the user can see: on a board of the
- * team shown, or asked for by a teammate, whichever team's. Not one the connection cut off, which goes on by itself; a side
+ * team shown, or asked for by a teammate, whichever team's. Not one the connection cut off, which goes on by itself (but one
+ * waiting for its model: main/resumeAfterQuit.ts); a side
  * chat's only while it asks, as its being new shows on no row; nor a reply ending in front of them (`watched`), seen a moment on.
  */
 export function sessionsForYou(state: AppState, watched: (chatId: string) => boolean): number {
@@ -76,7 +77,8 @@ export function sessionsForYou(state: AppState, watched: (chatId: string) => boo
     const session = byId(sessionIdOf(chat, byId));
     const doing = chatState(chat, going, session?.doneAt !== undefined || !!session?.canceledAt);
     if (doing === "asking" || isSideChat(chat)) return doing === "asking";
-    return doing === "interrupted" ? !chat.failed?.offline : doing === "new" && !watched(chat.id);
+    // Not one the connection cut off, which goes on by itself once it's back; one waiting for its model, the user's to see to.
+    return doing === "interrupted" ? !chat.failed?.offline || !!chat.failed.model : doing === "new" && !watched(chat.id);
   };
   return new Set(state.threads.filter(waits).map((t) => sessionIdOf(t, byId))).size;
 }

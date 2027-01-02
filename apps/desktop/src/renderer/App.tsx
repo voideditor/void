@@ -45,7 +45,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { PageLoading } from "./ui/PageLoading";
 import { Split } from "./ui/Split";
 import "./panels.css";
-import { pastMerge, useSeen } from "./seen";
+import { pastMerge, useInSight, useSeen } from "./seen";
 import { DragLook } from "./sessionDrag";
 import { restoreOf } from "./boardStatus";
 import { focusSide } from "./sideFocus";
@@ -105,6 +105,8 @@ function Shell({ state }: { state: AppState }) {
   const sideKept = useKeptChats(shownSideChats(shell), state.threads);
   useHeldKept([...kept.kept, ...sideKept.kept]);
   const tabsKept = useKeptTabs(shell);
+  // Behind Settings, none is.
+  useInSight(shell.settingsOpen ? [] : [shell.chatInSight?.id ?? [], shownSideChats(shell)].flat());
   useTeamsRead(state.cloud);
   // A team joined elsewhere: whether to share with it, asked here, in the app (not over getting started).
   useShareAsk(state.cloud);

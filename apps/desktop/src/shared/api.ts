@@ -2,7 +2,7 @@ import type { FileUIPart, UIMessageChunk } from "ai";
 import type { NewTrigger, PrRule } from "./triggers";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BotLearning, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, RegistryPage, RemoteChat, RequestAnswer, ReviewedPr, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BotLearning, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, NotificationSetting, Pane, PendingComment, PluginInfo, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, RegistryPage, RemoteChat, RequestAnswer, ReviewedPr, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { LinkedPreview } from "./chatLinks";
 import type { ChatHit } from "./chatSearch";
 import type { ComposerDraft } from "./composerDrafts";
@@ -219,6 +219,11 @@ export interface Api {
   /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
   getCaffeinate: () => Promise<boolean>;
   setCaffeinate: (on: boolean) => Promise<boolean>;
+  /** Settings › Notifications (main/notify.ts): a popup as the AI needs the user, one as its turn ends (off at first), and their sound. */
+  getNotification: (kind: NotificationSetting) => Promise<boolean>;
+  setNotification: (kind: NotificationSetting, on: boolean) => Promise<boolean>;
+  /** The chats in sight in the window (the one shown, and a side chat beside it): while it's in front, no popup comes for them. */
+  setInSight: (chats: string[]) => Promise<void>;
   /**
    * A chat's own settings changed (its model, effort, fast mode, Full access): for it alone, and they're its kind's latest,
    * which a new chat of its kind starts with (shared/chatSettings.ts).

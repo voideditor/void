@@ -288,6 +288,9 @@ export type ChangesScope = "all" | "uncommitted" | (string & {});
 /** Light, dark, or following the system. */
 export type Theme = "system" | "light" | "dark";
 
+/** Settings › Notifications: a popup as the AI needs the user, a popup as its turn ends, and their sound. */
+export type NotificationSetting = "asks" | "finished" | "sound";
+
 /** What the browser's address bar searches with. */
 export type SearchEngine = "google" | "duckduckgo" | "bing";
 
@@ -385,7 +388,7 @@ export interface ThreadHead extends CutOff {
   canceledAt?: number;
   /**
    * When its agent last finished a reply for you (not one it owed the agent that asked it: main/taskLife.ts finished): newer
-   * than `seenAt`, it's new to you, its tab's dot blue, so its session's row's (renderer/sessionState.ts).
+   * than `seenAt`, it's new to you, its tab's dot blue, so its session's row's (shared/sessionState.ts).
    */
   finishedAt?: number;
   /** When it was last shown, on this computer (its tab picked, or it alone): what it finishes after that is new to you. */

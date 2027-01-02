@@ -17,7 +17,7 @@ import { projectRepo, repoOf } from "./cloudSync";
 import { store } from "./data";
 import { archivedFrom, shownWorktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
-import { emit, stateAnswer } from "./ipc";
+import { appWindow, emit, stateAnswer } from "./ipc";
 import { lastKnown } from "./lastKnown";
 import { arrange, inPlaces, serialized } from "./layout";
 import { appMessage } from "./messages";
@@ -95,6 +95,10 @@ function checkoutOf({ there, worktrees }: Folder) {
   const own = there ? worktrees.find((w) => w.isMain) : undefined;
   return { branch: own?.label ?? null, checkoutBranch: own?.branch ?? null };
 }
+
+let heard: (state: AppState) => void = () => {};
+/** `listener`, told each state as it's read: what shows outside the window (the icon's badge, popups) goes by what the page shows. */
+export const onStateRead = (listener: (state: AppState) => void): void => void (heard = listener);
 
 let readingThreads: Promise<ThreadInfo[]> | undefined;
 
@@ -238,7 +242,7 @@ const readState = shareNext((): Promise<AppState> =>
     ]);
     const cloud = cloudState();
     const accountId = cloud.me?.id ?? localAccount?.id;
-    return stateAnswer({
+    const state = stateAnswer({
       projects,
       threads,
       // The team shown's alone, as the page has its chats (renderer/queries.ts ofTeam).
@@ -260,6 +264,8 @@ const readState = shareNext((): Promise<AppState> =>
       reviewRuns: inShown([...runs, ...teamRuns].sort((a, b) => a.at - b.at)),
       labels,
     });
+    heard(state);
+    return state;
   }),
 );
 
@@ -312,6 +318,8 @@ export function stateChanged(): void {
   // A reply that just ended may have opened or merged a pull request.
   forgetPullRequests();
   emit("state:changed");
+  // With the window closed (the app stays on, on a Mac), no page asks for it: read for the icon's badge.
+  if (!appWindow()) void loadState().catch((err: unknown) => console.error("Couldn't read the state for the badge:", err));
 }
 
 /** A chat deleted or archived: its reply and what it had working in the background, stopped. */

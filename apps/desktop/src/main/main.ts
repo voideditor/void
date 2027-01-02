@@ -26,6 +26,7 @@ import { composerDraftHandlers } from "./composerDrafts";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
+import { notificationHandlers, turnOver } from "./notify";
 import { oneCopy } from "./oneCopy";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
@@ -54,7 +55,7 @@ import { clearStatusCache } from "./status";
 import { stopSessions } from "./stopSessions";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
-import { finished, seenByTab, turnEnded } from "./taskLife";
+import { seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
 import { sentHandlers } from "./sentFate";
 import { sessionHandlers } from "./sessionMoves";
@@ -141,7 +142,7 @@ const NAME = "Void";
 
 /** A chat's reply ended: said in its row, and what waited for its end goes. */
 function replyEnded(threadId: string, outcome: ReplyOutcome): void {
-  void finished(threadId).then(stateChanged);
+  void turnOver(threadId, outcome).catch((err: unknown) => console.error("Couldn't say a turn ended:", err));
   void archiveIfAsked(threadId, outcome).then((archived) => archived && stateChanged(), (err: unknown) => console.error("A session couldn't archive itself:", err));
   // It may have opened a pull request, or pushed to one.
   lookSoon();
@@ -220,8 +221,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...reviewHandlers,
     ...prBotHandlers,
     ...(await caffeinateHandlers()),
-    pickAttachments,
-    saveImage,
+    ...(await notificationHandlers()),
+    pickAttachments, saveImage,
     // What's in each input box and not sent, kept across restarts (composerDrafts.ts).
     ...composerDraftHandlers(store),
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
@@ -440,9 +441,7 @@ void app.whenReady().then(async () => {
   serve(await handlers(analytics), store);
   setMenu();
   createWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
+  app.on("activate", () => { if (!appWindow()) createWindow(); });
 });
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come

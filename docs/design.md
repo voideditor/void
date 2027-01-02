@@ -423,7 +423,8 @@ In Settings, something on or off whose row's name says what's on is a switch (`S
 20: "the toggle buttons should look like how cursor does them", "make it black and white toggle bg instead of blue"):
 Cursor's, 32 by 18, its knob 14 sliding in 120ms; off, its track `--text` at 20% and its knob white; on, its track
 `--accent` (black, or white in dark) and its knob `--on-accent`. No hover; never dimmed: till it's read it's there but
-unseen. Interrupt PR bots, Credit Void on commits, Trust projects in Cursor and Analytics are switches, all on by default.
+unseen. Interrupt PR bots, Credit Void on commits, Trust projects in Cursor and Analytics are switches, all on by default; so are
+Notifications' three, Finished alone off.
 While agents are running offers Caffeinate or Don’t caffeinate in a dropdown (`Picker`, a pill). The pill shows the
 current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default).
 Settings' dropdowns are words alone, no icon in the pill or its list, outlined on `--input` at the row's right,
@@ -3387,7 +3388,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Info` (i) beside its name till then).
 - **Settings** uses sentence case for section titles and their matching navigation labels, keeping proper names and acronyms
   as written. Account comes first and About last. In the nav each section has its icon (14, as a
-  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Archived sessions
+  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts (Notifications right after Toggles); Archived sessions
   and Archived sidebar items; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
   About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
@@ -3954,6 +3955,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.
+- **Notifications** (Andrew's, Jan 1; `main/notify.ts`, `main/badge.ts`), outside the window, the system's own:
+  - **The icon's badge**, always on, no setting: how many sessions have something for the user, each once, by its dots, its
+    own chat's and its agents': asking (orange), new (blue) or Interrupted (the yellow triangle), but one the connection cut off, which
+    goes on by itself. Only those the user can see: the team shown's, and any a teammate's request is in. On the Dock,
+    and on Linux's docks that have badges (Ubuntu's, KDE's). Windows has none for an app like this: a picture over the taskbar
+    button's corner, the same red and white (not the dot's orange: "just do the same thing for Windows that you do for Mac
+    and Linux"), 9+ past 9 (`scripts/badges.mjs` draws them).
+  - **A popup** as the AI needs the user (a question, a permission, a teammate's request; on Windows the taskbar button flashes too, till
+    the window's in front), titled by its session, its words what it asks; and as a turn ends, once Finished is on: "Finished: " and
+    the reply's first line, or "Interrupted: " and why. None for the chat in sight with the window in front; any other's comes, the
+    window in front or not. Clicked, it opens its chat (the window made again, if it's closed). It's taken back once it's
+    answered, or its chat's looked at. None for a turn an agent owes the agent over it, one stopped, or a background agent's.
+  - **Settings › Notifications**, three switches, in the user's words: Needs you (“Show a popup when the AI needs your permission or asked you
+    for something.”), Finished (“Show a popup when the AI’s turn ends.”), off at first, and Sound (“Play a notification sound.”), every popup's.
+  - The chat shown is seen only with the window in front (`useSeen`): a turn ended there behind another app's window stays on the badge till then.
+  - Windows' app icon is the cube alone with its shadow (`build/icon-win.png`), no white square: the Mac's and Linux's are on theirs.
 - **An update, ready**: a notification over everything else at the sidebar's bottom, above Chat requests and Settings, 8 over
   them (the user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on
   the bottom left"), an error popup's card (1px `--border`, `--input`, `--shadow-md`, `--radius-md`): "Download latest

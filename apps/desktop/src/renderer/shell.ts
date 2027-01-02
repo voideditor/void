@@ -16,7 +16,7 @@ import { sidebarProjects } from "./openProjects";
 import { usePageHistory, type Way } from "./pageHistory";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, editThread, putState, queryClient, statusQuery, useAgentThreads, useAiSettings } from "./queries";
-import { waitsOnYou } from "./sessionState";
+import { waitsOnYou } from "../shared/sessionState";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
 import { useReadFirst } from "./readFirst";

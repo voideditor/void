@@ -164,8 +164,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
         chosen: [...document.querySelectorAll('.page.settings .settings-nav-item[data-state="active"]')].map((n) => n.textContent),
       };
     });
-  const NAV = ["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"];
-  const IDS = ["account", "share", "projects", "providers", "configurations", "internal-prompts", "sessions", "archived", "plugins", "about"];
+  const NAV = ["Account", "Team", "New projects", "Providers", "Toggles", "Notifications", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"];
+  const IDS = ["account", "share", "projects", "providers", "configurations", "notifications", "internal-prompts", "sessions", "archived", "plugins", "about"];
   const choose = (label) => page.locator(".page.settings .settings-nav-item", { hasText: new RegExp(`^${label}$`) }).click();
   /** `id` the page shown, alone, from the page's top unless `scrolled`, `label` chosen in the sidebar. */
   const shownAlone = (id, label, scrolled = 0) => until(async () => {

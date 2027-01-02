@@ -66,7 +66,7 @@ export function finished(threadId: string): Promise<void> {
 }
 
 /**
- * Once, as each tab came to be new to you on its own (renderer/sessionState.ts; before, a session's chats were seen together,
+ * Once, as each tab came to be new to you on its own (shared/sessionState.ts; before, a session's chats were seen together,
  * as any of them was shown): each agent's chat seen as far as its session was, so what was read then stays read.
  */
 export async function seenByTab(): Promise<void> {

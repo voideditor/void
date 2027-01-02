@@ -23,7 +23,7 @@ import { untilAborted } from "./compactor";
 import { cutByConnection, noteOnline } from "./connection";
 import { EnvVars } from "./envVars";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
-import { appWindow, emit, type Handlers } from "./ipc";
+import { emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
 import { notifyWaiting } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
@@ -347,9 +347,8 @@ export const clearProjectEnv = (projectId: string): Promise<void> => clearProjec
 /** A background agent's wait in the chat that started it, which is the one the user sees. */
 async function requestDestination(thread: Thread) {
   const { store } = app();
-  const window = appWindow();
   const shownIn = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
-  return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, what) };
+  return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => notifyWaiting({ chatId: shownIn.id }, shownIn.title, what) };
 }
 
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */

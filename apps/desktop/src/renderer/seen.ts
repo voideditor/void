@@ -3,17 +3,37 @@ import { lookup, sessionIdOf } from "../shared/sessions";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { queryClient, statusQuery, updateState } from "./queries";
+import { isWindowFocused, onWindowFocus } from "./windowFocus";
 
 /**
- * The chat shown: seen now, and again as it finishes while it's shown, so its tab has no blue dot. Its task's other tabs not:
- * each is new to you till it's shown (sessionState.ts), its row's dot blue till then.
+ * The chat shown: seen now, and again as it finishes while it's shown, so its tab has no blue dot; with the window behind
+ * another app's, once it's in front again, as it's on the icon's badge till then. Its task's other tabs not: each is new to you
+ * till it's shown (sessionState.ts), its row's dot blue till then.
  */
 export function useSeen(thread: ThreadInfo | null): void {
   const id = thread?.id ?? null;
   const finished = thread?.finishedAt ?? 0;
   useEffect(() => {
-    if (id) void updateState(() => api.setSeen(id)).catch(() => {});
+    if (!id) return;
+    let stop = () => {};
+    const see = () => {
+      if (!isWindowFocused()) return;
+      stop();
+      void updateState(() => api.setSeen(id)).catch(() => {});
+    };
+    stop = onWindowFocus(see);
+    see();
+    return () => stop();
   }, [id, finished]);
+}
+
+/**
+ * The chats in sight told to the main process, which shows no popup for them while the window's in front (main/notify.ts): the
+ * one shown and the side chats shown beside it.
+ */
+export function useInSight(chats: string[]): void {
+  const key = chats.join(" ");
+  useEffect(() => void api.setInSight(key.split(" ").filter(Boolean)).catch(() => {}), [key]);
 }
 
 /**

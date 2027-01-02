@@ -284,6 +284,13 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const there = { rest: !(await until(async () => !(await seen()), 2000)) };
   await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading').hover();
   there.pointed = await seen();
+  // The pointer gone, it's gone with it, in the same frame (the user's call, Jan 2: it was "delayed to disappear").
+  await filter.evaluate((el) => {
+    const heading = el.closest(".running-part").querySelector(".kanban-heading");
+    window.__filterLeft = new Promise((done) => heading.addEventListener("pointerleave", () => requestAnimationFrame(() => done(getComputedStyle(el).opacity)), { once: true }));
+  });
+  await page.mouse.move(0, 0);
+  there.left = (await page.evaluate(() => window.__filterLeft)) === "1";
   await filter.click();
   const menu = page.locator(".menu");
   await menu.waitFor();
@@ -313,7 +320,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   byType.all = await shown();
   const [one, two] = [`work:${agent}`, `work:${command}`];
   check(
-    atRight === 6 && same(there, { rest: false, pointed: true, picked: true }) && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Agents", "Commands", "PR bots"]) && headings === 0 && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
+    atRight === 6 && same(there, { rest: false, pointed: true, left: false, picked: true }) && same(pastFilter, [null]) && same(options.map((o) => o.name), ["Agents", "Commands", "PR bots"]) && headings === 0 && options[0].icon.includes("lucide-sparkles") && options[1].icon.includes("lucide-square-terminal") && options[2].icon.includes("bot-icon") &&
       same(byType, {
         agents: { keys: [one], count: "1", on: "Agents" },
         both: { keys: [one, two], count: "2", on: "Agents, Commands" },

@@ -83,6 +83,7 @@ async function launch(cloud, who) {
   await app.evaluate(({ Notification }) => {
     globalThis.notes = [];
     Notification.prototype.show = function () { globalThis.notes.push(this); };
+    Notification.prototype.close = function () { this.takenBack = true; };
   });
   quiet(app.process().stderr).on("data", (d) => {
     if (!/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set|Test connection failure|Lost response/.test(String(d))) console.error(String(d));
@@ -632,6 +633,8 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.deepEqual(await item.evaluate((card) => ({ gone: window.edit.gone, clicked: window.edit.clicked, same: card === window.edit.card, head: card.querySelector(".asks-head").innerText.split("\n") })),
     { gone: false, clicked: true, same: true, head: ["Chat request", "Edited just now"] });
   assert.equal(await notes(), announced, "an edit isn't announced");
+  const takenBack = () => apps.get(owner).evaluate((_electron, n) => !!globalThis.notes[n - 1].takenBack, announced);
+  assert.equal(await takenBack(), false, "its popup stays as it's edited");
   // The notification of the one it was at first opens it as it is now.
   await apps.get(owner).evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:review", id), first);
   await until(() => item.evaluate((card) => card === document.activeElement), "the edited request focused by the first one's notification");
@@ -646,6 +649,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await accept.click();
   await item.waitFor({ state: "hidden" });
   await delivered(db.chat_inbox.at(-1), agent);
+  await until(takenBack, "its popup taken back once it's accepted");
   assert.deepEqual(await call.check(second), { id: agent, status: "sent" });
   // By its first ID, it's the same message: the one in its place is what's looked at, and that's been accepted.
   const lateByFirst = await call("Too late.", undefined, undefined, first);

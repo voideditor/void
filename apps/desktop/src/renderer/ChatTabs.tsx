@@ -7,7 +7,7 @@ import { LineCounts } from "./LineCounts";
 import { NameInput } from "./NameInput";
 import { ariaKeys, NEW_AGENT_KEYS } from "./sideKeys";
 import { dragFrom, tabBarTarget, useDropSpot, useDropTarget, type BarTab, type Dragged, type DropTarget, type Onto } from "./sessionDrag";
-import type { ChatState } from "./sessionState";
+import type { ChatState } from "../shared/sessionState";
 import { IconIn, markOf } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";

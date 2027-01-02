@@ -81,6 +81,8 @@ const signInKey = (all) => Object.keys(all).find((k) => k.endsWith("-auth-token"
   const refused = await launch(refusing.url);
   const welcome = await refused.page.locator(".welcome").first().waitFor({ timeout: 30000 }).then(() => true, () => false);
   check(welcome && !account()[key], "the sign-in refused by the server: signed out, the welcome shown, the sign-in gone", { welcome, signedIn: !!account()[key] });
+  const badge = await refused.app.evaluate(({ app }) => app.getBadgeCount());
+  check(badge === 0, "and nothing on the icon's badge", badge);
   await refused.app.close();
   refusing.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

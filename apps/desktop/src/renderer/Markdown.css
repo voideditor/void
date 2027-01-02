@@ -225,11 +225,6 @@
   vertical-align: -1px;
 }
 
-/* After the words of a link to a chat (docs/design.md, Link): an arrow, in their color, 2 after them. */
-.chat-link > svg.away {
-  margin: 0 0 0 2px;
-}
-
 /* One whose words can be cut short (in a line of the chat's): its words cut, its arrow kept after them. */
 .chat-link.cut {
   display: inline-flex;
@@ -239,9 +234,8 @@
   vertical-align: bottom;
 }
 
-.chat-link.cut > svg.away {
+.chat-link.cut > .away {
   flex: none;
-  vertical-align: 0;
 }
 
 /* In one inline link, match the window icon's size and leave 4px on both sides. */

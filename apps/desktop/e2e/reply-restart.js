@@ -733,9 +733,11 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   const at = Date.now();
   const archived = { id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Old totals", createdAt: at, updatedAt: at, archivedAt: at, model: "codex/test", messages: [{ id: randomUUID(), role: "user", text: "Old totals", createdAt: at }], failed: { at, why: "waiting for Test", offline: true, model: true } };
   fs.writeFileSync(path.join(first.data, "threads", archived.id + ".json"), JSON.stringify(archived));
-  // A tab of its waiting too, as an earlier run left it, whose model the user then picks another in place of.
+  // A tab of its waiting too, as an earlier run left it, whose model the user then picks another in place of; and one waiting
+  // for a model whose provider's been removed since, which can't come back by itself, so it waits no more.
   const tab = { ...archived, id: randomUUID(), title: "Refund totals", parentId: id, archivedAt: undefined, failed: { at, why: "waiting for test (Codex)", offline: true, model: true } };
-  fs.writeFileSync(path.join(first.data, "threads", tab.id + ".json"), JSON.stringify(tab));
+  const removed = { ...tab, id: randomUUID(), title: "Tax totals", model: "gone/model", failed: { at, why: "waiting for model (gone)", offline: true, model: true } };
+  for (const chat of [tab, removed]) fs.writeFileSync(path.join(first.data, "threads", chat.id + ".json"), JSON.stringify(chat));
   // Looked for every 50 ms here, its model every sixth look (main/backOnline.ts).
   process.env.VOID_ONLINE_EVERY_MS = "50";
   t.after(() => delete process.env.VOID_ONLINE_EVERY_MS);
@@ -773,6 +775,10 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
     const left = savedChats(first.data).find((c) => c.id === archived.id);
     return left && !left.failed && left.stopped?.by === "quit";
   }, "The archived one was still waited for");
+  await polled(() => {
+    const left = savedChats(first.data).find((c) => c.id === removed.id);
+    return left && !left.failed && left.stopped?.by === "quit";
+  }, "The one whose provider's gone was still waited for");
   // Its settings changed as it waits (Full access, not its model): it waits on, on its own model, not the one they fall back to.
   const chatOf = (chat) => savedChats(first.data).find((c) => c.id === chat);
   await page.evaluate((chat) => window.api.setChatSettings(chat, { autoApprove: true }), id);
@@ -785,7 +791,7 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   const done = await finishedOnDisk(() => savedChats(first.data).find((c) => c.id === id));
   assert.deepEqual([done.failed, done.stopped], [undefined, undefined]);
   assert.equal(done.messages.at(-1).text.endsWith(continuation), true);
-  assert.equal((await live.evaluate((c) => c.prompts)).length, 1, "the tab never went on by itself");
+  assert.equal((await live.evaluate((c) => c.prompts)).length, 1, "the tabs never went on by themselves");
   await page.locator(".messages:not([hidden]) .interrupted-why").waitFor({ state: "detached" });
   assert.deepEqual([chatOf(tab.id).messages.length, chatOf(tab.id).stopped?.by], [1, "quit"]);
 });
@@ -1174,6 +1180,30 @@ test("a question a quit left asking, put away by a message while what else it as
   const [, asked, allow] = done.messages[1].parts;
   assert.deepEqual([asked.state, asked.output.note, allow.state, allow.errorText], ["output-available", "The user skipped this and wrote to you in the chat instead. Their message comes next.", "output-error", SAID_NO.stopped]);
   assert.deepEqual([done.asking, done.stopped], [undefined, undefined]);
+  assert.deepEqual(errors, []);
+});
+
+test("a message a quit left asking to be allowed, approved while what else it asks waits, reads what it'll send and to whom: never sending, nor gone", async (t) => {
+  const first = await folderless(t);
+  await first.app.close();
+  const to = randomUUID();
+  const message = { request: { id: "msg", kind: "message", chatId: to, title: "Billing", text: "Check the invoice" }, call: { type: "tool-send_message", toolCallId: "msg", state: "input-available", input: { to, message: "Check the invoice" } } };
+  const id = leftAsking(first.data, { title: "Tell billing", asks: [message, bashAsk] });
+  // Its calls with words between them, each a line of its own.
+  const file = path.join(first.data, "threads", id + ".json");
+  const chat = JSON.parse(fs.readFileSync(file, "utf8"));
+  chat.messages[1].parts.splice(2, 0, { type: "text", text: "Then the tests." });
+  fs.writeFileSync(file, JSON.stringify(chat));
+  const { page, errors } = await first.relaunch(mockModel);
+  await page.locator('.kanban .task-row[data-title="Tell billing"]').click();
+  await asksBox(page).getByRole("button", { name: "Approve", exact: true }).click();
+  await asksBox(page).getByRole("button", { name: "Allow", exact: true }).waitFor();
+  // Its line in the reply, not the box's copy of it.
+  const line = page.locator(".messages:not([hidden]) .chat-message.outgoing:not(.asks .chat-message)");
+  await line.getByText("Send a message to", { exact: false }).waitFor();
+  const words = await line.innerText();
+  assert.ok(!/Sending|Waiting for you/.test(words), words);
+  assert.deepEqual(savedChats(first.data).find((c) => c.id === id).asking.map((a) => [a.request.id, !!a.answered]), [["msg", true], ["npm-1", false]]);
   assert.deepEqual(errors, []);
 });
 

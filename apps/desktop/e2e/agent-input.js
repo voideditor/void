@@ -938,6 +938,23 @@ test("a chat the quit cut off whose model wasn't there as its providers were las
   assert.deepEqual(chats.map((chat) => goingOnSoon.has(chat.id)), [true, false, false, true]);
 });
 
+test("a provider connected, removed or looked for again has what waits for its model looked for at once, not at the next of its looks", async () => {
+  const { goOnOnceOnline, lookForModels } = require("../dist/main/backOnline");
+  let reads = 0;
+  let waits = true;
+  const store = { threads: async () => (reads++, waits ? [{ id: "c", failed: { at: 1, why: "waiting for test (Codex)", offline: true, model: true } }] : []), thread: async () => null };
+  // Nothing waits, nothing's looked for: nothing done.
+  lookForModels();
+  assert.equal(reads, 0);
+  goOnOnceOnline(store);
+  lookForModels();
+  for (let i = 0; reads === 0 && i < 200; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(reads > 0, "looked for at once, not 5 s on");
+  // None waiting any more: its looks end (the timer's cleared), nothing left to keep the process up.
+  waits = false;
+  for (const at = reads; reads === at; await new Promise((r) => setTimeout(r, 5))) lookForModels();
+});
+
 test("what a quit left asking that the app can't run again goes on told what the user said: an agent's own call not allowed, an answer with no call", async (t) => {
   const { goOnAnswered, keepAsking } = require("../dist/main/keptAsks");
   const { SAID_NO } = require("../dist/shared/saidNo");

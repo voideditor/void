@@ -341,6 +341,8 @@ export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "to
 export type SideCommand = "new-side-tab" | "side-chat";
 
 /** A chat's own fields, without its messages and steers: what a chat listed (ThreadInfo) and a chat read whole (Thread) share. */
+import type { HarnessId } from "./harnesses";
+
 export interface ThreadHead extends CutOff {
   id: string;
   /** One whose Main agent was replaced, in a version that kept the chat's id (none does now). A queued prompt belongs to just one conversation. */
@@ -365,6 +367,8 @@ export interface ThreadHead extends CutOff {
   effort?: Effort;
   /** Its model's fast mode, on. */
   fast?: true;
+  /** The coding harness its replies run with (shared/harnesses.ts); unset, "default". */
+  harness?: HarnessId;
   /**
    * Commands and file changes run without asking first (Full access), its own: set as it's made. Unset, a chat from before
    * each had its own, going by the app's settings as they were then (AiSettings.before), till one of its own is picked.
@@ -446,11 +450,8 @@ export interface ThreadHead extends CutOff {
   startCall?: string;
   /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Background tab's list. */
   waited?: true;
-  /**
-   * Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with.
-   * `has`: the messages its last turn said are in it, by ID, never sent it again; none from an agent that can't tell.
-   */
-  agentSession?: { agent: string; id: string; has?: string[] };
+  /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
+  agentSession?: { agent: string; id: string;has?: string[]; harness?: HarnessId };
   /**
    * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
    * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
@@ -694,6 +695,8 @@ export interface ChatDefaults {
   efforts: Partial<Record<string, Effort>>;
   /** The models whose fast mode is on, by their IDs. */
   fast: Partial<Record<string, boolean>>;
+  /** The default coding harness (shared/harnesses.ts); unset, "default". */
+  harness?: HarnessId;
 }
 
 /**
@@ -755,36 +758,4 @@ export interface PluginTool {
   permission: ToolPermission;
 }
 
-/**
- * How an added plugin is: being reached; connected, with its tools; needing the user to sign in (or signing in); needing keys
- * its server turned it away without; or failed, and why.
- */
-export type PluginStatus =
-  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] } | { state: "sign-in" } | { state: "signing-in" }
-  | { state: "keys"; inputs: PluginInput[]; error?: string } | { state: "failed"; error: string };
-
-/** A plugin: an MCP server whose tools the agent uses. */
-export interface PluginInfo extends PluginIcons {
-  id: string;
-  /** Its server's name in the registry; or, brought over from another app, its key there (ImportableServer's). */
-  name: string;
-  title: string;
-  description: string;
-  /** Reached on the web, or run on this computer. */
-  kind: "remote" | "package";
-  /** Its address, or the command that runs it. */
-  where: string;
-  status: PluginStatus;
-}
-
-/** An MCP server set up in another app on this computer, which can be brought over as a plugin. */
-export interface ImportableServer {
-  /** The app's id and the server's name there, e.g. "claude-code:linear". */
-  key: string;
-  name: string;
-  /** The app it's set up in, e.g. "Claude Code"; and the others it's set up in, the same. */
-  app: string;
-  alsoIn: string[];
-  /** Its address, or the command that runs it. */
-  where: string;
-}
+export type { ImportableServer, PluginInfo, PluginStatus } from "./pluginTypes";

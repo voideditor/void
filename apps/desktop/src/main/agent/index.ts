@@ -12,6 +12,7 @@ import { git } from "../git";
 import { realIn, type PromptContext, type ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { groupLines } from "./groups";
+import { harness2Tools } from "../harnesses/tools";
 import { historyTools } from "./history";
 import { memoryLines, memoryTools } from "./memories";
 import { skillLines, skillTools } from "./skills";
@@ -92,13 +93,28 @@ function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
 
 const isPromiseLike = (value: unknown): value is PromiseLike<unknown> => typeof value === "object" && value !== null && "then" in value && typeof value.then === "function";
 
+function readOnlyTools(ctx: ToolContext, worktree: (ToolContext & { cwd: string }) | null, history: ToolSet, family: ToolSet): ToolSet {
+  return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
+}
+
+function worktreeTools(worktree: (ToolContext & { cwd: string }) | null, ctx: ToolContext): ToolSet {
+  if (!worktree) return {};
+  return {
+    ...fileTools(worktree),
+    ...shellTools(worktree),
+    ...terminalTools(worktree),
+    ...(ctx.harness?.id === "harness2" && harness2Tools(worktree.cwd)),
+  };
+}
+
 function allTools(ctx: ToolContext, store: Store): ToolSet {
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   // A PR bot's review only reads its worktree: no commands, pages, plugins or other chats, as a pull request can hold anything.
   if (ctx.review) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...skillTools(ctx), ...reviewerTools(ctx.review) };
   const family = { ...familyTools(ctx, store), ...sendTools(ctx, store) };
   const history = { ...historyTools(ctx, store), ...attachmentTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
-  if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
+  if (ctx.background?.readOnly) return readOnlyTools(ctx, worktree, history, family);
+  if (ctx.harness?.toolPolicy === "spec-only") return { ...readOnlyTools(ctx, worktree, history, family), ...userTools(ctx) };
   const tools = {
     ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...checkTools(worktree), ...terminalTools(worktree) }),
     ...taskTools(ctx),

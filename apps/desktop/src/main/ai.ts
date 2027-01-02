@@ -3,9 +3,14 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PROVIDER_WANTED, signedOut } from "../shared/settingsWords";
 import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUse, Thread } from "../shared/types";
+import { isHarnessId } from "../shared/harnesses";
 import { firstModel, settingsOf } from "../shared/chatSettings";
 import { awaitsReply } from "../shared/messages";
 import { NAMING } from "../shared/internalPrompts";
+import { forward, runHarnessAfterTurn } from "./aiStream";
+import { getHarness } from "./harnesses";
+import { harnessHandlers } from "./harnesses/installer";
+import { setHarnessInstallRoot } from "./harnesses/vendor";
 import { BOT_NAMING, modelChoices, systemPrompt, type ToolContext } from "./agent";
 import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, nativeTools, noReply, NO_NATIVE, type Produced } from "./agent/loop";
@@ -148,8 +153,8 @@ export const lookAgainFor = (model: string): Promise<unknown> => app().providers
 /** The chat's own settings (shared/chatSettings.ts): its model, how hard it thinks, and whether it's fast. */
 async function modelFor(thread: Thread) {
   const ai = await settings();
-  const { option, effort, fast } = settingsOf(thread, ai);
-  return { option, effort: effort ?? null, fast, models: ai.models, efforts: ai.efforts };
+  const { option, effort, fast, harness } = settingsOf(thread, ai);
+  return { option, effort: effort ?? null, fast, harness, models: ai.models, efforts: ai.efforts };
 }
 
 const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
@@ -200,6 +205,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor, keysChanged);
   const plugins = new PluginStore(store.dir, encryptor);
   ai = { store, providers, envVars, onChange };
+  setHarnessInstallRoot(store.dir);
   keepSettingsIn(path.join(store.dir, "chat-settings.json"));
   // A new install's first start, as analytics' first_open has it (main.ts): its new chats have Full access.
   await keepBefore(newInstall() && (await firstRun(store.dir)));
@@ -237,6 +243,11 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
       if (!(await settings()).models.find((m) => m.id === model)?.fast) throw new Error("This model has no fast mode.");
       return andSettings(save((current) => ({ fast: { ...current.fast, [model]: on } })));
     },
+    setHarness: async (harness) => {
+      if (!isHarnessId(harness)) throw new Error("Unknown harness.");
+      return andSettings(save(() => ({ harness })));
+    },
+    ...harnessHandlers(),
     // What new tasks start with: a chat's own is its own (setChatSettings).
     setAutoApprove: (on) => andSettings(save(() => ({ autoApprove: on }))),
     answerRequest,
@@ -298,6 +309,8 @@ export async function reply(id: string, requested = false, model?: string): Prom
       if (isClosing()) return;
       entry.over = true;
       void settle(id, entry, thread.messages.length).finally(() => {
+        const outcome = outcomeOf(id, entry);
+        runHarnessAfterTurn(prepared.ctx.harness, { threadId: id, cwd: prepared.ctx.cwd, projectId: thread.projectId, outcome });
         app().onChange();
         ended(id, outcomeOf(entry));
       });
@@ -367,7 +380,7 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
-  const { option, effort, fast, ...listed } = await modelFor(thread);
+  const { option, effort, fast, harness, ...listed } = await modelFor(thread);
   onItsModel(entry, option?.id);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
   entry.picked = option;
@@ -376,6 +389,9 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { id } = thread;
   const { signal } = entry.controller;
   const { requestTarget, notify } = await requestDestination(thread);
+  const prompt = await promptContext(store, thread, { model: option.id });
+  const harnessAdapter = getHarness(harness);
+  const harnessPlan = await harnessAdapter.prepare({ thread, cwd: prompt.cwd, projectId: thread.projectId });
   const ctx: ToolContext = {
     threadId: id,
     ends: (entry.ends ??= new Map()),
@@ -394,7 +410,8 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     notify,
     // The user's own, not the app's, a teammate's or another chat's.
     unread: async () => !!(await store.whole(id))?.steers?.some((s) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent),
-    ...(await promptContext(store, thread, { model: option.id })),
+    ...prompt,
+    harness: harnessPlan,
     env: await projectKeys(thread, envVars, keysChanged),
     chatModels: modelChoices(listed.models, option.provider),
   };

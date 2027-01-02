@@ -27,3 +27,6 @@ apps/site/AGENTS.md
 
 # Screenshots of the app, taken to look it over
 preview/
+
+# Upstream coding harnesses installed locally (apps install into userData at runtime)
+vendor/

@@ -10,6 +10,7 @@ import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { draftKey, moveDraft, setDraft, useDraftOf } from "./composerDrafts";
 import { setIncognito, useIncognito } from "./incognito";
+import { HarnessPicker } from "./HarnessPicker";
 import { WORDS } from "./MessageField";
 import { ModelPicker } from "./ModelPicker";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
@@ -176,6 +177,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           beside={justMe.pill}
           trailing={
             <div className="composer-settings">
+              {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
+              <HarnessPicker />
               {box.trigger && <BoxTrigger trigger={box.trigger} onChange={box.setTrigger} />}
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />

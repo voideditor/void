@@ -766,7 +766,8 @@ words, a reply leaves nothing in the chat to say the messages before it were rea
 conversation, that's kept with the chat (`Thread.agentSession`'s `has`), and the next prompt leaves those out; Resume then asks
 it to go on. One not known to be there goes again, never lost: an ACP agent's, which can't say, or a reply's that failed. A
 conversation its agent no longer has starts anew, told the whole chat.
-When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply and it can't go on by itself (below),
+When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply and it can't go on by itself (below; not
+one waiting for its model, which goes on by itself once that's back, and only then can),
 the empty input box offers Resume in Send’s place (`Play`, 12px, filled, on a faint circle, `--selected`: Send; tooltip “Resume”; the user's
 call, Dec 23, "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
@@ -784,7 +785,8 @@ Resume has what's queued; its Stop stops it, as a Stop stops a reply, and it nev
 frame, never at work; one whose model isn't there (below) waits for it from that frame too, saying so: where its provider last
 listed it no more (`known-providers.json`, live providers' lists alone), or as Void reads its providers again before its window's
 made, for half a second at most; else once that's known, reading them never holding the window up for long. It's looked for
-again at once. Its model back, or its Resume, it goes on as the quit's others do, with Resume's words. One waiting on the user (an approval, an answer, a
+again at once. Its model back, it goes on as the quit's others do, with Resume's words; no Resume's offered meanwhile, which
+could only fail and end its wait. One waiting on the user (an approval, an answer, a
 key) isn't cut off at all: it's still asking (Asks). One whose own model isn't there as Void starts (a local one not up yet: its
 reply would fall back to another, maybe a cloud one, which only the user may choose) says “Interrupted: waiting for” its model,
 or, its provider lost (signed out, not on this computer, its key gone), the provider named and what to do about it, one form

@@ -765,6 +765,7 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   await page.locator(".kanban .task-row:not(.sub)").click();
   // By a name the user knows: its own, gone from its provider's list, then its provider's.
   await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: "Interrupted: waiting for test (Codex)" }).waitFor();
+  assert.equal(await page.locator(resumeButton).count(), 0, "no Resume while it waits: it goes on by itself once its model's back, and could only fail now");
   await polled(() => savedChats(first.data).find((c) => c.id === id).failed?.model, "It never said it waits for its model");
   const waiting = savedChats(first.data).find((c) => c.id === id);
   assert.deepEqual([waiting.stopped, waiting.failed.offline, waiting.failed.model], [undefined, true, true]);
@@ -786,8 +787,11 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   // Another model picked for the tab: it waits no more, Interrupted, for Resume on that one, never gone on with by itself.
   await page.evaluate((chat) => window.api.setChatSettings(chat, { model: "codex/other" }), tab.id);
   assert.deepEqual([chatOf(tab.id).model, chatOf(tab.id).failed, chatOf(tab.id).stopped?.by], ["codex/other", undefined, "quit"]);
-  // Back: it goes on, from where it stopped, on its own model.
+  // Back: it goes on, from where it stopped, on its own model, at work from then, never left reading Interrupted a while after.
+  const backAt = Date.now();
   await app.evaluate(() => (globalThis.back = true));
+  await page.locator(".messages:not([hidden]) .interrupted-why").waitFor({ state: "detached" });
+  assert.ok(Date.now() - backAt < 1800, `Interrupted ${Date.now() - backAt} ms after its model was back`);
   const done = await finishedOnDisk(() => savedChats(first.data).find((c) => c.id === id));
   assert.deepEqual([done.failed, done.stopped], [undefined, undefined]);
   assert.equal(done.messages.at(-1).text.endsWith(continuation), true);

@@ -30,13 +30,13 @@ interface ResumeOptions {
 /**
  * An interrupted chat continues with its saved partial reply in context. Before the first output,
  * ask for the outstanding reply directly so we don't send the user's prompt twice. One that failed goes on
- * in the reply it had begun, with nothing said.
+ * in the reply it had begun, with nothing said. Not one waiting for its model after a quit (main/resumeAfterQuit.ts), which
+ * goes on by itself once that's back, and only then can: another model picked, it waits no more, for Resume on that one.
  */
 export function useResume(thread: Thread, { replying, draft, reply, scroll }: ResumeOptions) {
   const last = thread.messages.at(-1);
-  const busy = replying || draft.busy;
-  // One a quit cut off that waits for its model (main/resumeAfterQuit.ts), as the quit's others: it isn't one that failed.
-  const stopped = thread.stopped?.by === "quit" || thread.stopped?.by === "you" || !!thread.failed?.model;
+  const busy = replying || draft.busy || !!thread.failed?.model;
+  const stopped = thread.stopped?.by === "quit" || thread.stopped?.by === "you";
   const cutOff = stopped || !!thread.failed;
   const resumable = useMemo(() => {
     if (busy || !last || (!cutOff && !last.ranOut)) return false;

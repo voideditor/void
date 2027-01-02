@@ -246,4 +246,6 @@ async function resumeOne(store: Store, id: string, ai: AiSettings | null): Promi
 export async function goOnAsResume(store: Store, chat: Thread): Promise<void> {
   if (chat.messages.at(-1)?.role === "assistant") await store.update(chat.id, (t) => void appendSteers(t, [...(t.steers ?? []), { ...steerOf(RESUME_WORDS, []), app: true }]));
   replyTo(chat.id, chat.model);
+  // The page told at once, so the reply it's asked for has its words, and it's at work from then (renderer/chat.ts replyToSaved).
+  stateChanged();
 }

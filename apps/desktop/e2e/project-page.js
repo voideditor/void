@@ -4,11 +4,12 @@
 // the app's first page, its row in the sidebar, New and ⌘N (from its board too), a session's crumb, Back. Its board is View on
 // board's alone, the row asked for flashing there, and stays one as its box's worktree is picked or a session whose folder the
 // box is set on is archived there; Back from a session opened on it, the board again, its row lit. The box
-// grows down as its draft does, nothing over it moving, nor as the page's come back to with one, from another page or its
-// board; at the window's least height its controls are all in the window, the cube pushed up under the title bar instead. A folder to set up (one gone from its place): the cube and question over its notice,
+// grows down as its draft does, nothing over it moving, nor as the app opens with one (a file kept in it) or the page's come
+// back to with one, from another page or its board; at the window's least height its controls are all in the window, the cube pushed up under the title bar instead. A folder to set up (one gone from its place): the cube and question over its notice,
 // in the box's place, as wide. Launched as a person's app is, with no VOID_PROJECT_PAGE (e2e/run.js gives the other checks its
 // board, main.ts).
 // Usage: node e2e/project-page.js
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { flashOf } = require("./lib/flash");
@@ -50,6 +51,12 @@ const shown = (page) =>
   fs.writeFileSync(projects, JSON.stringify([...JSON.parse(fs.readFileSync(projects, "utf8")), { id: "p-gone", name: "gone", path: path.join(world.WORK, "gone") }]));
   // Its worktrees the app's own (its folder for them: main/store.ts), so one archived with its session goes with it (leave()).
   fs.writeFileSync(path.join(world.DATA, "worktrees.json"), JSON.stringify({ path: path.join(world.WORK, "worktrees") }));
+  // A draft the app opens with on its first project's box, a file and no words, as main/composerDrafts.ts keeps one.
+  const drafts = path.join(world.DATA, "composer-drafts");
+  const shopBox = "\0p-shop\0";
+  fs.mkdirSync(drafts, { recursive: true });
+  const notes = { type: "file", mediaType: "text/plain", url: `data:text/plain;base64,${Buffer.from("Notes for the checks.\n").toString("base64")}`, filename: "notes.txt" };
+  fs.writeFileSync(path.join(drafts, `board-${createHash("sha256").update(shopBox).digest("hex").slice(0, 32)}.json`), JSON.stringify({ key: shopBox, text: "", files: [notes] }));
   const { app, page, errors } = await launch(world, { width: 1280, height: 800, extra: { VOID_PROJECT_PAGE: "" } });
   const onPage = (name, kind = "home") => page.waitForFunction(([n, k]) => document.querySelector(".kanban")?.dataset.page === k && document.querySelector(".kanban .board-title")?.textContent === n, [name, kind], { timeout: 8000 });
   const projectRow = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) });
@@ -75,9 +82,19 @@ const shown = (page) =>
     await page.waitForFunction((l) => document.querySelector('.kanban > .new-chat button[aria-label="Worktree"]')?.textContent.includes(l), label, { timeout: 5000 });
   };
 
-  // ---- the app's first page: its first project's, the cube, its question and the box, nothing of its board
+  // ---- the app's first page: its first project's, the cube, its question and the box, nothing of its board; opened with a file
+  // in its box, the cube and the box's top where they are with nothing in it, the file taken out, nothing moving
   await onPage("shop");
+  await page.locator(".kanban > .new-chat .composer-files").waitFor({ timeout: 5000 });
+  const opened = await shown(page);
+  await page.locator(".kanban > .new-chat .file-card-remove").click();
+  await page.locator(".kanban > .new-chat .composer-files").waitFor({ state: "detached", timeout: 5000 });
   const first = await shown(page);
+  check(
+    opened.logo.top === first.logo.top && opened.field.top === first.field.top && opened.pickers.bottom > first.pickers.bottom,
+    "the app opened with a file kept in the page's box: the cube and the box's top where they are with nothing in it, nothing moving as the file's taken out",
+    { opened: [opened.logo.top, opened.field.top, opened.pickers.bottom], empty: [first.logo.top, first.field.top, first.pickers.bottom] },
+  );
   check(
     first.question === "What should we work on?" && first.cube === 2 && first.field?.width === 520 && same(first.board, []) && same(first.tools, ["More"]),
     "the app opens on its first project's page: the cube, its question and the box, 520 wide; its name and ⋯ alone in its title bar, nothing of its board",

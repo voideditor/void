@@ -99,7 +99,7 @@ async function alone() {
   await until(() => checksOf(broken).length === 2);
   const WHY = "The mock request failed.";
   check(runOf(broken)?.review.state === "none" && runOf(broken).review.why === WHY && runOf(broken).review.error === "reply" && !runOf(broken).comment, "a review that fails is an error, and says why", runOf(broken));
-  check(checksOf(broken)[1]?.description === "Couldn’t run. Open Void to see why." && !JSON.stringify([checksOf(broken), comments()]).includes(WHY), "GitHub's told only that it couldn't run", checksOf(broken));
+  check(checksOf(broken)[1]?.description === "Couldn’t run." && !JSON.stringify([checksOf(broken), comments()]).includes(WHY), "GitHub's told only that it couldn't run", checksOf(broken));
   // As it breaks, one popup, why and what fixes it, and ⚠ on its board row (Andrew's call, Jan 1).
   const popup = page.locator(".error-popup", { hasText: "Quality can’t review pull requests" });
   await popup.waitFor();
@@ -128,10 +128,17 @@ async function alone() {
   await popup.getByRole("button", { name: "Change model" }).click();
   const picker = await until(() => page.evaluate(() => document.activeElement?.matches('.bot-page button[aria-label="Model"]') && !!document.querySelector('.bot-page button[aria-label="Model"][data-linked]')));
   check(!!picker && (await popup.count()) <= 1, "broken again, it's said again; Change model opens its page, its model picker lit");
+  // Its few words would open its onboarding over the picker.
+  check((await page.locator("[role=dialog]").count()) === 0, "no onboarding opens over the picker");
   await popup.waitFor({ state: "detached" });
+  // A fix was tried, and it fails again: said again.
   fs.rmSync(path.join(feature.tree, "f4.md"));
+  push(feature.tree, "f4b.md", "break the review\n");
+  await popup.waitFor();
+  fs.rmSync(path.join(feature.tree, "f4b.md"));
   await done(push(feature.tree, "f5.md", "fine\n"));
   await inSidebar.waitFor({ state: "detached" });
+  await popup.waitFor({ state: "detached" });
   push(feature.tree, "f6.md", "break the review\n");
   await popup.waitFor();
   fs.rmSync(path.join(feature.tree, "f6.md"));
@@ -393,7 +400,7 @@ async function together(gitHubApp) {
   const broken = push(feature.tree, "f.md", "break the review\n");
   await until(() => shownAs().length === 6);
   const brokenRow = cloud.db.pr_bot_reviews.find((r) => r.head_sha === broken);
-  check(brokenRow?.status === "none" && brokenRow.summary === "Couldn’t run. Open Void to see why." && !JSON.stringify([brokenRow, cloud.checked, github.statuses()]).includes("mock request"), "a review that couldn't be done: the team's told that, never why", brokenRow);
+  check(brokenRow?.status === "none" && brokenRow.summary === "Couldn’t run." && !JSON.stringify([brokenRow, cloud.checked, github.statuses()]).includes("mock request"), "a review that couldn't be done: the team's told that, never why", brokenRow);
   fs.rmSync(path.join(feature.tree, "f.md"));
 
   // Ana's computer has the next commit: this one leaves it, and shows hers.

@@ -1,5 +1,6 @@
 import { Search, SearchAlert, SearchCheck, SearchSlash, SearchX, type LucideIcon } from "lucide-react";
-import type { Review } from "../shared/types";
+import type { ReactElement } from "react";
+import type { RepoReviewer, Review } from "../shared/types";
 import { botError, isError } from "../shared/reviewRuns";
 import { useAppState } from "./queries";
 import { Tip } from "./Tip";
@@ -23,12 +24,21 @@ export function reviewerIcon(review: Review | undefined) {
 }
 
 
+const useBotError = (botId: string) => botError(useAppState()?.reviewRuns ?? [], botId);
+const Why = ({ why, children }: { why: string; children: ReactElement }) => <Tip label={<bdi>{why.slice(0, 600)}</bdi>}>{children}</Tip>;
+
 /**
  * ⚠ where a session's state is, on a PR bot's board row and its sidebar row, while it can't review (botError), till one of its reviews
  * works, its tooltip why: the mark an interrupted chat has (Andrew's call, Jan 1). Else its place, blank.
  */
 export function BotState({ botId, className }: { botId: string; className: string }) {
-  const error = botError(useAppState()?.reviewRuns ?? [], botId);
+  const error = useBotError(botId);
   const mark = <IconIn className={className} shows={error ? "error" : ""} icon={error ? <InterruptedIcon label="Can’t review" /> : null} />;
-  return error ? <Tip label={<bdi>{error.why.slice(0, 600)}</bdi>}>{mark}</Tip> : mark;
+  return error ? <Why why={error.why}>{mark}</Why> : mark;
+}
+
+/** Its name on its sidebar row, whose ⋯ takes its ⚠'s place under the pointer: why it can't review is its name's tooltip there too. */
+export function BotName({ bot }: { bot: RepoReviewer }) {
+  const error = useBotError(bot.id);
+  return error ? <Why why={error.why}><span>{bot.name}</span></Why> : bot.name;
 }

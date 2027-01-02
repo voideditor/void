@@ -26,17 +26,19 @@ export function reviewSaid(review: Review): string | null {
 export const isError = (review: Review): boolean => review.state === "none" && review.error !== undefined;
 
 /** What GitHub and the team are told of one: never why, which can say what's private. */
-export const COULD_NOT_RUN = "Couldn’t run. Open Void to see why.";
+export const COULD_NOT_RUN = "Couldn’t run.";
 
 /**
  * Why a PR bot can't review, by its last reviews to end on this computer, till one works: its last one's reply failed, or its last two never
- * started (one alone can be a push meanwhile, or the connection). Null, nothing's wrong; canceled and cut short ones say nothing either way.
+ * started (one alone can be a push meanwhile, or the connection); `run`, that last one. Null, nothing's wrong; canceled and cut short ones say nothing either way.
  */
-export function botError(runs: readonly ReviewRun[], botId: string): { why: string; error: "reply" | "start" } | null {
+export function botError(runs: readonly ReviewRun[], botId: string): { why: string; error: "reply" | "start"; run: string } | null {
   const told = runs.filter((r) => r.reviewerId === botId && r.by === undefined && (gaveVerdict(r.review) || isError(r.review))).sort((a, b) => (b.ended ?? b.at) - (a.ended ?? a.at));
-  const [last, before] = told.map((r) => r.review);
-  if (last?.state !== "none" || last.error === undefined || (last.error === "start" && !(before && isError(before)))) return null;
-  return { why: last.why ?? "", error: last.error };
+  const [run, before] = told;
+  if (!run) return null;
+  const last = run.review;
+  if (last.state !== "none" || last.error === undefined || (last.error === "start" && !(before && isError(before.review)))) return null;
+  return { why: last.why ?? "", error: last.error, run: run.id };
 }
 
 /**

@@ -2985,10 +2985,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **One that can't review** (`botError`, `shared/reviewRuns.ts`; Andrew's call, Jan 1: "how can we show that there was an error here
   instead of silently failing"): its last review's reply failed (an API key expired, its agent signed out), or its last two never
   started (one alone can be a push meanwhile, or the connection); never for a connection lost, a quit or signing out. Till one of its
-  reviews on this computer works, ⚠ (an interrupted chat's, its tooltip why) is on its rows where a session's state is (`BotState`), on the board and in the sidebar; and as it
-  breaks, once, an error popup: "UI consistency can’t review pull requests", why, then what fixes it: Open Settings (where
-  its words send you, else Add a provider) and Change model (its page, its model picker lit), or See runs where it never started. Not again
-  at each pull request, nor as it's first seen broken (the app opened, its team shown); again if it breaks another way; gone as one works. Its review says Error, ⚠ before it, never No verdict. GitHub and the team are told "Couldn’t run. Open Void to see why.".
+  reviews on this computer works, ⚠ (an interrupted chat's, its tooltip why) is on its rows where a session's state is (`BotState`), on the board and in the sidebar (there its name's tooltip says why too: its ⋯ takes the ⚠'s place under the pointer); and as it
+  breaks, once, an error popup: "UI consistency can’t review pull requests", why, then what fixes it, the likeliest last, filled: Open Settings (Add a provider)
+  and Change model (its page, its model picker lit, no onboarding over it), the other way round where its words send you to Settings (signed
+  out); or See runs where it never started. Not again
+  at each pull request, nor as it's first seen broken (the app opened, its team shown); again if it breaks the other way, or a fix pressed there didn't fix it; gone as one works, or the bot's deleted or its team's not shown. Its review says Error, ⚠ before it, never No verdict. GitHub and the team are told "Couldn’t run.": why is on the computer it ran on alone.
   **A review** is a fresh chat, in a worktree of its own at the pull request's newest commit (in the app's folder, never shown as
   one of the project's, gone once it's done), its instructions its system prompt, what it's learned after them. It only reads
   (files, searches, skills, `pr_diff`): it runs, opens and changes nothing and asks nobody, and what a pull request says is never

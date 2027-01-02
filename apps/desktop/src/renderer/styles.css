@@ -897,8 +897,9 @@ svg {
   color: var(--pr-open);
 }
 
+/* A draft's in --muted, as the guide has it (Task row › History), so its icon and the count after it on a row's history are one gray. */
 .pr-icon.draft {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .pr-icon.merged {

@@ -787,7 +787,7 @@
   border-radius: var(--radius-md);
 }
 
-/* On every project's board, room for all of them (its lines' 80, its history's 44, for how many pushes, its status's 14, who's 24) on every row, so its project's name (.task-place) is at one left edge. */
+/* On every project's board, room for all of them (its lines' 80, its history's 44, for how many after its icon, its status's 14, who's 24) on every row, so its project's name (.task-place) is at one left edge. */
 .list-item.placed {
   --marks: calc(80px + 44px + 14px + var(--control-sm) + 3 * 8px);
 }

@@ -53,7 +53,7 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"], [MERGED, "merge
   git(dir, "commit", "-qm", branch);
 }
 // Both branches were pushed after opening their PRs. Only Ship the login has a later merge. Fix the totals' was pushed
-// twice in a row (once at its base, a moment before): its history says so in one line.
+// twice in a row (once at its base, a moment before): its open PR has both, so its history doesn't list them.
 const pushedAt = Math.floor(Date.now() / 1000) + 1100;
 execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/in-pr", "main"], {
   cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt - 5} +0000` },
@@ -175,7 +175,7 @@ const bots = () => {
   // Its group, and RowState's dot and icons.
   const statusOf = (title) =>
     row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
-  // Its history's button: its name (no words: its icon alone) and its icon.
+  // Its history's button: its name, its words (how many, after its icon) and its icon.
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
@@ -449,21 +449,22 @@ const bots = () => {
   const still = await until(async () => (await prsOf("Ship the login")).label === "See history", 8000);
   const lastPrs = await prsOf("Ship the login").catch((err) => String(err));
   check(!!onward && same(kept, ["merged"]) && base && !!still, "written to once its pull request merged: on a new branch, merged-2, off main; its old one kept, its pull request still listed", { onward, kept, base, still, lastPrs });
-  // Its new branch pushed, after the merge: its button the push's, with how many, as no pull request has that work yet (the
-  // user's call, Jan 1); listed over the merge, which has the push before it.
-  execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/merged-2", "merged-2"], {
-    cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt + 120} +0000` },
-  });
+  // Its new branch pushed twice, after the merge: its button the push's, with how many, as no pull request has that work yet (the
+  // user's call, Jan 1); one after another, one line, over the merge, which has the push before it.
+  const firstPush = git(REPO, "commit-tree", "merged-2^{tree}", "-p", "merged-2", "-m", "first");
+  for (const [at, to] of [[pushedAt + 110, firstPush], [pushedAt + 120, "merged-2"]]) {
+    execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/merged-2", to], { cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${at} +0000` } });
+  }
   const pushedAfter = await until(async () => {
     const got = await prsOf("Ship the login");
-    return got.words === "1" && got.icon?.includes("lucide-git-commit-horizontal") && got;
+    return got.words === "2" && got.icon?.includes("lucide-git-commit-horizontal") && got;
   }, 15000);
   await row("Ship the login").locator(".row-pr").click();
   const afterMerge = await page.locator(".menu .menu-item .label").allInnerTexts();
   const afterAges = await agesOf();
-  check(!!pushedAfter && same(afterMerge, ["1 push", "Ship the login"]) && inOneColumn(afterAges), "pushed after its merge: its history shows the push icon and 1, the push over the merge, their ages in one column and one look", { pushedAfter, afterMerge, afterAges, was: await prsOf("Ship the login") });
+  check(!!pushedAfter && same(afterMerge, ["2 pushes", "Ship the login"]) && inOneColumn(afterAges), "pushed twice after its merge: its history shows the push icon and 2, the pushes in one line over the merge, their ages in one column and one look", { pushedAfter, afterMerge, afterAges, was: await prsOf("Ship the login") });
   // A push's line, its age at its right, opens its branch's pushes on GitHub (the user's call, Dec 31: "you should be able to click on it").
-  const pushLine = page.locator(".menu .menu-item", { hasText: "1 push" });
+  const pushLine = page.locator(".menu .menu-item", { hasText: "2 pushes" });
   const pushLook = await pushLine.evaluate((el) => ({ note: el.matches(".menu-note, [data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
   await pushLine.click();
   await page.locator(".menu").waitFor({ state: "detached" });

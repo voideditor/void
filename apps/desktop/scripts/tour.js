@@ -58,7 +58,7 @@ git(MAIN, "worktree", "add", "-q", "-b", "fix-totals", WT2);
 git(MAIN, "branch", "release/next", "main");
 write(WT, "src/checkout.ts", "export function checkout(cart: string[]) {\n  if (cart.length === 0) throw new Error('empty');\n  return { ok: true, items: cart.length };\n}\n");
 git(WT, "commit", "-qam", "Checkout returns a receipt");
-// A local push beside Fix totals' PR, and one of Fix totals' own before its PRs (a line, not a link, in its See history).
+// A local push beside Fix totals' PR, and one of Fix totals' own before its PRs, which its open one has (so not listed in its See history).
 // Date them after the worktrees' creation (the reflog rounds to seconds).
 for (const branch of ["checkout-flow", "fix-totals"]) {
   execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", `refs/remotes/origin/${branch}`, branch], {

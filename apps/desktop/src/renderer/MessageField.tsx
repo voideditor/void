@@ -1,8 +1,8 @@
 import { deleteCharBackwardStrict, history, insertNewline, redo, standardKeymap, undo } from "@codemirror/commands";
-import { Annotation, Compartment, EditorState, StateField, Text, type Extension, type Transaction } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, StateField, Text, type Extension, type StateEffect, type Transaction } from "@codemirror/state";
 import { EditorView, keymap, type Command, type KeyBinding, type ViewUpdate } from "@codemirror/view";
 import { useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, type ClipboardEvent, type HTMLAttributes, type Ref } from "react";
-import { scrollQuietly } from "./scroll";
+import { scrolledThere } from "./scroll";
 
 /** The field an input box's words are typed in, for what finds one in the page. */
 export const WORDS = '.composer [role="textbox"]';
@@ -40,12 +40,14 @@ const keys = keymap.of([
   ...standardKeymap.filter(({ mac }) => mac !== "Ctrl-k").map((binding) => ((binding.mac ?? binding.key)?.includes("Arrow") ? inWords(binding) : binding)),
 ]);
 
+/** Scrolled to, the caret has the room under its line too (its own 2, then the words' 7): at their end, all the way down. */
+const CARET_ROOM = 10;
+
 const always: Extension = [
   undoing,
   keys,
   EditorView.lineWrapping,
-  // Scrolled to, the caret has the room under its line too (its own 2, then the words' 7): at their end, all the way down.
-  EditorView.cursorScrollMargin.of({ x: 0, y: 10 }),
+  EditorView.cursorScrollMargin.of({ x: 0, y: CARET_ROOM }),
   // As a text box has them. CodeMirror's own are a code editor's, off.
   EditorView.contentAttributes.of({ "aria-label": "Message", spellcheck: "true", autocorrect: "on", autocapitalize: "sentences", writingsuggestions: "true" }),
   EditorView.domEventHandlers({
@@ -112,43 +114,43 @@ function showCaret(view: EditorView) {
   page.setBaseAndExtent(start.node, start.offset, end.node, end.offset);
 }
 
-/** How far down an input box's words are scrolled, or whether to their end: as its chat goes out of the page, which forgets it. */
-export type WordsScroll = { top: number; end: boolean };
-
-/** Words at their end, all the way down, where the caret of words the app sets is. */
-const AT_END: WordsScroll = { top: 0, end: true };
+/** Words scrolled to their end, all the way down, where the caret of words the app sets is. */
+const toEnd = (state: EditorState) => EditorView.scrollIntoView(state.doc.length, { y: "nearest", yMargin: CARET_ROOM });
 
 /**
- * A box's words scrolled so, as its editor's next laid out (its measure: in the frame it's shown in, and nothing of the page
- * read before then), quietly, as the app's own scrolls are (no thumb shown: scroll.ts). Out of the page then, it isn't.
+ * A box's words scrolled by CodeMirror's own scroll (`to`), in its editor's next measure: the lines there drawn first and their
+ * end kept as they're laid out, in the frame it's shown in, nothing of the page read before then. Quietly, as the app's own
+ * scrolls are (no thumb: scroll.ts): where that measure leaves it, as it's done (the frame's next callback). Out of the page,
+ * it waits till it's back.
  */
-function scrollWords(view: EditorView, { top, end }: WordsScroll) {
-  view.requestMeasure({
-    read: ({ scrollDOM }) => (end ? scrollDOM.scrollHeight - scrollDOM.clientHeight : top),
-    write: (to, { scrollDOM }) => scrollQuietly(scrollDOM, to),
-  });
+function scrollWords(view: EditorView, to: StateEffect<unknown>) {
+  view.dispatch({ effects: to });
+  requestAnimationFrame(() => scrolledThere(view.scrollDOM));
 }
+
+/** Where an input box's words are scrolled, as its chat goes out of the page, which forgets it (and CodeMirror's own record). */
+export type WordsScroll = { at: ReturnType<EditorView["scrollSnapshot"]>; end: boolean };
 
 const editorIn = (el: Element) => {
   const words = el.querySelector<HTMLElement>(WORDS);
   return words && EditorView.findFromDOM(words);
 };
 
-/** Where the words of the input box in `el` are scrolled: to their end (as all are that don't scroll), or how far down. */
+/** Where the words of the input box in `el` are scrolled: to their end (as all are that don't scroll), or where. */
 export function wordsScroll(el: Element): WordsScroll | null {
   const view = editorIn(el);
   if (!view) return null;
   const { scrollTop, scrollHeight, clientHeight } = view.scrollDOM;
-  return { top: scrollTop, end: scrollHeight - clientHeight - scrollTop <= 1 };
+  return { at: view.scrollSnapshot(), end: scrollHeight - clientHeight - scrollTop <= 1 };
 }
 
 /**
  * Its words scrolled as they were again once they're back in the page (at their end still, though they've another width now),
  * or, with none kept (drawn out of the page), to their end, where its caret is.
  */
-export function scrollWordsBack(el: Element, was: WordsScroll = AT_END) {
+export function scrollWordsBack(el: Element, was?: WordsScroll) {
   const view = editorIn(el);
-  if (view) scrollWords(view, was);
+  if (view) scrollWords(view, !was || was.end ? toEnd(view.state) : was.at);
 }
 
 type Events = "onFocus" | "onBlur" | "onKeyDownCapture" | "onCompositionStart" | "onCompositionEnd";
@@ -186,7 +188,7 @@ export function MessageField({ ref, draftId, text, placeholder, autoFocus, readO
   const make = useEffectEvent((parent: HTMLElement) => {
     const view = new EditorView({ parent, state: holding() });
     keepCaret(view);
-    scrollWords(view, AT_END);
+    scrollWords(view, toEnd(view.state));
     if (autoFocus) view.focus();
     return view;
   });
@@ -201,7 +203,7 @@ export function MessageField({ ref, draftId, text, placeholder, autoFocus, readO
     if (!view || (shown.current === draftId && view.state.doc.toString() === text)) return;
     shown.current = draftId;
     view.setState(holding());
-    scrollWords(view, AT_END);
+    scrollWords(view, toEnd(view.state));
   }, [draftId, text]);
   useLayoutEffect(() => {
     const view = editor.current;

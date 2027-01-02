@@ -67,6 +67,12 @@ const quietTop = new WeakMap<HTMLElement, number>();
 /** Whether a box is where the app last scrolled it itself: a scroll that left it there was the app's, not the user's. */
 export const scrolledQuietly = (scroll: HTMLElement) => quietTop.get(scroll) === scroll.scrollTop;
 
+/**
+ * Where a box is now, the app's own scroll, as scrollQuietly's is: one the app had another make (CodeMirror, in its editor's
+ * measure), before its scroll's heard (a frame later: a frame's scrolls are heard as one, where they left it).
+ */
+export const scrolledThere = (scroll: HTMLElement) => void quietTop.set(scroll, scroll.scrollTop);
+
 /** Show only the scrollbar being used. Keep the native thumb draggable and its gutter fixed between scrolls. */
 export function installScrollbars() {
   const timers = new WeakMap<HTMLElement, number>();

@@ -2548,8 +2548,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   height less what its draft adds, and its pickers' lines past the first), the same on every project's page, wherever it's come
   to from and whatever's in the box then: a draft, typed there, brought in it or kept in it as
   the app opens, grows the box down into the room under it, nothing over it moving, the page no different from one visit to the
-  next. Once that room's gone, the box pushes the cube up under the title bar, fading out over 24 there as a scrolled list's top
-  does (Nothing under a fade): the page never pushes the box's controls out of the window, at its least height with its words at
+  next. Once that room's gone, the box pushes the cube up under the title bar, what's past its edge fading out over as much of it
+  as there is, 24 at most, as a scrolled list's top does, none while it all fits (Nothing under a fade): the page never pushes the box's controls out of the window, at its least height with its words at
   their most (240) too; a box taller than the window by itself (many files' rows besides) is, as on a board or a session's page. Its pickers' menus open where there's room, under them here (over them at a board's foot), as they
   always have; its + menu over the box. Right-clicked anywhere on it but its title bar and its box, the board's menu (New ›,
   Project settings, Just me). Its folder to be set up, the cube and the question over its notice (Clone, Reconnect) in the

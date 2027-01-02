@@ -173,7 +173,7 @@ export function Kanban({ state, scope, page, justMeFor, suggestions, composer, a
   const board = useBoard(state, scope, justMeFor, actions);
   const home = !!board.project && page === "home";
   const kanban = useRef<HTMLDivElement>(null);
-  useHomeRoom(kanban, home, board.scopeKey);
+  useHomeRoom(kanban, home, `${board.scopeKey}:${board.project?.needsSetup ? "set-up" : "box"}`);
   const { content } = board;
   // A project's page right-clicked anywhere but its title bar and its box, the board's menu; a board's, only what's on it (BoardBody).
   return (

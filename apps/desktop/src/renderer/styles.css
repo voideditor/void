@@ -1224,8 +1224,8 @@ svg {
  * its title bar, as much room over the cube as under the box's pickers with nothing in the box (--home-over, homeRoom.ts). A
  * draft growing, the box grows down into the room under it (.kanban-home-foot), nothing over it moving; that gone, it pushes the
  * welcome up under the title bar, never the box's controls out of the window (but a box taller than it by itself), what's past
- * the top fading out over 24 there, as a scrolled list's does at an edge with more past it (docs/design.md, Nothing under a
- * fade), not cut off hard.
+ * the top fading out there over as much of it as is past, 24 at most (--home-fade, homeRoom.ts), as a scrolled list's does at
+ * an edge with more past it (docs/design.md, Nothing under a fade), not cut off hard; none while it all fits.
  */
 .kanban-home {
   display: flex;
@@ -1234,7 +1234,7 @@ svg {
   justify-content: flex-end;
   min-height: 0;
   overflow: hidden;
-  mask-image: linear-gradient(transparent, #000 24px);
+  mask-image: linear-gradient(transparent, #000 var(--home-fade, 0px));
 }
 
 .kanban-home::before {

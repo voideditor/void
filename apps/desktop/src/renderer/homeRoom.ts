@@ -26,8 +26,9 @@ function restingHeight(box: HTMLElement): number {
  * cube as under the box's pickers with nothing in the box, wherever the page's come to from and whatever's in its box then
  * (restingHeight). So as a draft grows, or one the page opens with, the box grows down into the room under it, nothing over it
  * moving; once that's gone, it pushes the cube up under the title bar, never its controls out of the window (styles.css);
- * and a folder set up, the box takes its notice's place, nothing moving. Set again as the page, its welcome or the box changes
- * size, before it's painted (a ResizeObserver's callback comes before the paint); `key`: whose page it is.
+ * and a folder set up, the box takes its notice's place, nothing moving (`key`, whose page it is and whether its folder's to be
+ * set up, set again for the box). Set again as the page, its welcome or the box changes size, before it's painted (a
+ * ResizeObserver's callback comes before the paint).
  */
 export function useHomeRoom(page: RefObject<HTMLElement | null>, on: boolean, key: string): void {
   useLayoutEffect(() => {
@@ -38,13 +39,15 @@ export function useHomeRoom(page: RefObject<HTMLElement | null>, on: boolean, ke
     const welcome = home.querySelector<HTMLElement>(".kanban-welcome");
     // The room the box keeps under its pickers (.new-chat's) is part of the room under them.
     const kept = parseFloat(getComputedStyle(box).paddingBottom);
-    let rest = restingHeight(box);
     const place = () => {
-      // The box, or the notice it took the place of (a folder set up since), as it last was.
-      if (box.isConnected) rest = restingHeight(box);
+      const rest = restingHeight(box);
       const area = el.getBoundingClientRect().bottom - home.getBoundingClientRect().top;
-      const over = Math.max(0, Math.round((area - (welcome?.offsetHeight ?? 0) - rest + kept) / 2));
+      const tall = welcome?.offsetHeight ?? 0;
+      const over = Math.max(0, Math.round((area - tall - rest + kept) / 2));
       el.style.setProperty("--home-over", `${over}px`);
+      // What the box has pushed past the title bar's edge (the room over it gone, the welcome's top past the page's) fades out
+      // over as much of it as there is, 24 at most, as a scrolled list's top does (Nothing under a fade): none while it fits.
+      el.style.setProperty("--home-fade", `${Math.min(24, Math.max(0, Math.round(tall - (area - box.offsetHeight))))}px`);
     };
     place();
     const watch = new ResizeObserver(place);
@@ -52,6 +55,7 @@ export function useHomeRoom(page: RefObject<HTMLElement | null>, on: boolean, ke
     return () => {
       watch.disconnect();
       el.style.removeProperty("--home-over");
+      el.style.removeProperty("--home-fade");
     };
   }, [page, on, key]);
 }

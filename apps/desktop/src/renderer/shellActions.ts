@@ -149,14 +149,18 @@ function projectActions(s: Shell) {
         void queryClient.invalidateQueries({ queryKey: ["env-vars", project.id] });
         void queryClient.invalidateQueries({ queryKey: ["saved-keys"] });
       })().catch(report),
-    /** Keep the same board except when setup finds an existing checkout with a different local id. */
+    /**
+     * Keep the same board except when setup finds an existing checkout with a different local id: that one's, its page or its
+     * board as this one was.
+     */
     setUpProject: async (projectId: string, how: ProjectSetup, onStart: () => void) => {
       const { currentTeam: teamId, me } = s.state.cloud;
       const folder = how === "clone" ? undefined : await api.pickFolder(how);
       if (folder === null) return;
       onStart();
       const here = await setUpProject(projectId, how, folder, { teamId, userId: me?.id ?? null });
-      if (here && here !== projectId && s.board?.kind === "project") s.startNew(boardTarget(s.state.projects, here));
+      const { view } = s;
+      if (here && here !== projectId && s.board?.kind === "project") s.startNew(boardTarget(s.state.projects, here), s.setView, view.kind === "new" ? view.page : undefined);
     },
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),

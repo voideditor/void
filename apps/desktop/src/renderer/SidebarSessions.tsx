@@ -218,8 +218,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
     );
   }
   const menu = menuIn(row, context);
-  // Folded, its agents' lines and pull requests too (rowDetails), as on the board.
-  const { lines, history } = rowDetails(row, context, open);
+  const { lines, history } = rowDetails(row, context);
   return (
     <RightClickMenu entries={menu}>
       <Row

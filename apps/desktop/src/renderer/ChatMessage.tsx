@@ -175,7 +175,7 @@ function SharedRoute(props: RouteProps & { sharedId: string }) {
 }
 
 /** Those a chat whose name isn't known here goes without. */
-const UNNAMED = new Set(["sending", "failed", "unsent", "stopped"]);
+const UNNAMED = new Set(["sending", "failed", "stopped"]);
 
 /**
  * What a header says happened, and the chat's name. On its way, or not sent, one whose name isn't known here goes without, never
@@ -184,6 +184,7 @@ const UNNAMED = new Set(["sending", "failed", "unsent", "stopped"]);
 function wording({ status, sender, title }: RouteProps): { said: string; name: string } {
   const said = status ? LABEL[status] : "Received a message from";
   if (sender || title) return { said, name: title };
+  if (status === "unsent") return { said: "Message not sent", name: "" };
   return status && UNNAMED.has(status) ? { said: said.replace(/ (?:to|·)$/, ""), name: "" } : { said, name: "another chat" };
 }
 

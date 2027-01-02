@@ -45,17 +45,19 @@ function planSteps(input: unknown): string {
   return todos.flatMap((t) => (typeof t === "object" && t !== null && "content" in t && typeof t.content === "string" ? [`\n- ${t.content} (${"status" in t && typeof t.status === "string" ? t.status : "pending"})`] : [])).join("");
 }
 
-/** What became of a message (main/sendAnswer.ts SendEnd), and whom it was for, for the agent that sent it: stopped as it went, it was never told. */
-function sentWords(output: unknown): string | null {
+/** What became of a message (main/sendAnswer.ts SendEnd), whom it was for and how it began (two can go to one chat), for the agent that sent it: stopped as it went, it was never told. */
+function sentWords({ input, output }: { input?: unknown; output?: unknown }): string | null {
   const { id, name, title = name, by, status, inboxId, note } = fieldsOf(output);
   if (typeof status !== "string") return null;
   const said = (value: unknown, as: (words: string) => string) => (typeof value === "string" && value ? [as(value)] : []);
   const to = [...said(by, (who) => `${who}’s`), ...said(title, (it) => `“${it}”`), ...(id === title ? [] : said(id, (it) => `(${it})`))].join(" ");
-  return `[send_message${to && ` to ${to}`}: ${status}${typeof inboxId === "string" ? `, inboxId ${inboxId}` : ""}]${typeof note === "string" ? ` ${note}` : ""}`;
+  const words = said(fieldsOf(input).message, (it) => it.replace(/\s+/g, " ").trim()).join("");
+  const begins = words && `, “${words.slice(0, 80)}${words.length > 80 ? "…" : ""}”`;
+  return `[send_message${to && ` to ${to}`}${begins}: ${status}${typeof inboxId === "string" ? `, inboxId ${inboxId}` : ""}]${typeof note === "string" ? ` ${note}` : ""}`;
 }
 
-/** Before what's sent now: each message its agent was sending as that cuts it off (`ends`, what each call ends with). */
-export function sendingAt(ends: unknown[]): UIMessage["parts"] {
+/** Before what's sent now: each message its agent was sending as that cuts it off (`ends`: each call, and what it ended with). */
+export function sendingAt(ends: { input: unknown; output: unknown }[]): UIMessage["parts"] {
   const text = ends.flatMap((end) => sentWords(end) ?? []).join("\n");
   return text ? [{ type: "text", text: `<cut-off-as-you-sent>\n${text}\n</cut-off-as-you-sent>` }] : [];
 }
@@ -67,7 +69,7 @@ export function sendingAt(ends: unknown[]): UIMessage["parts"] {
 function replyWords(part: ReplyPart, plan?: ReplyPart): string[] {
   if (part.type === "text") return [part.text];
   if (!("toolCallId" in part)) return [];
-  const sent = part.type === "tool-send_message" ? sentWords(part.output) : null;
+  const sent = part.type === "tool-send_message" ? sentWords(part) : null;
   if (sent !== null) return [sent];
   return [`[${part.type.replace(/^tool-/, "")}]${part === plan && "input" in part ? planSteps(part.input) : ""}`];
 }

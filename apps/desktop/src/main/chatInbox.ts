@@ -230,7 +230,7 @@ async function receiptOf(s: Host, inboxId: string) {
     .or(sentAs(inboxId)).eq("sender_id", s.me.id).eq("via_chat", true).maybeSingle());
   if (s !== host) throw new Error("Your account changed.");
   if (!row && onItsWay(inboxId.toLowerCase())) throw new Error("That message may still be on its way, so Void can’t tell yet whether it was sent. Check it again in a little while, and don’t send it again till then.");
-  if (!row) throw new Error("Void couldn’t find that message. If it came back unconfirmed, it was never sent, so you can send it again, and if it was to replace a message, that one wasn’t replaced. Otherwise, its chat may not be shared any more.");
+  if (!row) throw new Error("Void couldn’t find that message. If it came back unconfirmed in the last few minutes, it was never sent, so you can send it again, and if it was to replace a message, that one wasn’t replaced. Otherwise, its chat may not be shared any more.");
   return { inboxId: row.id, id: row.chat_id, status: RECEIPT[row.status], text: row.text };
 }
 

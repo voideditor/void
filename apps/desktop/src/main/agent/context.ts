@@ -73,8 +73,8 @@ export interface ToolContext extends PromptContext, Capabilities {
   signal: AbortSignal;
   /** What a call ends with if it's stopped now, by its ID, where that isn't only that it was (a message on its way: messageChat.ts). */
   ends?: Map<string, () => unknown>;
-  /** What those cut off ended with, as each did (index.ts stoppable), for an agent that goes on without their answers (cli-agents/reply.ts). */
-  cutOff?: unknown[];
+  /** Those cut off and what each ended with, as it did (index.ts stoppable), for an agent that goes on without their answers (cli-agents/reply.ts). */
+  cutOff?: { input: unknown; output: unknown }[];
   /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string, outside?: OutsideUse) => Promise<boolean>;
   /** A message, questions, a proposal (a plugin, or what's outside its own session: reach.ts), a reply in their own words or a secret, waited for even with Full access. */

@@ -763,7 +763,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     await item.waitFor({ state: "hidden" });
   };
   await replacedOffline();
-  assert.match(await call.check(uuid()), /If it came back unconfirmed, it was never sent/);
+  assert.match(await call.check(uuid()), /If it came back unconfirmed in the last few minutes, it was never sent/);
   // Stopped as it's on its way, its row says what became of it, never Declined, and its agent's told the same (what its chat keeps).
   const checkNow = (id) => apps.get(sender).evaluate(async ({ app }, id) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -1026,6 +1026,23 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await reopened.locator('.kanban .task-row[data-title="Coordinate receipts"]').click();
   await reopened.locator(`.thread[data-chat="${chatOf}"]:visible .chat-message.outgoing >> nth=-1`).and(reopened.locator('[data-status="sent"]')).waitFor();
   await until(async () => (await reopened.evaluate((id) => window.api.readChat(id), chatOf)).messages.at(-1).parts.find((p) => p.type === "tool-send_message").output.inboxId === left.id, "kept by the server's ID");
+  // Not there, one just sent never arrived; one from an hour ago could have, its session archived since: that stays in doubt.
+  const calls = async () => (await reopened.evaluate((id) => window.api.readChat(id), chatOf)).messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-send_message").slice(-2);
+  await apps.get("laptop").evaluate(async ({ app }, [chat, ids, requests]) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    await load("./data").store.update(chat, (thread) => {
+      for (const message of thread.messages) for (const part of message.parts ?? []) {
+        const n = ids.indexOf(part.toolCallId);
+        if (n === -1) continue;
+        part.output = { ...part.output, status: "unconfirmed", inboxId: requests[n] };
+        message.createdAt = Date.now() - (n === 0 ? 3_600_000 : 0);
+      }
+      return true;
+    });
+    for (const id of ids) await load("./sentFate").sentHandlers.followSent(chat, id);
+  }, [chatOf, (await calls()).map((p) => p.toolCallId), [uuid(), uuid()]]);
+  await until(async () => (await calls())[1].output.status === "not-sent", "one just sent, and not there, never arrived");
+  assert.equal((await calls())[0].output.status, "unconfirmed", "an old one could have");
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 

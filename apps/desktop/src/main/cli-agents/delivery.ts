@@ -7,8 +7,8 @@ import { takingInput } from "../replies";
 import { cutOffAt, promptOf, sendingAt, unreadAt, wordsOf } from "./prompts";
 import type { AgentTurn, CutIn, TakeInput } from "./types";
 
-/** The app's calls an agent had going, cut off: what those that were sending a message ended with; `heard`, as it's been told, lets their answers go to it, and its next calls begin. */
-export type CutCalls = { ended: unknown[]; heard: () => void };
+/** The app's calls an agent had going, cut off: those that were sending a message, and what each ended with; `heard`, as it's been told, lets their answers go to it, and its next calls begin. */
+export type CutCalls = { ended: { input: unknown; output: unknown }[]; heard: () => void };
 
 interface Delivering {
   steers: Steered | undefined;

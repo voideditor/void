@@ -9,10 +9,10 @@ import { notOnboarded } from "./ReviewOnboard";
 import { lightOnceThere } from "./ui/light";
 
 /**
- * What's known of a bot: how it can't review, null where it can; the last review that said so as one of its popup's fixes was pressed; and what
- * closes its popup, if it has one.
+ * What's known of a bot: how it can't review, null where it can; when one of its popup's fixes was pressed, which only
+ * a review begun since has tried; and what closes its popup, if it has one.
  */
-interface Known { error: "reply" | "start" | null; tried?: string | undefined; close?: () => void }
+interface Known { error: "reply" | "start" | null; tried?: number; close?: () => void }
 
 /**
  * A popup as a PR bot stops being able to review (docs/design.md, PR bots; Andrew's call, Jan 1: "how can we show that there was an
@@ -34,11 +34,11 @@ export function useBotErrors(shell: Shell, actions: ShellActions) {
       const was = known.current.get(bot.id);
       const error = botError(reviewRuns, bot.id);
       const kind = error?.error ?? null;
-      if (was?.error === kind && (!was.tried || was.tried === error?.run)) continue;
+      if (was?.error === kind && (!was.tried || (error?.at ?? 0) <= was.tried)) continue;
       if (!error) was?.close?.();
       const now: Known = { error: kind };
       known.current.set(bot.id, now);
-      if (error && was) now.close = showErrorTill(`${bot.name} can’t review pull requests`, error.why, { id: `bot:${bot.id}`, actions: fixesOf(bot, error, () => acts.current, () => (now.tried = botError(acts.current.shell.state.reviewRuns, bot.id)?.run)) });
+      if (error && was) now.close = showErrorTill(`${bot.name} can’t review pull requests`, error.why, { id: `bot:${bot.id}`, actions: fixesOf(bot, error, () => acts.current, () => (now.tried = Date.now())) });
     }
   }, [reviewRuns, repoReviewers]);
   // Signed out: the page its buttons go to is gone.
@@ -93,5 +93,7 @@ function fixesOf(bot: RepoReviewer, { why, error }: { why: string; error: "reply
   };
   const runs = { label: "See runs", run: () => (uncovered(), acts().shell.setView(botPage(bot, "runs"))) };
   if (error === "start") return [runs];
+  // No provider: no models to pick from.
+  if (sent?.to === "add-provider") return [settings];
   return sent || toToggles ? [model, settings] : [settings, model];
 }

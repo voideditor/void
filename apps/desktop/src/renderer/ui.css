@@ -1726,6 +1726,7 @@ svg.group-icon {
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   line-height: var(--leading-md);
+  overflow-wrap: anywhere;
 }
 
 /* Why, which can be long: up to 8 lines, then it scrolls. */

@@ -158,7 +158,7 @@ test("PR bots are waited on with CI: one not on GitHub yet, then what it found",
     const [text] = reports(chat);
     assert.match(text, /: 2 passed, 4 failed, 1 skipped\n/);
     assert.match(text, /- Docs failed: \S+\n {2}Its log: /);
-    for (const line of [`- UI Review failed: Escape does nothing. [Its comment](${link}9)`, `- Docs passed: One typo. [Its comment](${link}10)`, "- Speed was canceled.", "- Style couldn’t run: Your API key has expired.", "- Links ended with no verdict: Connection lost"]) assert.ok(text.split("\n").includes(line), text);
+    for (const line of [`- UI Review failed: Escape does nothing. [Its comment](${link}9)`, `- Docs passed: One typo. [Its comment](${link}10)`, "- Speed was canceled.", "- Style couldn’t run: Your API key has expired.", "- Links ended with no verdict: Connection lost."]) assert.ok(text.split("\n").includes(line), text);
     // Another commit's reviews aren't this one's.
     bots.going = ["UI Review"];
     github({ "#2": { commit: B, suites: [suite({ build: "SUCCESS" })] } });

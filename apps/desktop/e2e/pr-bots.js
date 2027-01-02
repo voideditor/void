@@ -125,8 +125,8 @@ async function alone() {
   await popup.waitFor();
   // Another fails while it's up: the fix is for that one too, so what's saved as it's picked doesn't bring it back.
   fs.rmSync(path.join(feature.tree, "f4.md"));
-  const meanwhile = push(feature.tree, "f4a.md", "break the review\n");
-  await until(() => checksOf(meanwhile).length === 2);
+  const another = push(feature.tree, "f4a.md", "break the review\n");
+  await until(() => checksOf(another).length === 2);
   await page.evaluate(() => document.querySelector('.tree .row-expand[aria-expanded="false"]')?.click());
   await inSidebar.waitFor({ state: "attached" });
   await popup.getByRole("button", { name: "Change model" }).click();

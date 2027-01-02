@@ -72,7 +72,9 @@ mac:
         - x64
   artifactName: Void-${arch}.${ext}
 win:
-  icon: build/icon.png
+  # The cube alone with its shadow (brand/void-logo/master/png/void-mark-shadow-2048.png, its empty margins cut), on no white
+  # square as the Mac's is (Andrew's call, Jan 1).
+  icon: build/icon-win.png
   executableName: void-desktop
   target:
     - target: nsis

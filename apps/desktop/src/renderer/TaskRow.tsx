@@ -17,7 +17,7 @@ import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { dragFrom } from "./sessionDrag";
-import type { ChatState } from "./sessionState";
+import type { ChatState } from "../shared/sessionState";
 import { TriggerMark } from "./Triggers";
 import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";

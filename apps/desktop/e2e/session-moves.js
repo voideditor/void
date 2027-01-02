@@ -352,7 +352,7 @@ async function launch() {
   await onBoard(HELPER).waitFor({ state: "detached" });
   const under1 = await onto(onBoard(LINKS), onBoard(NIGHTLY));
   await until(() => saved(LINKS).parentId === NIGHTLY.id);
-  await onBoard(LINKS).waitFor();
+  await page.locator(`.kanban .task-row.sub[data-title="${LINKS.title}"]`).waitFor();
   const kept1 = { sub: await onBoard(LINKS).evaluate((el) => el.matches(".sub")), board: await page.locator(".kanban").isVisible() };
   const out1 = await onto(onBoard(LINKS), page.locator('.kanban-group[data-group="sessions"] .kanban-heading'));
   await until(() => !saved(LINKS).parentId);

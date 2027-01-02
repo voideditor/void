@@ -2,24 +2,13 @@ import { isToolUIPart, type UIMessage } from "ai";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { savedPart } from "../shared/compacting";
 import type { SeenUpTo, ThreadHead } from "../shared/types";
-import { api, on } from "./api";
+import { api } from "./api";
 import { useShown } from "./kept";
+import { isLooking, onLooking } from "./looking";
 
-// A chat's New line (docs/design.md, Divider: `.divider.new`): a chat left (put away, or the window left for another app's) is
+// A chat's New line (docs/design.md, Divider: `.divider.new`): a chat left (put away, the window left for another app's, or Settings opened over it) is
 // read as far as it showed then (Thread.seenUpTo); back to it, what's come since has a line over it, New, till it's left
 // and come back to again (sending something keeps it).
-
-/** The window has the focus, as the main process says: its browser pane's page having it, it has it still. */
-let windowFocused = true;
-const listeners = new Set<() => void>();
-on("window:focus", (focused) => {
-  windowFocused = focused;
-  for (const listener of listeners) listener();
-});
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
 
 type Part = UIMessage["parts"][number];
 
@@ -109,13 +98,13 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
     };
     let present = false;
     const look = () => {
-      if (present === windowFocused) return;
-      present = windowFocused;
+      if (present === isLooking()) return;
+      present = isLooking();
       if (present) back();
       else save();
     };
     look();
-    const stop = subscribe(look);
+    const stop = onLooking(look);
     return () => {
       stop();
       if (present) save();
@@ -128,7 +117,7 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   }, [shown, id]);
   // A reply ended while it's watched: read so far, should the app quit before it's left.
   useLayoutEffect(() => {
-    if (showing.current && windowFocused && finishedAt) save();
+    if (showing.current && isLooking() && finishedAt) save();
   }, [finishedAt, save]);
   const upTo = from.id === id ? from.upTo : null;
   const mark = useMemo<NewMark>(() => ({ from: upTo, drawn: (messages, replying) => void (shownNow.current = { shown: messages, replying }) }), [upTo]);

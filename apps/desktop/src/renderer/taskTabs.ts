@@ -3,7 +3,7 @@ import { readAhead } from "./chatMessages";
 import { renameThread } from "./queries";
 import type { AgentTab } from "./ChatTabs";
 import { draggedChat, type Dragged, type Onto } from "./sessionDrag";
-import { chatState, goingOf, type ChatState } from "./sessionState";
+import { chatState, goingOf, type ChatState } from "../shared/sessionState";
 import type { AgentChat, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 

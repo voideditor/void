@@ -225,8 +225,8 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
  * earlier plan's, a report's, a message's), each as it is in a reply, as far from the next, and as it is outside it pointed at: its
  * box behind it, what takes its click 6 past its words and no more (the user's call, Jan 1: "uniform bg way to indicate
  * interactivity on hover"; nothing behind it from Dec 29, Andrew's: "the sub tool items should not get a bg when hovered"; rows
- * filled across from Dec 23). Its right padding 6 clear of the scrollbar's room, as its left is 12, so a long line's box, 6 past
- * its words, fits as it does outside; nothing in it scrolls sideways (what's opened wraps).
+ * filled across from Dec 23). 12 in at both sides, the scrollbar's room in its right; nothing in it scrolls sideways (what's
+ * opened wraps), so a line as wide as it has its box stop at its edge.
  */
 .tool-group-body {
   display: flex;
@@ -236,7 +236,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled, .tool-call-button)::
   overflow-x: hidden;
   overflow-y: auto;
   margin: 4px 0 2px;
-  padding: 8px calc(16px - var(--scrollbar-size)) 8px 12px;
+  padding: 8px calc(12px - var(--scrollbar-size)) 8px 12px;
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-lg);
 }

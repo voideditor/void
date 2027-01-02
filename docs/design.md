@@ -1292,8 +1292,8 @@ with it, open or closed. Opened, a run of calls is in a box under its line, neve
 from the next (8) and what it opens to under it, and as it is pointed at: its box behind it, what takes its click 6 past its words
 and no more, its words' color as it was (Mathew's rule, Jan 1: no color change on hover, "uniform bg way to indicate interactivity
 on hover"; nothing behind one, nor any room round it a click, from Andrew's call of Dec 29, "the sub tool items should not get a
-bg when hovered", kept Dec 31 while a line's words brightened pointed at; rows filled across from Dec 22). Its right side 6 clear
-of the scrollbar's room, as its left, so a long line's box fits; nothing in it scrolls sideways. What a call, a report or a message opens to
+bg when hovered", kept Dec 31 while a line's words brightened pointed at; rows filled across from Dec 22). Nothing in it scrolls
+sideways, so a line as wide as it has its box stop at its edge. What a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one

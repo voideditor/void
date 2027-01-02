@@ -350,8 +350,8 @@ function createWindow(): BrowserWindow {
   dictationWindow.watch(win);
   void win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
   if (smokeTest) win.webContents.once("did-finish-load", () => void runSmokeTest(win));
-  // Shown once the page says it's drawn (windowDrawn); should it not, a while after it's ready.
-  else if (!hidden) win.once("ready-to-show", () => setTimeout(() => !win.isDestroyed() && !win.isVisible() && win.show(), 6000));
+  // Shown once the page says it's drawn (windowDrawn); should it not, a while after it's loaded (not ready-to-show, which waits for a frame too).
+  else if (!hidden) win.webContents.once("did-finish-load", () => setTimeout(() => !win.isDestroyed() && !win.isVisible() && win.show(), 6000));
   return win;
 }
 

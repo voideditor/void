@@ -642,7 +642,7 @@ function checkKanban(theme, { rows, headings }) {
       // With groups off, its status is that first column (the user's call, Dec 26: "put the status things back on the left").
       && Math.abs(r.state.x - (!STATUS_FIRST ? (r.creator ?? r.timeCell).x - 8 - 14 : r.columns[0] + r.inset)) < 0.01
       && (!r.prs || Math.abs(r.prs.cx - r.history.x - 12) < 0.01) && (!r.person || (r.person.w === 20 && r.person.h === 20 && r.person.x === r.title.x))),
-    at("history (its icon at its start, how many pushes after it), status, who and time 8px apart, with no room for who on a row with nobody; its time as far in from the row's end as its first column from its start, but for the 12 its rows are in from their heading"),
+    at("history (its icon at its start, how many after it), status, who and time 8px apart, with no room for who on a row with nobody; its time as far in from the row's end as its first column from its start, but for the 12 its rows are in from their heading"),
     rows.map((r) => [r.name, r.history, r.creator, r.timeCell.cx, r.state?.x, r.state?.r, r.row.r, r.columns[0] - r.row.x]),
   );
   const centered = offCenter(

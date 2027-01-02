@@ -41,6 +41,7 @@
 .connect-method:hover,
 .question-option:hover,
 .run-button:hover,
+.send:hover,
 .file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover,
@@ -210,12 +211,10 @@
 }
 
 /* Pointed at, a button in its own color has a film of its words' color
-   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. Send's circle too,
-   the film inside it. */
+   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.update-card:hover > .update-button,
-.send:hover {
+.update-card:hover > .update-button {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
 
@@ -255,14 +254,8 @@
   color: var(--faint);
 }
 
-/*
- * The mic: Send's size and shape beside it (24), its --hover a circle as Send is (the user's calls, Dec 31: "the dictation
- * background should be circular. Since the send button is circular", "probably mic too"; Jan 1: "sendbutton/dictate circle are
- * still WAYYYYY too big"); dictating, pressed (.on), the voice's meter in its place.
- */
+/* The mic: a circle, as Send beside it is (Andrew's call, Jan 1: "keep the circular backgrounds of the microphone and send buttons"). */
 .dictation {
-  width: var(--control-sm);
-  height: var(--control-sm);
   border-radius: 50%;
 }
 
@@ -2782,9 +2775,12 @@ svg.group-icon {
 }
 
 /* A shortcut (Keys): its keys on the line as words are, a pixel apart; ⌘ ⇧ ⌥ ↩ drawn, on its lowercase letters' middle as an
-   icon beside words is, each's character kept, unseen. */
+   icon beside words is, each's character kept, unseen. Never on two lines nor squeezed, whatever it's in: what's beside it gives
+   way, or wraps, first. */
 .keys {
+  flex: none;
   font: inherit;
+  white-space: nowrap;
 }
 
 /* Not `> * + *`, the same keys: a sibling rule of any element restyled the whole page as Settings, a menu or a tooltip came and went. */

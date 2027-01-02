@@ -256,6 +256,8 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(ages.length === offered.length && ages.every((age) => /^(just now|\d+m ago)$/.test(age)), "each says how long ago it was last linked, at its right", ages);
   check(JSON.stringify(offered) === JSON.stringify(["Demo app", "Pricing cards", "Outside notes", "Work page", "Peek"]), "an empty browser tab offers the previews its chat's replies linked: each once, the last linked first, none this computer doesn't have", offered);
   check(counted === String(offered.length), "the new tab said how many after Browser", counted);
+  const listWide = await page.locator(".linked-previews").evaluate((el) => ({ list: el.getBoundingClientRect().width, room: el.parentElement.clientWidth }));
+  check(listWide.list >= 280 && listWide.list <= 480, "the list is 280 wide at least, 480 at most", listWide);
   const tabCount = await page.locator(".side .side-tab").count();
   await page.locator(".linked-previews .list-item", { hasText: "Pricing cards" }).click();
   await until(async () => (await shownAddress()).includes(`/${cards}/`), "the preview picked", 8000);
@@ -302,13 +304,13 @@ const saved = (id) => threads().find((t) => t.id === id);
   await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Main agent's chat", 10000);
   const revealed = { tab: await shownTab(), address: await shownAddress() };
   check(revealed.tab === "Main agent" && revealed.address.includes(`/${/preview\/([0-9a-f-]{36})/.exec(listed?.previews?.[0]?.link ?? "")?.[1]}/`), "clicked, it opens in the Main agent's own column, in front, the user staying where they are (no switching to the agent)", revealed);
-  await ask(tool("message_agent", { agent: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }));
+  await ask(tool("send_message", { to: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }));
   const asked = await until(() => page.evaluate((chat) => window.api.getState().then((s) => s.requests.find((q) => q.threadId === chat)?.id ?? null), branchChat?.id), "the branch's agent to ask to run its server");
   await page.evaluate((id) => window.api.answerRequest(id, true), asked);
   await reported(++reports);
   const slowLink = (await call("list_agents", {})).out?.agents?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
   await ask(`The slow one: ${slowLink}`);
-  await ask(tool("message_agent", { agent: listed?.branch, message: "/system" }));
+  await ask(tool("send_message", { to: listed?.branch, message: "/system" }));
   // Its report quotes its system prompt, which the mock would quote back word by word for minutes: in, its reply to it going
   // (not just asked of the page: a stop then is no stop), then stopped.
   await until(() => reportsIn() > reports, "its report on its system prompt");

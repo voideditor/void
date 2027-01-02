@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, Fork, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { isAppsWorktree } from "./backgroundWorktrees";
@@ -42,9 +42,12 @@ export const lastStatuses = (): Record<string, WorktreeStatus> => Object.fromEnt
 export const clearStatusCache = () => lastStatus.clear();
 
 // A focus refresh can ask about every worktree in every project at once. Bound only these background
-// commands together, leaving interactive Git operations free to run while the queue drains.
+// commands together, leaving interactive Git operations free to run while the queue drains. And one of the
+// computer's cores free, for the window to draw with: on 3 (CI's Macs), 6 at once had the page waiting for one
+// 20 to 90 ms at a time as the window's come back to, at a low priority too (children.ts); 2 don't, and all of it's
+// read in 1 s, not 0.8.
 const waiting: (() => void)[] = [];
-let slots = 6;
+let slots = Math.max(1, Math.min(6, availableParallelism() - 1));
 async function statusGit(dir: string, ...args: string[]): Promise<string> {
   if (slots) slots--;
   else await new Promise<void>((ready) => waiting.push(ready));

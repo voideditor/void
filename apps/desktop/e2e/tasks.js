@@ -1,6 +1,6 @@
 // Tasks: a worktree's chat starts agents (start_session), each on a branch off it, a worktree of its own where it works, one
 // of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The task's agent follows them
-// (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
+// (list_agents) and messages them (send_message); each turn of an agent's that it began ends with its report in the task's
 // chat ("[agent report] …", a line of the app's: "Received the result from" its agent, its final message), which starts
 // its turn: none for one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu
 // or either chat.
@@ -338,11 +338,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   );
   await showChat("Plan the work");
 
-  // ---- message_agent: its turn on the message, counted in the task's chat even without background work; its report after
+  // ---- send_message: its turn on the message, counted in the task's chat even without background work; its report after
   /** The Main agent once `n` reports are in, the last answered, and it's done: the last. */
   const reportedAgain = async (n) => (await until(async () => reports().length === n && saved(T).messages.at(-1).role === "assistant" && !(await replying(T.id)) && reports().at(-1).text, 40000)) || "";
   let count = reports().length;
-  const asking = ask(T, tool("message_agent", { agent: branch, message: "Also add a footer" }), 60000);
+  const asking = ask(T, tool("send_message", { to: branch, message: "Also add a footer" }), 60000);
   const working = await until(() => replying(branchChat.id), 20000);
   const strip = page.locator(`.thread[data-chat="${T.id}"] .running:visible`);
   // Its tab says so, by its dot (the task's row's, for them all); the task's chat has no count of its own for it (the user's
@@ -352,7 +352,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const lit = await until(async () => (await dots()).includes("Agent 1:running"), 3000);
   check(working && lit && (await strip.count()) === 0, "an agent at work: its tab's dot says so, and the task's chat counts no agents running", { working, strip: await strip.allInnerTexts(), tabs: await dots() });
   message = await asking;
-  check(outputOf(message, "message_agent")?.sent === true, "message_agent sends the agent a message");
+  check(outputOf(message, "send_message")?.sent === true, "send_message sends the agent a message");
   let after = await reportedAgain(count + 1);
   check(after.startsWith("[agent report] Add the page finished") && after.includes("> Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
   // Its turn was the Main agent's to read, its report the Main agent's: nothing new to you on its tab.
@@ -363,11 +363,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
 
   // ---- an agent whose reply fails: its report says so; messaged again, it goes on
   count = reports().length;
-  await ask(T, tool("message_agent", { agent: branch, message: "fail" }), 60000);
+  await ask(T, tool("send_message", { to: branch, message: "fail" }), 60000);
   after = await reportedAgain(count + 1);
   check(after.startsWith("[agent report] Add the page failed"), "an agent's failed reply: its report says so", after.slice(0, 200));
   count = reports().length;
-  await ask(T, tool("message_agent", { agent: branch, message: "Try again" }), 60000);
+  await ask(T, tool("send_message", { to: branch, message: "Try again" }), 60000);
   after = await reportedAgain(count + 1);
   check(after.startsWith("[agent report] Add the page finished") && after.includes("> Try again"), "messaged again, it replies and is done", after.slice(0, 300));
 
@@ -410,7 +410,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await sleep(500);
   check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
-  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
+  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").evaluateAll((all) => all.map((el) => el.className));
   check((await floating()).length === 0, "nothing over its input box: its branch's work is its Main agent's to ship", await floating());
   const sideAfter = await halves();
   check(
@@ -615,7 +615,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     "move_session, moved: its own chat under this one, reporting to it, after its tabs; the one beside it still under it (its nesting kept); each still working where it did",
     { output: outputOf(message, "move_session"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], places: [joined.worktreePath, alongside.worktreePath] },
   );
-  check(JSON.stringify(outputOf(message, "move_session")?.sessions?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
+  check(JSON.stringify(outputOf(message, "move_session")?.sessions?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for send_message");
   // Each told where it is now, never where it was, and who's there: how its agent finds the others.
   const here = [M, L].map((t) => saved(t).messages.find((m) => m.app && m.text.startsWith("[agent report] This chat "))?.text ?? null);
   check(

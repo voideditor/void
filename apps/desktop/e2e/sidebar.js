@@ -906,6 +906,8 @@ const savedThreads = () => savedChats(DATA);
   // The tab picked and the row marked one chat's (the user's call, Dec 31: "whatever tab you're selecting is the same as whatever agent
   // row you're selecting in the left sidebar"): wrapped round to its last, Set up payments.
   check(same(await selected(), ["Set up payments"]), "whichever of its chats shows, its row in its project's list the selected one, as its tab is", await selected());
+  const newKeys = await page.locator(".sidebar-top kbd.keys.row-keys").evaluateAll((els) => els.map((el) => [el.textContent, el.querySelectorAll(".key-drawn svg").length]));
+  check(same(newKeys, [process.platform === "darwin" ? ["⌘N", 1] : ["Ctrl+N", 0]]), "New's row has its shortcut as every other's drawn (Keys): ⌘N, its ⌘ drawn", newKeys);
   await shortcut("N", "meta");
   const boxFocused = await boxReady();
   const boardTitle = await page.locator(".kanban .board-title").textContent().catch(() => null);
@@ -932,7 +934,7 @@ const savedThreads = () => savedChats(DATA);
     enter: [...document.querySelectorAll(".lucide-corner-down-left")].filter((icon) => !icon.closest(".composer-hint-keys")).length,
   }));
   // An arrow alone, no ring round it (the user's call, Dec 23: "the send button should just be a arrow no ... RING AROUND IT").
-  check(/\bsend-icon\b/.test(sendIcon.send ?? "") && sendIcon.enter === 0, "Send is an up arrow alone, with no enter icons anywhere but its hint's keys", sendIcon);
+  check(/\blucide-arrow-up\b/.test(sendIcon.send ?? "") && sendIcon.enter === 0, "Send is an up arrow alone, with no enter icons anywhere but its hint's keys", sendIcon);
   await shot("preview-kanban-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
   // ⌃Tab on a board (no tabs): nothing. In the task, a box having been on its worktree, its tabs still go around, never out to
   // the board's box: ⌃⇧Tab from its first, its last; ⌃Tab from its last, its first.
@@ -1152,7 +1154,7 @@ const savedThreads = () => savedChats(DATA);
   const openedByAction = await titleIs("Add login");
   const drawn = await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   await page.waitForTimeout(500);
-  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count();
+  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").count();
   check(
     openedByAction &&
       drawn &&

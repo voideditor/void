@@ -293,7 +293,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     { fitting, ...edges },
   );
   // As narrow as the column goes, too narrow for all the room round a tab: one picked with more after it has its end, its ×
-  // there, clear of the fade.
+  // there, clear of the fade. Background's, the longest: a New tab's fits with all of it, just.
   const pull = async (dx) => {
     const handle = await page.locator(".main-split > .split-handle").boundingBox();
     await page.mouse.move(handle.x + handle.width / 2, handle.y + 200);
@@ -304,12 +304,17 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   const wide = (await page.locator(".side").boundingBox()).width;
   await pull(400);
   const narrow = (await page.locator(".side").boundingBox()).width;
-  await side.nth(was.length + 3).locator(".side-tab-main").click();
+  const long = side.nth(was.length + 3).locator(".side-tab-main");
+  await long.click();
+  await choice("Background").click();
+  await until(async () => (await sideTabs())[was.length + 3] === "Background*");
+  await side.nth(was.length + 4).locator(".side-tab-main").click();
+  await long.click();
   const clear = await sideList.evaluate((el) => {
     const [list, tab] = [el.getBoundingClientRect(), el.querySelector(".side-tab.selected").getBoundingClientRect()];
-    return { after: Math.round(list.right - tab.right), before: Math.round(tab.left - list.left), list: Math.round(list.width) };
+    return { after: Math.round(list.right - tab.right), before: Math.round(tab.left - list.left), tab: Math.round(tab.width), list: Math.round(list.width) };
   });
-  check(narrow < 230 && clear.after >= 24 && clear.before >= 0, "the column at its narrowest: a tab picked has its end clear of the fade", { wide, narrow, ...clear });
+  check(narrow < 270 && clear.list < 64 + clear.tab + 32 && clear.after >= 24 && clear.before >= 0, "the column at its narrowest: a tab picked has its end clear of the fade", { wide, narrow, ...clear });
   await pull(narrow - wide);
   for (let i = 0; i < 8; i++) {
     await side.last().hover();

@@ -105,14 +105,14 @@ async function run(app, page) {
 
   // From the chat's end to a match far up it: the button back down is there in the first frame that shows it, not one later.
   await page.locator(`${MAIN} .messages`).evaluate((el) => (el.scrollTop = el.scrollHeight));
-  await page.locator(`${MAIN} .scroll-down`).waitFor({ state: "detached", timeout: 5000 });
+  await page.locator(`${MAIN} .scroll-down.shown`).waitFor({ state: "detached", timeout: 5000 });
   const jumped = await page.locator(`${MAIN} .find-input`).evaluate(async (input, main) => {
     const scroll = document.querySelector(`${main} .messages`);
     const from = scroll.scrollTop;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Looking into part 0");
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await new Promise(requestAnimationFrame);
-    return { up: from - scroll.scrollTop, button: !!document.querySelector(`${main} .scroll-down`) };
+    return { up: from - scroll.scrollTop, button: !!document.querySelector(`${main} .scroll-down.shown`) };
   }, MAIN);
   check(jumped.up > 70 && jumped.button, "a match far up the chat: the button back down comes in the same frame", jumped);
   await page.locator(`${MAIN} .find-input`).fill("Looking into part");

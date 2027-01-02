@@ -26,6 +26,12 @@ const unavailable = [
   { id: randomUUID(), title: "Polish the settings page", deviceId: randomUUID() },
 ];
 
+/** As an earlier version saved them, with a tool for each. */
+const earlier = [
+  { type: "tool-message_chat", toolCallId: "old-chat", state: "output-available", input: { id: target.id, message: "Ready for the notes?" }, output: { ...target, status: "sent" } },
+  { type: "tool-message_agent", toolCallId: "old-agent", state: "output-available", input: { agent: "Proofreader", message: "Check the spelling." }, output: { sent: true, id: randomUUID(), name: "Proofreader", status: "wake" } },
+];
+
 function seed() {
   for (const dir of [path.join(DATA, "threads"), HOME, world.BIN]) fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "atlas", name: "Atlas" }]));
@@ -40,13 +46,13 @@ function seed() {
   ];
   save({ ...base, ...source, messages: exchange("Which session is working on the sidebar?", "**Add sidebar shortcut** is adding a keyboard shortcut to show and hide it.") });
   save({ ...base, ...target, messages: exchange("Add a keyboard shortcut to toggle the sidebar on Mac and Windows.", "I wired up `⌘B` on macOS and `Ctrl+B` on Windows. Both use the same action as the sidebar button, so the menu stays in sync.") });
-  save({ ...base, ...third, messages: exchange("Tidy the release notes for 2.0.", "I grouped the notes by area and cut the duplicates.") });
+  save({ ...base, ...third, messages: exchange("Tidy the release notes for 2.0.", "I grouped the notes by area and cut the duplicates.").map((m) => m.role === "user" ? m : { ...m, parts: [...earlier, { type: "text", text: m.text }] }) });
   for (const chat of unavailable) save({ ...base, ...chat, createdAt: at - 60_000, messages: [] });
 }
 
 const thread = (page, chat) => page.locator(`.thread[data-chat="${chat.id}"]:visible`);
 const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
-const send = ({ id }, message) => tool("message_chat", { id, message });
+const send = ({ id }, message) => tool("send_message", { to: id, message });
 
 async function turn(page, lines) {
   const box = thread(page, source).locator(".thread-composer [role=textbox]");
@@ -70,7 +76,7 @@ async function turn(page, lines) {
   // The first turn loses its connection *after* the tools ran. Resume must not deliver a second copy.
   if (lines.includes("/fail once")) {
     const partial = await settled(true);
-    const sent = partial.find((p) => p.type === "tool-message_chat");
+    const sent = partial.find((p) => p.type === "tool-send_message");
     assert.equal(sent?.state, "output-available", sent?.errorText || JSON.stringify(partial));
     assert.equal(saved(target).messages.at(-2)?.text, body, "delivered before Resume");
     await interruptedLine(page, "Cannot connect to API: the mock's connection dropped.").waitFor();
@@ -89,9 +95,9 @@ async function delivery(page) {
     tool("read_chat", { id: target.id }),
     "/fail once",
   ]);
-  assert.deepEqual(calls.map((p) => p.type), ["tool-list_chats", "tool-read_chat", "tool-message_chat", "tool-read_chat"]);
+  assert.deepEqual(calls.map((p) => p.type), ["tool-list_chats", "tool-read_chat", "tool-send_message", "tool-read_chat"]);
   const [listed, before, sent, after] = calls;
-  assert.equal(listed.output.chats[0].id, sent.input.id);
+  assert.equal(listed.output.chats[0].id, sent.input.to);
   assert.deepEqual(sent.output, { ...target, status: "sent" });
   assert.ok(!before.output.transcript.includes(body) && after.output.transcript.includes(body));
   const from = saved(source);
@@ -117,13 +123,20 @@ async function rejected(page) {
   const calls = await turn(page, invalid);
   // Schema errors (blank text) can be emitted as dynamic-tool rather than a typed part.
   const results = calls.map((p) => [p.type === "dynamic-tool" ? p.toolName : p.type.slice(5), p.state]);
-  assert.deepEqual(results, invalid.map(() => ["message_chat", "output-error"]));
+  assert.deepEqual(results, invalid.map(() => ["send_message", "output-error"]));
   const log = thread(page, source).locator(".messages:visible");
   assert.equal(await log.locator('.chat-message.outgoing[data-status="failed"]').count(), invalid.length);
   assert.equal(await log.locator('.chat-message.outgoing[data-status="sent"]').count(), 1);
+  // By its name, a chat outside its session is never found: an ID alone reaches one.
+  const [named] = await turn(page, [tool("send_message", { to: target.title, message: body })]);
+  assert.equal(named.state, "output-error");
+  assert.match(named.errorText, /There’s no one with that name in your session/);
+  const [replacing] = await turn(page, [tool("send_message", { to: target.id, message: body, replaces: randomUUID() })]);
+  assert.equal(replacing.state, "output-error");
+  assert.match(replacing.errorText, /Only a message waiting for a teammate to accept it can be replaced/);
   assert.equal(saved(target).messages.length, 4);
   for (const chat of unavailable) assert.deepEqual(saved(chat).messages, []);
-  console.log("ok   rejects self, blank, archived, other account and other device without sending");
+  console.log("ok   rejects self, blank, archived, other account, other device and a chat by name without sending");
 }
 
 // A chat answers the chat whose message came last unasked; any other send from it asks the user, as does the chat its
@@ -137,7 +150,7 @@ async function answered(page) {
   await thread(page, source).locator('.thread-composer button[aria-label="Send"][data-ready]').waitFor();
   await box.press("Enter");
   const last = (log) => log.findLast((m) => m.role === "user");
-  const tried = (log, text) => log.slice(log.findIndex((m) => m.text === text)).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-message_chat");
+  const tried = (log, text) => log.slice(log.findIndex((m) => m.text === text)).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-send_message");
   const asks = [];
   const end = Date.now() + 60_000;
   let from;
@@ -165,6 +178,14 @@ async function answered(page) {
   assert.match(tried(from, again)[0]?.output?.status ?? "", /^(sent|queued)$/, "approved");
   assert.deepEqual(last(to).viaChat, source, "the user's to send, so no answer mark");
   console.log("ok   a chat answers the chat that messaged it unasked; its other sends, and an answer's answer, ask the user");
+}
+
+async function earlierCalls(page) {
+  await page.locator(`.project-tasks .row[data-title="${third.title}"]`).click();
+  const log = thread(page, third).locator(".messages:visible");
+  await log.locator('.chat-message.outgoing[data-status="sent"]').waitFor();
+  assert.deepEqual(await log.locator(".chat-message-route").allTextContents(), [`Sent a message to ${target.title}`, "Messaged Proofreader"]);
+  console.log("ok   messages sent by an earlier version's tools still show");
 }
 
 async function capture(page, name, open) {
@@ -288,6 +309,7 @@ async function exercise(takeShots) {
     if (!takeShots) {
       await rejected(page);
       await answered(page);
+      await earlierCalls(page);
     }
     assert.deepEqual(errors, []);
     return chats;

@@ -139,7 +139,8 @@ export interface Api {
   messageReceipts: (userId: string, ids: string[]) => Promise<MessageReceipt[]>;
   revokeTeammateMessage: (id: string) => Promise<void>;
   declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;
-  respondTeammateMessage: (id: string, accept: boolean) => Promise<void>;
+  /** `place`: the request it was at first (placeOf), to say so if it was edited meanwhile. */
+  respondTeammateMessage: (id: string, accept: boolean, place?: string) => Promise<void>;
   getTeammateMessages: (direction?: MessageDirection) => Promise<TeammateMessages>;
   setTeammateMessages: (value: TeammateMessages, direction?: MessageDirection) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */

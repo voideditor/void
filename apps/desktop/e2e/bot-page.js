@@ -66,7 +66,7 @@ const SHORT = SHA.totals.slice(0, 7);
 // Each one's pull request, newest first as GitHub lists them; what Tests said on the totals' is there.
 const PRS = { totals: { number: 7, title: "Round totals to cents", url: github.url(7) }, receipt: { number: 6, title: "Add the receipt page", url: github.url(6) } };
 for (const [branch, { number, title }] of Object.entries(PRS)) github.open({ number, title, branch, at });
-github.comment({ id: 9001, pr: 7, by: "octo", body: `**Tests** · Failed · ${SHORT}\n\nNothing tests the rounding`, at: new Date(at + 31 * 60_000).toISOString() });
+github.comment({ id: 9001, pr: 7, by: "octo", body: `**Tests** · Failed · ${SHORT}\n\nNothing tests the rounding: see [the guide](https://example.com/rounding) and [the receipt](${github.url(6)})`, at: new Date(at + 31 * 60_000).toISOString() });
 // Both seen before the app opens, at the commits they're at: nothing's happened to either, so no bot's told of one.
 fs.writeFileSync(path.join(DATA, "pull-requests.json"), JSON.stringify({ since: at, prs: Object.fromEntries(Object.entries(PRS).map(([branch, { url }]) => [url, { sha: SHA[branch], draft: false, open: true }])) }));
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
@@ -687,6 +687,24 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(same(other, { tab: "#6", pr: "Add the receipt page #6", picked: ["run:run-receipt"] }), "another run clicked: its pull request in that one's place", other);
   await page.locator('.bot-page .running-row[data-running="run:run-totals"]').click();
   await page.locator(".bot-page .bot-transcript .pr-title-link", { hasText: "Round totals to cents" }).waitFor({ timeout: 5000 });
+
+  // ---- its links open in the system's browser: no chat's shown, so there's no column for a tab of theirs. No browser tab is made
+  // for one either, which would load its page out of sight.
+  await app.evaluate(({ shell }) => {
+    globalThis.opened = [];
+    shell.openExternal = async (url) => void globalThis.opened.push(url);
+  });
+  const pages = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().length);
+  const pagesBefore = await pages();
+  const inPr = page.locator(".bot-page .bot-transcript");
+  for (const link of ['.pr-comment a:text-is("the guide")', '.pr-comment a:text-is("the receipt")', ".pr-title-link", ".pr-github"]) await inPr.locator(link).click();
+  await until(() => app.evaluate(() => globalThis.opened.length >= 4), 5000);
+  const followed = { opened: await app.evaluate(() => globalThis.opened), pages: (await pages()) - pagesBefore, pr: (await openPr()).tab };
+  check(
+    same(followed, { opened: ["https://example.com/rounding", PRS.receipt.url, PRS.totals.url, PRS.totals.url], pages: 0, pr: "#7" }),
+    "a link on a bot's page (a comment's, another pull request's, its title, View on GitHub) opens in the system's browser, none in a tab out of sight",
+    followed,
+  );
 
   // ---- a column at the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level
   // with the page's (the tabs over the list alone), the split's handle between, down to the page's foot

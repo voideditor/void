@@ -56,8 +56,15 @@ function put(popup: Omit<Popup, "open">) {
 const dismiss = (id: string) => popups.some((p) => p.id === id && p.open) && close([id]);
 
 export function showError(title: string, error: unknown) {
+  showErrorTill(title, error);
+}
+
+/** One whose reason can be over before the user closes it: what it returns closes it. */
+export function showErrorTill(title: string, error: unknown): () => void {
   const message = errorMessage(error);
-  put({ id: `${title}\n${message}`, title, message, retry: null, onClose: null });
+  const id = `${title}\n${message}`;
+  put({ id, title, message, retry: null, onClose: null });
+  return () => void dismiss(id);
 }
 
 /** What failed, logged, and shown unless it was called off (an abort). */

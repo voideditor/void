@@ -403,7 +403,7 @@ const server = http.createServer((req, res) => {
   for (let dx = 40; dx <= 800; dx += 40) await page.mouse.move(handle.x + handle.width / 2 + dx, handle.y + handle.height / 2);
   await page.mouse.up();
   const after = await layout();
-  check(after.panes.side.x > before.panes.side.x && after.panes.side.w >= 219, "dragging the chat's edge right moves the column, down to its minimum width (220)", { before: before.panes.side, after: after.panes.side });
+  check(after.panes.side.x > before.panes.side.x && after.panes.side.w >= 259, "dragging the chat's edge right moves the column, down to its minimum width (260)", { before: before.panes.side, after: after.panes.side });
   fit = await pageFits();
   check(fit.ok, "and the page moves with it", fit);
 

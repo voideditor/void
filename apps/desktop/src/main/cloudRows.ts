@@ -1,8 +1,10 @@
 import type { TaskStatus } from "../shared/kanban";
-import type { BotColor, OutgoingMessage, Review, Team, TeammateMessages } from "../shared/types";
+import type { BotColor, OutgoingMessage, Review, Team, TeammateMessages, TeammateRequest } from "../shared/types";
 
 export type InboxRow = Pick<OutgoingMessage, "id" | "text"> & {
   status: OutgoingMessage["status"] | "revoked";
+  /** The sender's own ID for it, known before the server's answer (send_chat_message). */
+  request_id: string;
   org_id: string;
   task_id: string;
   chat_id: string;
@@ -14,7 +16,15 @@ export type InboxRow = Pick<OutgoingMessage, "id" | "text"> & {
   source_chat_id?: string | null;
   auto_send: boolean;
   created_at: string;
+  /** Changed as it waited (supabase/migrations' edited_chat_requests): when, and the request it was at first. None, never; absent on a database from before. */
+  edited_at?: string | null;
+  original_id?: string | null;
 };
+
+/** What an edit is to both who read it: when it was made, and the request whose place it has. */
+export function editOf({ edited_at, original_id }: Pick<InboxRow, "edited_at" | "original_id">): Pick<TeammateRequest, "edited"> & Pick<OutgoingMessage, "edited"> {
+  return edited_at && original_id ? { edited: { at: Date.parse(edited_at), original: original_id } } : {};
+}
 
 /** Source IDs come only from the server. Legacy and private sends carry just the agent flag. */
 export function agentSource(row: Pick<InboxRow, "via_chat" | "source_chat_id">): Pick<OutgoingMessage, "viaChat"> {
@@ -159,6 +169,7 @@ export type Database = {
       save_project_key: Rpc<KeyProject & { p_name: string; p_value: string; p_version: string | null }, undefined>;
       remove_project_key: Rpc<KeyRevision, undefined>;
       send_chat_message: Rpc<ChatSend, string> | Rpc<ChatSend & ChatRoute, string>;
+      replace_chat_message: Rpc<ChatSend & ChatRoute & { replaced: string }, string>;
       revoke_chat_message: Rpc<{ request_id: string }, undefined>;
       respond_chat_message: Rpc<{ request_id: string; device: string; decision: "accept" | "auto" | "decline" | "deliver" }, undefined>;
       my_orgs: Rpc<Nothing, Team[]>;

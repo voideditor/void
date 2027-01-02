@@ -129,6 +129,12 @@ function entriesOf(state: AppState, owner: string | null, runs: readonly ReviewR
   return [...chats.flatMap((chat) => (state.work[chat] ?? []).map((w) => workEntry(chat, w))), ...runs.map((run) => runEntry(run, state.repoReviewers))];
 }
 
+/** How many of them are going, as the list's Running heading counts them unfiltered: the New tab says it after Background. */
+export function useRunningCount(owner: string | null, runs: readonly ReviewRun[] | null): number {
+  const state = useAppState();
+  return useMemo(() => (state ? entriesOf(state, owner, runs ?? []).filter((e) => e.listed && e.going).length : 0), [state, owner, runs]);
+}
+
 /** Enter or Space on a card (not a button: Stop's in it), as a click. */
 const pressed = (open: () => void) => (e: KeyboardEvent) => {
   if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
@@ -159,11 +165,7 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
           <span className="label">{entry.verdict.word}</span>
         </span>
       )}
-      {entry.result && (
-        <span className="list-detail running-result" data-verdict={entry.result.verdict}>
-          {entry.result.text}
-        </span>
-      )}
+      {entry.result && <RunResult {...entry.result} />}
       {entry.meta && <span className="list-detail running-meta">{entry.meta}</span>}
       {entry.commit && <RunCommit {...entry.commit} />}
       {entry.going ? <Stopwatch since={entry.since} className="list-time" /> : <span className="list-time">{ago(entry.ended ?? entry.since, true)}</span>}
@@ -187,6 +189,12 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
       {!entry.verdict && entry.state}
     </div>
   );
+}
+
+function RunResult({ verdict, text }: { verdict: string; text: string }) {
+  const said = <span className="list-detail running-result" data-verdict={verdict}>{text}</span>;
+  // Why there's no verdict isn't on the pull request a click on its row opens: cut short, it's whole in its tooltip.
+  return verdict === "none" ? <Tip cut label={<bdi>{text.slice(0, 600)}</bdi>}>{said}</Tip> : said;
 }
 
 /**

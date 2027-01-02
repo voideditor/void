@@ -3,9 +3,9 @@
 // …", held till all the agents it set working have ended theirs, then sent together, starting one turn; one that finishes
 // while the Main agent works on comes once that turn ends, not into it; a turn the user stopped leaves it a line, which starts
 // no turn; the Main agent stopped with one waiting, it's left in its chat for its next turn, which it doesn't start. A
-// message to a busy agent (message_agent) goes in at its next tool call; interrupt_agent stops its turn (and a background agent it
+// message to a busy agent (send_message) goes in at its next tool call; interrupt_agent stops its turn (and a background agent it
 // waited on), what it set going going on, no report; archive_agent stops all of it and archives it; an agent's message to its
-// Main agent (message_agent) starts its turn. Another chat reads a report as the app's, not the
+// Main agent (send_message) starts its turn. Another chat reads a report as the app's, not the
 // user's; reports aren't user bubbles. (tasks.js checks its words and its line in the chat; previews.js, none after a turn
 // the user began in the agent's tab.)
 // Usage: node e2e/reports.js
@@ -127,7 +127,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- one that finishes while the Main agent works on (not waiting for it): its report once that turn ends, not into it
   let had = saved(M).messages.length;
-  await send(`${tool("message_agent", { agent: quick.worktreeLabel, message: "Say hi again" })}\n${tool("start_background_agent", { title: "Think it over", prompt: LONG, wait: true })}`);
+  await send(`${tool("send_message", { to: quick.worktreeLabel, message: "Say hi again" })}\n${tool("start_background_agent", { title: "Think it over", prompt: LONG, wait: true })}`);
   await reported(3, "the third report, answered");
   const turn = saved(M).messages.slice(had);
   const quickDone = saved(quick.id).messages.at(-1);
@@ -136,7 +136,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- a sibling can send directly, without taking over the recipient's final answer
   had = reports().length;
-  await send(tool("message_agent", { agent: "Quick one", message: tool("message_agent", { agent: "Slow one", message: "Check the footer" }) }));
+  await send(tool("send_message", { to: "Quick one", message: tool("send_message", { to: "Slow one", message: "Check the footer" }) }));
   await reported(had + 2, "both sibling results delivered to Main");
   const footer = saved(slow.id).messages.find((m) => m.text === "Check the footer");
   check(footer?.fromAgent?.id === quick.id && footer.fromAgent.name === "Quick one" && saved(slow.id).parentId === M, "a sibling can message by name without becoming the parent", footer);
@@ -144,7 +144,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- a turn the user stops: a line for the Main agent, which starts no turn
   had = reports().length;
-  await send(tool("message_agent", { agent: slow.worktreeLabel, message: LONG }));
+  await send(tool("send_message", { to: slow.worktreeLabel, message: LONG }));
   await until(() => replying(slow.id), "the slow one at work");
   await until(async () => !(await replying(M)), "the Main agent's turn over");
   await page.evaluate((id) => window.api.stopReply(id), slow.id);
@@ -154,7 +154,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await sleep(2000);
   check(reports().length === had + 1 && reports().at(-1).text.startsWith("[agent report] Slow one was stopped by the user\n") && saved(M).messages.at(-1).id === reports().at(-1).id && !(await replying(M)), "a turn the user stopped: a line for the Main agent, no report, no turn", reports().slice(had).map((m) => m.text.split("\n")[0]));
 
-  await send(tool("message_agent", { agent: slow.id, message: "Can you go on?" }));
+  await send(tool("send_message", { to: slow.id, message: "Can you go on?" }));
   await until(async () => saved(slow.id).messages.at(-1).text === "Can you go on?" && !(await replying(M)), "message saved while paused");
   check(!(await replying(slow.id)) && saved(slow.id).stopped?.by === "you" && !saved(slow.id).owed, "even the parent cannot undo the user's Stop");
   await openTab("Agent 2");
@@ -165,7 +165,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   // ---- the Main agent stopped with a report waiting for its turn to end: the report's in its chat, for its next turn,
   // which it doesn't start
   had = reports().length;
-  await send(`${tool("message_agent", { agent: quick.worktreeLabel, message: "Say hi once more" })}\n${tool("start_background_agent", { title: "Think again", prompt: LONG, wait: true })}`);
+  await send(`${tool("send_message", { to: quick.worktreeLabel, message: "Say hi once more" })}\n${tool("start_background_agent", { title: "Think again", prompt: LONG, wait: true })}`);
   await until(async () => saved(quick.id).messages.at(-1).text.includes("> Say hi once more") && !(await replying(quick.id)), "the quick one's reply");
   const stillWorking = await replying(M);
   const from = await toldSoFar();
@@ -176,18 +176,18 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const last = saved(M).messages.at(-1);
   check(stillWorking && last.text.startsWith("[agent report] Quick one finished") && word === "chat:saved" && !(await replying(M)), "stopped as one waited, the Main agent has the report in its chat, and no turn started for it", { stillWorking, last: last.text.slice(0, 60), word, replying: await replying(M) });
 
-  // ---- message_agent to an agent at work: it takes it in at its next tool call, the same turn going on from it; one report after
+  // ---- send_message to an agent at work: it takes it in at its next tool call, the same turn going on from it; one report after
   had = reports().length;
   // Hold the first tool open until the directive is saved, even under parallel test load.
   const hold = 'i=0; while [ ! -f .test-directive ] && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done';
-  await send(tool("message_agent", { agent: "Slow one", message: `${tool("bash", { command: hold })}\n${tool("bash", { command: "echo stepped" })}` }));
+  await send(tool("send_message", { to: "Slow one", message: `${tool("bash", { command: hold })}\n${tool("bash", { command: "echo stepped" })}` }));
   await until(() => replying(slow.id), "the slow one at work");
   await until(async () => !(await replying(M)), "the Main agent's turn over");
   const slowHad = saved(slow.id).messages.length;
   let turn2 = saved(M).messages.length;
-  await send(tool("message_agent", { agent: "Slow one", message: "And this now" }));
+  await send(tool("send_message", { to: "Slow one", message: "And this now" }));
   await until(async () => saved(M).messages.length >= turn2 + 2 && !(await replying(M)), "the Main agent's turn that sent it");
-  const sentOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-message_agent")?.output;
+  const sentOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-send_message")?.output;
   fs.writeFileSync(path.join(slow.worktreePath, ".test-directive"), "ready");
   await reported(had + 1, "the slow one's report");
   const slowTurns = saved(slow.id).messages.slice(slowHad);
@@ -199,7 +199,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   // and all under it stopped, and closed (archived)
   had = reports().length;
   const helped = `${tool("start_background_agent", { title: "Slow helper", prompt: LONG })}\n${tool("start_background_agent", { title: "Think it over", prompt: LONG, wait: true })}`;
-  await send(tool("message_agent", { agent: "Slow one", message: helped }));
+  await send(tool("send_message", { to: "Slow one", message: helped }));
   const atWork = (id) => page.evaluate((id) => window.api.getState().then((s) => s.subagents[id] ?? 0), id);
   await until(async () => (await replying(slow.id)) && (await atWork(slow.id)) > 1, "the slow one at work, its helpers too");
   await until(async () => !(await replying(M)), "the Main agent's turn over");
@@ -222,7 +222,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- the very same tool to Main, separate from completion
   had = reports().length;
-  await send(tool("message_agent", { agent: quick.id, message: tool("message_agent", { agent: "Main", message: "Which color?" }) }));
+  await send(tool("send_message", { to: quick.id, message: tool("send_message", { to: "Main", message: "Which color?" }) }));
   await reported(had + 1, "the quick one's message, then its report, each answered");
   const says = saved(M).messages.findLast((m) => m.fromAgent?.id === quick.id);
   const done = reports().at(-1);

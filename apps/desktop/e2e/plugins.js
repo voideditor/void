@@ -429,7 +429,9 @@ async function browse(url) {
   await shot("page");
 
   // ---- searched: every part as it was till the registry's answered, then all at once (In your other apps, which this search
-  // empties, never gone first), its answer held till a frame's drawn without it, each frame watched (lib/frames.js)
+  // empties, never gone first), its answer held till a frame's drawn without it, each frame watched (lib/frames.js). In the
+  // field first, as a person is: fill focuses it, then types, two steps with a frame between them on a busy Mac, its ring alone.
+  await page.focus('.plugins-page input[aria-label="Search plugins"]');
   registryHeld = [];
   const together = await watch(page, async () => {
     await page.fill('.plugins-page input[aria-label="Search plugins"]', "io.test");

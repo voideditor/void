@@ -117,7 +117,7 @@ fs.writeFileSync(
     prs: {
       7: {
         view: view(list[0], {
-          body: "Lets **PORT** set the port.\n\n- keeps 3000 as the default",
+          body: "Lets **PORT** set the port.\n\n- keeps 3000 as the default\n\nAfter [the other work](https://github.com/acme/demo/pull/5), by [this one](https://github.com/acme/demo/pull/7): [its review](https://github.com/acme/demo/pull/7#pullrequestreview-1), [its files](https://github.com/acme/demo/pull/7/files), [its comment](https://github.com/acme/demo/pull/7#issuecomment-1), [its line](https://github.com/acme/demo/pull/7#discussion_r101).",
           additions: 4,
           deletions: 1,
           comments: [{ id: "IC_1", author: { login: "reviewer" }, body: "Looks good overall.", createdAt: now }],
@@ -394,10 +394,22 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(conversation.includes("Looks good overall.") && conversation.includes("approved these changes"), "then its comments and reviews", conversation);
   check(!conversation.includes("reviewed\n"), "but not a review that only commented on lines", conversation);
   await shot("light-pr-conversation");
+  // Its title, View on GitHub and a link in it to itself, or to a part of it, open on GitHub, in the system's browser (here
+  // already, a PR tab of it would be this one); one to a comment on it stays here; one to another pull request, in a PR tab of its own.
+  for (const link of [".pr-title-link", ".pr-github", ...["this one", "its review", "its files", "its comment", "its line"].map((words) => `.pr-conversation a:text-is("${words}")`)]) await page.locator(link).first().click();
+  const onGitHub = await until(async () => (await app.evaluate(() => globalThis.opened.length)) >= 6 && app.evaluate(() => globalThis.opened.splice(0)), 3000);
+  check(JSON.stringify(onGitHub) === JSON.stringify(["", "", "", "#pullrequestreview-1", "/files", "#discussion_r101"].map((part) => `https://github.com/acme/demo/pull/7${part}`)) && JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7"]), "its title, View on GitHub and a link in it to itself, a review of it, its files or a comment on a line of it open on GitHub, in the system's browser, and no tab; one to a comment in its conversation stays here", { onGitHub, tabs: await sideTabs() });
+  await page.locator('.pr-conversation a:text-is("the other work")').click();
+  await until(async () => (await shownSideTab()) === "PR 5", 3000);
+  const another = { shown: await shownSideTab(), outside: await app.evaluate(() => globalThis.opened.splice(0)) };
+  check(another.shown === "PR 5" && another.outside.length === 0, "a link in it to another pull request opens that one in a PR tab beside the chat", another);
+  await page.locator(".side-tabs .side-tab.selected").hover();
+  await page.locator(".side-tabs .side-tab.selected .side-tab-close").click();
+  await until(async () => (await shownSideTab()) === "PR 7", 3000);
   await prTab("Files changed");
 
   // ---- the branch has an open pull request: nothing over its input box for it (it's its Main agent's to merge)
-  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
+  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").evaluateAll((all) => all.map((el) => el.className));
   check((await page.locator(".thread:not([hidden]) .thread-composer [role=textbox]").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
   /**
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull

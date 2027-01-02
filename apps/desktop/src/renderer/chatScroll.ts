@@ -93,6 +93,23 @@ function useBoxResized({ scrollRef, state }: StickToBottomInstance, hidden: bool
   }, [scrollRef, hidden, state, measure]);
 }
 
+/**
+ * Says (`data-drawn`) the chat's been on screen a frame, each time it's shown: what shows by where it's scrolled (ScrollDown)
+ * fades from then on, and is just there in the frame the chat opens in, or comes back in. Two frames on: one asked for before a
+ * frame's drawn comes before it.
+ */
+function useDrawn(scrollRef: RefObject<HTMLElement | null>, shown: boolean) {
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || !shown) return;
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => (scroll.dataset["drawn"] = ""))));
+    return () => {
+      cancelAnimationFrame(frame);
+      delete scroll.dataset["drawn"];
+    };
+  }, [scrollRef, shown]);
+}
+
 /** Near its end: within 70 of it, as the library has it (its isNearBottom). */
 const NEAR = 70;
 
@@ -147,6 +164,7 @@ export function useChatScroll(ready: boolean, fromTop = false) {
   useStops(stick, hidden, measure);
   useScrolledUp(stick, hidden, hiddenNow);
   useBoxResized(stick, hidden, measure);
+  useDrawn(scrollRef, ready && !hidden);
   const follows = useCallback(() => {
     follow.current ??= new ResizeObserver(() => {
       const scroll = scrollRef.current;

@@ -3,8 +3,8 @@
 // numbers in their rows' middle, where its words start; short messages at the column's right with
 // their controls below; a run of tool calls' lines in a box under its title; a background around
 // what it holds, with as much room each side; buttons in a bar the same size, on one line; an input
-// box's round buttons 24, on one line, all of it on whole device pixels with a side chat beside the
-// chat too, drawn at 2x and then, in an app of its own, at 1x (roundButtons). Where words sit is read
+// box's buttons 28, on one line, all of it on whole device pixels with a side chat beside the
+// chat too, drawn at 2x and then, in an app of its own, at 1x (boxButtons). Where words sit is read
 // from layout (a zero-size box on their baseline) and the font's x-height, on the device's pixels as
 // they're drawn; within 0.5px.
 // Usage: node e2e/align-chat.js [shots-prefix]
@@ -101,7 +101,7 @@ thread("bbbbbbbb-0000-4000-8000-000000000002", "Short messages", [
   ...Array.from({ length: 10 }, (_, i) => ({ role: "user", text: `Item ${i + 1}` })),
 ], 2, { worktreePath: REPO, worktreeLabel: "main" });
 thread("cccccccc-0000-4000-8000-000000000003", "Asks", [{ role: "user", text: "Asks" }], 3);
-// The data as it is now, for the app drawn at 1x (roundButtons), started once the 2x one's done with its own.
+// The data as it is now, for the app drawn at 1x (boxButtons), started once the 2x one's done with its own.
 const DATA_1X = path.join(WORK, "data-1x");
 fs.cpSync(DATA, DATA_1X, { recursive: true });
 
@@ -170,12 +170,12 @@ const ROUND = ([boxes, chat]) => {
     const box = q(selector);
     const buttons = [".composer-add", ".dictation", ".send"].map((s) => q(s, box));
     const line = [...buttons, q(".composer-actions > .pill", box)].filter(Boolean);
-    round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), fromBottom: line.map((b) => rect(box).bottom - (rect(b).top + rect(b).bottom) / 2) };
+    round[name] = { sizes: buttons.map((b) => [rect(b).width, rect(b).height]), marks: buttons.map((b) => rect(q("svg", b)).width), fromBottom: line.map((b) => rect(box).bottom - (rect(b).top + rect(b).bottom) / 2) };
     drawn[name] = [box, ...buttons, ...buttons.map((b) => q("svg", b))];
   }
   const got = { round };
   if (chat) {
-    const inner = q(".main-pane .messages:not([hidden]) .messages-inner"), down = q(".main-pane .scroll-down"), box = q(boxes.chat);
+    const inner = q(".main-pane .messages:not([hidden]) .messages-inner"), down = q(".main-pane .scroll-down.shown"), box = q(boxes.chat);
     Object.assign(drawn, { panes: [...document.querySelectorAll(".main-split > [data-panel]")], column: [inner], down: [down, q("svg", down)] });
     Object.assign(got, { down: [rect(down).width, rect(down).height], column: [rect(inner).left - rect(box).left, rect(box).right - rect(inner).right] });
   }
@@ -184,15 +184,15 @@ const ROUND = ([boxes, chat]) => {
 };
 
 /**
- * The input boxes' round buttons (docs/design.md, Aligned to the pixel; the user's call, Jan 1: "need these buttons to be very
+ * The input boxes' buttons (docs/design.md, Aligned to the pixel; the user's call, Jan 1: "need these buttons to be very
  * perfectly aligned nothing weird, pixel perfect"), drawn at `scale`: with a side chat in the column beside the chat, at widths
  * the split's percents come to fractions of a pixel at; with no column, the room round the box odd and even; then the board's
- * box. The +, the mic and Send 24 circles, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 24 too;
+ * box. The +, the mic and Send 28 square, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 24;
  * the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels (at 2x a half
  * pixel is a whole one: hence 1x too), the column --bar-past (20) in from the box at both sides. In Short messages, long
  * enough to scroll up from its end, so it shows its ↓.
  */
-async function roundButtons(app, page, scale) {
+async function boxButtons(app, page, scale) {
   const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main");
   await project.click();
   await page.locator('.kanban .task-row[data-title="Short messages"]').click();
@@ -212,7 +212,8 @@ async function roundButtons(app, page, scale) {
   };
   const checked = (where, got, count) => {
     const sizes = Object.values(got.round).flatMap((b) => b.sizes);
-    check(sizes.length === count && [...sizes, ...(got.down ? [got.down] : [])].every(([w, h]) => w === 24 && h === 24), `${where}: the +, the mic and Send 24 circles in each box${got.down ? ", the ↓ 24 too" : ""}`, got);
+    check(sizes.length === count && sizes.every(([w, h]) => w === 28 && h === 28) && (!got.down || got.down.every((n) => n === 24)), `${where}: the +, the mic and Send 28 square in each box${got.down ? ", the ↓ 24" : ""}`, got);
+    check(Object.values(got.round).every((b) => b.marks.join() === "16,20,20"), `${where}: their marks 16, 20 and 20`, got.round);
     check(Object.values(got.round).every((b) => b.fromBottom.every((d) => d === 22)), `${where}: their middles${count === 3 && !got.down ? " and Just me's" : ""} on one line, 22 from the box's bottom`, got.round);
     check(got.off.length === 0, `${where}: ${got.down ? "the split's panes, each box, their buttons and marks, the ↓ and the messages' column" : "the box, its buttons and their marks"} on whole device pixels`, got.off);
     if (got.column) check(got.column.every((inset) => inset === 20), `${where}: the messages' column 20 in from the box at both sides`, got.column);
@@ -229,10 +230,10 @@ async function roundButtons(app, page, scale) {
     const chat = await scroller.boundingBox();
     await page.mouse.move(chat.x + chat.width / 2, chat.y + chat.height / 2);
     await page.mouse.wheel(0, -1000);
-    await page.locator(".main-pane .scroll-down").waitFor();
+    await page.locator(".main-pane .scroll-down.shown").waitFor();
     const boxes = { chat: ".main-pane .thread-composer .composer-box", ...(beside && { "side chat": '[data-pane="side"] .thread-composer .composer-box' }) };
     const got = await page.evaluate(ROUND, [boxes, true]);
-    await page.locator(".main-pane .scroll-down").click();
+    await page.locator(".main-pane .scroll-down.shown").click();
     checked(`${scale}, at ${width} wide${beside ? ", a side chat beside it" : ""}`, got, beside ? 6 : 3);
   }
   await project.click();
@@ -354,7 +355,7 @@ async function roundButtons(app, page, scale) {
       const xMid = a.words(mark).xMid;
       mark.remove();
       const send = a.box(document.querySelector(".thread-composer .send")), box = a.box(document.querySelector(".thread-composer .composer-box"));
-      // ↵ on the line's lowercase letters' middle; its circle as far in from the box's right as from its top and bottom.
+      // ↑ on the line's lowercase letters' middle; its button as far in from the box's right as from its top and bottom.
       return { off: a.round(a.box(document.querySelector(".thread-composer .send svg")).mid - xMid), inset: [send.top - box.top, box.bottom - send.bottom, box.right - send.right] };
     });
     check(got.first.length === 0 && near(got.icons) && near(got.chevrons), `${theme}: tool and message lines start with their words, no icon before them; a failed call's mark and carets centered on lowercase letters`, { first: got.first, icons: got.icons, chevrons: got.chevrons });
@@ -364,7 +365,7 @@ async function roundButtons(app, page, scale) {
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
     check(near([got.runButton]), `${theme}: a shell block's run and copy buttons at its top right, on its line, 8 from its right`, got.runButton);
-    check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
+    check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↑ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
 
   // ---- questions waiting at the end of the chat, one at a time in a box (the user's calls, Dec 22: "dont show all the
@@ -523,7 +524,7 @@ async function roundButtons(app, page, scale) {
   });
 
   // ---- the input boxes' round buttons, drawn at 2x (and at 1x, in an app of its own, below)
-  await roundButtons(app, page, "2x");
+  await boxButtons(app, page, "2x");
 
   // ---- a new chat: the project's Kanban's box (its row in the sidebar opening it; no project picker, the project's the Kanban's),
   // on a new worktree and on a worktree picked in it: all pills' icons on their words, the footer's pills on one line
@@ -565,7 +566,7 @@ async function roundButtons(app, page, scale) {
   onePage.on("console", (m) => (m.type() === "error" || m.type() === "warning") && oneLogs.push(`[${m.type()}] ${m.text()}`));
   onePage.on("pageerror", (e) => oneLogs.push(`[pageerror] ${e.message}`));
   await onePage.waitForSelector(".sidebar");
-  await roundButtons(one, onePage, "1x");
+  await boxButtons(one, onePage, "1x");
   check(oneLogs.length === 0, "1x: no errors or warnings in the page", oneLogs);
   await one.close();
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");

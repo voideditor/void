@@ -16,7 +16,7 @@ async function enter(page, text) {
   await input.press("Enter");
 }
 
-/** All that's queued sent now, by the pair under it (Send now, or Send all now): an agent that can't be cut into is stopped for it. */
+/** All that's queued sent now, by the pair under it (Send now, or Send all): an agent that can't be cut into is stopped for it. */
 const sendNow = (page) => page.locator(".messages:not([hidden]) .steer-queue-actions").last().getByRole("button", { name: /^Send/ }).click();
 
 async function attach(page, name) {
@@ -289,7 +289,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await control.evaluate((c, id) => c.request(id), id);
   const card = log.locator(".messages-inner > .asks");
   await card.getByText("Run the checkout tests").waitFor();
-  assert.equal(await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count(), 0);
+  assert.equal(await page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").count(), 0);
   await capture(app, page);
   await card.getByRole("button", { name: "Deny" }).click();
   assert.equal(await control.evaluate((c) => c.answer), false);
@@ -550,12 +550,12 @@ test("while a reply goes that can take nothing in, Enter's messages and ⌘↩'s
   // Under them, always shown, one pair of icons for all of them, whichever queue they're in (Andrew's calls, Dec 23 and 31).
   const pair = log.locator(".steer-queue-actions");
   const names = () => pair.locator("button").evaluateAll((els) => els.map((b) => [b.getAttribute("aria-label"), b.textContent]));
-  assert.deepEqual(await names(), [["Edit all", ""], ["Send all now", ""]]);
+  assert.deepEqual(await names(), [["Edit all", ""], ["Send all", ""]]);
   await pair.getByRole("button", { name: "Edit all" }).click();
   assert.ok(await until(async () => (await typedIn(input)) === "Later B\n\nLater C\nLater A\ntyped already"), "Edit all: all of it back, above what's typed");
   assert.deepEqual(await queued(), {});
   assert.equal((await savedChat(page, id)).steers, undefined);
-  // A message's Send now sends it alone; Send all now, both queues', in the order they're shown waiting: Enter's first, though typed last.
+  // A message's Send now sends it alone; Send all, both queues', in the order they're shown waiting: Enter's first, though typed last.
   await input.fill("Later D");
   await input.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
   // One alone: the pair is its own, nothing at its left.

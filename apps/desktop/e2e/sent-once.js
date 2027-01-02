@@ -253,6 +253,7 @@ async function standIn(t) {
   const api = { hold: false, requests: [], keys: new Set() };
   const server = http.createServer((req, res) => {
     let raw = "";
+    req.setEncoding("utf8");
     req.on("data", (chunk) => (raw += chunk));
     req.on("end", () => {
       const json = (status, value) => (res.writeHead(status, { "content-type": "application/json" }), res.end(JSON.stringify(value)));

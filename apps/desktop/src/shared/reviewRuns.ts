@@ -1,9 +1,11 @@
 /**
  * A PR reviewer's verdict (Thread.review, ReviewRun.review): passed, warned (it passes, but something deserves a person's look before it's
- * merged: the user's call, Dec 31), or failed; canceled too, once a newer commit made it stale, or by you (its Stop).
+ * merged: the user's call, Dec 31), or failed; canceled too, once a newer commit made it stale, or by you (its Stop); none, and `why`
+ * where it failed.
  */
 export type Review =
-  | { state: "running" | "none" }
+  | { state: "running" }
+  | { state: "none"; why?: string }
   | { state: "canceled"; by?: "you" }
   | { state: "passed"; summary: string; critique?: string }
   | { state: "warned"; summary: string; critique?: string }
@@ -12,6 +14,12 @@ export type Review =
 /** A verdict it gave, with what it found: passed, warned or failed. */
 export type Verdict = Extract<Review, { summary: string }>;
 export const gaveVerdict = (review: Review): review is Verdict => review.state === "passed" || review.state === "warned" || review.state === "failed";
+
+/** What a review said in a line: what it found (a warning's, what deserves a look), or why it gave no verdict. */
+export function reviewSaid(review: Review): string | null {
+  if (review.state === "none") return review.why ?? null;
+  return gaveVerdict(review) ? review.summary : null;
+}
 
 /**
  * What a warning's words start with on GitHub, its check's title (by Void's GitHub App, neutral) or its status's (from the user's account,

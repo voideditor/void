@@ -154,7 +154,7 @@ export interface Message {
   /** Sender within this task. The first message also tells the model its assignment context. */
   fromAgent?: { id: string; name: string; background?: true; assignment?: string };
   /**
-   * Sent by another chat's agent (message_chat). Only local delivery keeps the source title, and marks an answer: sent to the
+   * Sent by another chat's agent (send_message). Only local delivery keeps the source title, and marks an answer: sent to the
    * chat whose message it answers, which can't answer it in turn (shared/messages.ts answerable).
    */
   viaChat?: TeammateSource | { id: string; title: string; answer?: true };

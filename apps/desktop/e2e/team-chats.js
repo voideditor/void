@@ -83,6 +83,7 @@ const MESSAGES = [
   message(CHATS.darkAgent, "app", text("Run the scheduled review"), 1),
   message(CHATS.darkAgent, "user", text("[agent report] literal"), 1, PRIYA),
   message(CHATS.login, "user", text("Make the login page use the new logo"), 30),
+  message(CHATS.login, "assistant", text("It's done, as [the guide](https://example.com/brand) has it."), 29),
   message(CHATS.tokens, "user", text("Move the colors into CSS variables in tokens.css"), 50),
   message(CHATS.pricing, "user", text("Add a pricing page with three plans"), 300),
   message(CHATS.deleted, "user", text("Dark mode, the old way"), 400),
@@ -174,7 +175,7 @@ function recordShared() {
         scroll: chat?.scrollTop ?? null,
         bubble: more?.closest(".message")?.getBoundingClientRect().top ?? null,
         open: more?.getAttribute("aria-expanded") ?? null,
-        down: !!chat?.parentElement.querySelector(":scope > .scroll-down-place .scroll-down"),
+        down: !!chat?.parentElement.querySelector(":scope > .scroll-down-place .scroll-down.shown"),
       });
     });
     observer.observe(probe);
@@ -207,7 +208,7 @@ async function teammatesWayDown(page, cloud, showKanban) {
     const el = document.querySelector(".remote-task .messages:not([hidden])");
     return !!el?.querySelector(".message-more") && el.scrollHeight - el.clientHeight - el.scrollTop <= 1;
   }, null, { timeout: 20000 });
-  const down = shared.locator(".scroll-down");
+  const down = shared.locator(".scroll-down.shown");
   check((await down.count()) === 0, "a teammate's long chat, shown at its end: no ↓");
 
   // Scrolled up: the ↓. Left so for his agent's tab and come back to: where it was, the ↓ from the first frame it's shown in.
@@ -228,7 +229,7 @@ async function teammatesWayDown(page, cloud, showKanban) {
   await down.click();
   const clicked = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
     const el = document.querySelector(".remote-task .messages:not([hidden])");
-    done({ gap: el.scrollHeight - el.clientHeight - el.scrollTop, down: !!el.parentElement.querySelector(":scope > .scroll-down-place .scroll-down") });
+    done({ gap: el.scrollHeight - el.clientHeight - el.scrollTop, down: !!el.parentElement.querySelector(":scope > .scroll-down-place .scroll-down.shown") });
   })));
   check(clicked.gap <= 1 && !clicked.down, "its ↓ clicked: the chat at its end in the next frame, the ↓ gone", clicked);
 
@@ -362,6 +363,15 @@ async function teammatesWayDown(page, cloud, showKanban) {
   await loginOnBoard.click();
   await message.waitFor();
   check(same(await highlighted.allTextContents(), ["Login page"]), "the user's own remote session is highlighted in the expanded project");
+  // A link in a shared chat: with no column beside it for a tab, in the system's browser.
+  await app.evaluate(({ shell }) => {
+    globalThis.opened = [];
+    shell.openExternal = async (url) => void globalThis.opened.push(url);
+  });
+  await page.locator('.remote-task .reply a:text-is("the guide")').click();
+  await until(() => app.evaluate(() => globalThis.opened.length > 0), "a shared chat's link, opened");
+  const followed = await app.evaluate(() => globalThis.opened);
+  check(same(followed, ["https://example.com/brand"]), "a link in a shared chat opens in the system's browser", followed);
   const menu = page.locator('.menu[role="menu"]:visible');
   const checkMenu = async () => {
     await menu.waitFor();

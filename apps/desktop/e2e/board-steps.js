@@ -474,7 +474,7 @@ const bots = () => {
   await page.locator(".page-title .bar-title", { hasText: "Add the receipt" }).waitFor({ timeout: 5000 });
   await page.locator(".thread-composer [role=textbox]").first().waitFor({ timeout: 5000 });
   check((await page.locator(".side").count()) === 0, "a committed change alone doesn't open a side column", await column());
-  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
+  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer, .scroll-down-place)").evaluateAll((all) => all.map((el) => el.className));
   const header = await page.locator(".main-header").innerText();
   check(floating.length === 0 && !/Create PR|Push|Merge/.test(header), "nothing over its input box, nor in its header: no step of the app's for its work", { floating, header });
   await page.locator(".page-title .crumb").click();

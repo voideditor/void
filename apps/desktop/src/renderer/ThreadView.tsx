@@ -37,6 +37,7 @@ import { ReplyTurn, TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./T
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
 import { ResettingContext, UndoReset } from "./UserBubble";
+import { SentMessage } from "./SentMessage";
 import { SentTimes } from "./sentTimes";
 import { ChatPane } from "./ChatPane";
 import { UserMessage } from "./UserMessage";
@@ -430,6 +431,8 @@ const IN_GROUP = Symbol("in group");
 
 /** A sent message splits the tools around it from its first frame, even while its input streams. */
 function sentMessage(name: string, part: Part) {
+  if (name === "send_message") return <SentMessage key={part.toolCallId} part={part} />;
+  // An earlier version's, a tool for each.
   if (name === "message_chat") return <OutgoingMessage key={part.toolCallId} part={part} />;
   const parent = name === "message_parent" || name === "message_manager";
   if (parent || name === "message_agent" || name === "message_branch") return <SentToAgent key={part.toolCallId} part={part} parent={parent} />;

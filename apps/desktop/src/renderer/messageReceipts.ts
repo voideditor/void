@@ -18,7 +18,7 @@ async function receipt(userId: string, inboxId: string, chatId: string) {
   }
   batch.ids.push(inboxId);
   const rows = await batch.rows;
-  return rows.find((row) => row.id === inboxId && row.chat_id === chatId)?.status ?? null;
+  return rows.find((row) => (row.id === inboxId || row.request_id === inboxId) && row.chat_id === chatId)?.status ?? null;
 }
 
 function finished(status: unknown) {
@@ -32,8 +32,12 @@ on("cloud:receipt-changed", (userId, id) => {
   void queryClient.cancelQueries(filter).then(() => queryClient.invalidateQueries(filter));
 });
 
-/** Keep the original tool result intact. Only the transcript follows the recipient's later decision. */
-export function useMessageReceipt(inboxId: string, chatId: string) {
+/** How many times a message whose answer was lost is looked for, every 30 s: it can have never been sent. */
+const LOOKS = 20;
+
+/** Keep the original tool result intact. Only the transcript follows the recipient's later decision. `unsure`: the server never
+ *  said whether it went, so it's looked for till it's found. */
+export function useMessageReceipt(inboxId: string, chatId: string, unsure = false) {
   const cloud = useAppState()?.cloud;
   const userId = cloud?.me?.id;
   const { data, isLoading } = useQuery({
@@ -43,9 +47,9 @@ export function useMessageReceipt(inboxId: string, chatId: string) {
     gcTime: 5 * 60_000,
     refetchOnWindowFocus: true,
     // A missed notification or a dropped connection must not leave a request pending forever.
-    refetchInterval: ({ state }) => state.error || state.data === "pending" || state.data === "accepted" ? 30_000 : false,
+    refetchInterval: ({ state }) => state.error || state.data === "pending" || state.data === "accepted" || (unsure && state.data === null && state.dataUpdateCount < LOOKS) ? 30_000 : false,
   });
   if (data === "accepted" || data === "delivered") return "sent";
   if (data === "declined" || data === "revoked") return data;
-  return data === "pending" || isLoading ? "requested" : "unknown";
+  return data === "pending" || (isLoading && !unsure) ? "requested" : "unknown";
 }

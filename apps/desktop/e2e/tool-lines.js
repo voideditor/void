@@ -113,7 +113,7 @@ async function aligned(rows) {
 async function openedAtTheEnd(page, toggle, last) {
   const place = () => toggle.evaluate((line) => {
     const chat = line.closest(".messages");
-    return { top: chat.scrollTop, gap: chat.scrollHeight - chat.clientHeight - chat.scrollTop, down: !!chat.closest(".thread").querySelector(".scroll-down") };
+    return { top: chat.scrollTop, gap: chat.scrollHeight - chat.clientHeight - chat.scrollTop, down: !!chat.closest(".thread").querySelector(".scroll-down.shown") };
   });
   const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   assert.ok((await place()).gap <= 1, "at the chat's end first");
@@ -127,7 +127,7 @@ async function openedAtTheEnd(page, toggle, last) {
       if (!probe.isConnected) return;
       const observer = new ResizeObserver(() => {
         observer.disconnect();
-        const down = !!chat.closest(".thread").querySelector(".scroll-down");
+        const down = !!chat.closest(".thread").querySelector(".scroll-down.shown");
         window.seen.push({ line: line.getBoundingClientRect().top, top: chat.scrollTop, open: line.getAttribute("aria-expanded"), down });
       });
       observer.observe(probe);
@@ -150,7 +150,7 @@ async function openedAtTheEnd(page, toggle, last) {
   await frames();
   const after = await place();
   assert.ok(after.top === away.top && after.gap > away.gap + 50, `what comes at its end after leaves it where it is: ${JSON.stringify({ away, after })}`);
-  await page.locator(".scroll-down").click();
+  await page.locator(".scroll-down.shown").click();
   const back = await place();
   assert.ok(back.gap <= 1 && !back.down, `back at its end by the ↓: ${JSON.stringify(back)}`);
   await last.evaluate((el) => (el.style.paddingBottom = "120px"));

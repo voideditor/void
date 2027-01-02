@@ -385,6 +385,8 @@ function installRecorder() {
     if (Array.isArray(done)) [done, arg, options] = done;
     await page.evaluate(() => window.flicker.start());
     await sleep(120);
+    // The frame before it, recorded: a busy Mac can draw none in that time (161 ms, once), and the first is then the one after.
+    await page.waitForFunction(() => window.flicker.last() !== null);
     await act();
     const bars = [await sleep(60).then(scrollbar)];
     await page.waitForFunction(done, arg, { timeout: 15000, ...options }).catch(async (err) => {
@@ -833,8 +835,8 @@ function installRecorder() {
       check(from.every((f) => f.clicked === from[0].clicked && f.top === from[0].top), "opening a group of tool calls while a reply streams: it stays where it is, the chat not taken down as the reply goes on", short(from));
       check(noBar(opening.bars), "opening a group of tool calls while a reply streams: no scrollbar shows", opening.bars);
       // Back at its end by the ↓ (Scrolled up), it follows the reply again, in every frame from the one it's there in.
-      const shownDown = page.locator(".thread", { has: page.locator(".messages:not([hidden])") }).locator(".scroll-down");
-      const down = await record(await click(shownDown), () => !document.querySelector(".messages:not([hidden])").closest(".thread").querySelector(".scroll-down"));
+      const shownDown = page.locator(".thread", { has: page.locator(".messages:not([hidden])") }).locator(".scroll-down.shown");
+      const down = await record(await click(shownDown), () => !document.querySelector(".messages:not([hidden])").closest(".thread").querySelector(".scroll-down.shown"));
       const there = down.frames.findIndex((f) => f.gap <= 1);
       check(there > 0 && down.frames.slice(there).every((f) => f.gap <= 1), "back by the ↓ while a reply streams: at the chat's end in every frame, following the reply again", short(down.frames.slice(Math.max(0, there - 1))));
   }

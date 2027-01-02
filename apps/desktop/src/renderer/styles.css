@@ -373,8 +373,10 @@ svg {
   font-weight: var(--weight-heavy);
 }
 
-/* A row's keys (New task's ⌘N): shown on hover, at its right. */
+/* A row's keys (New's ⌘N): shown on hover, at its right, on its name's line (lifted as that is). */
 .row-keys {
+  position: relative;
+  top: -1px;
   flex: none;
   margin-right: 10px;
   color: var(--faint);
@@ -1188,14 +1190,18 @@ svg {
   margin-bottom: 0;
 }
 
-/* The theme's one of its two drawings shown (.logo-light, .logo-dark: their display theirs, so none set here). */
+/* Its picture (BoardWelcome.tsx), the theme's one of its two (.logo-light, .logo-dark: their display theirs, so none set on
+   them here): --logo wide and as tall as the cube is for that (788 by 909), on whole pixels, held there whether it's drawn yet
+   or not. */
 .kanban-welcome-logo {
   display: flex;
+  user-select: none;
 }
 
-.kanban-welcome-logo > svg {
+.kanban-welcome-logo > img {
   width: var(--logo);
-  height: var(--logo);
+  height: round(calc(var(--logo) * 909 / 788), 1px);
+  -webkit-user-drag: none;
 }
 
 .kanban-welcome > h1 {
@@ -1654,14 +1660,13 @@ svg.interrupted-icon {
 /*
  * Its + (AddFiles), the grid's first column: on one line, before the words; stacked, at the bottom left, as Send is at the
  * bottom right (Claude's, the user's call, Dec 19: "plus button should be on all chat
- * bars ... also projectboard"). 8 before what follows it, the grid having no gaps: its +'s room to the words the same as to
- * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left"); a circle as the mic's
- * and Send's are, the words where a 28's 6 had them.
+ * bars ... also projectboard"). 6 before what follows it, the grid having no gaps: its +'s room to the words the same as to
+ * the box's edge (the user's call, Dec 20: "+ button in chat have more space to its right than left").
  */
 .composer-box > .composer-add {
   grid-row: 3;
   grid-column: 1;
-  margin-right: 8px;
+  margin-right: 6px;
 }
 
 .composer.stacked .composer-box > .composer-add {
@@ -1745,67 +1750,41 @@ svg.interrupted-icon {
 }
 
 /*
- * The mic's circle clear of Send's, pointed at and pressed too: 8 apart, about as far as Send is from the box's edge (Send's
- * circle in its larger place: .send; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?").
+ * The mic clear of Send, pointed at and pressed too: 8 apart, about as far as Send is from the box's edge (Send's button in its
+ * larger place: .send; 4 till the user's call, Jan 1: "spacing between dictate and send is too small i think?").
  */
 .composer-actions > .dictation {
-  margin-right: calc(8px - (var(--control-lg) - var(--control-sm)) / 2);
+  margin-right: calc(8px - (var(--control-lg) - var(--control-md)) / 2);
 }
 
 /*
- * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a circle 24 across, its
- * mark in the middle (32, then 28, an icon button's size: Andrew's call, Jan 1, "they are too big"; 24 the user's calls, Dec 31:
- * "the send button in the new version is way too big circle and probably mic too", Jan 1: "the 2 buttons sendbutton/dictate
- * circle are still WAYYYYY too big in main"), in a large control's
- * place: its middle 22 in from the box's corner, level with the + and the line's middle, where it was, so nothing else in the
- * box moves. Send and Stop filled with the text's color, their marks the page's, as a primary
- * button, with something to send or not (the user's calls, Dec 31: "It needs to be a solid circle", "the send button needs a
- * very prominent background"); Resume, less than they are, a faint fill ("It needs a faint background at least"). Pointed at,
- * what shows is inside the circle (Send and Stop: ui.css, a filled button's film), never a ring round it.
+ * Send, Stop in its place while a reply goes, and Resume after one's stopped (docs/design.md, Send): a mark alone, no fill behind
+ * it (Andrew's call, Jan 1: "bring back the send button we had before which was jsut a plain arrow"; a solid circle from Dec 31
+ * till then), in a button the mic's size and shape (28, a circle), pointed at --hover (ui.css), in a large control's place: its
+ * middle 22 in from the box's corner, level with the + and the line's middle.
  */
 .send {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
-  margin: calc((var(--control-lg) - var(--control-sm)) / 2);
+  width: var(--control-md);
+  height: var(--control-md);
+  margin: calc((var(--control-lg) - var(--control-md)) / 2);
   border-radius: 50%;
-  background-color: var(--accent);
-  color: var(--on-accent);
 }
 
-/* The color alone, under what it gets pointed at: --hover over it, as a chosen row's (a filled button's film is heavy on a faint fill). */
-.send.resume {
-  background-color: var(--selected);
-  color: var(--text);
-}
-
-/*
- * Send with nothing to send (no words, no files): quiet, Resume's faint circle, its arrow --muted (the user's call, Jan 1: "why
- * does send button look prominent when no text and cannot send, fix"); solid again the frame something's in the box, at once,
- * nothing moving. Still pressed as ever: it puts the cursor in the box.
- */
+/* Send with nothing to send (no words, no files), and as what's sent is saved. Still pressed as ever: it puts the cursor in the box. */
 .send.quiet {
-  background-color: var(--selected);
-  color: var(--muted);
-}
-
-.send:is(.resume, .quiet):hover {
-  background-image: linear-gradient(var(--hover), var(--hover));
+  color: var(--faint);
 }
 
 /*
- * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, a circle as
- * big and as far in (24, 10 from the box's edge), its middle as far in from the box's edge (22: 6 into the words' 15) and on
- * one line's middle as Send's (4 up from the bottom, as Send's circle is); the words 8 after it (the user's call, Jan 1: "need
- * these buttons to be very perfectly aligned nothing weird, pixel perfect"; a 28 rounded square till then, beside the round mic).
- * Files picked show above, where dropped ones do.
+ * Its + (Composer's AddFiles), first on its words' line: at the box's bottom left as Send is at its bottom right, its
+ * middle as far in from the box's edge (22: 8 into the words' 15) and on one line's middle as Send's (2 up from the bottom, as
+ * Send is), a circle as Send is; the words 6 after it. Files picked show above, where dropped ones do.
  */
 .composer-add {
-  width: var(--control-sm);
-  height: var(--control-sm);
-  margin: 0 0 4px -6px;
+  margin: 0 0 2px -8px;
   border-radius: 50%;
 }
 
@@ -2509,8 +2488,9 @@ svg.interrupted-icon {
 /*
  * A chat scrolled up from its end (ScrollDown): a round button 8 over the end of its messages (over its input box, in a chat),
  * in the middle, over the messages, from a place of no height between them and the box, so it never covers the box nor moves a
- * thing; as big as Send (24), the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` in
- * --text; pointed at, --hover over its color, so it stays solid.
+ * thing; 24 across, the box's color, a line and a small shadow round it, as a file card's × has, `ScrollDownIcon` in
+ * --text; pointed at, --hover over its color, so it stays solid. It fades in and out (Andrew's call, Jan 1: "smoothly fades
+ * in/out instead of abruptly appearing/disappearing"): hidden at the chat's end, out of reach once it's faded.
  */
 .scroll-down-place {
   position: relative;
@@ -2533,6 +2513,25 @@ svg.interrupted-icon {
   box-shadow: var(--shadow-sm);
   color: var(--text);
   cursor: pointer;
+}
+
+.scroll-down:not(.shown) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Only in a chat on screen already (chatScroll.ts useDrawn): one opened, or come back to, scrolled up has it in its first frame.
+   Fading in, it's visible from the start (a transition of visibility's own is a frame late); out, hidden once it's faded. */
+@media (prefers-reduced-motion: no-preference) {
+  .messages[data-drawn] + .scroll-down-place > .scroll-down {
+    transition: opacity 0.2s ease-in-out;
+  }
+
+  .messages[data-drawn] + .scroll-down-place > .scroll-down:not(.shown) {
+    transition:
+      opacity 0.2s ease-in-out,
+      visibility 0s 0.2s;
+  }
 }
 
 .scroll-down:hover {

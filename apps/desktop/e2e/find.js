@@ -66,16 +66,9 @@ async function run(app, page) {
     const bar = document.querySelector(`${w} .find-bar`).getBoundingClientRect();
     const head = document.querySelector(`${w} .main-header`).getBoundingClientRect();
     const pane = document.querySelector(w).getBoundingClientRect();
-    // Its line the chat's ↓'s, a hairline of --edge-strong: floating over the page's words, seen on its color in dark too.
-    const style = getComputedStyle(document.querySelector(`${w} .find-bar`));
-    const probe = document.body.appendChild(document.createElement("div"));
-    probe.style.color = "var(--edge-strong)";
-    const token = getComputedStyle(probe).color;
-    probe.remove();
-    return { under: Math.round(bar.top - head.bottom), right: Math.round(pane.right - bar.right), height: Math.round(bar.height), line: parseFloat(style.borderTopWidth) * devicePixelRatio, color: style.borderTopColor, token };
+    return { under: Math.round(bar.top - head.bottom), right: Math.round(pane.right - bar.right), height: Math.round(bar.height) };
   }, MAIN);
   check(geometry.under === 6 && geometry.right === 16 && geometry.height === 28, "at the chat's top right: 6 under its tabs, 16 in, 28 tall", geometry);
-  check(geometry.line === 1 && geometry.color === geometry.token, "its line the chat's ↓'s: a hairline (one device pixel) of --edge-strong", geometry);
   check(!(await page.locator(`${SIDE} .find-bar`).count()), "the column's find stays shut");
 
   await page.keyboard.type("Looking into part");

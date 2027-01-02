@@ -101,7 +101,7 @@ new, and GitHub's for pull requests.
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--selection` | Text selected, where it isn't the system's own color: code (Changes, a file), and an input box's words with a skill called among them |
 | `--border` | Every line and outline, but the hairlines of the next row's |
-| `--edge`, `--edge-strong` | A hairline's (`--hairline`, 0.5): `--edge` round the chat's boxes (a question, a run of tool calls, a turn's edits); `--edge-strong` (22%, to `--edge`'s 10, 11 in dark) round what floats over a page's words on the page's own color, the chat's ↓ and ⌘F's bar, where a `--border` line all but vanished in dark (Mathew's call, Jan 2, for the ↓: "subtle outline that doesn't blend into bg so u can see it"). The input box under the ↓, a browser tab's find bar (in its toolbar) and menus keep their `--border` line |
+| `--edge`, `--edge-strong` | A hairline's (`--hairline`, 0.5): `--edge` round the chat's boxes (a question, a run of tool calls, a turn's edits); `--edge-strong` (22%, to `--edge`'s 10, 11 in dark) round the chat's ↓ alone, which sits over the messages on the chat's own color, where a `--border` line all but vanished in dark (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it"). The input box under it, ⌘F's bar, menus and error popups keep their `--border` line: cards with words and buttons placed in them on that line's whole pixel, which a hairline, half of one at 2x, would put half a pixel off; the ↓ is a mark in the middle of its circle, with nothing to put off |
 | `--text` | Text |
 | `--muted` | Secondary text: details, descriptions, inactive tabs, icons in rows, empty states |
 | `--faint` | Hints: placeholders, keys, timestamps, section labels |
@@ -213,8 +213,8 @@ returns to the bottom.
 ### Elevation
 
 `--shadow-sm` for something dragged, `--shadow-md` for menus (but the model menu and its effort submenu, outlined only) and
-error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` too, but what floats over a page's words, the chat's ↓
-and ⌘F's bar: a hairline of `--edge-strong` (Scrolled up). A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
+error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` too, but the chat's ↓: a hairline of
+`--edge-strong` (Scrolled up). A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
 
 ### Dimmed
 
@@ -1938,10 +1938,8 @@ anywhere else, the main area's; a browser tab's page having the focus, that tab'
 or Project settings, ⌘F and ⌘G use the page in front instead, never its navigation: in Settings, the section shown (each a
 page of its own); in Project settings, all its sections. Each page has its own find. Escape in the field closes just Find; another dialog over the page blocks Find underneath it. Its bar floats
 at that place's top right, 6 under the bar over it (and under a tab's own bars: Changes', a pull request's parts', Files'
-open files', a run's) and 16 in from its right, as a field (28 tall, `--input`, outlined whether it's typed in or not, as a list's search is,
-in the chat's ↓'s hairline of `--edge-strong`, as what floats over a page's words is (Mathew's call, Jan 2, for the ↓: "subtle
-outline that doesn't blend into bg so u can see it"; `--border` till then, as a browser tab's find bar in its toolbar still is);
-`--radius-sm`) that floats (`--shadow-md`), 280 wide (less where there's less room): what's
+open files', a run's) and 16 in from its right, as a field (28 tall, `--input`, outlined in `--border` whether it's typed in
+or not, as a list's search is; `--radius-sm`) that floats (`--shadow-md`), 280 wide (less where there's less room): what's
 typed, its placeholder "Find"; which of how many ("3/12", `--text-sm` in `--muted`, its digits tabular; "0/0" with none;
 past the most it finds, 10,000 in words or a file and 1,000 in a terminal, "3/10000+"; nothing with nothing typed);
 Previous match and Next match (small icon buttons, `ChevronUp` and `ChevronDown` 14, their tooltips under them with their
@@ -2139,7 +2137,8 @@ blurs its mark at 1x): `ScrollDownIcon` 16 (An input box's marks) in `--text`, 2
 (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so u can see it", "like .5px"; a 1px `--border` line till
 then, as a file card's × still has), and `--shadow-sm`. The box 8 under it keeps its `--border` line, as a file card's × does,
 and a Notice in the box's place its hairline of `--edge`: each sits on its own fill or the box's, where its line shows, and the ↓
-sits on the chat's words, as ⌘F's bar does, where only a stronger one does; pointed at, `--hover` over its color, so it stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
+alone sits on the chat's words, where only a stronger one does. ⌘F's bar, menus and error popups float over them too but keep
+their `--border` (Colors: what's placed in them sits on its whole pixel); pointed at, `--hover` over its color, so it stays solid. Clicked, the chat's at its latest message at once, in the frame it's clicked, never a slow scroll (the user's call, Jan 1:
 "when click on downarrow make it happen instantly not slow scroll"; smoothly till then), and the button fades out;
 none at the chat's end or within 70 of it (the chat's own sense of being at its end, `useChatScroll`'s `atBottom`), so a reply
 streaming in at the end never shows it. Gone back to, a chat left scrolled up has it in its first frame (where it's put back is

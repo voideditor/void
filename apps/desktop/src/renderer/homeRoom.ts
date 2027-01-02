@@ -1,10 +1,11 @@
 import { useLayoutEffect, type RefObject } from "react";
 
 /**
- * How tall the box would be with nothing in it (no words, no files), whatever's in it now, as the app opens with a draft too: as
- * tall as it is, less what its grid's rows hold past one line's (styles.css, .composer-box: its files' row, its words' lines
- * past the first, and their buttons' row under them once they're stacked: boxStack.ts). A folder's notice in its place has no
- * grid: as tall as it is.
+ * How tall the box would be with nothing in it (no words, no files) and its pickers on one line, whatever's in it now, as the
+ * app opens with a draft too: as tall as it is, less what its grid's rows hold past one line's (styles.css, .composer-box: its
+ * files' row, its words' lines past the first, and their buttons' row under them once they're stacked: boxStack.ts), and less
+ * its pickers' lines past their first (a long worktree's name, a schedule, wrapping them: .new-chat .composer-footer). So every
+ * project's page has its cube in the same place. A folder's notice in the box's place has neither: as tall as it is.
  */
 function restingHeight(box: HTMLElement): number {
   const grid = box.querySelector<HTMLElement>(".composer-box");
@@ -14,7 +15,9 @@ function restingHeight(box: HTMLElement): number {
   const text = getComputedStyle(words);
   const line = parseFloat(text.paddingTop) + parseFloat(text.paddingBottom) + parseFloat(text.lineHeight);
   const buttons = grid.querySelector<HTMLElement>(":scope > .composer-actions")?.offsetHeight ?? 0;
-  return box.offsetHeight - rows + Math.max(line, buttons);
+  const footer = box.querySelector<HTMLElement>(".composer-footer");
+  const wrapped = footer ? footer.offsetHeight - Math.max(0, ...Array.from(footer.children, (part) => (part instanceof HTMLElement ? part.offsetHeight : 0))) : 0;
+  return box.offsetHeight - rows + Math.max(line, buttons) - wrapped;
 }
 
 /**

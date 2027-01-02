@@ -132,6 +132,14 @@ const shown = (page) =>
     "right-clicked over the box, beside it or under it: New, Project settings, Just me; on the box or the title bar, not that menu",
     menus,
   );
+  // A menu opened from the page (its ⋯), drawn over it, right-clicked in: no menu of the page's over it.
+  await page.locator(".kanban > .board-bar .board-more").click();
+  await page.locator("[role=menu]").waitFor({ timeout: 3000 });
+  await page.locator("[role=menu] [role^=menuitem]").first().click({ button: "right" });
+  const stacked = await page.waitForFunction(() => document.querySelectorAll("[role=menu]").length > 1, null, { timeout: 1000 }).then(() => true, () => false);
+  check(!stacked && (await page.locator("[role=menu]").count()) === 1, "a menu opened from the page, right-clicked in: none of the page's over it");
+  await page.keyboard.press("Escape");
+  await page.locator("[role=menu]").waitFor({ state: "detached", timeout: 3000 });
 
   // ---- the box grows down as its draft does, nothing over it moving
   await field.click();

@@ -1089,7 +1089,8 @@ deleted, a session leaves either as it is, neither being the app's to put away.
 
 Stop ends a running reply and Archive takes a session off the board: its chats closed together (its own, its tabs, and
 theirs), the folders the app made that they work in moved into .archived once no open chat works in one (asked first with
-uncommitted changes in its own); its chats and files kept. Its page, if that's what's shown, goes to its board; another
+uncommitted changes in its own); its chats and files kept. Its page, if that's what's shown, goes to its project's page (A
+project's page); a board whose box was set on its folder stays that board, the box on the project's own checkout; another
 session's stays, though it works in the same folder. Restored (Settings › Archived sessions or its Archived notice), its chats come back together, those closed
 before it staying closed, and their folders first.
 A tab's × archives that session alone, its side chats and background agents with it, its folder put away as above. With a new
@@ -2370,8 +2371,8 @@ instead, if there are any (A preview). A project's page, and a board with no ses
 its middle, over its box, Void's logo, 72 wide (`--logo`; as tall as its cube is for that, 83, on whole pixels), and 12 under it “What should we work
 on?” (`--text-2xl` 500), nothing more, the box under them saying what to do in it (Andrew's call, Dec 29, a welcome there;
 Mathew's, Dec 31: "should say What should we work on?", "the logo ... should be the standard logo", not the one-color line glyph
-that followed the words). Its column, and the box at its bottom, 520 wide at most (`--empty-board-width`, `.kanban.blank`),
-not a board's 760 (a project's page's always: A project's page): there are no rows to be as wide as, and at 760 the box was far wider than the question (Mathew's call, Jan 1:
+that followed the words). Its column, and the box at its bottom (a project's page's in its middle, with them: A project's
+page), 520 wide at most (`--empty-board-width`, `.kanban.blank`), not a board's 760 (a project's page's always): there are no rows to be as wide as, and at 760 the box was far wider than the question (Mathew's call, Jan 1:
 "the chat bar is way wider than everything else and it look bad"); its PR bots heading, if there is one, starts where the box
 does. The logo is its cube as voideditor.com has had it from the start (Feb 2025, `logo_cube_noshadow.png`,
 whose picture the site's header has), cut to the cube and drawn at twice its size (`assets/void-cube.webp`; Mathew's call, Jan 1:
@@ -2530,8 +2531,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   we work on?” (`BoardWelcome`, Empty), and 24 under them the box, 520 wide (`.kanban.blank`), its + and pickers, nothing else:
   none of its board, no find, no Continue in Void (its board's). The two together in the middle of the page under its title
   bar, not at its foot as a session's box and a board's are (Mathew's call, Dec 31: "centered inputbox and title"), as much
-  room over the cube as under the box's pickers with nothing in the box (`useHomeRoom`: the box's height less what its draft
-  adds), wherever the page's come to from and whatever's in the box then: a draft, typed there, brought in it or kept in it as
+  room over the cube as under the box's pickers with nothing in the box and its pickers on one line (`useHomeRoom`: the box's
+  height less what its draft adds, and its pickers' lines past the first), the same on every project's page, wherever it's come
+  to from and whatever's in the box then: a draft, typed there, brought in it or kept in it as
   the app opens, grows the box down into the room under it, nothing over it moving, the page no different from one visit to the
   next. Once that room's gone, the box pushes the cube up under the title
   bar, fading out over 24 there as a scrolled list's top does (Nothing under a fade), never its own controls out of the window,

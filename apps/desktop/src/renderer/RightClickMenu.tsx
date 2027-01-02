@@ -427,7 +427,8 @@ function DropdownContent({ ref, ...props }: ComponentProps<typeof DropdownMenu.C
 
 /**
  * `children`'s right-click menu; in a field in it, or on words selected in it, text's own opens instead (textMenu.ts), and in
- * what `leave` names (a selector: a part of it with menus of its own, or none) what's there has it.
+ * what `leave` names (a selector: a part of it with menus of its own, or none) what's there has it. Only on what's in it on the
+ * page: a menu opened from it, drawn over the page (a portal), isn't, though React hands its right-clicks on to it.
  */
 export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, leave, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; returnFocus?: boolean; leave?: string; children: ReactNode }) {
   const menu = useMenu(entries, ContextMenu, returnFocus);
@@ -438,7 +439,7 @@ export function RightClickMenu({ entries, disabled, onOpenChange, returnFocus, l
         onOpenChange?.(open);
       }}
     >
-      <ContextMenu.Trigger asChild disabled={disabled} onContextMenu={(event) => !disabled && (isForText(event) || (!!leave && event.target instanceof Element && !!event.target.closest(leave))) && leaveToText(event)}>
+      <ContextMenu.Trigger asChild disabled={disabled} onContextMenu={(event) => !disabled && (isForText(event) || !(event.target instanceof Element && event.currentTarget.contains(event.target)) || (!!leave && event.target.closest(leave) !== null)) && leaveToText(event)}>
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>

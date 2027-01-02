@@ -9,6 +9,7 @@ import { NameIn } from "./ui/NameIn";
 import { TriggerButton } from "./ui/TriggerButton";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { BoardSection } from "./BoardSections";
+import { BotState } from "./reviewIcons";
 import { BotIcon as Robot } from "./stateIcons";
 import { Tip } from "./Tip";
 import { BotIcon, botColor } from "./ui/BotIcon";
@@ -102,7 +103,7 @@ export function BoardReviews({ bots, places, placeOf, folded, onFold, renaming, 
 
 /**
  * A PR bot, a row as a session's is (its robot where a session's title starts, then its name, renamed there as a
- * session's is): but no personal owner, and no status at its end. Its ⋯ shows where a session's time would be.
+ * session's is): but no personal owner, and at its end only ⚠, while it can't review (BotState). Its ⋯ shows where a session's time would be.
  */
 function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const line = (
@@ -128,6 +129,9 @@ function ReviewRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { b
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
         <BotPrMark bot={bot} />
         {place && <span className="task-place">{place}</span>}
+      </span>
+      <span className="task-marks">
+        <BotState botId={bot.id} className="task-state" />
       </span>
       <span className="task-time" />
       <span className="row-buttons task-more">

@@ -1726,6 +1726,7 @@ svg.group-icon {
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   line-height: var(--leading-md);
+  overflow-wrap: anywhere;
 }
 
 /* Why, which can be long: up to 8 lines, then it scrolls. */
@@ -1747,6 +1748,13 @@ svg.group-icon {
 }
 
 .error-popup-retry {
+  margin-top: 8px;
+}
+
+.error-popup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-top: 8px;
 }
 

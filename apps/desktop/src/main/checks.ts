@@ -149,7 +149,7 @@ export type Answer = Standing | null | Error;
 /** A commit's PR bots on this computer, by name: going (asked for too, whose checks may not be on GitHub yet), and how each done came out, the latest last. */
 export interface Reviewed {
   going: string[];
-  done: { name: string; state: "passed" | "warned" | "failed" | "canceled" | "none"; said: string | null; url: string | null }[];
+  done: { name: string; state: "passed" | "warned" | "failed" | "canceled" | "none" | "error"; said: string | null; url: string | null }[];
 }
 /** Where that's from (prBotRuns.ts, which this knows nothing else of); `look`, a project's pull requests looked at, so a push just made is found. */
 interface Reviews { of: (commit: string) => Promise<Reviewed>; look: (projectId: string) => Promise<void> }
@@ -160,7 +160,7 @@ export const lookForReviews = (projectId: string): Promise<boolean> => Promise.r
 
 /** How a review came out, as a check. One canceled is neither: someone stopped it, or a newer commit did. */
 const CAME_OUT = {
-  passed: { state: "passed", how: "passed" }, warned: WARNED, failed: { state: "failed", how: "failed" }, none: { state: "failed", how: "ended with no verdict" }, canceled: { state: "skipped", how: "was canceled" },
+  passed: { state: "passed", how: "passed" }, warned: WARNED, failed: { state: "failed", how: "failed" }, none: { state: "failed", how: "ended with no verdict" }, error: { state: "failed", how: "couldn’t run" }, canceled: { state: "skipped", how: "was canceled" },
 } as const;
 
 /**

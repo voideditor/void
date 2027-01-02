@@ -135,8 +135,8 @@ export function ActivityDot({ activity }: { activity: Activity | null }) {
   );
 }
 
-export function InterruptedIcon() {
-  return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label="Interrupted" />;
+export function InterruptedIcon({ label = "Interrupted" }: { label?: string }) {
+  return <TriangleAlert size={14} className="interrupted-icon" role="img" aria-label={label} />;
 }
 
 /** A chat's state's icon (sessionState.ts), on its row and its tab alike, and what it shows (IconIn's `shows`): with none, nothing (""). */

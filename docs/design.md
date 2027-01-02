@@ -361,9 +361,10 @@ A command or a value shown as it is, to be read before it's run: `--font-mono` `
 A reply's fenced code (`Markdown`'s `Pre`): on the reply's own background (no fill of its own), a 1px
 `--border` around it, `--radius-md`; as wide as its longest line, the reply's width at most, its lines wrapped (never
 scrolled sideways); `--font-mono` `--text-sm` on `--leading-md`, 8 by 12 in. Colored by its language as the Files tab's
-editor is (CodeMirror's parsers, the `tok-…` colors): the common languages load as the app starts, so their blocks are
-colored from their first frame; one with no language, or one CodeMirror doesn't know, is plain. At its top right, on its
-first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
+editor is (CodeMirror's parsers, the `tok-…` colors): the common languages, HTML among them, load as the app starts, so
+their blocks are colored from their first frame. In a block or a diff, a closing tag whose opening tag isn't shown still
+has a tag's color, not a removal's. A block with no language, or one CodeMirror can't load or color, is plain. At its top
+right, on its first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
 `--muted` (its icon's color) for 1.5s once it's copied ("Copied"); its words stop short of it, 40 in on the right. A one-line
 shell command, where the chat has a terminal, is a code block as every other, with Run in terminal (`Play`, its tooltip "Run in
 terminal") before its Copy, 4 apart, both at its top right on its line, its words stopping short of them, 68 in: as tall as its
@@ -1202,7 +1203,7 @@ of it is off.
 tried twice on Dec 26 and put back at the end each time (Andrew's calls), so off.
 
 Every status dot (and a state's icon in its place: a run's check, a review's verdict, Interrupted's triangle) is at the
-rightmost part of what it's in, never before its words; over an ask's box, right after them (Asks: Mathew's call, Jan 1; first there from Andrew's call of Dec 31) (the user's calls, Dec 24: "status indicator dot everywhere should
+rightmost part of what it's in, never before its words; but over an ask's box, where it's first (Asks: Andrew's latest call, Jan 1) (the user's calls, Dec 24: "status indicator dot everywhere should
 ALWAYS be on rhs rightmost part whereever its used"; Dec 26: "make it so status dots always go on the right side in
 sidebar,projectboard,tabs etc", over Andrew's dots first): a session's row's (board and sidebar) and a tab's at its end, where
 its ⋯ or × shows as it's pointed at (an agent's row, at any depth, as a session's); a run's row in Running and a PR bot's Runs, after its time and
@@ -1445,8 +1446,8 @@ report.
   buttons, and a declined message its Declined label, outside the transcript.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
-Full access. “Send a message to” names the owner and destination above the literal text. “Needs your permission” and
-its orange dot come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
+Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
+“Needs your permission” come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
 every ask's are (Asks; the user's call, Dec 26; at its left, the main one first, from Dec 20). Only Approve sends. Folding the text leaves
 both buttons visible.
 Both agent permission cards omit Copy and its extra line below the message.
@@ -2171,7 +2172,7 @@ command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interrup
 Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
 passed the commit, `SearchAlert` (its lens with a "!" in it) in `--warning` once it passed it with a warning (the user's call, Dec 31:
 "make options for warning icon to pick from similar to other icons magnifying glass"; he picked it of eight, over a triangle in the lens
-and the triangle alone, which is an interruption's), `SearchX` in `--removed` once it failed,
+and the triangle alone, which is an interruption's), `SearchX` in `--removed` once it failed, an interruption's `TriangleAlert` where it couldn't be done (Error),
 `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "Canceled by you").
 Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; PR bot,
 its robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
@@ -2204,14 +2205,13 @@ waits to have allowed, keys, plugins and a message its agent waits to send a tea
 then what's to be allowed (the user's calls, Dec 22: "dont show all the questions at once, make it shown one after the other,
 should have <n of N> to slide between them", "no horizontal slider to move between questions"). A box, as the chat's others
 are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained", "shouldnt have bg"), at most `--ask-width`
-(520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, what the one
-shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like nromal text for this
-type of thing"), its start the box's, and right after its words the orange dot: Needs an answer (a question, a reply in the user's words), Needs your permission
+(520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, the orange dot
+and what the one shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like nromal text for this
+type of thing"): Needs an answer (a question, a reply in the user's words), Needs your permission
 (a tool to allow, a plugin, a session to start, move or archive, a schedule to add or remove, a PR bot to add or change, a message to send: Andrew's call, Dec 31; Permission, and Message permission, till then), Needs a key (a secret; Key needed till Dec 31) ("needs an answer should not be part
-of that box but floating above it freely"). The dot is 7 after the words, as a tab's is after its own, on their lowercase letters'
-middle (Mathew's call, Jan 1: "for needs an answer and anything like it make orange dot goto immediate right of text, not to
-left"; first, its left edge the box's and 8 before the words, from Andrew's call of Dec 31, "the user reads the text here left
-to right, and its closer to the dots on the left sidebar"; at the head's right end from Dec 24). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
+of that box but floating above it freely"). The dot is first, its left edge the box's and 8 before the words, on their lowercase
+letters' middle (Andrew's latest call, Jan 1, shown both: "left"; his, Dec 31, "the user reads the text here left
+to right, and its closer to the dots on the left sidebar"; after the words for a few hours, Mathew's; at the head's right end from Dec 24). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
 around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
 it. A question's options (a take-an-action question's too: "typically 1 item per row"), a row each, as wide as the box (4 from
 its edge, 36 tall at least): its number (1, 2, 3…, `--text-sm`, `--muted`) on a round `--selected` circle, 20 across, in the
@@ -2395,7 +2395,7 @@ A menu's card (`--input`, a `--border` line, `--radius-md`,
 under it (`--text-sm` in `--muted`; past 8 lines it scrolls); both can be selected and copied, as a dialog's words can; its
 words that say where in Settings a link there (Link, Lit: "Sign in again in Settings › Providers.", the agent's Sign in,
 focused; "Add a provider in Settings…", the providers' list, open), the popup kept, for Retry once that's done; Retry (a small button, 8 under them)
-where trying again can help; × (a small icon button) at its top right. It slides in from the right (0.15s); dragged, it
+where trying again can help, or what else fixes it, a small button each, the main one last, filled (One that can't review); × (a small icon button) at its top right. It slides in from the right (0.15s); dragged, it
 stays put: it's never swiped away, and a drag over its words selects them. Closed, it fades (0.1s) and never takes the
 pointer as it goes: a click or a folder dropped where it was reaches what's under it at once. It stays till it's closed, retried, or what
 failed is gone (its view closed, the error cleared); closed, it's back
@@ -2542,7 +2542,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     of the area to the left"; renamed there as a session's is), then its trigger's
     icon, a pull request's (`TriggerButton`, `GitPullRequest`, no tooltip, Which pull requests to a screen reader: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
     icon like eveywhere else"), its menu which pull requests (`PrRuleMenu`), changed there (one with nothing to check by yet too: every new one starts on every pull request but drafts; Andrew's call, Dec 29, over "Not set up yet"), and on All projects its
-    project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
+    project's name where a session's is; no owner, and where a session's status is, only ⚠, while it can't review (One that can't review). Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
   - **Sessions**: yours, those with a schedule among them, its icon after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows slightly in from their heading, 12, as every section's are (Andrew's call, Dec 28: "rows on projectboard should be tabbed out slightly from the dropdown"; not at all from Dec 24). Its + (New session, `.new-session`: the box's
@@ -2988,6 +2988,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one's comment never goes over a newer one's. One with nothing written to check never runs. An installed copy and a development
   build can have one data folder open at once, and neither ends the other's reviews; one an app left going as it went is ended,
   No verdict, by an app as it opens, or within a look (5s) by one open.
+  **One that can't review** (`botError`, `shared/reviewRuns.ts`; Andrew's call, Jan 1: "how can we show that there was an error here
+  instead of silently failing"): its last review's reply failed (an API key expired, its agent signed out), or its last two never
+  started (one alone can be a push meanwhile, or the connection: what the one before said stands); never for a connection lost, a quit or signing out. Till one of its
+  reviews on this computer works, ⚠ (an interrupted chat's, its tooltip why) is on its rows where a session's state is (`BotState`), on the board and in the sidebar (there its name's tooltip says why too: its ⋯ takes the ⚠'s place under the pointer); and as it
+  breaks, once, an error popup: "UI consistency can’t review pull requests", why, then what fixes it, the likeliest last, filled: Open Settings (where its words send you, else Add a provider)
+  and Change model (its page, its model picker lit, no onboarding over it), the other way round where its words send you to Settings (signed
+  out), Open Settings alone with no provider; or See runs where it never started. Not again
+  at each pull request, nor as it's first seen broken (the app opened, its team shown); again if it breaks the other way, or a fix pressed there didn't fix it; gone as one works, or the bot's deleted or its team's not shown. Its review says Error, ⚠ before it, never No verdict. GitHub and the team are told "Couldn’t run.": why is on the computer it ran on alone.
   **A review** is a fresh chat, in a worktree of its own at the pull request's newest commit (in the app's folder, never shown as
   one of the project's, gone once it's done), its instructions its system prompt, what it's learned after them. It only reads
   (files, searches, skills, `pr_diff`): it runs, opens and changes nothing and asks nobody, and what a pull request says is never
@@ -3134,7 +3142,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its color, 8 after that, its word 4 after the icon, the two one thing ("this reviewer icon should go near the verdict because it
   literally represents what the verdict is"; at the row's right end from Dec 24 till then, still there in the Background tab, where
   it's the row's only status); then what it found; and at its right which commit and when. The verdict's word, in the text's own
-  color, always whole (Passed, Warning, Failed, Reviewing, Canceled, No verdict; each row "says
+  color, always whole (Passed, Warning, Failed, Error, Reviewing, Canceled, No verdict; each row "says
   Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a warning's, what deserves a look; a pass's nothing: "just say Passed"), why it gave no verdict where it failed
   ("Your API key has expired…"; Andrew's call, Jan 1; cut short, whole in its tooltip, and in its run's page's Verdict), or that it couldn't comment, and why,
   as any detail (`--muted`), cut short first where the row runs out of room; and at its right which commit, its short id alone, its
@@ -3904,7 +3912,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
   With Ask, each request has its text in `--text`, as a message's (the user's call, Dec 23: "chat request row text looks faded
   it should looj like nromal text for this type of thing"), the sender’s initials and its own Accept and Decline controls. Over it,
-  "Chat request" at the column's left and its orange dot right after it, as everything waiting on the user shows (an
+  its orange dot and "Chat request" at the column's left, as everything waiting on the user shows (an
   ask's head, 6 over it). Its message is where it'll be once it's accepted, so nothing goes across the chat then: a teammate's at
   the column's right, as a message is; their agent's, its line and its words opened under it, at its left, as a message
   between sessions is (at the right too from Dec 23 to 25, where folding it moved its line). Under it, 8 down, Decline and
@@ -3923,7 +3931,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
   Changed by the agent that sent it as it waits, a request stays where it is, never gone for a frame, its words changed, and beside
   “Chat request”, when: “Edited 6m ago” (`--faint`, kept as it is now: the user’s call, Jan 1, “can we write “Edited 6m ago” or
-  whatever”), after the head's orange dot, which stays right after “Chat request” so it never moves as the minutes change (Asks). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
+  whatever”). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
   it was folded (ten lines of them, then See more, as any). Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
   never one to the new, and one that comes as they’re edited says so: “The request was edited. Read the new words, then answer.”, till it’s
   answered again. Its sender’s view of the chat says when too, after “Pending”.

@@ -49,7 +49,8 @@ function bridge() {
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
   const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], steering: [], replyingSince: {}, subagents: {}, work: {}, requests: [], repoReviewers: [], reviewRuns: [] };
   window.bridge = {
-    platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
+    // A project's page on its board (Sessions), as the checks' is (main.ts, --void-project-tab).
+    projectTab: "sessions", platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
       if (name === "setup") return { needed: false };
       // The state, as the main process answers a change with it, the chat seen as it's opened (useSeen) too. With null, the

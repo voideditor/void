@@ -315,7 +315,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // Pointed at once the reply's activity line has gone from under it (its row closing moves the chat).
   await page.locator(".messages:not([hidden]) .messages-inner > .reply-left").waitFor({ state: "detached" });
   const awayLink = page.locator(".messages:not([hidden]) .reply").last().locator(".chat-link");
-  const arrow = await awayLink.locator("svg.lucide-arrow-up-right:first-child").count();
+  const arrow = await awayLink.locator(".away:first-child > svg.lucide-arrow-up-right").count();
   await awayLink.hover();
   const place = await page.locator(".tooltip").waitFor({ timeout: 5000 }).then(() => page.locator(".tooltip bdi").allTextContents(), () => null);
   await page.mouse.move(0, 0);
@@ -327,7 +327,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await ask(T, `It's in ${started?.link}, not [a page](https://example.com) or the [editor](void://chat/${branchChat?.id})`);
   const chatLink = page.locator(".messages:not([hidden]) .reply").last().locator(".chat-link");
   check((await chatLink.count()) === 1, "only the desktop link opens a chat, even when the original editor's link has the same id");
-  const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-sparkles") !== null, away: el.firstElementChild?.matches("svg.lucide-arrow-up-right") ?? false, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
+  const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-sparkles") !== null, away: el.querySelector(".away:first-child > svg.lucide-arrow-up-right") !== null, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
   await chatLink.click();
   // Opened on its tab on its session's bar, the session's title over it.
   const opened = await until(async () => (await shownLabel()) === "Add the page" && (await shownTab()) !== "Main agent" && (await shownChat()) === "Plan the work", 5000);

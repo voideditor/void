@@ -1,4 +1,4 @@
-import { ArrowUpRight, LoaderCircle, MessagesSquare, Sparkles, type LucideIcon } from "lucide-react";
+import { LoaderCircle, MessagesSquare, Sparkles, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
@@ -7,6 +7,7 @@ import { fieldsOf } from "../shared/messages";
 import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
 import { Caret } from "./ui/Caret";
+import { LinkArrow } from "./ui/LinkArrow";
 import { useAppState } from "./queries";
 import { agentLabel, CallState, commandPreview, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
 
@@ -70,7 +71,7 @@ function AgentName({ id, name }: Pick<AgentLineProps, "id" | "name">) {
     return (
       <button type="button" className="chat-link link cut" onClick={() => links.open(id)}>
         <span className="label">{work.title}</span>
-        <ArrowUpRight size={12} className="away" aria-hidden />
+        <LinkArrow />
       </button>
     );
   }

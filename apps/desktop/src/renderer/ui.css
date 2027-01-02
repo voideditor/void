@@ -1544,9 +1544,21 @@ svg.group-icon {
   cursor: pointer;
 }
 
-/* A link out of the app (Finder, the browser): an arrow after its words, in their color, 2 after them, as a chat link's. */
-.away-link > svg.away {
-  margin-left: 2px;
+/* The arrow ending a link to a chat or out of the app (ui/LinkArrow.tsx), in its words' color, 2 after them, underlined as they
+   are (the user's call, Jan 2: "arrow needs to be underlined in general"). An underline is drawn under text alone, so the arrow
+   sits over a space as wide as it and its gap: an em space, 1em wide. Never on a line without the words' end. */
+.link > .away {
+  white-space: nowrap;
+}
+
+.link > .away::before {
+  font-size: 14px;
+  line-height: 0;
+  content: "\2060\2003\2060";
+}
+
+.link > .away > svg {
+  margin-left: -12px;
   vertical-align: -1px;
 }
 

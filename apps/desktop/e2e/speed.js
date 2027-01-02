@@ -1349,7 +1349,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     for (let i = 0; i < 3; i++) {
       // New project, at the sidebar's top: its menu, how it's made.
       menus.push(await timed(await clickOn(page.locator('.sidebar-head button[aria-label="New project"]')), () => !!document.querySelector(".menu .menu-item")));
-      await click(page.getByRole("menuitem", { name: "New GitHub Repo" }));
+      await click(page.getByRole("menuitem", { name: "New private repo" }));
       await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
       await page.keyboard.type(`Speed project ${i}`);
       // Answered at once: its row, and its page (quiet until it's made); made, its Kanban.
@@ -1370,7 +1370,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     // Made with a folder, a git repository and its GitHub one (a stand-in here), it waits on git.
     within("a new project, named: made (it waits on git)", projectsMade, GIT);
 
-    // A project from a folder: New project's Existing GitHub Repo (no repositories to suggest, in the test's home: the folder
+    // A project from a folder: New project's Existing GitHub repo (no repositories to suggest, in the test's home: the folder
     // picker at once), the folder picked (the dialog stands in): its row and page at once, as a project made's; then its Kanban.
     const addedAnswered = [];
     const added = [];
@@ -1380,9 +1380,9 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       }, dir);
       await toKanban("proj0");
       await click(page.locator('.sidebar-head button[aria-label="New project"]'));
-      await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).waitFor();
+      await page.getByRole("menuitem", { name: "Existing GitHub repo" }).waitFor();
       const [answer, made] = await timed(
-        await clickOn(page.getByRole("menuitem", { name: "Existing GitHub Repo" })),
+        await clickOn(page.getByRole("menuitem", { name: "Existing GitHub repo" })),
         [
           (name) => [...document.querySelectorAll(".tree .row .label")].some((l) => l.textContent === name) && document.querySelector(".page-pending .bar-title")?.textContent === `${name}`,
           (name) => document.querySelector(".kanban .board-title")?.textContent === `${name}` && [...document.querySelectorAll(".tree .row .label")].some((l) => l.textContent === name),

@@ -227,26 +227,34 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
     { rest, sideHover, mainHover },
   );
   // Its first tab as far in from the column's left as the chat's first is from its bar's, 2 (Mathew's call, Jan 2: "horizontal
-  // space between tab and wall is too big in right sidebar compared to main session tabs"; 4 till then), and all of it its own:
-  // none of it the split line's room to grab, which reaches 4 into the column.
+  // space between tab and wall is too big in right sidebar compared to main session tabs"; 4 till then).
   const insets = await page.evaluate(() => {
     const from = (bar, tab) => tab.getBoundingClientRect().left - bar.getBoundingClientRect().left;
-    const sideBar = document.querySelector('.side-tabs[data-place="top"]');
-    const first = sideBar.querySelector(".side-tab");
-    const at = first.getBoundingClientRect();
     return {
-      side: from(sideBar, first),
+      side: from(document.querySelector('.side-tabs[data-place="top"]'), document.querySelector('.side-tabs[data-place="top"] .side-tab')),
       main: from(document.querySelector(".main-header"), document.querySelector(".main-header .main-tab-item")),
-      own: [0.5, 1.5, 3.5].every((d) => document.elementFromPoint(at.left + d, at.top + at.height / 2)?.closest(".side-tab") === first),
     };
   });
-  check(insets.side === 2 && insets.main === 2 && insets.own, "the column's first tab as far in from its left as the chat's is from its bar's, 2, all of it its own (none of it the split line's to grab)", insets);
+  check(insets.side === 2 && insets.main === 2, "the column's first tab as far in from its left as the chat's is from its bar's, 2", insets);
   const sideTabs = () => page.evaluate(() => [...document.querySelectorAll('.side-tabs[data-place="top"] .side-tab')].map((t) => t.textContent + (t.classList.contains("selected") ? "*" : "")));
   const before = (await sideTabs()).length;
   const box = await plus.boundingBox();
   await page.mouse.click(box.x + 2, box.y + 2);
   await until(async () => (await sideTabs()).length === before + 1);
   check((await sideTabs()).length === before + 1, "clicked at its corner, it opens a new tab", await sideTabs());
+  // Pressed just past the split line's room to grab (the resize library's, 4.5 into the column: its first few pixels are the
+  // line's, as the chat's first tab's are the sidebar's), the first tab is picked, and the column keeps its width: a click
+  // there, not a drag of the line.
+  const edge = () => page.evaluate(() => {
+    const bar = document.querySelector('.side-tabs[data-place="top"]');
+    const first = bar.querySelector(".side-tab").getBoundingClientRect();
+    return { x: bar.getBoundingClientRect().left, y: first.top + first.height / 2, width: bar.closest("[data-panel]").getBoundingClientRect().width };
+  });
+  const firstWas = await edge();
+  await page.mouse.click(firstWas.x + 6, firstWas.y);
+  await until(async () => (await sideTabs())[0]?.endsWith("*"));
+  const firstNow = await edge();
+  check((await sideTabs())[0]?.endsWith("*") && firstNow.width === firstWas.width, "pressed 6 in from the column's edge, past the split line's room to grab, its first tab is picked and the column keeps its width", { tabs: await sideTabs(), was: firstWas, now: firstNow });
 
   // ---- the column's tabs, dragged into another order
   await openByHand(page);

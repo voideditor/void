@@ -178,7 +178,8 @@
  * The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. Its
  * tabs 2 in from its left, as the chat's are from its bar's (Mathew's call, Jan 2: "horizontal space between tab and wall is
  * too big in right sidebar compared to main session tabs"; 4 till then), inside their list: scrolled, they go right to the
- * column's edge. Its first tab's over the split line's room to grab (the column's after the line), so all of it's its own.
+ * column's edge. Its first few pixels are the split line's to grab (the resize library's room, 4.5 either side of the line,
+ * whatever's drawn over it), as the chat's first tab's are the sidebar's line's: pointed at there, the resize cursor; past it, the tab.
  */
 .side-tabs {
   position: relative;
@@ -268,8 +269,8 @@
 }
 
 /* The chat's +, in its bar's middle, right after its list's 2 of room at its end and 2 from what ends the bar: with the side
-   panel open, its column's edge, all of it its own, over the room the split line there is grabbed by (4 either side of it),
-   as the first tab is over the sidebar's. */
+   panel open, its column's edge, its last few pixels the split line's to grab (the resize library's room, 4.5 either side of
+   the line), as the first tab's first are the sidebar's. */
 .icon-button.main-tab-add {
   z-index: 1;
   align-self: center;

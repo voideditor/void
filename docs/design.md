@@ -850,10 +850,11 @@ each tab is its trigger all over and halfway across the room either side (one un
 it), so along them the pointer is always over one, and there it's pointed at, clicked, right-clicked, dragged and
 middle-clicked as on its words, right of its × too (the user's calls, Dec 17); a + reaches across its half the same way.
 The first is 2 in from the bar's left, a side column's too (Mathew's call, Jan 2: "horizontal space between tab and wall is
-too big in right sidebar compared to main session tabs"; a side column's 4 till then), all of it its own, over the split
-line's room to grab, and the chat's + after the last as far from what ends its bar,
-2: from the side panel's toggle, as the column's + is from it, or, the side panel open, from the chat's column's edge, all of
-the + its own there, over the room the split line is grabbed by (Mathew's call, Dec 31: "this rightmost plus button ... has
+too big in right sidebar compared to main session tabs"; a side column's 4 till then), its first few pixels the split line's
+to grab (the resize library's room reaches 4.5 either side of a line, whatever's drawn over it: pointed at there, the resize
+cursor; past it, the tab), and the chat's + after the last as far from what ends its bar,
+2: from the side panel's toggle, as the column's + is from it, or, the side panel open, from the chat's column's edge, its
+last few pixels the line's to grab there as well (Mathew's call, Dec 31: "this rightmost plus button ... has
 too much space to its right, more than the left most tab has to its left"); more than fit scroll sideways in their bar (the page never scrolls for them), out to
 its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
 strip of the bar, the insets inside what scrolls. The side panel's, and its open files', fade out at an edge with more past it, over the first 24

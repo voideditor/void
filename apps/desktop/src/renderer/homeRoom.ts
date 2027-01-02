@@ -25,7 +25,7 @@ function restingHeight(box: HTMLElement): number {
  * over it): the cube, its question and the box under them in the middle of the page under its title bar, as much room over the
  * cube as under the box's pickers with nothing in the box, wherever the page's come to from and whatever's in its box then
  * (restingHeight). So as a draft grows, or one the page opens with, the box grows down into the room under it, nothing over it
- * moving; once that's gone, it pushes the cube up under the title bar, its own controls never out of the window (styles.css);
+ * moving; once that's gone, it pushes the cube up under the title bar, never its controls out of the window (styles.css);
  * and a folder set up, the box takes its notice's place, nothing moving. Set again as the page, its welcome or the box changes
  * size, before it's painted (a ResizeObserver's callback comes before the paint); `key`: whose page it is.
  */

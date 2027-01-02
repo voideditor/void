@@ -2439,8 +2439,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Its composer initially targets the last project written to, or the first available project.
   All projects and No project use the same project picker beside the worktree picker. Project names use
   the standard menu text size and color. The picker includes No project, New project and suggested
-  repositories. Choosing, adding or creating a project opens its page (from a project's board, its board) with the draft and
-  attachments, even when choosing the default project. Choosing a worktree keeps the current page.
+  repositories. Choosing a project opens its page, or from a board (All projects' too) its board, the box where it was, with the
+  draft and attachments, even when choosing the default project; adding or creating one, its page (A project's page). Choosing
+  a worktree keeps the current page.
   All projects and its + button scroll with the project rows. The team switcher, New and Settings stay in place.
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
@@ -2535,9 +2536,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   height less what its draft adds, and its pickers' lines past the first), the same on every project's page, wherever it's come
   to from and whatever's in the box then: a draft, typed there, brought in it or kept in it as
   the app opens, grows the box down into the room under it, nothing over it moving, the page no different from one visit to the
-  next. Once that room's gone, the box pushes the cube up under the title
-  bar, fading out over 24 there as a scrolled list's top does (Nothing under a fade), never its own controls out of the window,
-  at its least height too. Its pickers' menus open where there's room, under them here (over them at a board's foot), as they
+  next. Once that room's gone, the box pushes the cube up under the title bar, fading out over 24 there as a scrolled list's top
+  does (Nothing under a fade): the page never pushes the box's controls out of the window, at its least height with its words at
+  their most (240) too; a box taller than the window by itself (many files' rows besides) is, as on a board or a session's page. Its pickers' menus open where there's room, under them here (over them at a board's foot), as they
   always have; its + menu over the box. Right-clicked anywhere on it but its title bar and its box, the board's menu (New ›,
   Project settings, Just me). Its folder to be set up, the cube and the question over its notice (Clone, Reconnect) in the
   box's place and as wide, so nothing moves as it's set up and the question's to be answered there. Every way to a project

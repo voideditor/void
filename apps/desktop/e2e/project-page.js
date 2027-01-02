@@ -12,6 +12,7 @@
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { typedIn } = require("./lib/box");
 const { flashOf } = require("./lib/flash");
 const { launch, seed } = require("./lib/world");
 
@@ -190,10 +191,22 @@ const shown = (page) =>
   const setUp = await shown(page);
   const notice = await page.locator(".kanban > .new-chat.set-up .notice-title").textContent({ timeout: 5000 }).catch(() => null);
   check(
-    notice === "Folder disconnected" && setUp.question === "What should we work on?" && setUp.cube === 2 && setUp.field?.width === 520 && same(setUp.board, []),
-    "a project whose folder's to be set up: the cube and its question over its notice, in the box's place and as wide, nothing of its board",
-    { notice, ...setUp },
+    notice === "Folder disconnected" && setUp.question === "What should we work on?" && setUp.cube === 2 && setUp.field?.width === 520 && same(setUp.board, []) &&
+      Math.abs(setUp.logo.top - first.logo.top) <= 1 && Math.abs(setUp.field.top - first.field.top) <= 1,
+    "a project whose folder's to be set up: the cube and its question over its notice, in the box's place and as wide, where they are on every project's page, nothing of its board",
+    { notice, ...setUp, first: [first.logo.top, first.field.top] },
   );
+
+  // ---- a project picked in All projects' box, a draft in it: its board, the box where it was with the draft
+  await page.locator(".sidebar-head-label").click();
+  await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "All projects");
+  await field.fill("plan the sale");
+  await page.locator('.kanban > .new-chat button[aria-label="Project"]').click();
+  await page.getByRole("menuitem", { name: "shop", exact: true }).click();
+  await onPage("shop", "board");
+  const carried = await typedIn(field);
+  check(carried === "plan the sale", "a project picked in All projects' box: its board, the box at its foot with the draft", carried);
+  await field.fill("");
 
   // ---- its row in the sidebar: its page
   await projectRow("shop").click();

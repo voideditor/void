@@ -95,8 +95,9 @@ function boxActions(s: Shell) {
       if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target });
       if (view.kind === "new") s.markBox(view.target, false);
       s.markBox(target, true);
-      // A project's board stays one (View on board's), as its page stays its page.
-      s.setView(boxAt(target, view.kind === "new" ? view.page : undefined));
+      // A board stays one, All projects' too (the project's board, as View on board's), as a project's page stays its page: the
+      // box where it was, its draft in it.
+      s.setView(boxAt(target, view.kind === "new" && view.target.projectId !== null ? view.page : "board"));
     },
     makeTask: (box: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }) => makeTask(s, box, sent),
   };

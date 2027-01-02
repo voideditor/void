@@ -1223,8 +1223,9 @@ svg {
  * chatbar, nothing fucking else"): its welcome, then 24 under it the page's box, the two together in the middle of the page under
  * its title bar, as much room over the cube as under the box's pickers with nothing in the box (--home-over, homeRoom.ts). A
  * draft growing, the box grows down into the room under it (.kanban-home-foot), nothing over it moving; that gone, it pushes the
- * welcome up under the title bar, never its own controls out of the window, what's past the top fading out over 24 there, as a
- * scrolled list's does at an edge with more past it (docs/design.md, Nothing under a fade), not cut off hard.
+ * welcome up under the title bar, never the box's controls out of the window (but a box taller than it by itself), what's past
+ * the top fading out over 24 there, as a scrolled list's does at an edge with more past it (docs/design.md, Nothing under a
+ * fade), not cut off hard.
  */
 .kanban-home {
   display: flex;

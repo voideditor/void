@@ -80,7 +80,7 @@ function whole(text: string | undefined, node: ExtraProps["node"]): boolean {
 
 /** The highlighter (codeHighlight.ts), loaded apart from the chat as the app starts, with the common languages; null till then. */
 let highlighter: typeof CodeHighlight | null = null;
-const highlighting = import("./codeHighlight").then((loaded) => (highlighter = loaded));
+const highlighting = import("./codeHighlight").then((loaded) => (highlighter = loaded), () => null);
 
 /** A block's words colored by its language: at once once that's loaded, else as they are (null) till it has. */
 function useColored(block: Block | null): ReactNode[] | null {
@@ -91,7 +91,7 @@ function useColored(block: Block | null): ReactNode[] | null {
   useEffect(() => {
     if (!waiting || !language) return;
     let shown = true;
-    void highlighting.then((h) => h.load(language)).then((known) => known && shown && loaded());
+    void highlighting.then((h) => h?.load(language)).then((known) => known && shown && loaded());
     return () => {
       shown = false;
     };
@@ -111,7 +111,7 @@ function Pre({ children, node, ...props }: ComponentProps<"pre"> & ExtraProps) {
   const command = onRun && whole(text, node) ? runnable(block) : null;
   return (
     <div className={clsx("code-block", onRun && isShell(block) && "runnable")}>
-      <pre {...props}>{colored && isValidElement(children) ? cloneElement(children, undefined, ...colored, "\n") : children}</pre>
+      <pre {...props}>{colored && isValidElement(children) ? cloneElement(children, undefined, colored, "\n") : children}</pre>
       {block && (
         <div className="code-block-actions">
           {onRun && command && <Tip label="Run in terminal"><button type="button" className="icon-button small run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={14} fill="currentColor" /></button></Tip>}

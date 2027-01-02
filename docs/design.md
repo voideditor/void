@@ -510,7 +510,9 @@ fades instead"; Dec 26, again over a blue film: "revoke nonstandard ui changes")
 Settings is (Lit). It waits for the row to be visible: on a board, View on board clears what's in its way first, its section opened if it's folded,
 the board's filter cleared if that hides it (Filter); Back leaves both as they were. Its See more's gone on to. An agent's is its own, under its session's.
 A newer reveal cancels the previous one, and puts out its ring. In the Background
-tab, the row of the page come back from rings the same (Running). PR bots' + does as a new one's onboarding is closed into it
+tab, the row of the page come back from rings the same (Running). A chat made by ⌘↩ on a project's page, which has no rows,
+rings the same in the sidebar, where its row's the one sign of it (`sidebarReveal.ts`: A project's page), a newer one there
+putting out the one before. PR bots' + does as a new one's onboarding is closed into it
 (A PR bot), round the button itself: it has no row's fill. Nothing else does (the user's call, Dec 19: "simplify/fix this
 logic dramatically"): not a row that rises to the top as a message is sent to it (rows are ordered by the last message sent,
 never dragged into order), nor a group picked for it (a group never moves a row), nor a board come back to, its rows only
@@ -828,7 +830,7 @@ shouldnt scroll them to the place on the board where the thing is"). Its filters
 A page come to by them doesn't give its box the focus, as opening it does, till something's clicked or pressed: with a draft in it, it'd
 keep the next ⌘← to itself (Andrew's call, Dec 29: "make cmd back/forth not focus that inputarea"). Typing or pasting there still goes into the box, ↩ sends its draft and Escape stops its reply.
 In a field with words in it they go to the line's start or end. A menu, a dialog or a list keeps its own (`backKeys.ts`).
-⌘W goes back too, on a page with no tab to close, but not from a board. A session with no other tabs it leaves for its
+⌘W goes back too, on a page with no tab to close, but not from a board or a project's page. A session with no other tabs it leaves for its
 project's page, whatever page opened it (Layouts, A project's page).
 
 ### Just me — `.task-share-icon`
@@ -2681,7 +2683,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ⌘Enter (Ctrl+Enter off a Mac), in its description, makes it too but stays on the page it's on: on a board, its row there (under
   the session whose worktree it's made in, if it's made in one's, that one's rows opened out if they're folded); on a project's
   page, with no rows, its row in the sidebar, the one sign of it, opened out to (its project, the session it's under, the list
-  as far as it: `sidebarReveal.ts`) and lit as a moved row is; the
+  as far as it: `sidebarReveal.ts`) and ringed as a row gone to is (Rows gone to); the
   box emptied for the next, its files too, the cursor in its description (the user's
   call, Dec 20: "cmd+enter to send without going to the chat"; never said in the box: "dont mention this in the chatbar").
   One that can't be made puts what was typed, its files and Just

@@ -67,11 +67,25 @@ const quietTop = new WeakMap<HTMLElement, number>();
 /** Whether a box is where the app last scrolled it itself: a scroll that left it there was the app's, not the user's. */
 export const scrolledQuietly = (scroll: HTMLElement) => quietTop.get(scroll) === scroll.scrollTop;
 
+/** Boxes another's about to scroll for the app, by which ask: their scrolls heard meanwhile are the app's own (scrollComing). */
+const coming = new WeakMap<HTMLElement, object>();
+
+/**
+ * The scrolls of `scroll` heard in the next two frames, the app's own, as scrollQuietly's are: ones the app's had another make
+ * (CodeMirror's own, in its editor's measure, as this task ends or in the next frame; each heard a frame after it). Then it's
+ * forgotten, and where they left it too: a scroll after them is the user's, wherever it goes.
+ */
+export function scrollComing(scroll: HTMLElement) {
+  const ask = {};
+  coming.set(scroll, ask);
+  requestAnimationFrame(() => requestAnimationFrame(() => coming.get(scroll) === ask && coming.delete(scroll)));
+}
+
 /** Show only the scrollbar being used. Keep the native thumb draggable and its gutter fixed between scrolls. */
 export function installScrollbars() {
   const timers = new WeakMap<HTMLElement, number>();
   document.addEventListener("scroll", ({ target }) => {
-    if (!(target instanceof HTMLElement) || (quietTop.has(target) && scrolledQuietly(target))) return;
+    if (!(target instanceof HTMLElement) || coming.has(target) || (quietTop.has(target) && scrolledQuietly(target))) return;
     if (!timers.has(target)) target.dataset.scrolling = "";
     window.clearTimeout(timers.get(target));
     timers.set(target, window.setTimeout(() => {

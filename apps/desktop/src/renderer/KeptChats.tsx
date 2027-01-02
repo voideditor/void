@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
 import { InitialChatTop, messageAt, readingTop, type ChatPosition } from "./chatScroll";
-import { WORDS } from "./MessageField";
+import { scrollWordsBack, WORDS, wordsScroll, type WordsScroll } from "./MessageField";
 import { focusElsewhere } from "./backKeys";
 import { keepHeights, scrollQuietly } from "./scroll";
 import { staysInColumn } from "./userAt";
@@ -45,10 +45,13 @@ export const ReadingChat = () => <PageLoading label="Reading the chat" />;
 
 const scrollerOf = (box: HTMLElement) => box.querySelector<HTMLElement>(".messages:not([hidden])");
 
+/** Where each chat's box had its input box's words scrolled (past 240 they scroll) as it went out of the page. */
+const wordsLeft = new WeakMap<HTMLElement, WordsScroll>();
+
 /**
- * Where the shown chat's box goes: in the page, the others out of it, each back where it was scrolled once it's back; its input
- * box taking the focus (`focus`: a side chat's takes it once it's picked), unless the user stays in the column beside it
- * (full screen till now).
+ * Where the shown chat's box goes: in the page, the others out of it, each back where it was scrolled once it's back (its
+ * messages, its input box's words); its input box taking the focus (`focus`: a side chat's takes it once it's picked), unless
+ * the user stays in the column beside it (full screen till now).
  */
 export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats: Chats; id: string | undefined; focus?: boolean }) {
   const box = id && boxes.get(id);
@@ -58,7 +61,10 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
     if (!el) return;
     for (const child of Array.from(el.children)) if (child !== box) child.remove();
     if (!id || !box) return;
-    if (box.parentNode !== el) el.appendChild(box);
+    if (box.parentNode !== el) {
+      el.appendChild(box);
+      scrollWordsBack(box, wordsLeft.get(box));
+    }
     // Restore a reader's place. Leave the bottom to useChatScroll: it follows a pixel short of the very end.
     const scroll = scrollerOf(box);
     if (scroll) {
@@ -76,6 +82,8 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
         const idleEnd = end && !scroll.closest("[data-replying]");
         tops.set(id, { top, end, at: messageAt(scroll), ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
       }
+      const words = wordsScroll(box);
+      if (words) wordsLeft.set(box, words);
       keepHeights(box);
     };
   }, [box, focus, id, tops]);

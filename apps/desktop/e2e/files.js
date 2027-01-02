@@ -236,6 +236,14 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".code-editor .cm-content").waitFor({ timeout: 10000 });
   check(same(await fileTabs(), ["app.ts *"]), "clicking a file opens it, as a tab of its own", await fileTabs());
   await checkTabOverlay(page, page.locator(".file-tab"), check);
+  // Its first tab 2 in from the bar's left, as from its top and bottom, as every bar's of tabs is (Mathew's calls, Jan 2:
+  // "horizontal space between tab and wall is too big in right sidebar compared to main session tabs", "you dindt fix this in
+  // general"; against the bar's edge till then).
+  const fileInset = await page.evaluate(() => {
+    const [bar, tab] = [document.querySelector(".file-bar"), document.querySelector(".file-tabs .file-tab")].map((el) => el.getBoundingClientRect());
+    return { left: Math.round((tab.left - bar.left) * 10) / 10, top: Math.round((tab.top - bar.top) * 10) / 10 };
+  });
+  check(fileInset.left === 2 && fileInset.top === 2, "its first tab 2 in from the bar's left, as from its top, as the chat's are", fileInset);
   check((await editorText()).startsWith('import { start } from "./util/start";'), "in an editor", (await editorText()).slice(0, 80));
   await until(async () => (await page.locator(".code-editor .tok-keyword").count()) > 0, 5000);
   const colors = await page.evaluate(() => ({

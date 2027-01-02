@@ -887,8 +887,10 @@ a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Pointed
 each tab is its trigger all over and halfway across the room either side (one unseen strip, the trigger's own, its × above
 it), so along them the pointer is always over one, and there it's pointed at, clicked, right-clicked, dragged and
 middle-clicked as on its words, right of its × too (the user's calls, Dec 17); a + reaches across its half the same way.
-The first is 2 in from the bar's left, a side column's too (Mathew's call, Jan 2: "horizontal space between tab and wall is
-too big in right sidebar compared to main session tabs"; a side column's 4 till then), its first few pixels the split line's
+The first is 2 in from its bar's left, as from its top and bottom, in every bar of tabs: the chat's, a side column's, a pull
+request's parts' and Files' open files' (Mathew's calls, Jan 2: "horizontal space between tab and wall is too big in right
+sidebar compared to main session tabs", "you dindt fix this in general still in PR subtabs and who knows where else it is still
+too big"; a side column's 4, a pull request's parts' 6 and open files' none till then), its first few pixels the split line's
 to grab (the resize library's room reaches 4.5 either side of a line, whatever's drawn over it: pointed at there, the resize
 cursor; past it, the tab), and the chat's + after the last as far from what ends its bar,
 2: from the side panel's toggle, as the column's + is from it, or, the side panel open, from the chat's column's edge, its

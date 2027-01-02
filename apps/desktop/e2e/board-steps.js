@@ -674,9 +674,12 @@ const bots = () => {
   await page.locator(".kanban .new-session").click();
   const boxLit = await until(() => page.evaluate(() => !!document.activeElement?.closest(".new-chat [role=textbox]") && !!document.querySelector(".new-chat .composer-box[data-linked]")), 3000);
   check(!!boxLit, "Sessions' + puts you in the box, and lights it");
+  // One line round it: the ring over its own outline, no gap between them (Andrew's call, Jan 1).
+  const ring = await page.locator(".new-chat .composer-box").evaluate((el) => ((s) => ({ width: s.outlineWidth, offset: s.outlineOffset, own: s.borderTopWidth }))(getComputedStyle(el)));
+  check(same(ring, { width: "2px", offset: "-1px", own: "1px" }), "its ring is in its own outline's place, one line round it", ring);
   // Pressed again while it's lit, its light starts over (Andrew's call, Jan 1: "the highlight that that thing gets should restart.
   // right now it disappears on 2nd click"): still there some frames on, younger than it was.
-  const ringAge = () => page.evaluate(() => document.querySelector(".new-chat .composer-box[data-linked]")?.getAnimations().find((a) => a.animationName === "linked")?.currentTime ?? null);
+  const ringAge = () => page.evaluate(() => document.querySelector(".new-chat .composer-box[data-linked]")?.getAnimations().find((a) => a.animationName === "linked-on")?.currentTime ?? null);
   const grown = await until(async () => (await ringAge()) > 400, 3000);
   const before = await ringAge();
   await page.locator('.kanban .kanban-group[data-group="sessions"] > .kanban-heading').hover();
@@ -685,6 +688,20 @@ const bots = () => {
   const after = await ringAge();
   // Its age read after the click, so a slow machine's wait counts for it: younger than it'd be had it gone on.
   check(!!grown && after !== null && after < before, "pressed again, its light starts over, never out", { before, after });
+  // More words than it shows: they fade out at an edge with more past it, and only there (Andrew's call, Jan 1: "make it fade instead of hard cutoff").
+  const typed = page.locator(".new-chat [role=textbox]");
+  const fades = (at) => page.locator(".new-chat .cm-scroller").evaluate(async (el, at) => {
+    if (at !== null) el.scrollTop = at * (el.scrollHeight - el.clientHeight);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const s = getComputedStyle(el);
+    return [s.maskImage !== "none", s.getPropertyValue("--fade-start"), s.getPropertyValue("--fade-end")];
+  }, at);
+  await typed.fill(Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join("\n"));
+  const faded = [await fades(0), await fades(0.5), await fades(1)];
+  await typed.fill("One line");
+  const short = await fades(null);
+  await typed.fill("");
+  check(same(faded, [[true, "0px", "24px"], [true, "24px", "24px"], [true, "24px", "0px"]]) && same(short, [true, "0px", "0px"]), "its words, scrolled, fade at an edge with more past it", { faded, short });
   await page.locator('.kanban .kanban-group[data-group="reviews"] > .kanban-heading').hover();
   await page.locator(".kanban .new-review").click();
   await page.locator(".ro-onboard-starter", { hasText: "Tests" }).click();

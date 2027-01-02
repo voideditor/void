@@ -236,7 +236,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   // ---- the column's tabs, dragged into another order
   await openByHand(page);
   // With ⌘ or ⇧ held, what's picked in the New tab is a tab behind, and the New tab stays; one there already isn't made again (Andrew's
-  // calls, Dec 31). With the user in the column, ⌥⌘T is another New tab there, and ⌘T a new agent, as everywhere (Mathew's call, Dec 31).
+  // calls, Dec 31). With the user in the column, ⌘T is another New tab there, no agent, as ⌥⌘T is from anywhere; with them in the
+  // chat, a new agent (Andrew's and Mathew's latest call, Jan 1).
   const start = await sideTabs();
   const choice = (label) => page.locator('.side-body[data-place="top"] .side-new-option', { hasText: label });
   await choice("Files").click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
@@ -256,11 +257,19 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   const added = await sideTabs();
   check(added.at(-1) === "New tab*" && (await agents()) === had, "⌥⌘T in the column: a New tab there, no agent", { added, had });
   await press("new-agent");
+  await until(async () => (await sideTabs()).length === added.length + 1);
+  const more = await sideTabs();
+  check(more.at(-1) === "New tab*" && (await agents()) === had, "⌘T in the column: a New tab there too, no agent", { more, had });
+  await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: "New tab" }).last().hover();
+  await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: "New tab" }).last().locator(".side-tab-close").click();
+  await until(async () => (await sideTabs()).length === added.length);
+  await page.locator(".thread-composer [role=textbox]:visible").first().click();
+  await press("new-agent");
   const shownTab = () => page.evaluate(() => document.querySelector(".main-header .main-tab-item.selected")?.dataset.place ?? null);
   const agent = await until(async () => (await agents()) === had + 1 && (await shownTab()) === `Agent ${had}`);
   await main.click();
   const unchanged = await until(async () => (await shownTab()) === "Main agent" && same(await sideTabs(), added));
-  check(agent && unchanged, "⌘T in the column: a new agent, shown, no tab added beside the chat", { header: await header(), added, now: await sideTabs() });
+  check(agent && unchanged, "⌘T in the chat: a new agent, shown, no tab added beside it", { header: await header(), added, now: await sideTabs() });
   for (const label of ["New tab", "Browser", "Files"]) {
     await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: label }).last().hover();
     await page.locator('.side-tabs[data-place="top"] .side-tab', { hasText: label }).last().locator(".side-tab-close").click();

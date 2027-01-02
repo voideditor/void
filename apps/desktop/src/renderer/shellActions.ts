@@ -25,7 +25,7 @@ import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from 
 import { focusSideChat, newSideChat } from "./SideChats";
 import { previewFailed } from "./previewFailed";
 import { browserInto, halfAt, shownIn, sideCommands, tabMade } from "./sideKeys";
-import { addBehind, chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openPrLink, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
+import { addBehind, chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openNew, openPrLink, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 import { userAt, userInChat } from "./userAt";
@@ -327,9 +327,12 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     "toggle-side": s.toggleSide,
     "new-task": () => s.newTask(),
-    // Wherever the focus is, the column beside the chat's too: its own new tab is ⌥⌘T (docs/design.md, A task). Not under a dialog.
-    "new-agent": () => {
-      if (!covered()) s.addAgent();
+    // Where the user is, as ⌘W closes: a new tab in the column beside the chat, else a new agent's (Andrew's and Mathew's latest
+    // call, Jan 1). Not under a dialog.
+    "new-agent": (inBrowser) => {
+      if (covered()) return;
+      if (!inColumn(s, inBrowser)) return s.addAgent();
+      s.updatePanes(s.byUser((p) => openNew(p, halfAt(s, inBrowser))));
     },
     // Where the user is: the main area, or the column beside it (docs/design.md, Find).
     find: (inBrowser) => findCommand("find", inBrowser),

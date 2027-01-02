@@ -41,7 +41,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   rows stuck at its top): those fade at their end alone; what's
   scrolled to (a section chosen, a row reached by the keyboard) stops clear of it, 24 from the edge (its
   `scroll-padding-block`), never under it. Its room at its ends is its own (padding, inside it), so a fade runs right to
-  its edge, nothing blank between it and what's past it (the line under a list, its menu's edge). Checks
+  its edge, nothing blank between it and what's past it (the line under a list, its menu's edge). An input box's words, scrolled, fade
+  over 12, half a line (Andrew's call, Jan 1: "make it fade instead of hard cutoff"). Checks
   measure it. A chat's messages don't fade: they run sharp to its edges (the user's call, Dec 16).
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added) is whole from
@@ -648,6 +649,8 @@ whatever"), and Back from a project's settings to that list rings it again ("whe
 indicator on it"); a board's row gone to (View on board, Back) and PR bots' + (its onboarding closed into it) ring the
 same, by the app (Rows gone to). A card's row lit, the card's whole width, has the ring inside it (the card's
 edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square").
+An input box's is in its own outline's place, one line, never two with a gap between (Andrew's call, Jan 1: "currently it gets a
+dobule border which is bad").
 So does a tab beside the chat, in its own corners: its bar would clip one outside. Lit again,
 its light starts over; another lit, the one before is out at once.
 
@@ -1295,29 +1298,23 @@ Dec 22: "> often has way too much space to its left"), always the line's last ("
 rightmost of everything"). Center the caret in the line and lift the words 1.5px so their lowercase letters line up
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
 `--radius-lg`, 8 over and under and 12 at its sides: "for dropdown subitems never use quote lines |"), each line in it as it is outside, as tall, as far
-from the next (8) and what it opens to under it, and as it is pointed at: its box behind it, what takes its click 6 past its words
-and no more, its words' color as it was (Mathew's rule, Jan 1: no color change on hover, "uniform bg way to indicate interactivity
-on hover"; nothing behind one, nor any room round it a click, from Andrew's call of Dec 29, "the sub tool items should not get a
-bg when hovered", kept Dec 31 while a line's words brightened pointed at; rows filled across from Dec 22). Nothing in it scrolls
-sideways, so a line as wide as it has its box stop at its edge. What a call, a report or a message opens to
+from the next (8) and what it opens to under it, and as it is pointed at: the hand, nothing behind it (Andrew's call, Dec 29: "the
+sub tool items should not get a bg when hovered"), what takes its click 6 past its words and no more. Nothing in it scrolls
+sideways. What a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
 Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
 that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
-to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on has `--hover` behind it as it's pointed
-at, as every row that folds (Caret), `--radius-sm`, 6 past its words and 1 over and under, its words, icons and caret as they were: a
-background, never a change to its text's color (the user's call, Jan 1: "ok make it box based fix hitboxes dont do color on hover";
-Dec 31: "Background (your rule)", his own rule, "dont bold or darken
-text on hover ... instead have uniform bg way to indicate interactivity on hover", chosen over Andrew's of that day, "i made it get
-brighter and not have bg appear"; Andrew's, Dec 28, "nothing should have color change on hover"; a step less dim from Dec 27); what
-lights it is what takes a click, no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
+to the diff thing not the raw file"). In an opened run, every line alike, whatever draws it (a call's line, an earlier plan's, an agent's report or message; the user's call, Dec 23: "check all rows behave similarly ... do it in general"). The disclosure ends at the caret. One a click does something on shows the pointing
+hand as it's pointed at, and nothing else: no background, its words, icons and caret as they were (Andrew's and Mathew's latest call, Jan 1,
+agreed by both, so neither's to change back alone: "just cursor pointer, no brightening. And no background"; a `--hover` box behind
+it for an evening, Mathew's, and its words brighter for a day before it, Andrew's); what shows the hand is what takes a click, 6 past
+its words and 1 over and under, no more (the user's call, Dec 31: "just fix the hitbox since it was broken and u need to be precise
 click not whole row"); one with nothing to open stays as it is. A background agent's or command's line, and the one counting those
-running (Running), go to the Background tab, so they're buttons (`.tool-call-button`): the same behind them, their own box's (in
-an opened run, the box every line there has pointed at: Mathew's call, Jan 1, "uniform bg way to indicate interactivity on hover";
-none there for a day, Andrew's of Dec 29, its words brighter instead), their words staying in line with the others' (Andrew's call, Dec 27: "show bg color in the bg
-when hovered like a button"). A tool's line and its counts are the app's, not text: the arrow over them, never
-the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
+running (Running), go to the Background tab, so they're buttons (`.tool-call-button`): `--hover` behind them, `--radius-sm`, 6 past
+their words and 1 over and under, and the hand (in an opened run, the hand alone, as every line there), their words staying in line with the others' (Andrew's call, Dec 27: "show bg color in the bg
+when hovered like a button"). A tool's line and its counts are the app's, not text: never the text cursor over them, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors, request text and a plan's steps can be selected and copied: the current
 plan's and an earlier one's, their words, not their icons (Mathew's call, Dec 25: "make it so things in the plan checklist
@@ -1407,8 +1404,8 @@ An agent’s message to a chat outside its session (`send_message`) gets its own
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height, alignment and background pointed at, its words as they were, the
-  arrow over it, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
+- The header fits its contents like a tool group, with the same height and alignment, and the hand
+  alone pointed at, as over a tool's line. It starts with what happened, “Sent a message to”, “Received a message from”, no icon
   before it (Tool activity); a report, “Received the result from Fix totals” or “Received a message from Fix totals”, how its
   turn ended other than by finishing after it (“failed”, “stopped”); a command's, “Ran npm test in the background”; in older
   chats, whose agents ran reviews, “Received the PR reviews”. An underlined chat name opens that
@@ -1470,10 +1467,8 @@ Fields in a menu) stays at its end: its outline holds its words and arrow togeth
 **What's clicked**: a line that does nothing else is all a click, wherever on it (a heading, a tool's line, a folder, a changed file, a
 plugin, a skill, an internal prompt), its caret doing no more than the rest; pointed at, it has a row's `--hover` behind it, as any row a click
 does something on. Its words and caret stay as dark as they were: nothing changes color pointed at (Andrew's call, Dec 28: "the dropdown
-button and typically nothing should have color change on hover"), a tool's line and a message's in a chat too, their `--hover` a box
-close round their words and caret, and that box all that takes their click (the user's call, Jan 1: "ok make it box based fix
-hitboxes dont do color on hover"; Dec 31: "Background (your rule)", over Andrew's of that day, "i made it get brighter and not have
-bg appear"; Tool activity). A row that does something else
+button and typically nothing should have color change on hover"). A tool's line and a message's in a chat, words of the reply's, have
+the hand alone, nothing behind them (Andrew's and Mathew's latest call, Jan 1; Tool activity). A row that does something else
 clicked folds by its arrow alone (`ExpandButton`, below), and that arrow has a background of its own and the hand; a heading's, which
 does what the rest of it does, neither.
 In a menu, a line that folds is an entry of it (More options: Fields in a menu): lit as every entry is, pointed at or come to by the keys.
@@ -2759,9 +2754,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (one start_session made under it, or a send_message began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
-  then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too, wherever the focus is, the column beside the chat's
-  too, its own new tab ⌥⌘T: Mathew's call, Dec 31, in place of Andrew's that day, a New tab there: "no make it so cmd+t does
-  agent cmd+option+t make new riht tab get it"): a new agent, a plain chat under the bar's own
+  then + at the very right, on every bar (its tooltip "New agent ⌘T"; ⌘T too, but with you in the column beside the chat, where it's a New tab there, in the half you're in: Andrew's and Mathew's latest call, Jan 1,
+  agreed by both, so neither's to change back alone; ⌥⌘T is one from anywhere): a new agent, a plain chat under the bar's own
   chat (`Thread.parentId`), on a branch of its own, as start_session makes one (a worktree of where that chat works, as it is
   then, its uncommitted changes too, a copy, cloned by the copy-on-write tool, marked as made off it, `Worktree.from`, what
   its work's compared with: no two tabs share a worktree; tabs made one at a time); in a repository with no commit yet, or a
@@ -3149,7 +3143,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
   (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same; its tooltip "New tab ⌥⌘T", and ⌥⌘T a new tab at the end of the half the user's in,
-  wherever the focus is, ⌘T there still a new agent: the user's calls, Dec 31, A task), and at its right the button that shows or hides it (Side panel,
+  wherever the focus is, as ⌘T is with the user in it: A task), and at its right the button that shows or hides it (Side panel,
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
   column's bar, 6 in from its right, while it's shown, else in the chat's header; pressed (`--selected`) while it's shown.
   A browser tab's address, under it, ends where it does (the user's call, Dec 24: "too much padding right of search bar").
@@ -3189,7 +3183,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   where it was, and where it'd go among a bar's tabs, only empty room (no faint copy). One half's last tab dragged to the
   other, the column's one again, as it is when a half's last tab is closed. While a tab's dragged, a browser tab's page hides
   (it'd take the pointer from the drag).
-  ⌘W, ⌘\ and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
+  ⌘W, ⌘\, ⌘T and ⌘F act where the user is (`userAt.ts`): where they last clicked, typed or moved the focus. Opening a tab in the
   column, from anywhere (its button, ⌥⌘B, ⌘J; a link, a file or a preview in the chat), puts them in its half, as if they'd
   clicked it there (the user's call, Dec 23: "if the user goes to Changes tab in right sidebar it doesnt select it"). A menu or
   a dialog doesn't move them, nor does what an agent opens. Hiding the column, or going to a chat, puts them in the chat. In the

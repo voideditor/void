@@ -24,7 +24,7 @@ const MAIN = path.join(__dirname, "..", "dist", "main");
 const fake = (file, exports) => (require.cache[file] = { id: file, filename: file, loaded: true, exports });
 fake(require.resolve("electron"), { app: { isPackaged: false }, BrowserWindow: { getAllWindows: () => [] } });
 fake(path.join(MAIN, "agent", "index.js"), { createTools: () => ({}), systemPrompt: () => "Answer briefly." });
-fake(path.join(MAIN, "shellEnv.js"), { shellEnv: async () => ({ PATH: process.env.PATH, HOME }) });
+fake(path.join(MAIN, "shellEnv.js"), { ...require(path.join(MAIN, "shellEnv.js")), shellEnv: async () => ({ PATH: process.env.PATH, HOME }) });
 const { agentChunks } = require(path.join(MAIN, "cli-agents", "reply.js"));
 const { claudeCode } = require(path.join(MAIN, "cli-agents", "claude-code.js"));
 const { StuckConversation } = require(path.join(MAIN, "cli-agents", "types.js"));
@@ -40,8 +40,8 @@ function chatWith(agent, found = { path: "", how: "Test" }) {
     thread.messages.push(message);
     return message;
   };
-  /** One turn, its words as said and what its calls of the app's tools gave; `during`, given its stop, as it goes. */
-  const reply = async ({ during, steers, ctx, store = {} } = {}) => {
+  /** One turn, its words as said, what its calls of the app's tools gave in `outputs`; `during`, given its stop, as it goes. */
+  const reply = async ({ during, steers, ctx, store = {}, outputs = [] } = {}) => {
     const stop = new AbortController();
     const failures = [];
     const { chunks } = await agentChunks({
@@ -51,13 +51,12 @@ function chatWith(agent, found = { path: "", how: "Test" }) {
     });
     const going = during?.(() => stop.abort());
     let said = "";
-    const outputs = [];
     for await (const chunk of chunks) {
       if (chunk.type === "text-delta") said += chunk.delta;
       if (chunk.type === "tool-output-available") outputs.push(chunk.output);
     }
     await going;
-    return { said, failures, outputs };
+    return { said, failures };
   };
   return { thread, add, reply };
 }
@@ -176,7 +175,8 @@ test("messages to other chats cut off by one sent now: its agent's told once wha
   }]);
   const chat = chatWith(agent);
   chat.add("user", "Tell Sam");
-  const { outputs } = await chat.reply({ steers, ctx, store });
+  const outputs = [];
+  await chat.reply({ steers, ctx, store, outputs });
   const sam = `[send_message to Sam Rivera’s “Review totals” (${elsewhere}): `;
   const [gone, waited] = outputs;
   assert.deepEqual(outputs.map((o) => o.status), ["unconfirmed", "not-sent"]);

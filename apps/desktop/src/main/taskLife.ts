@@ -55,14 +55,16 @@ export async function nameBranch(worktree: Worktree, name: string): Promise<void
 
 /**
  * An agent's reply ended: new to you (its tab's blue dot, so its session's row's), unless it was a turn it owed the agent that
- * asked it, whose report goes to that one (agent/agents.ts settleOwed, after this). Read before its report clears `owed`.
+ * asked it, whose report goes to that one (agent/agents.ts settleOwed, after this). Read before its report clears `owed`. Whether it was.
  */
-export function finished(threadId: string): Promise<void> {
+export function finished(threadId: string): Promise<boolean> {
   return store
     .update(threadId, (t) => {
-      if (t.owed !== true) t.finishedAt = Date.now();
+      if (t.owed === true) return false;
+      t.finishedAt = Date.now();
+      return true;
     })
-    .catch(() => {});
+    .catch(() => false);
 }
 
 /**

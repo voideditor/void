@@ -55,7 +55,7 @@ import { clearStatusCache } from "./status";
 import { stopSessions } from "./stopSessions";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
-import { seenByTab, turnEnded } from "./taskLife";
+import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
 import { sentHandlers } from "./sentFate";
 import { sessionHandlers } from "./sessionMoves";
@@ -142,7 +142,7 @@ const NAME = "Void";
 
 /** A chat's reply ended: said in its row, and what waited for its end goes. */
 function replyEnded(threadId: string, outcome: ReplyOutcome): void {
-  void turnOver(threadId, outcome).catch((err: unknown) => console.error("Couldn't say a turn ended:", err));
+  const forUser = finished(threadId).finally(stateChanged);
   void archiveIfAsked(threadId, outcome).then((archived) => archived && stateChanged(), (err: unknown) => console.error("A session couldn't archive itself:", err));
   // It may have opened a pull request, or pushed to one.
   lookSoon();
@@ -150,7 +150,9 @@ function replyEnded(threadId: string, outcome: ReplyOutcome): void {
   // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
   void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
   // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
-  void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  const reported = agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  // Its popup once those are in: one that goes on with them isn't done.
+  void Promise.all([forUser, reported]).then(([is]) => (is ? turnOver(threadId, outcome) : undefined)).catch((err: unknown) => console.error("Couldn't say a turn ended:", err));
   // Cut off by a lost connection: it goes on once that's back.
   if (outcome === "offline") goOnOnceOnline(store);
 }

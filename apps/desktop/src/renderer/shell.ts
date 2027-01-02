@@ -314,9 +314,11 @@ function useShellState(state: AppState) {
   const sideFull = sideShown && side.full === true;
   // Behind its column, full screen, the chat's out of sight: put away as any kept one is, and not seen (what it says is new).
   const chatInSight = sideFull ? undefined : located.thread;
+  /** Settings, or a project's, over the page: no chat's looked at. */
+  const covered = settingsOpen || projectSettingsFor !== null;
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newReviewFor, setNewReviewFor };
   const shown = { view, viewNow, ...pageHistory, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown, sideFull, chatInSight };
+  return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, stateNow, panes, sideShown, sideFull, chatInSight, covered };
 }
 
 type ShellState = ReturnType<typeof useShellState>;

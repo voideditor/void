@@ -105,8 +105,7 @@ function Shell({ state }: { state: AppState }) {
   const sideKept = useKeptChats(shownSideChats(shell), state.threads);
   useHeldKept([...kept.kept, ...sideKept.kept]);
   const tabsKept = useKeptTabs(shell);
-  // Behind Settings, none is.
-  useInSight(shell.settingsOpen ? [] : [shell.chatInSight?.id ?? [], shownSideChats(shell)].flat());
+  useInSight(shell.covered ? [] : [shell.chatInSight?.id ?? [], shownSideChats(shell)].flat());
   useTeamsRead(state.cloud);
   // A team joined elsewhere: whether to share with it, asked here, in the app (not over getting started).
   useShareAsk(state.cloud);
@@ -219,7 +218,7 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, taskRoot } = shell;
-  useSeen(shell.chatInSight ?? null);
+  useSeen(shell.covered ? null : (shell.chatInSight ?? null));
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">

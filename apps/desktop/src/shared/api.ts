@@ -476,7 +476,7 @@ export interface Events {
   /** A chat's agent changed files in a worktree. */
   "worktree:changed": [worktreePath: string];
   /** A notification about a chat was clicked. */
-  "chat:open": [threadId: string];
+  "chat:open": [threadId: string, teamId: string | null];
   "chat:review": [requestId: string];
   /** A chat was saved with a message to reply to: reply in it. */
   "chat:reply": [threadId: string];

@@ -104,7 +104,11 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
     globalThis.front = false;
     const win = BrowserWindow.getAllWindows()[0];
     win.isFocused = () => globalThis.front;
-    win.show = win.focus = () => {};
+    win.show = () => {};
+    win.focus = () => {
+      globalThis.front = true;
+      win.emit("focus", {});
+    };
     globalThis.overlay = 0;
     globalThis.flashes = [];
     win.setOverlayIcon = (image, says) => (globalThis.overlay = image && !image.isEmpty() ? parseInt(says, 10) : 0);
@@ -220,11 +224,33 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
   await send(OTHER, "Say hello again");
   const ended = await until(async () => { const now = await up(); return now.length === 1 && now[0]; });
   check(/^Other one · Finished: ./.test(ended || ""), "a turn ended, Finished on: a popup, by what it said", ended);
-  // Its click opens its chat, as macOS tells it.
-  await front(true);
-  await app.evaluate(() => globalThis.popups.find((p) => p.up).popup.emit("click"));
-  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Other one");
-  check(true, "clicked: its chat opens");
+  // ---- its click: its chat opens, out from under Settings; the chat it takes the place of, ended too, isn't seen by that
+  const click = (title) => app.evaluate((_, title) => globalThis.popups.find((p) => p.up && p.popup.title === title).popup.emit("click"), title);
+  await openChat("Open one");
+  await front(false);
+  await forget();
+  await send(OPEN, "Say hello too");
+  await until(async () => (await up()).length === 1);
+  await send(OTHER, `/tool bash ${JSON.stringify({ command: "true" })}`);
+  await until(async () => (await up()).length === 2);
+  const both = await up();
+  check(both.length === 2 && both[1].startsWith("Other one · Finished: Tool result"), "both ended: a popup each, one with tools by its answer", both);
+  await openSettings();
+  await click("Other one");
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Other one" && !document.querySelector(".page.settings"));
+  check(true, "clicked with Settings open: Settings shuts, its chat opens");
+  const saved = (id) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
+  check((await until(() => saved(OTHER).seenAt >= saved(OTHER).finishedAt)) === true, "and is seen", saved(OTHER).seenAt);
+  const unread = saved(OPEN);
+  check(unread.finishedAt > (unread.seenAt ?? 0) && (await up()).some((p) => p.startsWith("Open one")), "the chat it took the place of isn't seen by that: new still, its popup there", { finishedAt: unread.finishedAt, seenAt: unread.seenAt, up: await up() });
+
+  // ---- a turn ending behind Settings, the window in front: not seen till Settings is shut
+  await forget();
+  await openSettings();
+  await send(OTHER, "Say hello under Settings");
+  check((await until(async () => (await up()).length === 1)) === true, "a turn ended under Settings: its popup", await up());
+  await closeSettings();
+  await upAre([], "Settings shut: seen, its popup taken back");
   await openChat("Open one");
   await front(false);
   await forget();

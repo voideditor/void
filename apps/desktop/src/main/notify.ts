@@ -1,14 +1,15 @@
 import { app, Notification, shell } from "electron";
 import { isNew, sessionsForYou } from "../shared/sessionState";
+import { lookup, sessionIdOf } from "../shared/sessions";
 import { placeOf } from "../shared/teams";
-import type { AppState, NotificationSetting, Thread } from "../shared/types";
+import type { AppState, NotificationSetting, Thread, ThreadHead } from "../shared/types";
+import { finalAnswer } from "./agent/agents";
 import { replyingThreads } from "./ai";
 import { showBadge } from "./badge";
 import { dataFile, store } from "./data";
 import { appWindow, emit, onUnseenChange, type Handlers } from "./ipc";
 import type { ReplyOutcome } from "./replies";
-import { loadState, onStateRead, stateChanged } from "./state";
-import { finished } from "./taskLife";
+import { loadState, onStateRead } from "./state";
 
 /**
  * Popups (docs/design.md, Notifications): the system's, as the AI needs the user (a question, a permission, a teammate's
@@ -24,8 +25,8 @@ const settings = dataFile<Partial<Record<NotificationSetting, boolean>>>("notifi
 const AT_FIRST: Record<NotificationSetting, boolean> = { asks: true, finished: false, sound: true };
 let on = AT_FIRST;
 
-/** What a popup is for: a chat, or a teammate's request in it. */
-type Target = { chatId: string; requestId?: string };
+/** What a popup is for: a chat (`teamId`, its team, which may not be the one shown), or a teammate's request in it. */
+type Target = { chatId: string; teamId?: string | null; requestId?: string };
 type Popup = Target & { kind: "asks" | "finished"; notification: Notification };
 /** Those shown and not yet taken back: one let go of would be gone, its click with it. */
 const popups = new Set<Popup>();
@@ -37,7 +38,12 @@ const isInSight = (chatId: string): boolean => inSight.includes(chatId) && !!app
 /** One clicked with no window to show it in (closed, the app still on, on a Mac): shown once there's one again. */
 let pending: Target | null = null;
 
-const show = ({ chatId, requestId }: Target) => (requestId === undefined ? emit("chat:open", chatId) : emit("chat:review", requestId));
+/** Its chat opened, and counted as what's in sight from now: the one it takes the place of isn't looked at on the way. */
+function show({ chatId, teamId, requestId }: Target): void {
+  inSight = [chatId];
+  if (requestId === undefined) emit("chat:open", chatId, teamId ?? null);
+  else emit("chat:review", requestId);
+}
 
 function goTo(target: Target): void {
   const win = appWindow();
@@ -46,10 +52,11 @@ function goTo(target: Target): void {
     // As its Dock icon clicked opens it (main.ts).
     return void app.emit("activate");
   }
+  // Before the window's in front, which says what it shows is seen.
+  show(target);
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
-  show(target);
 }
 
 function takeBack(gone: (popup: Popup) => boolean): void {
@@ -89,25 +96,30 @@ function popUp(kind: Popup["kind"], target: Target, title: string, body: string)
 /** The AI waits on the user, in `target`: clicked, its popup opens the chat, or the very request awaiting a decision. */
 export const notifyWaiting = (target: Target, title: string, what: string): void => popUp("asks", target, title, what);
 
-/** A reply's first line, without its markdown's marks. */
+/** What a chat's popups open, and are titled by: its session, and its own name too if it's a tab or a side chat of that one's. */
+export async function popupFor(chat: Thread): Promise<{ target: Target; title: string }> {
+  const byId = lookup(await store.threads());
+  const session = byId(sessionIdOf<ThreadHead>(chat, byId));
+  return { target: { chatId: chat.id, teamId: chat.teamId ?? null }, title: session && session.id !== chat.id ? `${session.title} › ${chat.title}` : chat.title };
+}
+
+/** The first line of what a turn came to (not of what was said on the way, before its tools ran), without its markdown's marks. */
 function firstLine({ messages }: Thread): string {
-  const said = messages.at(-1);
-  const line = said?.role === "assistant" ? said.text.split("\n").map((l) => l.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^[\s#>*-]+|[*`]+/g, "").trim()).find(Boolean) : undefined;
+  const line = finalAnswer(messages.at(-1), "done").split("\n").map((l) => l.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^[\s#>*-]+|[*`]+/g, "").trim()).find(Boolean);
   return line ? `Finished: ${line.slice(0, 200)}` : "Finished";
 }
 
 /**
- * A chat's turn ended: new to the user (taskLife.ts finished), its row's dot; and a popup, if it ended by itself or failed, for
- * them. Not one they stopped, one the connection cut off (it goes on), a turn an agent owed the agent over it, a background
- * agent's or a review's, nor one going on with what was sent meanwhile.
+ * A chat's turn for the user ended (taskLife.ts finished), and what was held for its end is in: a popup, if it ended by itself
+ * or failed. Not one they stopped, one the connection cut off (it goes on), a background agent's or a review's, nor one going on
+ * with what was sent meanwhile.
  */
 export async function turnOver(chatId: string, outcome: ReplyOutcome): Promise<void> {
-  await finished(chatId);
-  stateChanged();
   if (!on.finished || outcome === "stopped" || outcome === "offline") return;
   const chat = await store.whole(chatId);
   if (!chat || !isNew(chat) || chat.archivedAt || chat.role === "background" || chat.reviewRun || replyingThreads().includes(chatId)) return;
-  popUp("finished", { chatId }, chat.title, chat.failed ? `Interrupted: ${chat.failed.why}` : firstLine(chat));
+  const { target, title } = await popupFor(chat);
+  popUp("finished", target, title, chat.failed ? `Interrupted: ${chat.failed.why}` : firstLine(chat));
 }
 
 /** The state read again: popups for what's been answered, seen, archived or deleted since taken back. */
@@ -142,10 +154,10 @@ export async function notificationHandlers() {
     },
     setInSight: (chats) => {
       inSight = chats;
-      looked();
       // The page's there to show it (a window made again for it).
       if (pending) show(pending);
       pending = null;
+      looked();
     },
   } satisfies Partial<Handlers>;
 }

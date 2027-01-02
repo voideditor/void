@@ -25,7 +25,7 @@ import { EnvVars } from "./envVars";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
-import { notifyWaiting } from "./notify";
+import { notifyWaiting, popupFor } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
@@ -348,7 +348,8 @@ export const clearProjectEnv = (projectId: string): Promise<void> => clearProjec
 async function requestDestination(thread: Thread) {
   const { store } = app();
   const shownIn = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
-  return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => notifyWaiting({ chatId: shownIn.id }, shownIn.title, what) };
+  const { target, title } = await popupFor(shownIn);
+  return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => notifyWaiting(target, title, what) };
 }
 
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */

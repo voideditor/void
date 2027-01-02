@@ -34,6 +34,7 @@ import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { projectTrustHandlers } from "./projectTrust";
 import { Providers, type ProviderModel } from "./providers";
 import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, repliesHeld, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
+import { sendNowSoon } from "./queues";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, keptBy, requestLabel } from "./requests";
@@ -214,8 +215,9 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   await keepBefore(newInstall() && (await firstRun(store.dir)));
   // Which chats are busy, replying or asked to: how many of a chat's background agents are at work (backgroundChats.ts).
   onBusy(() => [...replies.keys()]);
-  // What the last quit left chats asking the user, asked again as it was, before the window asks for any (keptAsks.ts).
-  await keepAsking(store, { goOn: (id) => replyTo(id), changed: onChange }).catch((err: unknown) => console.error("Couldn't ask again what chats were asking as Void quit:", err));
+  // What the last quit left chats asking the user, asked again as it was, before the window asks for any (keptAsks.ts); all of it
+  // answered, its reply goes on, taking in what's queued to send now as any reply does (queues.ts).
+  await keepAsking(store, { goOn: (id) => { replyTo(id); sendNowSoon(id); }, changed: onChange }).catch((err: unknown) => console.error("Couldn't ask again what chats were asking as Void quit:", err));
   const andSettings = (change: Promise<unknown>) => change.then(() => settings());
   const connect = async (id: string, method: ConnectMethod, values: Record<string, string>) => {
     await providers.connect(id, method, values);

@@ -23,6 +23,8 @@ import type { Store } from "./store";
 
 type Part = UIMessage["parts"][number];
 type Call = ToolUIPart | DynamicToolUIPart;
+/** A call waiting for its result: one that asked the user, as a quit left it. */
+type WaitingCall = Extract<Call, { state: "input-available" }>;
 /** How a call ends: with its result, or its error. */
 type End = { state: "output-available"; output: unknown } | { state: "output-error"; errorText: string };
 /** Where a chat's answers go: the store, its reply asked for once all are in (`goOn`), the page told of each (`changed`). */
@@ -88,21 +90,31 @@ async function answered({ store, goOn, changed }: Answering, { of, id }: { of: s
 const QUESTION_CALLS: ReadonlySet<string> = new Set([`tool-${ASK_TEXT_TOOL}`, "tool-ask_user_options"]);
 
 /**
- * A question a quit left a chat asking, answered: its call ended with what it returns for that, at once, in the reply that asked
- * (in `t`), as a live reply's is. The rest of what it asks doesn't hold that up, and a Stop meanwhile leaves it answered. Whether
- * it was.
+ * What a call a quit left asking ends with as it's answered, nothing else making it: a question's, its answer (agent/user.ts
+ * questionsResult); a call not allowed, that. One allowed, or a key, ends as its reply goes on, which runs it.
+ */
+function answeredEnd(request: UserRequest, answer: RequestAnswer): End | null {
+  if (request.kind === "questions") return { state: "output-available", output: questionsResult(request, answer) };
+  return request.kind === "approval" && answer !== true && answer !== "always" ? { state: "output-error", errorText: SAID_NO.declined } : null;
+}
+
+/**
+ * What a quit left a chat asking, answered: its call ended with what that comes to, at once, in the reply that asked (in `t`), as a
+ * live reply's is (answeredEnd). The rest of what it asks doesn't hold that up, and a Stop meanwhile leaves it as it ended.
+ * Whether it was.
  */
 function endAnswered(t: Thread, request: UserRequest, answer: RequestAnswer): boolean {
-  if (request.kind !== "questions") return false;
-  const reply = t.messages.find((m) => m.parts?.some((part) => questionOf(part, request.id)));
-  if (!reply?.parts) return false;
-  const output = questionsResult(request, answer);
-  reply.parts = reply.parts.map((part) => (questionOf(part, request.id) ? { ...part, state: "output-available", output } : part));
+  const end = answeredEnd(request, answer);
+  // A question's, of one of Void's tools that put them (QUESTION_CALLS); a call to allow, whosever it is.
+  const asked = (part: Part): part is WaitingCall => waiting(part) && part.toolCallId === request.id && (request.kind !== "questions" || QUESTION_CALLS.has(part.type));
+  const reply = end && t.messages.find((m) => m.parts?.some(asked));
+  if (!end || !reply?.parts) return false;
+  reply.parts = reply.parts.map((part) => (asked(part) ? endedWith(part, end) : part));
   return true;
 }
 
-/** A call of a tool of Void's that puts questions to the user (QUESTION_CALLS), waiting on its answer to `id`. */
-const questionOf = (part: Part, id: string): part is Extract<Call, { state: "input-available" }> => waiting(part) && part.toolCallId === id && QUESTION_CALLS.has(part.type);
+/** A call that waited, ended (`end`). */
+const endedWith = (part: WaitingCall, end: End): Part => (end.state === "output-available" ? { ...part, state: end.state, output: end.output } : { ...part, state: end.state, errorText: end.errorText });
 
 /** What a quit left a chat asking, asked no more (its turn stopped, reset or edited away, the chat archived or deleted): by ID, its answers too. */
 export function dropKept(chat: Pick<Thread, "id">): string[] {
@@ -159,7 +171,8 @@ export async function stopWaiting(store: Store, id: string, { keepSteers, change
   if (soon) keptStopping.add(id);
   try {
     const asked = await stopAsking(store, id, { keepSteers, changed });
-    if (soon && !keepSteers) await saveStop(store, id);
+    // Stopped, what waited for it in the chat now, as a Stop's end has it (stopAsking).
+    if (soon && !keepSteers) await saveStop(store, id).then(() => takeSteers(id, undefined, "asking").catch((err: unknown) => console.error("Couldn't take in what waited for a chat that was to go on:", err)));
     if ((!asked && !soon) || was?.state === "going" || replies.get(id) !== was) return false;
   } finally {
     if (soon) keptStopping.delete(id);
@@ -279,7 +292,7 @@ async function goOnOne(request: UserRequest, call: Call | undefined, { tools, si
 /** Whether the call that asked `id` has ended in the chat (endAnswered). */
 const endedIn = (t: Thread, id: string) => t.messages.some((m) => m.parts?.some((part) => isCall(part) && part.toolCallId === id && part.state !== "input-available"));
 
-const waiting = (part: Part): part is Extract<Call, { state: "input-available" }> => isCall(part) && part.state === "input-available";
+const waiting = (part: Part): part is WaitingCall => isCall(part) && part.state === "input-available";
 
 /** The calls gone on with, ended in the reply that asked, as saved and in `thread`: the page told. Going on in that reply (its last), their chunks. */
 async function saveEnds(thread: Thread, store: Store, { at, ends }: { at: number; ends: Map<string, End> }): Promise<UIMessageChunk[]> {
@@ -287,8 +300,7 @@ async function saveEnds(thread: Thread, store: Store, { at, ends }: { at: number
   if (!reply || ends.size === 0) return [];
   const ended = (part: Part): Part => {
     const end = waiting(part) ? ends.get(part.toolCallId) : undefined;
-    if (!end || !waiting(part)) return part;
-    return end.state === "output-available" ? { ...part, state: end.state, output: end.output } : { ...part, state: end.state, errorText: end.errorText };
+    return end && waiting(part) ? endedWith(part, end) : part;
   };
   thread.messages[at] = { ...reply, parts: (reply.parts ?? []).map(ended) };
   await store.update(thread.id, (t) => {

@@ -1083,11 +1083,23 @@ test("what a quit left a chat asking is put away by Send now, or by Stop with a 
     assert.deepEqual([call.state, call.errorText], ["output-error", SAID_NO.stopped]);
     await page.locator(".messages:not([hidden])").getByText(text).last().waitFor();
   };
-  // A call to allow, a message queued for after the turn: its Send now.
+  // A call to allow, a message queued for after the turn: its Send now. At work throughout, as a reply cut for what's sent is:
+  // each frame till it's answered has its Stop, never the box of a chat at rest.
   await page.locator('.kanban .task-row[data-title="Run the tests"]').click();
   await asksBox(page).getByRole("button", { name: "Allow", exact: true }).waitFor();
-  await page.locator(".messages:not([hidden]) .steer-queue-actions").getByRole("button", { name: "Send now", exact: true }).click();
+  await page.locator(".messages:not([hidden]) .steer-queue-actions").getByRole("button", { name: "Send now", exact: true }).waitFor();
+  await page.evaluate(() => {
+    const frames = (window.__frames = []);
+    const look = () => {
+      if (document.querySelector(".messages:not([hidden])").innerText.includes("(mock) got")) return;
+      frames.push(!!document.querySelector('.thread-composer .send[aria-label="Stop"]'));
+      if (frames.length < 2000) requestAnimationFrame(look);
+    };
+    document.querySelector('.messages:not([hidden]) .steer-queue-actions button[aria-label="Send now"]').click();
+    requestAnimationFrame(look);
+  });
   await answered(allow, "Use 8% for refunds");
+  assert.equal((await page.evaluate(() => window.__frames)).filter((stop) => !stop).length, 0, "never shown at rest before it's answered");
   // A question, the same: Stop, with its message queued, sends that now, as Send now does (renderer/chatEditing.ts stopOrReset).
   await page.locator(".page-title .crumb").last().click();
   await page.locator('.kanban .task-row[data-title="Pick a rate"]').click();
@@ -1178,10 +1190,12 @@ test("a chat about to go on by itself after a quit is at work till it does, its 
     return id;
   };
   fs.mkdirSync(path.join(first.data, "threads"), { recursive: true });
-  // One stopped before it goes on; one from before chats had a model of their own, which can't go on by itself.
+  // One stopped before it goes on; one from before chats had a model of their own, which can't go on by itself; one sent a message
+  // to before it goes on.
   const stopped = cut("Check the totals");
   const modelless = cut("Check the tax", { model: undefined });
-  fs.writeFileSync(path.join(first.data, "resume-after-quit.json"), JSON.stringify({ threads: [stopped, modelless] }));
+  const fees = cut("Check the fees");
+  fs.writeFileSync(path.join(first.data, "resume-after-quit.json"), JSON.stringify({ threads: [stopped, modelless, fees] }));
   // Its going on held till the test lets it (main/resumeAfterQuit.ts resumeCutOff), as a slow start might hold it.
   const { page, app, errors, prepared: live } = await first.relaunch(async (app) => {
     const live = await agent(app, false);
@@ -1200,11 +1214,22 @@ test("a chat about to go on by itself after a quit is at work till it does, its 
     return live;
   });
   const replying = async () => (await page.evaluate(() => window.api.getState())).replying;
+  const saved = (id) => savedChats(first.data).find((c) => c.id === id);
   // Shown at work from the first frame, never Interrupted, till it goes on; the one that can't, Interrupted from it, never at work.
-  assert.deepEqual(await replying(), [stopped]);
+  assert.deepEqual(new Set(await replying()), new Set([stopped, fees]));
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   await row("Check the tax").locator(".interrupted-icon").waitFor();
   assert.equal(await row("Check the totals").locator(".interrupted-icon").count(), 0);
+  // As once it's begun: Thinking after what the quit cut off; what's sent, in its queue for it, never answered in its place.
+  await row("Check the fees").click();
+  await page.locator(".messages:not([hidden]) .reply-pending", { hasText: "Thinking" }).waitFor();
+  const box = page.locator(".thread-composer [role=textbox]");
+  await box.fill("Check the shipping fees too");
+  await box.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+  await page.locator('.messages:not([hidden]) .steer-queue[data-queue="later"]', { hasText: "Check the shipping fees too" }).waitFor();
+  await delay(300);
+  assert.deepEqual([saved(fees).messages.length, saved(fees).steers?.map((s) => s.text)], [2, ["Check the shipping fees too"]]);
+  await page.locator(".page-title .crumb").last().click();
   await row("Check the totals").click();
   await page.locator('.thread-composer .send[aria-label="Stop"]').waitFor();
   assert.equal(await page.locator(".messages:not([hidden]) .interrupted-icon").count(), 0);
@@ -1225,15 +1250,19 @@ test("a chat about to go on by itself after a quit is at work till it does, its 
   assert.deepEqual(await page.evaluate(() => window.__frames.filter((f) => f.going || f.interrupted)), [], "stopped from the frame it's pressed: never at work or Interrupted again");
   await app.evaluate(() => globalThis.gate.resolve());
   await app.evaluate(() => globalThis.resumed.promise);
-  assert.deepEqual(await replying(), [], "nothing left at work");
-  await delay(600);
-  assert.deepEqual(await live.evaluate((c) => c.prompts), [], "the one stopped never went on");
-  assert.equal(savedChats(first.data).find((c) => c.id === stopped).stopped?.by, "you");
+  // The one sent a message goes on, as Resume would, then answers what was queued for after its turn, in its own.
+  await polled(() => saved(fees).messages.length === 6 && saved(fees).messages.at(-1).finished, "The one sent a message never went on, then answered it");
+  assert.deepEqual(saved(fees).messages.map((m) => m.text), ["Check the fees", partial, resumeWords, continuation, "Check the shipping fees too", continuation]);
+  const prompts = await live.evaluate((c) => c.prompts);
+  assert.equal(prompts.length, 2, "the one stopped never went on");
+  assert.ok(!prompts[0].includes("Check the shipping fees too") && prompts[1].includes("Check the shipping fees too"));
+  assert.deepEqual([saved(stopped).messages.length, saved(stopped).stopped?.by], [2, "you"]);
   assert.equal(await page.locator(".messages:not([hidden])").getByText("Interrupted", { exact: true }).count(), 0, "stopped by the user: no warning");
   await page.locator(".page-title .crumb").last().click();
-  await page.locator('.kanban .task-row[data-title="Check the tax"]').click();
+  await row("Check the tax").click();
   await page.locator(".messages:not([hidden])").getByText("Interrupted", { exact: true }).waitFor();
   await page.locator(resumeButton).waitFor();
+  assert.deepEqual(await replying(), [], "nothing left at work");
   assert.deepEqual(errors, []);
 });
 

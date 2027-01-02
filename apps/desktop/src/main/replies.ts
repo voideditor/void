@@ -298,8 +298,10 @@ const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] =
 export const replyingThreads = (): string[] => [...replies.keys()];
 /** Chats a quit or a crash cut off, to go on by themselves once the window's drawn (resumeAfterQuit.ts): shown at work from its first frame, never Interrupted. */
 export const goingOnSoon = new Set<string>();
-/** As the page has them (AppState.replying): those replying, and those about to go on by themselves (goingOnSoon). */
-export const shownReplying = (): string[] => [...new Set([...replies.keys(), ...goingOnSoon])];
+/** Chats with no reply going, what they asked put away for what's sent now (queues.ts cutIn), till the reply that answers it starts. */
+export const cutting = new Set<string>();
+/** As the page has them (AppState.replying): those replying, those about to go on by themselves (goingOnSoon), and those cut for what's sent now (cutting). */
+export const shownReplying = (): string[] => [...new Set([...replies.keys(), ...goingOnSoon, ...cutting])];
 /**
  * Chats with no reply going being stopped, till their Stop's saved: asking what a quit left them asking, or about to go on by
  * themselves after it (keptAsks.ts stopAsking, stopWaiting). Shown stopped from the frame it's pressed.
@@ -309,11 +311,11 @@ export const keptStopping = new Set<string>();
 /**
  * Those of them stopped (stopGoing) and not ended yet: an agent can take a while to end its turn. Not one stopping for the
  * user's message (interrupted), whose Stop is still there to keep that message unanswered, till it's pressed (halted). And those
- * with none going, till their Stop's saved (keptStopping).
+ * with none going, till their Stop's saved (keptStopping), but one cut for what's sent now (cutting), as a reply interrupted is.
  */
 export const stoppingThreads = (): string[] => [
   ...[...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped && (!reply.interrupted || reply.halted) ? [id] : [])),
-  ...keptStopping,
+  ...[...keptStopping].filter((id) => !cutting.has(id)),
 ];
 export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
 /** Those of them whose agent takes the user's messages as it goes, not stopped (AppState.steering). */

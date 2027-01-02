@@ -1,13 +1,14 @@
 import path from "node:path";
 import { settingsOf } from "../shared/chatSettings";
 import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
-import { lostWords } from "../shared/settingsWords";
+import { lostWords, reconnect } from "../shared/settingsWords";
 import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
 import { goingOnSoon } from "./replies";
 import { afterCrash } from "./replyDrafts";
-import { stateChanged, steered } from "./state";
+import { stateChanged } from "./state";
+import { appendSteers, steerOf } from "./steering";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
 
 // The chats a quit (an update's restart too) cut off as they replied go on by themselves once the app's started again and its
@@ -97,16 +98,16 @@ async function waitForModel(store: Store, chat: Thread, ai: AiSettings): Promise
 }
 
 /**
- * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), by what to do about that, where in
- * Settings a link (lostWords: a coding agent's words name it; another's follow its model and its name); else (a local one not
- * running yet, say) its model, by name.
+ * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), by what to do about that, named,
+ * where in Settings a link (a coding agent's: lostWords; another's, after its model: reconnect); else (a local one not running
+ * yet, say) its model, by name.
  */
 export function waitWords(model: string, ai: Pick<AiSettings, "models" | "providers">): string {
   const listed = ai.models.find((m) => m.id === model);
   const provider = ai.providers.find((p) => p.id === (listed?.provider ?? model.split("/")[0]));
   if (!provider?.off || provider.off === "not-running") return `waiting for ${modelName(model, ai)}`;
   if (provider.agent) return lostWords(provider);
-  return `waiting for ${listed ? `${listed.label} (${provider.name})` : modelName(model, ai)}. ${lostWords(provider)}`;
+  return `waiting for ${listed?.label ?? model.slice(model.indexOf("/") + 1)}. ${reconnect(provider.name)}`;
 }
 
 /** What a chat waiting for its model says, said again as that changes (its provider signed in to, its model not there yet). */
@@ -124,8 +125,9 @@ function modelName(model: string, ai: Pick<AiSettings, "models" | "providers">):
   const listed = ai.models.find((m) => m.id === model);
   if (listed) return listed.label;
   const [provider = "", ...rest] = model.split("/");
-  const by = ai.providers.find((p) => p.id === provider)?.name;
-  return by ? `${rest.join("/")} (${by})` : model;
+  // Its provider by its name, where one's listed; else by its ID.
+  const by = ai.providers.find((p) => p.id === provider)?.name ?? provider;
+  return rest.length > 0 ? `${rest.join("/")} (${by})` : model;
 }
 
 /** As the app starts, before its window's drawn: those the last quit cut off whose own model isn't there say they wait for it (waitForModel). */
@@ -171,7 +173,8 @@ async function resumeOne(store: Store, id: string, ai: AiSettings | null): Promi
   if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !goes) return notResumed(store, id);
   if (!hasItsModel(chat, ai)) return waitForModel(store, chat, ai);
   // Its model checked again as its reply picks one, however long that waits: it may have gone since (replies.ts onItsModel).
-  // Resume's words, the app's, its reply asked for on its model alone.
-  if (last.role === "assistant") await steered(id, RESUME_WORDS, [], { app: true, model: chat.model });
-  else replyTo(id, chat.model);
+  // Resume's words, the app's, its reply asked for on its model alone; what's been sent since waits in its queue for that reply, as
+  // for any (steering.ts waitsToGoOn).
+  if (last.role === "assistant") await store.update(id, (t) => void appendSteers(t, [{ ...steerOf(RESUME_WORDS, []), app: true }]));
+  replyTo(id, chat.model);
 }

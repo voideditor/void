@@ -848,9 +848,10 @@ test("what a quit left a chat asking is asked again as the app starts, and asked
   assert.equal(await stopAsking(store, stopped, { keepSteers: false, changed: () => {} }), false);
 });
 
-test("a question a quit left asking, answered while what else it asks waits, ends with its answer at once, as a live reply's does; so ended, it isn't asked again after another quit", async (t) => {
+test("what a quit left asking, answered while the rest waits, ends at once as a live reply's does, a question with its answer, a call not allowed Denied; so ended, it isn't asked again after another quit", async (t) => {
   const { dropKept, keepAsking } = require("../dist/main/keptAsks");
   const { keptBy } = require("../dist/main/requests");
+  const { SAID_NO } = require("../dist/shared/saidNo");
   const dir = await mkdtemp(path.join(tmpdir(), "kept-answered-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = new Store(dir);
@@ -858,19 +859,29 @@ test("a question a quit left asking, answered while what else it asks waits, end
   const id = randomUUID();
   t.after(() => void dropKept({ id }));
   const questions = [{ question: "Which rate?", header: "Rate", options: [{ label: "8%" }, { label: "10%" }] }];
-  const parts = [{ type: "tool-ask_user_options", toolCallId: "rate", state: "input-available", input: { questions } }, { type: "tool-bash", toolCallId: "npm-2", state: "input-available", input: { command: "npm test" } }];
-  const asking = [{ request: { id: "rate", threadId: id, kind: "questions", questions } }, { request: { id: "npm-2", threadId: id, kind: "approval", tool: "bash", summary: "npm test" } }];
+  const parts = [
+    { type: "tool-ask_user_options", toolCallId: "rate", state: "input-available", input: { questions } },
+    { type: "tool-bash", toolCallId: "npm-2", state: "input-available", input: { command: "npm test" } },
+    { type: "tool-ask_user_env_var", toolCallId: "key", state: "input-available", input: { name: "STRIPE_KEY", reason: "To charge cards" } },
+  ];
+  const asking = [
+    { request: { id: "rate", threadId: id, kind: "questions", questions } },
+    { request: { id: "npm-2", threadId: id, kind: "approval", tool: "bash", summary: "npm test" } },
+    { request: { id: "key", threadId: id, kind: "env", name: "STRIPE_KEY", reason: "To charge cards" } },
+  ];
   await store.saveThread({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ship", createdAt: 1, updatedAt: 1, messages: [user("Ship it"), { id: "r", role: "assistant", text: "", createdAt: 2, parts }], asking });
   await keepAsking(store, { goOn: () => assert.fail("not all of it's answered"), changed: () => {} });
   answerRequest("rate", { "Which rate?": "8%" });
-  for (const until = Date.now() + 5000; (await store.need(id)).messages[1].parts[0].state !== "output-available"; await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("Its call never ended");
+  answerRequest("npm-2", false);
+  const ended = async () => (await store.need(id)).messages[1].parts.filter((p) => p.state !== "input-available").length === 2;
+  for (const until = Date.now() + 5000; !(await ended()); await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("Their calls never ended");
   const answered = await store.need(id);
-  assert.deepEqual(answered.messages[1].parts.map((p) => [p.state, p.output]), [["output-available", { answers: { "Which rate?": "8%" } }], ["input-available", undefined]]);
-  assert.deepEqual(answered.asking.map((a) => [a.request.id, !!a.answered]), [["rate", true], ["npm-2", false]]);
-  // Another start: its answer's in its call, so only what's still open is asked again.
+  assert.deepEqual(answered.messages[1].parts.map((p) => [p.state, p.output ?? p.errorText]), [["output-available", { answers: { "Which rate?": "8%" } }], ["output-error", SAID_NO.declined], ["input-available", undefined]]);
+  assert.deepEqual(answered.asking.map((a) => [a.request.id, !!a.answered]), [["rate", true], ["npm-2", true], ["key", false]]);
+  // Another start: their answers in their calls, so only what's still open is asked again.
   dropKept({ id });
   await keepAsking(store, { goOn: () => assert.fail("nothing's answered"), changed: () => {} });
-  assert.deepEqual([keptBy(), pendingRequests().map((r) => r.id), (await store.need(id)).asking.map((a) => a.request.id)], [[id], ["npm-2"], ["npm-2"]]);
+  assert.deepEqual([keptBy(), pendingRequests().map((r) => r.id), (await store.need(id)).asking.map((a) => a.request.id)], [[id], ["key"], ["key"]]);
 });
 
 test("what a quit left asking that the app can't run again goes on told what the user said: an agent's own call not allowed, an answer with no call", async (t) => {
@@ -967,12 +978,14 @@ test("a chat waiting for its model as Void starts says what for: its provider lo
   const signIn = waitWords("claude-code/opus", ai);
   assert.equal(signIn, "Claude Code isn't signed in. Sign in again in Settings › Providers.");
   assert.equal(signedOut(signIn), "Claude Code", "its Settings › Providers a link to its Sign in (renderer/settingsLinks.ts)");
-  // A provider of keys: by its name, after its model's, Settings a link to add it again.
+  // A provider of keys: by its name, after its model's, Settings a link to connect it again.
   const connect = waitWords("openrouter/sonnet", ai);
-  assert.equal(connect, "waiting for Sonnet (OpenRouter). Its provider isn't connected. Connect it in Settings.");
-  assert.ok(providerWanted(connect) > 0);
+  assert.equal(connect, "waiting for Sonnet. OpenRouter isn't connected. Connect it in Settings.");
+  assert.equal(connect.slice(providerWanted(connect)), "Settings.");
   assert.equal(waitWords("ollama/llama3", ai), "waiting for Llama 3");
   assert.equal(waitWords("codex/test", ai), "waiting for test (Codex)");
+  // A provider that isn't listed at all: its model, and its provider by its ID, never one ID for both.
+  assert.equal(waitWords("gone/anthropic/sonnet-4", ai), "waiting for anthropic/sonnet-4 (gone)");
 });
 
 test("a reply the last run left, quit or crashed, is taken in as the app starts: what it asked left asking, any other call under way ended as cut off", async (t) => {

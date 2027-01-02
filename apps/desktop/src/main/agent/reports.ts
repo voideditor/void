@@ -5,7 +5,7 @@ import { replyingThreads, replyTo, type ReplyOutcome } from "../ai";
 import * as data from "../data";
 import { emit } from "../ipc";
 import { appMessage } from "../messages";
-import { going } from "../replies";
+import { going, goingOnSoon } from "../replies";
 import { keptBy } from "../requests";
 import type { CommandEnded } from "../tasks";
 import type { CommandRan } from "../terminal";
@@ -59,11 +59,12 @@ async function canWake(thread: Thread, from?: Sender): Promise<boolean> {
 /**
  * Whether a message waits in the queue of the chat's reply, to be taken in: one that wakes it (`woken`), by one going; a note, by one
  * only asked for too; any, by the one that goes on once the user's answered what a quit left it asking (main/keptAsks.ts), kept
- * with the chat meanwhile, however long that is, as the reply that asked would have taken it in.
+ * with the chat meanwhile, however long that is, as the reply that asked would have taken it in, or by the one about to go on by
+ * itself after a quit (main/resumeAfterQuit.ts).
  */
 function joins(chat: string, woken: boolean, isNote: boolean): boolean {
   const reply = going(chat);
-  if (!reply && keptBy().includes(chat)) return true;
+  if (!reply && (keptBy().includes(chat) || goingOnSoon.has(chat))) return true;
   return !reply?.over && (isNote ? replyingThreads().includes(chat) : woken && !!reply);
 }
 

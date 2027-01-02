@@ -23,6 +23,10 @@ export const PROVIDER_WANTED = {
   notConnected: "Its provider isn't connected. Connect it in Settings.",
 };
 
+const CONNECT = " isn't connected. Connect it in Settings.";
+/** A provider, connected once, that's lost (its key gone, say), by its name: where to connect it again, Settings a link (providerWanted). */
+export const reconnect = (name: string) => `${name}${CONNECT}`;
+
 /** Its program isn't on this computer: there's nothing to sign in with. */
 export const notInstalled = (name: string) => `${name} isn't on this computer. Install it, then sign in.`;
 
@@ -36,9 +40,9 @@ export function lostWords({ name, agent, off }: ProviderStatus): string {
 /** The coding agent an error says is signed out (signInAgain's words), by its name; null if it doesn't say so. */
 export const signedOut = (error: string): string | null => /^(.+?) isn't signed in\. Sign in again in Settings › Providers\./.exec(error)?.[1] ?? null;
 
-/** Where an error asks for a provider (PROVIDER_WANTED's words, as they are or within others'): its "Settings"; -1 if it doesn't. */
+/** Where an error asks for a provider (PROVIDER_WANTED's words, or reconnect's, as they are or within others'): its "Settings"; -1 if it doesn't. */
 export function providerWanted(error: string): number {
-  for (const words of Object.values(PROVIDER_WANTED)) {
+  for (const words of [...Object.values(PROVIDER_WANTED), CONNECT]) {
     const at = error.indexOf(words);
     if (at >= 0) return at + words.indexOf("Settings");
   }

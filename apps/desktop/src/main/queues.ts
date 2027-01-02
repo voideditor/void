@@ -1,7 +1,7 @@
 import { interrupt, sendSteers } from "./ai";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
-import { going, stopGoing } from "./replies";
+import { cutting, going, goingOnSoon, stopGoing } from "./replies";
 import { keptBy } from "./requests";
 import { sendingNow, sendNext, takeBack, waitToSendNow } from "./steering";
 
@@ -41,8 +41,9 @@ async function flushNow(threadId: string): Promise<void> {
     return;
   }
   // Still asking what a quit left it asking (keptAsks.ts): it waits in its queue, as it would have for the reply that asked, for the
-  // one that goes on once that's answered.
+  // one that goes on once that's answered; about to go on by itself after the quit (resumeAfterQuit.ts), for that one, soon.
   if (!before && keptBy().includes(threadId)) return;
+  if (!before && goingOnSoon.has(threadId)) return sendNowSoon(threadId);
   if (!(await sendingNow(threadId))) return;
   const reply = going(threadId);
   if (reply?.takesInput && !reply.stopped) reply.onQueued?.();
@@ -65,9 +66,15 @@ async function cutIn(threadId: string): Promise<void> {
   const reply = going(threadId);
   if (!reply && !keptBy().includes(threadId)) return sendSteers(threadId);
   if (!reply) {
-    // What's sent now is the next turn's; the rest waits for its end, as a reply cut for it leaves them (ai.ts settle).
-    await interrupt(threadId, true);
-    return sendSteers(threadId, "interrupted");
+    // What's sent now is the next turn's; the rest waits for its end, as a reply cut for it leaves them (ai.ts settle). At work
+    // throughout, as a reply cut for it is: never stopping, nor idle, between the two.
+    cutting.add(threadId);
+    try {
+      await interrupt(threadId, true);
+      return await sendSteers(threadId, "interrupted");
+    } finally {
+      cutting.delete(threadId);
+    }
   }
   if (!reply.stopped && (await reply.cutIn?.())) return;
   if (going(threadId) !== reply) return;

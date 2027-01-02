@@ -410,10 +410,10 @@ function pages(s: ShellState, { updatePanes, openBeside, showBeside, fillSide }:
     userInChat();
     steppedOff();
     alongside?.();
-    const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
+    const beside = s.stateNow.current.threads.find((t) => t.id === threadId)?.sideOf;
     // Its chat's page shown already, only its tab says where the user went: lit, as any gone back to.
     if (beside) (s.shownKey === beside ? openBeside : showBeside)((p) => openChat(p, threadId), beside);
-    else if (threadId === s.shownKey || waitsOnYou(s.state, threadId)) fillSide(false, threadId);
+    else if (threadId === s.shownKey || waitsOnYou(s.stateNow.current, threadId)) fillSide(false, threadId);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
   /** One of the tab bar shown's tabs shown (picked, ⌃Tab'd to, made, or in a closed one's place). */

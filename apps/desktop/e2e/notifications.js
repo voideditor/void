@@ -15,6 +15,8 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { fakeCloud } = require("./fakes/cloud");
+const { plainLine } = require("../dist/shared/plainLine");
 const { sessionsForYou } = require("../dist/shared/sessionState");
 const { BADGES } = require("../dist/main/badgeImages");
 const WINDOWS = process.platform === "win32";
@@ -67,7 +69,7 @@ const OPEN = chat(1, "Open one");
 const OTHER = chat(2, "Other one");
 chat(3, "Finished earlier", { finishedAt: long + 2, seenAt: long + 1 });
 chat(4, "Failed earlier", { failed: { at: long, why: "The model is overloaded." } });
-chat(8, "Side chat", { role: "side", sideOf: OTHER, finishedAt: long + 2, seenAt: long + 1 });
+const SIDE = chat(8, "Side chat", { role: "side", sideOf: OTHER, finishedAt: long + 2, seenAt: long + 1 });
 chat(5, "Archived one", { finishedAt: long + 2, archivedAt: long + 3 });
 const AGENT = chat(6, "Its agent", { parentId: OPEN });
 const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "Which headline?", header: "Headline", options: [{ label: "Short" }, { label: "Long" }] }] })}`;
@@ -84,16 +86,16 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
   check(labels.every((l) => Buffer.from(BADGES[l] ?? "", "base64").subarray(1, 4).toString() === "PNG"), "Windows has a picture for each number, and 9+", Object.keys(BADGES));
 }
 
-(async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}${path.delimiter}${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_NOTIFICATIONS: "1" } });
-  let page = await app.firstWindow();
-  const logs = [];
-  const listen = () => {
-    page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
-    page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
-  };
-  listen();
-  await app.evaluate(({ BrowserWindow, Notification }) => {
+// ---- a popup's words: the first line of a reply, its markdown's marks gone, a sign or a product's kept
+{
+  const said = { "-5 °C outside": "-5 °C outside", "- **Done**: it `works`": "Done: it works", "## Title\nBody": "Title", "> see [the docs](https://a.test)": "see the docs", "2 * 3 * 4": "2 * 3 * 4", "```sh\nls\n```": "ls", "---\n\n*After* it": "After it", "": "" };
+  const got = Object.fromEntries(Object.keys(said).map((text) => [text, plainLine(text)]));
+  check(same(got, said), "a reply's first line in plain words", got);
+}
+
+/** The system's popups, and Windows' taskbar button, kept here instead; and the window's focus as `inFront` says. */
+const keep = (app) =>
+  app.evaluate(({ BrowserWindow, Notification }) => {
     globalThis.popups = [];
     Notification.prototype.show = function () {
       globalThis.popups.push({ popup: this, up: true });
@@ -116,18 +118,87 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
     // Its picture drawn before this was listening is drawn again, as when its window's shown again.
     if (process.platform === "win32") win.emit("show");
   });
+/** The popups up now, each "title · body", silent ones marked. */
+const popupsUp = (app) => app.evaluate(() => globalThis.popups.filter((p) => p.up).map(({ popup: n }) => `${n.title} · ${n.body}${n.silent ? " (silent)" : ""}`));
+/** The window in front, or behind another app's, as the system says it. */
+const inFront = (app, is) =>
+  app.evaluate(({ BrowserWindow }, is) => {
+    globalThis.front = is;
+    BrowserWindow.getAllWindows()[0].emit(is ? "focus" : "blur", {});
+  }, is);
+/** Clicked, a popup's gone, as the system has it. */
+const clickPopup = (app, title) =>
+  app.evaluate((_, title) => {
+    const clicked = globalThis.popups.find((p) => p.up && p.popup.title === title);
+    clicked.up = false;
+    clicked.popup.emit("click");
+  }, title);
+
+/** Two teams, one shown: a popup of the other's session clicked shows that team and its chat, the chat left open not seen by it. */
+async function otherTeam() {
+  const data = path.join(WORK, "teams");
+  const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const [me, acme, studio, project, listed, here, there] = [1, 2, 3, 4, 5, 6, 7].map(id);
+  const repo = "github.com/acme/demo";
+  const write = (name, value) => fs.writeFileSync(path.join(data, `${name}.json`), JSON.stringify(value));
+  fs.mkdirSync(path.join(data, "threads"), { recursive: true });
+  write("analytics", { id: id(9), privacy: true, asked: true });
+  write("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
+  write("projects", [{ id: "demo", name: "Demo", detachedRepo: repo, teams: [acme, studio] }]);
+  write("team", { current: acme });
+  write("notifications", { finished: true });
+  for (const [chat, teamId, title] of [[here, acme, "In Acme"], [there, studio, "In Studio"]]) {
+    write(`threads/${chat}`, { id: chat, projectId: "demo", teamId, deviceId: id(9), creator: { id: me, name: "Sam" }, worktreePath: null, worktreeLabel: "", title, createdAt: long, updatedAt: long, seenAt: long, messages: [{ id: `q-${chat}`, role: "user", text: title, createdAt: long }, { id: `a-${chat}`, role: "assistant", text: "Ready", finished: true, createdAt: long }] });
+  }
+  const cloud = await fakeCloud({
+    profiles: [{ id: me, display_name: "Sam", email: "sam@example.org" }],
+    orgs: [{ id: acme, name: "Acme" }, { id: studio, name: "Studio" }],
+    org_members: [{ org_id: acme, user_id: me, role: "owner" }, { org_id: studio, user_id: me, role: "owner" }],
+    projects: [{ id: project, org_id: acme, repo, name: "Demo", removed_at: null }, { id: listed, org_id: studio, repo, name: "Demo", removed_at: null }],
+  });
+  cloud.signIn(data, me);
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}${path.delimiter}${process.env.PATH}`, VOID_DATA_DIR: data, VOID_NOTIFICATIONS: "1", VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" } });
+  const page = await app.firstWindow();
+  await keep(app);
+  const shown = (team, title) => page.waitForFunction(([team, title]) => document.querySelector(".team-switcher")?.textContent.includes(team) && document.querySelector(".page-title .bar-title")?.textContent === title, [team, title]);
+  const send = (chat) => page.evaluate(async (chat) => { await window.api.sendMessage(chat, "Say hello"); await window.api.reply(chat); }, chat);
+  const names = async () => (await popupsUp(app)).map((p) => p.split(" · ")[0]);
+  await page.locator(".team-switcher").waitFor();
+  await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("Demo")') }).locator(".row-main").click();
+  await page.locator('.kanban .task-row[data-title="In Acme"]').click();
+  await shown("Acme", "In Acme");
+  await inFront(app, false);
+  await send(here);
+  await until(async () => (await names()).length === 1);
+  await send(there);
+  check((await until(async () => same(await names(), ["In Acme", "In Studio"]))) === true, "two teams' sessions ended, one team shown: a popup each", await names());
+  await clickPopup(app, "In Studio");
+  await shown("Studio", "In Studio");
+  check(true, "the other team's clicked: that team's shown, on its chat");
+  // What the page said of what's seen, saved by now.
+  await page.evaluate(() => window.api.getState());
+  const left = JSON.parse(fs.readFileSync(path.join(data, "threads", `${here}.json`), "utf8"));
+  check(left.finishedAt > left.seenAt && same(await names(), ["In Acme"]), "the chat left open isn't seen by that: new still, its popup there", { finishedAt: left.finishedAt, seenAt: left.seenAt, up: await names() });
+  await app.close();
+  await cloud.close();
+}
+
+(async () => {
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}${path.delimiter}${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_NOTIFICATIONS: "1" } });
+  let page = await app.firstWindow();
+  const logs = [];
+  const listen = () => {
+    page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+    page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
+  };
+  listen();
+  await keep(app);
   await page.waitForSelector(".sidebar .row");
   const badge = () => app.evaluate(({ app }) => (process.platform === "win32" ? globalThis.overlay : app.getBadgeCount()));
   const badgeIs = async (n, what) => check((await until(async () => (await badge()) === n)) === true, what, await badge());
-  /** The popups up now, each "title · body", silent ones marked. */
-  const up = () => app.evaluate(() => globalThis.popups.filter((p) => p.up).map(({ popup: n }) => `${n.title} · ${n.body}${n.silent ? " (silent)" : ""}`));
+  const up = () => popupsUp(app);
   const upAre = async (want, what) => check((await until(async () => same(await up(), want))) === true, what, await up());
-  /** The window in front, or behind another app's, as the system says it. */
-  const front = (is) =>
-    app.evaluate(({ BrowserWindow }, is) => {
-      globalThis.front = is;
-      BrowserWindow.getAllWindows()[0].emit(is ? "focus" : "blur", {});
-    }, is);
+  const front = (is) => inFront(app, is);
   const forget = () => app.evaluate(() => void (globalThis.popups = []));
   const state = () => page.evaluate(() => window.api.getState());
   /** Sent, and its reply begun, as the page does for the chat it shows. */
@@ -225,13 +296,7 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
   const ended = await until(async () => { const now = await up(); return now.length === 1 && now[0]; });
   check(/^Other one · Finished: ./.test(ended || ""), "a turn ended, Finished on: a popup, by what it said", ended);
   // ---- its click: its chat opens, out from under Settings; the chat it takes the place of, ended too, isn't seen by that
-  // Clicked, a popup's gone, as the system has it.
-  const click = (title) =>
-    app.evaluate((_, title) => {
-      const clicked = globalThis.popups.find((p) => p.up && p.popup.title === title);
-      clicked.up = false;
-      clicked.popup.emit("click");
-    }, title);
+  const click = (title) => clickPopup(app, title);
   await openChat("Open one");
   await front(false);
   await forget();
@@ -254,8 +319,48 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
   await openSettings();
   await send(OTHER, "Say hello under Settings");
   check((await until(async () => (await up()).length === 1)) === true, "a turn ended under Settings: its popup", await up());
+  await idle(OTHER);
+  await badgeIs(4, "and its session's on the badge");
+  // What the page would say of it as its end's drawn, said and read by now.
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+  await state();
+  check((await up()).length === 1 && (await badge()) === 4, "neither goes while Settings is open", { up: await up(), badge: await badge() });
   await closeSettings();
   await upAre([], "Settings shut: seen, its popup taken back");
+  await badgeIs(3, "and off the badge");
+
+  // ---- a side chat: named after its chat; clicked, it's beside it, and both are in sight, whichever's popup is clicked next
+  await front(false);
+  await forget();
+  await send(SIDE, ASK);
+  await upAre(["Other one › Side chat · Which headline?"], "a side chat asks: its popup's named after the chat it's beside");
+  await click("Other one › Side chat");
+  await page.locator(`.thread[data-chat="${SIDE}"]`).waitFor();
+  check((await page.locator(".page-title .bar-title").textContent()) === "Other one", "clicked: it opens beside its chat");
+  await answer(SIDE);
+  await front(false);
+  await forget();
+  await send(OTHER, "Say hello beside it");
+  await until(async () => (await up()).length === 1);
+  await click("Other one");
+  await badgeIs(3, "its chat's popup clicked: seen");
+  await send(SIDE, ASK);
+  await asked(SIDE);
+  await send(OPEN, ASK);
+  await upAre(["Open one · Which headline?"], "the side chat still in sight: no popup as it asks, one as another chat does");
+  await answer(OPEN);
+  await answer(SIDE);
+
+  // ---- a background agent's turn, owed to the chat that started it: no popup of its own
+  await front(false);
+  await forget();
+  await send(OPEN, `/tool start_background_agent ${JSON.stringify({ title: "Helper", prompt: "(quiet)" })}`);
+  const helper = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => /^[\da-f-]{36}\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))).find((t) => t.role === "background");
+  check((await until(() => { const t = helper(); return !!t && !t.owed && t.messages.at(-1)?.role === "assistant"; })) === true, "a background agent's turn ends", helper()?.messages.length);
+  await until(async () => (await state()).replying.length === 0 && (await up()).length === 1);
+  const titles = await app.evaluate(() => [...new Set(globalThis.popups.map((p) => p.popup.title))]);
+  check(same(titles, ["Open one"]), "popups come for the chat that started it alone", titles);
+  await front(true);
   await openChat("Open one");
   await front(false);
   await forget();
@@ -317,6 +422,8 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();
+  // The stand-in cloud's programs are shell scripts, and nothing in this is the system's.
+  if (!WINDOWS) await otherTeam();
   console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
   process.exit(failures ? 1 : 0);
 })().catch((err) => {

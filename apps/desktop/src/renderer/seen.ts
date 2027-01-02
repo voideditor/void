@@ -1,50 +1,37 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { lookup, sessionIdOf } from "../shared/sessions";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
+import { isLooking, onLooking, shows } from "./looking";
 import { queryClient, statusQuery, updateState } from "./queries";
-import { isWindowFocused, onWindowFocus } from "./windowFocus";
-
-let leaving = false;
-/** While `go` takes the user to another chat (a popup clicked, its team's read first), the window coming to the front says nothing of the one still shown. */
-export async function whileLeaving(go: () => Promise<unknown>): Promise<void> {
-  leaving = true;
-  try {
-    await go();
-  } finally {
-    leaving = false;
-  }
-}
 
 /**
  * The chat shown: seen now, and again as it finishes while it's shown, so its tab has no blue dot; with the window behind
- * another app's, once it's in front again, as it's on the icon's badge till then. Its task's other tabs not: each is new to you
+ * another app's, or Settings over it, once it's looked at again, as it's on the icon's badge till then. Its task's other tabs not: each is new to you
  * till it's shown (sessionState.ts), its row's dot blue till then.
  */
 export function useSeen(thread: ThreadInfo | null): void {
   const id = thread?.id ?? null;
   const finished = thread?.finishedAt ?? 0;
-  useEffect(() => {
+  // A layout effect, as useShows's: as another chat's shown, this one's stops listening before what's looked at is told.
+  useLayoutEffect(() => {
     if (!id) return;
     let stop = () => {};
     const see = () => {
-      if (leaving || !isWindowFocused()) return;
+      if (!isLooking()) return;
       stop();
       void updateState(() => api.setSeen(id)).catch(() => {});
     };
-    stop = onWindowFocus(see);
+    stop = onLooking(see);
     see();
     return () => stop();
   }, [id, finished]);
 }
 
-/**
- * The chats in sight told to the main process, which shows no popup for them while the window's in front (main/notify.ts): the
- * one shown and the side chats shown beside it.
- */
-export function useInSight(chats: string[]): void {
+/** The chats in sight, and whether Settings is over them, said as they change (looking.ts). */
+export function useShows(chats: string[], covered: boolean): void {
   const key = chats.join(" ");
-  useEffect(() => void api.setInSight(key.split(" ").filter(Boolean)).catch(() => {}), [key]);
+  useLayoutEffect(() => shows(key.split(" ").filter(Boolean), covered), [key, covered]);
 }
 
 /**

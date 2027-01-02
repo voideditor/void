@@ -4,7 +4,7 @@ import { savedPart } from "../shared/compacting";
 import type { SeenUpTo, ThreadHead } from "../shared/types";
 import { api } from "./api";
 import { useShown } from "./kept";
-import { isWindowFocused, onWindowFocus } from "./windowFocus";
+import { isLooking, isWindowFocused, onLooking } from "./looking";
 
 // A chat's New line (docs/design.md, Divider: `.divider.new`): a chat left (put away, or the window left for another app's) is
 // read as far as it showed then (Thread.seenUpTo); back to it, what's come since has a line over it, New, till it's left
@@ -104,7 +104,7 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
       else save();
     };
     look();
-    const stop = onWindowFocus(look);
+    const stop = onLooking(look);
     return () => {
       stop();
       if (present) save();
@@ -117,7 +117,7 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   }, [shown, id]);
   // A reply ended while it's watched: read so far, should the app quit before it's left.
   useLayoutEffect(() => {
-    if (showing.current && isWindowFocused() && finishedAt) save();
+    if (showing.current && isLooking() && finishedAt) save();
   }, [finishedAt, save]);
   const upTo = from.id === id ? from.upTo : null;
   const mark = useMemo<NewMark>(() => ({ from: upTo, drawn: (messages, replying) => void (shownNow.current = { shown: messages, replying }) }), [upTo]);

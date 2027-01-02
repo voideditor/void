@@ -46,7 +46,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { PageLoading } from "./ui/PageLoading";
 import { Split } from "./ui/Split";
 import "./panels.css";
-import { pastMerge, useInSight, useSeen } from "./seen";
+import { pastMerge, useSeen, useShows } from "./seen";
 import { DragLook } from "./sessionDrag";
 import { restoreOf } from "./boardStatus";
 import { focusSide } from "./sideFocus";
@@ -107,7 +107,7 @@ function Shell({ state }: { state: AppState }) {
   const sideKept = useKeptChats(shownSideChats(shell), state.threads);
   useHeldKept([...kept.kept, ...sideKept.kept]);
   const tabsKept = useKeptTabs(shell);
-  useInSight(shell.covered ? [] : [shell.chatInSight?.id ?? [], shownSideChats(shell)].flat());
+  useShows([shell.chatInSight?.id ?? [], shownSideChats(shell)].flat(), shell.covered);
   useTeamsRead(state.cloud);
   // A team joined elsewhere: whether to share with it, asked here, in the app (not over getting started).
   useShareAsk(state.cloud);
@@ -220,7 +220,7 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, taskRoot } = shell;
-  useSeen(shell.covered ? null : (shell.chatInSight ?? null));
+  useSeen(shell.chatInSight ?? null);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">

@@ -348,8 +348,12 @@ export const clearProjectEnv = (projectId: string): Promise<void> => clearProjec
 async function requestDestination(thread: Thread) {
   const { store } = app();
   const shownIn = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
-  const { target, title } = await popupFor(shownIn);
-  return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => notifyWaiting(target, title, what) };
+  // Titled as it's named by then: a new session's first line gives way to the model's name for it as its first reply goes.
+  const notify = async (what: string) => {
+    const { target, title } = await popupFor((await store.thread(shownIn.id)) ?? shownIn);
+    notifyWaiting(target, title, what);
+  };
+  return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => void notify(what).catch((err: unknown) => console.error("Couldn't show a popup:", err)) };
 }
 
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */

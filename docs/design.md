@@ -3966,19 +3966,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Notifications** (Andrew's, Jan 1; `main/notify.ts`, `main/badge.ts`), outside the window, the system's own:
   - **The icon's badge**, always on, no setting: how many sessions have something for the user, each once, by its dots, its
     own chat's and its agents': asking (orange), new (blue) or Interrupted (the yellow triangle), but one the connection cut off, which
-    goes on by itself. Only those the user can see: the team shown's, and any a teammate's request is in. On the Dock,
+    goes on by itself. Only those the user can see: the team shown's, and any a teammate's request is in; none signed out. On the Dock,
     and on Linux's docks that have badges (Ubuntu's, KDE's). Windows has none for an app like this: a picture over the taskbar
     button's corner, the same red and white (not the dot's orange: "just do the same thing for Windows that you do for Mac
     and Linux"), 9+ past 9 (`scripts/badges.mjs` draws them).
   - **A popup** as the AI needs the user (a question, a permission, a teammate's request; on Windows the taskbar button flashes too, till
     the window's in front), titled by its chat (a side chat's, after the chat it's beside: “Plan the API › Side Chat 1”), its words what it asks; and as a turn ends, once Finished is on: "Finished: " and
-    the first line of its answer (not of what it said on the way), or "Interrupted: " and why. None for the chat in sight with the window in front; any other's comes, the
-    window in front or not. Clicked, it opens its chat (the window made again, if it's closed; its team's shown, Settings shut); the chat it takes the place of isn't
+    the first line of its answer (not of what it said on the way), "Ran out of steps: " and the same, or "Interrupted: " and why. None for the chat in sight with the window in front; any other's comes, the
+    window in front or not. Clicked, it opens its chat (the window made again, if it's closed; its team's shown; Settings, ⌘K and Invite people… shut); the chat it takes the place of isn't
     seen by that. It's taken back once it's
     answered, or its chat's looked at. None for a turn an agent owes the agent over it, one stopped, or a background agent's.
   - **Settings › Notifications**, three switches, in the user's words: Needs you (“Show a popup when the AI needs your permission or asked you
     for something.”), Finished (“Show a popup when the AI’s turn ends.”), off at first, and Sound (“Play a notification sound.”), every popup's.
-  - The chat shown is seen only with the window in front and Settings not over it (`useSeen`): a turn ended there behind another app's window stays on the badge till then.
+  - The chat shown is seen only with the window in front and Settings not over it (`looking.ts`): a turn ended there behind another app's window stays on the badge till then.
   - Windows' app icon is the cube alone with its shadow (`build/icon-win.png`), no white square: the Mac's and Linux's are on theirs.
 - **An update, ready**: a notification over everything else at the sidebar's bottom, above Chat requests and Settings, 8 over
   them (the user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on

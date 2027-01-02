@@ -26,7 +26,7 @@ import { composerDraftHandlers } from "./composerDrafts";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
-import { notificationHandlers, turnOver } from "./notify";
+import { cameToFront, notificationHandlers, turnOver } from "./notify";
 import { oneCopy } from "./oneCopy";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
@@ -338,7 +338,7 @@ function createWindow(): BrowserWindow {
   // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
   win.on("will-move", () => emit("window:drag-pressed"));
   // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
-  win.on("focus", () => emit("window:focus", true)).on("blur", () => emit("window:focus", false));
+  win.on("focus", () => cameToFront(win)).on("blur", () => emit("window:focus", false));
   // Said again as the page loads: it may be reloaded there.
   const full = () => emit("window:full-screen", win.isFullScreen());
   win.on("enter-full-screen", full).on("leave-full-screen", full);

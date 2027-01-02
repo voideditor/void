@@ -1,4 +1,5 @@
-import { app, Notification, shell } from "electron";
+import { app, Notification, shell, type BrowserWindow } from "electron";
+import { plainLine } from "../shared/plainLine";
 import { isNew, sessionsForYou } from "../shared/sessionState";
 import { placeOf } from "../shared/teams";
 import type { AppState, NotificationSetting, Thread } from "../shared/types";
@@ -7,7 +8,7 @@ import { replyingThreads } from "./ai";
 import { showBadge } from "./badge";
 import { dataFile, store } from "./data";
 import { appWindow, emit, onUnseenChange, type Handlers } from "./ipc";
-import type { ReplyOutcome } from "./replies";
+import { repliesHeld, type ReplyOutcome } from "./replies";
 import { loadState, onStateRead } from "./state";
 
 /**
@@ -69,8 +70,29 @@ function takeBack(gone: (popup: Popup) => boolean): void {
 /** The window's in front again, or shows another chat: the popups of what's in sight have nothing more to say. */
 const looked = (): void => takeBack((popup) => isInSight(popup.chatId));
 
+let telling: NodeJS.Timeout | undefined;
+/**
+ * The window's come to the front: said to its page, and what it shows looked at. A moment on, while there are popups: one
+ * clicked can bring the app forward before its click's heard here, and the chat left open isn't what the user came for.
+ */
+export function cameToFront(win: BrowserWindow): void {
+  const say = () => {
+    emit("window:focus", true);
+    looked();
+  };
+  clearTimeout(telling);
+  if (popups.size === 0) return say();
+  telling = setTimeout(() => !win.isDestroyed() && win.isFocused() && say(), 150);
+}
+
+/** Signed out: nothing's the user's till someone's in again (replies.ts repliesHeld). */
+export function clearNotifications(): void {
+  showBadge(0);
+  takeBack(() => true);
+}
+
 function popUp(kind: Popup["kind"], target: Target, title: string, body: string): void {
-  if (quiet || !on[kind] || isInSight(target.chatId) || !Notification.isSupported()) return;
+  if (quiet || repliesHeld() || !on[kind] || isInSight(target.chatId) || !Notification.isSupported()) return;
   // One at a time for each thing to come for: a chat's latest question in the last one's place.
   takeBack((popup) => popup.kind === kind && popup.chatId === target.chatId && popup.requestId === target.requestId);
   const notification = new Notification({ title, body, silent: !on.sound });
@@ -101,10 +123,14 @@ export async function popupFor(chat: Thread): Promise<{ target: Target; title: s
   return { target: { chatId: chat.id, teamId: chat.teamId ?? null }, title: beside ? `${beside.title} › ${chat.title}` : chat.title };
 }
 
-/** The first line of what a turn came to (not of what was said on the way, before its tools ran), without its markdown's marks. */
-function firstLine({ messages }: Thread): string {
-  const line = finalAnswer(messages.at(-1), "done").split("\n").map((l) => l.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^[\s#>*-]+|[*`]+/g, "").trim()).find(Boolean);
-  return line ? `Finished: ${line.slice(0, 200)}` : "Finished";
+/** How a turn ended: why it was cut off, or the first line of what it came to (not of what was said on the way, before its tools ran). */
+function outcomeWords({ messages, failed }: Thread): string {
+  if (failed) return `Interrupted: ${failed.why}`;
+  // A line of the app's can come after it (an agent of its stopped).
+  const last = messages.filter((m) => m.role === "assistant").at(-1);
+  const said = plainLine(finalAnswer(last, "done")).slice(0, 200);
+  const how = last?.ranOut ? "Ran out of steps" : "Finished";
+  return said ? `${how}: ${said}` : how;
 }
 
 /**
@@ -117,7 +143,7 @@ export async function turnOver(chatId: string, outcome: ReplyOutcome): Promise<v
   const chat = await store.whole(chatId);
   if (!chat || !isNew(chat) || chat.archivedAt || chat.role === "background" || chat.reviewRun || replyingThreads().includes(chatId)) return;
   const { target, title } = await popupFor(chat);
-  popUp("finished", target, title, chat.failed ? `Interrupted: ${chat.failed.why}` : firstLine(chat));
+  popUp("finished", target, title, outcomeWords(chat));
 }
 
 /** The state read again: popups for what's been answered, seen, archived or deleted since taken back. */
@@ -135,12 +161,12 @@ function settlePopups(state: AppState): void {
 /** Settings' switches, and what's in sight; from here on, the icon's badge and the popups go by each state read. */
 export async function notificationHandlers() {
   onStateRead((state) => {
+    if (repliesHeld()) return;
     showBadge(sessionsForYou(state, isInSight));
     settlePopups(state);
   });
   // Once there's been a window: as the app starts, its page reads the state anyway.
   app.once("browser-window-created", () => onUnseenChange(() => void loadState().catch((err: unknown) => console.error("Couldn't read the state for the badge:", err))));
-  app.on("browser-window-focus", looked);
   // What they'd open is in no app that hears their click.
   app.on("will-quit", () => takeBack(() => true));
   on = { ...AT_FIRST, ...(await settings.read()) };

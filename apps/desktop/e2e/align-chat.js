@@ -184,13 +184,54 @@ const ROUND = ([boxes, chat]) => {
 };
 
 /**
+ * In the page: the chat's ↓'s outline (docs/design.md, Scrolled up): how many device pixels wide it's drawn, its color and
+ * --edge-strong's, and how far the ring it draws over its own fill is from the chat's color under it, the most a channel's off.
+ */
+const DOWN_LOOK = () => {
+  const down = document.querySelector(".main-pane .scroll-down.shown");
+  const style = getComputedStyle(down);
+  const probe = document.body.appendChild(document.createElement("div"));
+  probe.style.color = "var(--edge-strong)";
+  const token = getComputedStyle(probe).color;
+  probe.remove();
+  const rgba = (c) => {
+    const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number);
+    return { r, g, b, a };
+  };
+  let under = down.parentElement;
+  while (under && rgba(getComputedStyle(under).backgroundColor).a === 0) under = under.parentElement;
+  const chat = rgba(getComputedStyle(under ?? document.body).backgroundColor);
+  const line = rgba(style.borderTopColor), fill = rgba(style.backgroundColor);
+  const apart = Math.max(...["r", "g", "b"].map((k) => Math.abs(line[k] * line.a + fill[k] * (1 - line.a) - chat[k])));
+  return { pixels: parseFloat(style.borderTopWidth) * devicePixelRatio, color: style.borderTopColor, token, apart: Math.round(apart) };
+};
+
+/**
+ * The ↓'s outline in light and dark, the app's theme put back after (Mathew's call, Jan 2: "subtle outline that doesn't blend into bg so
+ * u can see it", "like .5px"): a hairline, one device pixel at 2x and at 1x, of --edge-strong, the ring it draws 40 or more off the
+ * chat's color (the 1px --border it had was 18 off in dark, 33 in light).
+ */
+async function downOutline(page, scale) {
+  // The app's theme, not Playwright's light: the 1x app's page is never let go of it otherwise.
+  await page.emulateMedia({ colorScheme: null });
+  const was = await page.evaluate(() => window.api.getTheme());
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => window.api.setTheme(t), theme);
+    await page.waitForFunction((dark) => matchMedia("(prefers-color-scheme: dark)").matches === dark, theme === "dark");
+    const got = await page.evaluate(DOWN_LOOK);
+    check(got.pixels === 1 && got.color === got.token && got.apart >= 40, `${scale}, ${theme}: the ↓'s outline a hairline (one device pixel) of --edge-strong, seen on the chat's color`, got);
+  }
+  await page.evaluate((t) => window.api.setTheme(t), was);
+}
+
+/**
  * The input boxes' buttons (docs/design.md, Aligned to the pixel; the user's call, Jan 1: "need these buttons to be very
  * perfectly aligned nothing weird, pixel perfect"), drawn at `scale`: with a side chat in the column beside the chat, at widths
  * the split's percents come to fractions of a pixel at; with no column, the room round the box odd and even; then the board's
  * box. The +, the mic and Send 26 circles, their middles (and Just me's) on one line, 22 from the box's bottom, the ↓ 26 too;
  * the split's panes, each box, their buttons and marks, the ↓ and the messages' column on whole device pixels (at 2x a half
  * pixel is a whole one: hence 1x too), the column --bar-past (20) in from the box at both sides. In Short messages, long
- * enough to scroll up from its end, so it shows its ↓.
+ * enough to scroll up from its end, so it shows its ↓, its outline checked in light and dark there (downOutline).
  */
 async function boxButtons(app, page, scale) {
   const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main");
@@ -233,6 +274,7 @@ async function boxButtons(app, page, scale) {
     await page.locator(".main-pane .scroll-down.shown").waitFor();
     const boxes = { chat: ".main-pane .thread-composer .composer-box", ...(beside && { "side chat": '[data-pane="side"] .thread-composer .composer-box' }) };
     const got = await page.evaluate(ROUND, [boxes, true]);
+    if (width === 1400 && beside) await downOutline(page, scale);
     await page.locator(".main-pane .scroll-down.shown").click();
     checked(`${scale}, at ${width} wide${beside ? ", a side chat beside it" : ""}`, got, beside ? 6 : 3);
   }

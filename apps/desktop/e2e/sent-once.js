@@ -24,7 +24,7 @@ const MAIN = path.join(__dirname, "..", "dist", "main");
 const fake = (file, exports) => (require.cache[file] = { id: file, filename: file, loaded: true, exports });
 fake(require.resolve("electron"), { app: { isPackaged: false }, BrowserWindow: { getAllWindows: () => [] } });
 fake(path.join(MAIN, "agent", "index.js"), { createTools: () => ({}), systemPrompt: () => "Answer briefly." });
-fake(path.join(MAIN, "shellEnv.js"), { shellEnv: async () => ({ PATH: process.env.PATH, HOME }) });
+fake(path.join(MAIN, "shellEnv.js"), { ...require(path.join(MAIN, "shellEnv.js")), shellEnv: async () => ({ PATH: process.env.PATH, HOME }) });
 const { agentChunks } = require(path.join(MAIN, "cli-agents", "reply.js"));
 const { claudeCode } = require(path.join(MAIN, "cli-agents", "claude-code.js"));
 const { StuckConversation } = require(path.join(MAIN, "cli-agents", "types.js"));
@@ -40,18 +40,21 @@ function chatWith(agent, found = { path: "", how: "Test" }) {
     thread.messages.push(message);
     return message;
   };
-  /** One turn, its words as said; `during`, given its stop, as it goes. */
-  const reply = async ({ during, steers } = {}) => {
+  /** One turn, its words as said, what its calls of the app's tools gave in `outputs`; `during`, given its stop, as it goes. */
+  const reply = async ({ during, steers, ctx, store = {}, outputs = [] } = {}) => {
     const stop = new AbortController();
     const failures = [];
     const { chunks } = await agentChunks({
-      thread: structuredClone(thread), ctx: { cwd: CWD, signal: stop.signal, approve: async () => false }, store: {},
+      thread: structuredClone(thread), ctx: { ...ctx, cwd: CWD, signal: stop.signal, approve: async () => false }, store,
       via: { provider: agent.id, agent, found, model: "", effort: null, fast: null }, steers, learned() {}, failed: (why) => failures.push(why),
       keep: async (id, has = []) => void (thread.agentSession = { agent: agent.id, id, ...(has.length > 0 && { has }) }),
     });
     const going = during?.(() => stop.abort());
     let said = "";
-    for await (const chunk of chunks) if (chunk.type === "text-delta") said += chunk.delta;
+    for await (const chunk of chunks) {
+      if (chunk.type === "text-delta") said += chunk.delta;
+      if (chunk.type === "tool-output-available") outputs.push(chunk.output);
+    }
     await going;
     return { said, failures };
   };
@@ -95,6 +98,92 @@ test("two messages at once, and an image, aren't sent again either", async () =>
   chat.add("user", "What is it?");
   await chat.reply();
   assert.deepEqual(prompts(), [[{ type: "image", mimeType: "image/png", data: "AQID" }, { type: "text", text: "See this\n\nAnd this" }], "What is it?"]);
+});
+
+test("messages to other chats cut off by one sent now: its agent's told once what became of each, and none goes after", async (t) => {
+  // The chat's real tools, its messages' servers stood in for.
+  const index = path.join(MAIN, "agent", "index.js");
+  const faked = require.cache[index];
+  delete require.cache[index];
+  const { createTools } = require(index);
+  require.cache[index] = faked;
+  const bare = faked.exports.createTools;
+  faked.exports.createTools = createTools;
+  t.after(() => (faked.exports.createTools = bare));
+  const { stoppedAfter, stoppedBefore } = require(path.join(MAIN, "sendAnswer.js"));
+  require(path.join(MAIN, "origin.js")).currentSender = async () => undefined;
+  const elsewhere = "3f0d6c1e-8a4b-4c52-9d3e-5b7a1c2d4e6f";
+  const [begun, left] = [[], []];
+  let goOn;
+  const held = new Promise((resolve) => (goOn = resolve));
+  require(path.join(MAIN, "chatInbox.js")).sendRemoteChat = async (id, text, _, { ends, signal }) => {
+    const to = { id, title: "Review totals", by: "Sam Rivera" };
+    const leave = () => {
+      left.push(text);
+      ends(stoppedAfter(to, "the-id"));
+    };
+    ends(stoppedBefore(to));
+    if (text === "Gone") leave();
+    begun.push(text);
+    await held;
+    signal.throwIfAborted();
+    if (text !== "Gone") leave();
+    return { ...to, status: "requested", inboxId: "the-id" };
+  };
+  const me = { id: "chat", title: "Me", projectId: null, messages: [] };
+  const store = { need: async () => me, threads: async () => [me], thread: async () => null };
+  const ctx = {
+    threadId: me.id, ends: new Map(), worktreeLabel: "main", requestTarget: { threadId: me.id }, main: true, lead: { repo: CWD, task: CWD, projectId: "project", model: "model" },
+    background: null, parent: null, review: null, triggers: [], team: null, env: {}, native: { textEditor: null, webSearch: null }, plugins: {}, chatModels: [],
+  };
+  const waiting = [];
+  const steers = { undelivered: false, take: async () => waiting.splice(0) };
+  const sendNow = (text) => {
+    waiting.push({ id: text, role: "user", text, createdAt: 1 });
+    return steers.cutIn();
+  };
+  const until = async (fn) => {
+    while (!fn()) await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  const told = [];
+  const answers = [];
+  const { agent } = scripted([async (turn) => {
+    const calls = [];
+    const sends = (message) => calls.push(fetch(turn.mcp.url, {
+      method: "POST", headers: { authorization: `Bearer ${turn.mcp.token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: calls.length + 1, method: "tools/call", params: { name: "send_message", arguments: { to: elsewhere, message } } }),
+    }).then((r) => r.json()).then(({ result }) => answers.push(result)));
+    turn.steerable(null, "immediate", async (prompt, { heard, placed }) => {
+      told.push(prompt);
+      // Before it's heard it's cut off: one that hadn't left gets its chance to, and one more's asked for.
+      if (told.length === 1) sends("Too late");
+      goOn();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal(answers.length, 0, "no call answers before it's heard why");
+      heard();
+      placed();
+      return true;
+    });
+    for (const message of ["Gone", "Waiting"]) {
+      sends(message);
+      await until(() => begun.includes(message));
+    }
+    assert.equal(await sendNow("Now this"), true);
+    await Promise.all(calls);
+    answers.length = 0;
+    assert.equal(await sendNow("And this"), true);
+  }]);
+  const chat = chatWith(agent);
+  chat.add("user", "Tell Sam");
+  const outputs = [];
+  await chat.reply({ steers, ctx, store, outputs });
+  const sam = (text) => `[send_message to Sam Rivera’s “Review totals” (${elsewhere}), “${text}”: `;
+  const [gone, waited] = outputs;
+  assert.deepEqual(outputs.map((o) => o.status), ["unconfirmed", "not-sent", "not-sent"]);
+  assert.deepEqual(outputs[2], { id: elsewhere, title: "", status: "not-sent", note: "The user stopped this. It wasn’t sent." }, "one asked for before it's heard never begins, and says so");
+  assert.equal(told[0], `<cut-off-as-you-sent>\n${sam("Gone")}unconfirmed, inboxId the-id] ${gone.note}\n${sam("Waiting")}not-sent] ${waited.note}\n</cut-off-as-you-sent>\n\nNow this`);
+  assert.equal(told[1], "And this", "told once");
+  assert.deepEqual([begun, left], [["Gone", "Waiting"], ["Gone"]], "what it's told wasn't sent never goes");
 });
 
 test("Resume with nothing new asks it to go on, never the message again", async () => {
@@ -204,9 +293,9 @@ test("a message taken in as a reply goes, which is then stopped, isn't in the ne
 async function sentNow(tells) {
   const { agent, prompts } = scripted([async (turn) => {
     turn.emit({ type: "has" });
-    turn.steerable(null, undefined, async (prompt, { cut, placed, had }) => {
+    turn.steerable(null, undefined, async (prompt, { heard, placed, had }) => {
       assert.equal(prompt, "Use blue");
-      cut();
+      heard();
       placed();
       if (tells) had();
       return true;

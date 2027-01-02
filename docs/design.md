@@ -1425,8 +1425,12 @@ report.
   “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
   “Declined” or “Revoked” without changing the fold or the chat link.
   Show “Delivery unconfirmed” when the request can’t be verified, or the server never said whether it went (asked twice, as the
-  same request, so it’s never sent twice; not a second time once it’s stopped). It’s looked for by its request’s own ID, every 30 s for
-  ten minutes, and says what became of it once it’s found. One that never reached the server isn’t in doubt: it failed.
+  same request, so it’s never sent twice; not a second time once it’s stopped). It’s looked for by its request’s own ID, soon at first, then every
+  30 s, for ten minutes, and says what became of it once it’s found. Not there after that, it stays unconfirmed: a session archived since takes its messages with it. One that never reached the server isn’t in doubt: it failed.
+  Stop never says what became of one: pressed before it leaves, it’s “Not sent” (“Message not sent”, whom it’s for not known yet); once it’s left, its row is unconfirmed till that’s
+  known, then says so (Requested, Sent, or “Not sent” if it never arrived), and the chat keeps it as that, for its agent too. “Declined”
+  is only ever someone’s no. One that was to replace another and wasn’t sent says that one still stands. Till its chat’s saved as Stop left it, and for an
+  earlier version’s, with nothing kept on whether it left: “Stopped sending a message to”.
   The agent can read the same status (`check_message`), and change a message no one has answered yet (`send_message`’s
   `replaces`): the old request is revoked, its row “Revoked” at once, and the new text goes as a request of its own, never new words
   in the old one: one step on the server (`supabase/migrations`’ `edited_chat_requests`), so whatever refuses it, a free team’s limit
@@ -3785,7 +3789,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
     Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
     providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). The same for every agent
-    ([docs/README_api.md](README_api.md)): what it's doing is cut, a tool's call as it runs too, which ends Stopped, and it answers them
+    ([docs/README_api.md](README_api.md)): what it's doing is cut, a tool's call as it runs too, which ends Stopped (a message it was sending, as what became of it, which it's told), and it answers them
     next, in the same reply (`Steered.cutIn`), told what it had written if that's cut off, and, before them, what it had been given
     and hadn't read: cut, an agent can lose that. An API key's model's reply is stopped, as Stop stops it, and the next answers, as
     is an agent's that isn't cut within 5 s (`interruptFor`).

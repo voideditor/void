@@ -30,6 +30,8 @@ const unavailable = [
 const earlier = [
   { type: "tool-message_chat", toolCallId: "old-chat", state: "output-available", input: { id: target.id, message: "Ready for the notes?" }, output: { ...target, status: "sent" } },
   { type: "tool-message_agent", toolCallId: "old-agent", state: "output-available", input: { agent: "Proofreader", message: "Check the spelling." }, output: { sent: true, id: randomUUID(), name: "Proofreader", status: "wake" } },
+  // Stopped, with nothing kept on whether it had left.
+  { type: "tool-send_message", toolCallId: "old-stop", state: "output-error", input: { to: target.id, message: "Wait for the notes." }, errorText: "The user stopped this." },
 ];
 
 function seed() {
@@ -180,11 +182,62 @@ async function answered(page) {
   console.log("ok   a chat answers the chat that messaged it unasked; its other sends, and an answer's answer, ask the user");
 }
 
+/** Till the app's state is so (waitForFunction takes an async check's promise for a yes). */
+async function until(page, so) {
+  for (const end = Date.now() + 30_000; !so(await page.evaluate(() => window.api.getState())); await new Promise((resolve) => setTimeout(resolve, 50))) {
+    if (Date.now() > end) throw new Error("Timed out waiting for " + so);
+  }
+}
+
+// Stopped as its card's up, in a chat that must ask: nothing's sent, and nobody declined it.
+async function stoppedBefore(page) {
+  await page.locator(`.project-tasks .row[data-title="${source.title}"]`).click();
+  const text = send(third, "Tidy them faster.");
+  const box = thread(page, source).locator(".thread-composer [role=textbox]");
+  await box.fill(send(target, text));
+  await thread(page, source).locator('.thread-composer button[aria-label="Send"][data-ready]').waitFor();
+  await box.press("Enter");
+  await until(page, (state) => state.requests.some((r) => r.chatId === third.id));
+  await page.evaluate((id) => window.api.stopReply(id), target.id);
+  await until(page, (state) => !state.replying.length);
+  const { messages } = await page.evaluate((id) => window.api.readChat(id), target.id);
+  const call = messages.at(-1).parts.find((p) => p.type === "tool-send_message");
+  assert.deepEqual([call.state, call.output], ["output-available", { ...third, status: "not-sent", note: "The user stopped this. It wasn’t sent." }]);
+  assert.equal(saved(third).messages.length, 2, "nothing reaches it");
+  await page.locator(`.project-tasks .row[data-title="${target.title}"]`).click();
+  // Its own row: the one written to instead (wroteInstead) has left one that says so already.
+  const rows = thread(page, target).locator('.messages:visible .chat-message.outgoing[data-status="unsent"]');
+  await rows.nth(1).waitFor();
+  assert.deepEqual(await rows.locator(".chat-message-route").allTextContents(), Array(2).fill(`Not sent · ${third.title}`));
+  console.log("ok   stopped before it's allowed, a message isn't sent, and says so");
+}
+
+// Written to as its card's up, which puts the card away: not sent, and nobody declined it.
+async function wroteInstead(page) {
+  const box = (chat) => thread(page, chat).locator(".thread-composer [role=textbox]");
+  const enter = async (chat, text) => {
+    await box(chat).fill(text);
+    await thread(page, chat).locator(".thread-composer button[data-ready]").waitFor();
+    await box(chat).press("Enter");
+  };
+  await page.locator(`.project-tasks .row[data-title="${source.title}"]`).click();
+  await enter(source, send(target, send(third, "Tidy them by Friday.")));
+  await until(page, (state) => state.requests.some((r) => r.chatId === third.id));
+  await page.locator(`.project-tasks .row[data-title="${target.title}"]`).click();
+  await enter(target, "Leave the notes as they are (quiet)");
+  await until(page, (state) => !state.replying.length && !state.requests.length);
+  const { messages } = await page.evaluate((id) => window.api.readChat(id), target.id);
+  const call = messages.flatMap((m) => m.parts ?? []).findLast((p) => p.type === "tool-send_message");
+  assert.deepEqual(call.output, { ...third, status: "not-sent", note: "The user wrote to you instead of answering. It wasn’t sent." });
+  assert.equal(saved(third).messages.length, 2, "nothing reaches it");
+  console.log("ok   written to instead of answered, a message to allow isn't sent, and wasn't declined");
+}
+
 async function earlierCalls(page) {
   await page.locator(`.project-tasks .row[data-title="${third.title}"]`).click();
   const log = thread(page, third).locator(".messages:visible");
   await log.locator('.chat-message.outgoing[data-status="sent"]').waitFor();
-  assert.deepEqual(await log.locator(".chat-message-route").allTextContents(), [`Sent a message to ${target.title}`, "Messaged Proofreader"]);
+  assert.deepEqual(await log.locator(".chat-message-route").allTextContents(), [`Sent a message to ${target.title}`, "Messaged Proofreader", `Stopped sending a message to ${target.title}`]);
   console.log("ok   messages sent by an earlier version's tools still show");
 }
 
@@ -310,6 +363,9 @@ async function exercise(takeShots) {
     if (!takeShots) {
       await rejected(page);
       await answered(page);
+      // Before the one that stops that chat, which another chat's message doesn't wake.
+      await wroteInstead(page);
+      await stoppedBefore(page);
       await earlierCalls(page);
     }
     assert.deepEqual(errors, []);

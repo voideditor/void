@@ -4,15 +4,18 @@ import type { Message, ProjectSkill } from "../../shared/types";
 import { modelParts, type Steered } from "../agent/loop";
 import { oneAtATime } from "../layout";
 import { takingInput } from "../replies";
-import { cutOffAt, promptOf, unreadAt, wordsOf } from "./prompts";
+import { cutOffAt, promptOf, sendingAt, unreadAt, wordsOf } from "./prompts";
 import type { AgentTurn, CutIn, TakeInput } from "./types";
+
+/** The app's calls an agent had going, cut off: those that were sending a message, and what each ended with; `heard`, as it's been told, lets their answers go to it, and its next calls begin. */
+export type CutCalls = { ended: { input: unknown; output: unknown }[]; heard: () => void };
 
 interface Delivering {
   steers: Steered | undefined;
   signal: AbortSignal;
   skills: ProjectSkill[] | undefined;
   /** Ends the app's calls under way (reply.ts appTools). */
-  endCalls: () => void;
+  endCalls: () => CutCalls;
   /** What its turn answers, in words (prompts.ts askedIn), for one that can forget that as it's cut (types.ts `forgets`); null, one that can't. */
   asked: string | null;
   /** What it's said so far in the text it's writing. */
@@ -105,22 +108,20 @@ export class Delivery {
       const unread = [...this.unread];
       // What asks for nothing is in the chat now, for its next turn: nothing's cut for it.
       if (unread.length === 0 && messages.every((message) => message.quiet)) return true;
-      const about = [...cutOffAt(unfinished(), this.asked ?? ""), ...unreadAt(unread.map(([message]) => this.partsOf(message)))];
+      const written = unfinished();
+      // Ended first, so it's told what each came to: what one's only doing could turn out otherwise.
+      const { ended, heard } = endCalls();
+      const about = [...cutOffAt(written, this.asked ?? ""), ...sendingAt(ended), ...unreadAt(unread.map(([message]) => this.partsOf(message)))];
       const all = [...unread.map(([message]) => message), ...messages];
       const asked = all.map(wordsOf);
       const had = () => all.forEach(({ id }) => this.reply.had(id));
-      // The calls under way end once, by the time the agent's on to the prompt: those it makes after are the prompt's.
-      let cutting = true;
-      const cut = () => {
-        if (cutting) endCalls();
-        cutting = false;
-      };
       const placed = () => {
-        cut();
+        heard();
         for (const [message, at] of unread) if (this.unread.delete(message) && at === null) accepted(message);
         messages.splice(0).forEach(accepted);
       };
-      const given = await cutIn(promptOf([...about, ...messages.flatMap(this.partsOf)]), { cut, placed, had }).catch(() => false);
+      const given = await cutIn(promptOf([...about, ...messages.flatMap(this.partsOf)]), { heard, placed, had }).catch(() => false);
+      if (!given) heard();
       steers.undelivered = !given;
       if (this.asked !== null) this.asked = [this.asked, ...asked].join("\n\n");
       return given;

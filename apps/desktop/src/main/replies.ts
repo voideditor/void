@@ -39,6 +39,8 @@ export interface Going extends Steered {
   halted?: boolean;
   /** Calls it had going were ended as it was stopped (endedAsStopped). */
   cut?: boolean;
+  /** What its calls end with if it's stopped now, where that isn't only that they were (agent/context.ts ToolContext). */
+  ends?: Map<string, () => unknown>;
   /** It failed: why, in its agent's or provider's words, saved with its chat as it's over (saveFailure). */
   failure?: string | undefined;
   /** The connection was lost as it ended: it goes on by itself once that's back (backOnline.ts). */
@@ -116,7 +118,7 @@ export async function stopGoing(threadId: string, reply: Going | undefined, keep
   for (let waited = 0; replies.get(threadId) === reply && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
   // Calls it had going ended, Stopped, as saved: a page that stopped reading it (its own Stop) left them going there, so it
   // shows it as saved. An edit's shows the chat as the edit leaves it.
-  if (reply.cut && !keepSteers) emit("chat:saved", threadId);
+  if ((reply.cut || reply.ends?.size) && !keepSteers) emit("chat:saved", threadId);
 }
 
 /** What a call going as the chat's reply is stopped ends with: who stopped it (its parent, or the user). */
@@ -138,7 +140,10 @@ export function endedAsStopped(chunks: ReadableStream<UIMessageChunk>, reply: Go
   const end = (controller: TransformStreamDefaultController<UIMessageChunk>) => {
     if (!reply.controller.signal.aborted || closing || going.size === 0) return;
     const errorText = stoppedWords(threadId);
-    for (const toolCallId of going) controller.enqueue({ type: "tool-output-error", toolCallId, errorText });
+    for (const toolCallId of going) {
+      const output = reply.ends?.get(toolCallId)?.();
+      controller.enqueue(output === undefined ? { type: "tool-output-error", toolCallId, errorText } : { type: "tool-output-available", toolCallId, output });
+    }
     going.clear();
     reply.cut = true;
   };

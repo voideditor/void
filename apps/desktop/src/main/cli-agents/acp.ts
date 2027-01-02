@@ -12,7 +12,7 @@ import { stdioServer } from "./bridge";
 import { CursorReply, mcpCall, unnamed } from "./cursor";
 import { emptyFolder, noFolder } from "./own-folders";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, CUT_HEARD_MS, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, stopped, StuckConversation, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
+import { agentEnv, Calls, CUT_MS, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, stopped, StuckConversation, type Agent, type AgentModel, type AgentPrompt, type AgentTurn, type CutIn, type Found, type Levels, type PromptPart, type SignIn } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
@@ -254,7 +254,7 @@ class AcpTurn {
   }
 
   /** What the user sends now: the prompt going is cancelled, and `content` is its session's next, in this same run. */
-  private async cutIn(content: Content, { cut, placed }: Parameters<CutIn>[1]): Promise<boolean> {
+  private async cutIn(content: Content, { placed }: Parameters<CutIn>[1]): Promise<boolean> {
     const { acp, sessionId, turn } = this;
     if (!this.live || turn.signal.aborted) return false;
     const begun = new Promise<boolean>((resolve) => {
@@ -268,7 +268,6 @@ class AcpTurn {
       };
     });
     acp.notify({ method: "session/cancel", params: { sessionId } });
-    setTimeout(cut, CUT_HEARD_MS);
     return within(begun, CUT_MS).catch(() => {
       this.next = null;
       return false;

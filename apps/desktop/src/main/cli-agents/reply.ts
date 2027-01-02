@@ -9,7 +9,7 @@ import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { Delivery } from "./delivery";
+import { Delivery, type CutCalls } from "./delivery";
 import { noFolder } from "./own-folders";
 import { agentPrompt, askedIn, hadOf, sinceReply } from "./prompts";
 import { messageOf, StuckConversation, type AgentEvent, type AgentTurn, type Levels } from "./types";
@@ -73,7 +73,7 @@ const isAsyncIterable = (value: unknown): value is AsyncIterable<unknown> => typ
  * A chat's tools, and what a call of theirs ends by (`now`): its reply's stop, or what the agent's doing being cut for what the user
  * sends now (`cut`), the calls after it as ever.
  */
-type AppTools = { now: () => { tools: ToolSet; signal: AbortSignal }; cut: () => void };
+type AppTools = { now: () => { tools: ToolSet; signal: AbortSignal; heard: Promise<void> }; cut: () => CutCalls };
 
 function appTools(ctx: ToolContext, store: Store): AppTools {
   const stopped = ctx.signal;
@@ -82,15 +82,33 @@ function appTools(ctx: ToolContext, store: Store): AppTools {
     const step = new AbortController();
     const signal = AbortSignal.any([stopped, step.signal]);
     ctx.signal = signal;
-    return { step, signal, tools: createTools(ctx, store) };
+    let hear = () => {};
+    const heard = new Promise<void>((resolve) => (hear = resolve));
+    return { step, signal, heard, hear, tools: createTools(ctx, store) };
   };
   let last = made();
+  /** Cuts whose agent hasn't heard of them yet: till it has, a call it makes is of what they cut, and doesn't begin. */
+  let unheard = 0;
   return {
     now: () => last,
     cut: () => {
-      const { step } = last;
-      last = made();
-      step.abort();
+      unheard++;
+      // Each ends as this is called, saying what it came to (agent/index.ts stoppable): none can do more, a message leave, after.
+      ctx.cutOff = [];
+      last.step.abort();
+      ctx.ends?.clear();
+      let told = false;
+      return {
+        ended: ctx.cutOff,
+        heard: () => {
+          if (told) return;
+          told = true;
+          if (--unheard > 0) return;
+          const { hear } = last;
+          last = made();
+          hear();
+        },
+      };
     },
   };
 }
@@ -99,7 +117,7 @@ function appTools(ctx: ToolContext, store: Store): AppTools {
  * The app's tools, as an MCP server's: each call written as the app's loop writes it, then run as it runs it; as each ends,
  * before the agent has its result, what the user sent meanwhile (`steer`).
  */
-async function mcpTools(tools: AppTools, at: { write: (chunk: UIMessageChunk) => void; closeText: () => void; steer: () => Promise<void> }): Promise<Map<string, Tool>> {
+async function mcpTools(tools: AppTools, at: { write: (chunk: UIMessageChunk) => void; closeText: () => void; steer: () => Promise<void>; signal: AbortSignal }): Promise<Map<string, Tool>> {
   const { asSchema } = await import("ai");
   const served = new Map<string, Tool>();
   for (const [name, tool] of Object.entries(tools.now().tools)) {
@@ -120,18 +138,23 @@ async function mcpTools(tools: AppTools, at: { write: (chunk: UIMessageChunk) =>
         }
         const input: unknown = checked.value;
         at.write({ type: "tool-input-available", ...call, input });
+        const now = tools.now();
+        /** Its answer, once its agent's had what waits for a call's end; cut off, once it's heard why, so its own record says that. */
+        const answerable = async () => {
+          await at.steer();
+          if (now.signal.aborted && !at.signal.aborted) await now.heard;
+        };
         try {
-          const now = tools.now();
           let output: unknown = await now.tools[name]?.execute?.(input, { toolCallId, messages: [], abortSignal: now.signal, context: {} });
           // A tool that streams its output gives its last.
           if (isAsyncIterable(output)) for await (const part of output) output = part;
           at.write({ type: "tool-output-available", toolCallId, output });
           const content = await contentOf(tool, { toolCallId, input, output });
-          await at.steer();
+          await answerable();
           return content;
         } catch (error) {
           at.write({ type: "tool-output-error", toolCallId, errorText: messageOf(error) });
-          await at.steer();
+          await answerable();
           throw error;
         }
       },
@@ -227,7 +250,7 @@ async function agentReply({ agent, found, tools, write: put, keepPartial, asked,
     }
   };
   const { steer, steerable } = delivery;
-  const served = await serve(await mcpTools(tools, { write, closeText, steer }), turn.signal);
+  const served = await serve(await mcpTools(tools, { write, closeText, steer, signal: turn.signal }), turn.signal);
   write({ type: "start-step" });
   try {
     await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable, ending: steer });

@@ -319,6 +319,23 @@ class CowWorktreeTest(unittest.TestCase):
         self.assertMatchesCommit(wt, "origin/feature")
         self.assertEqual(git(wt, "rev-parse", "--abbrev-ref", "mine@{upstream}").strip(), "origin/feature")
 
+    def test_a_branch_on_several_remotes_is_ambiguous(self):
+        for name, ref in (("origin", "main"), ("upstream", "feature")):
+            git(self.repo, "remote", "add", name, str(self.tmp / f"{name}.git"))
+            git(self.repo, "update-ref", f"refs/remotes/{name}/topic", ref)
+
+        with self.assertRaisesRegex(WorktreeError, "origin/topic, upstream/topic"):
+            create_worktree("topic", self.tmp / "wts/topic", source=self.repo)
+        self.assertFalse((self.tmp / "wts/topic").exists())
+        self.assertEqual(git(self.repo, "branch", "--list", "topic"), "")
+
+        git(self.repo, "branch", "upstream/topic", "main")
+        git(self.repo, "config", "checkout.defaultRemote", "upstream")
+        wt = self.create("topic")
+        self.assertMatchesCommit(wt, "feature")
+        self.assertEqual(git(wt, "rev-parse", "--symbolic-full-name", "topic@{upstream}").strip(),
+                         "refs/remotes/upstream/topic")
+
     @unittest.skipIf(WINDOWS, "a venv's scripts are .exe launchers there (the next test)")
     @needs_clones
     def test_a_cloned_virtualenv_runs_and_imports_the_new_worktrees_code(self):

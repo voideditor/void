@@ -1131,16 +1131,16 @@ function installRecorder() {
     );
     check(noBar(bars), "a new project, named: no scrollbar shows", bars);
   }
-  // A project from its folder: New project's Existing GitHub Repo (no repositories to suggest, in the test's home: the folder
+  // A project from its folder: New project's Existing GitHub repo (no repositories to suggest, in the test's home: the folder
   // picker at once), the folder picked (the dialog stands in): its row and page at once, as a project made's; then its Kanban.
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
   }, ADDED);
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await menuItem("Existing GitHub Repo").waitFor();
+  await menuItem("Existing GitHub repo").waitFor();
   await sleep(200);
   {
-    const { frames, bars } = await record(await click(menuItem("Existing GitHub Repo")), newPage(null, "added"));
+    const { frames, bars } = await record(await click(menuItem("Existing GitHub repo")), newPage(null, "added"));
     const [first, last] = [JSON.stringify(frames[0]), JSON.stringify(frames.at(-1))];
     const kinds = frames.map((f) => (JSON.stringify(f) === first ? "before" : JSON.stringify(f) === last ? "after" : f.pending === "added" && f.rows.split("|").includes("added") ? "made" : "other"));
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).join(" ");

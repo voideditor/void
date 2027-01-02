@@ -1474,7 +1474,7 @@ const savedThreads = () => savedChats(DATA);
     (await page.locator(".kanban .new-chat").count()) === 1 && (await page.locator('.kanban .new-chat button[aria-label="Project"]').count()) === 0,
     "its Kanban's input box starts a task in it, with no project to pick: it's the project's own",
   );
-  // New project's Existing GitHub Repo, with no repositories to suggest (the app's home is the test's, empty), asks for a
+  // New project's Existing GitHub repo, with no repositories to suggest (the app's home is the test's, empty), asks for a
   // folder at once; a plain folder makes a project too, not only a repository's: its chats work in it.
   await pickFolder(plain);
   // Projects' +, as a row's ⋯: unseen until its heading's pointed at, its place kept.
@@ -1488,7 +1488,7 @@ const savedThreads = () => savedChats(DATA);
   const plusOver = await plusLook();
   check(plusAway === "0 24" && plusOver === "1 24", "Projects' + shows only while its heading's pointed at, its place kept", { plusAway, plusOver });
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
+  await page.getByRole("menuitem", { name: "Existing GitHub repo" }).click();
   await projectRow("plain").waitFor({ timeout: 5000 });
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "plain", null, { timeout: 5000 }).catch(() => {});
   await shot("plain-folder.png", { x: 0, y: 0, width: 1200, height: 780 });

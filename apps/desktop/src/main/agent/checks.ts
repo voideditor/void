@@ -74,10 +74,10 @@ async function wanted(cwd: string, targets: string[] | undefined) {
   return { all: [{ name: pushed.branch, target: { ...here, at: `refs/heads/${pushed.branch}` } }], justPushed: pushed.justNow };
 }
 
-/** "17 passed, 1 failed, 2 still going". */
+/** "17 passed, 1 passed with a warning, 1 failed, 2 still going". */
 function counted(checks: Check[]): string {
-  const words = { passed: "passed", failed: "failed", skipped: "skipped", going: "still going" } as const;
-  const some = (["passed", "failed", "skipped", "going"] as const).flatMap((state) => {
+  const words = { passed: "passed", warned: "passed with a warning", failed: "failed", skipped: "skipped", going: "still going" } as const;
+  const some = (["passed", "warned", "failed", "skipped", "going"] as const).flatMap((state) => {
     const n = checks.filter((c) => c.state === state).length;
     return n > 0 ? [`${n} ${words[state]}`] : [];
   });
@@ -102,6 +102,16 @@ function failures({ target }: Named, { checks }: Standing): string[] {
   return [...lines, ...more(failed)];
 }
 
+/**
+ * Each PR bot that passed with a warning, what it warned of, and what to do: a warning blocks nothing, so it's the user's to weigh, never a
+ * fix of the agent's (the user's call, Dec 31: "fix failures, but report a warning to the user instead of changing code for it").
+ */
+const WARNINGS_NOTE = "A warning isn't a failure: tell the user about it instead of changing code for it.";
+function warnings({ checks }: Standing): string[] {
+  const warned = checks.filter((c) => c.state === "warned");
+  return warned.length > 0 ? [...warned.slice(0, LISTED).map(told), ...more(warned), WARNINGS_NOTE] : [];
+}
+
 /** The other PR bots done: one that passed can have notes all the same, and one canceled reviewed nothing. */
 const passes = ({ checks }: Standing) => checks.filter((c) => c.bot && (c.state === "passed" || c.state === "skipped")).slice(0, LISTED).map(told);
 
@@ -112,7 +122,7 @@ function standing(all: Named[], answers: Answer[]): string {
   return all.map((n, i) => {
     const s = answers[i];
     if (!isStanding(s)) return `${n.name}: GitHub doesn’t have it`;
-    return [`${n.name}, commit ${short(s.commit)}: ${counted(s.checks)}`, ...failures(n, s), ...passes(s)].join("\n");
+    return [`${n.name}, commit ${short(s.commit)}: ${counted(s.checks)}`, ...failures(n, s), ...warnings(s), ...passes(s)].join("\n");
   }).join("\n\n");
 }
 
@@ -195,6 +205,7 @@ export function checkTools(ctx: WorktreeContext) {
     watch_checks: tool({
       description:
         "See how CI and the project's PR bots are doing on a pull request, commit, branch or workflow run, and get told when they finish. You get back how its checks stand right now. If any are still going, carry on or end your turn: when they've all finished you'll get a message that starts with [agent report], with the ones that failed, how to read their logs, and what each PR bot found. Until then, check_background shows how they stand and stop_background stops waiting.\n\n" +
+        "A PR bot can pass, fail, or pass with a warning. Fix what fails. A warning isn't a failure and doesn't block the merge: tell the user what it says instead of changing code for it.\n\n" +
         "Use this whenever you're waiting on CI or PR bots, instead of gh run watch, gh pr checks --watch or a loop of your own. Void asks GitHub once for every chat that's waiting, while those loops use up an hourly limit that all of the user's agents share.",
       inputSchema: z.object({
         targets: z.array(z.string().trim().min(1)).max(20).optional().describe('What to look at: pull requests (like "12", or a link), commits, branches, or workflow runs (their id or link). Several are reported together, once they\'ve all finished. Leave this out for the last commit you pushed on this branch.'),

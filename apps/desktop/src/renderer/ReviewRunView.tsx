@@ -113,7 +113,7 @@ function changedOf(asked: string): { name: string; added: number; removed: numbe
 const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: null, commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
 
 /** How each verdict came out, as its block says it. */
-const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", failed: "Failed", canceled: "Canceled", none: "None" };
+const OUTCOME: Partial<Record<Review["state"], string>> = { passed: "Passed", warned: "Warning", failed: "Failed", canceled: "Canceled", none: "None" };
 
 /**
  * Its verdict, at the end of its chat, where the review ends (the user's call, Dec 17: "indicate it is the verdict"): a block

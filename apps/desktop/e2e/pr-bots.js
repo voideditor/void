@@ -82,6 +82,18 @@ async function alone() {
   check(unsent && !!sent && checksOf(cutOff)[1].state === "error", "GitHub out of reach as a review ends: its check's ended once it's back", { unsent, checks: checksOf(cutOff), run: runOf(cutOff) });
   fs.rmSync(path.join(feature.tree, "e.md"));
 
+  // One that passes, but deserves a person's look before it's merged (the user's call, Dec 31): a warning, said so in its comment, and its
+  // check from the user's account a success (a status has no neutral) whose words start "Warning: ", blocking nothing.
+  const worth = push(feature.tree, "w.md", "worth a look\n");
+  const warned = await done(worth);
+  const warnedEnd = await until(() => checksOf(worth).length === 2 && checksOf(worth)[1]);
+  check(
+    warned?.review.state === "warned" && warned.review.summary === "It works, but no test covers it" && comments().length === 1 && comments()[0].body.startsWith(`**Quality** · Warning · ${worth.slice(0, 7)}\n\n`) && warnedEnd?.state === "success" && warnedEnd.description === "Warning: It works, but no test covers it",
+    "one that passes with a warning: its comment says Warning, its check a success whose words start Warning",
+    { warned, comments: comments(), checks: checksOf(worth) },
+  );
+  fs.rmSync(path.join(feature.tree, "w.md"));
+
   // One whose reply fails (an API key that's expired): no verdict, and why, on this computer alone.
   const broken = push(feature.tree, "f.md", "break the review\n");
   await until(() => checksOf(broken).length === 2);
@@ -325,6 +337,21 @@ async function together(gitHubApp) {
   check(shownAs().join() === (gitHubApp ? "running,passed" : "pending,success") && (gitHubApp ? github.statuses().length === 0 && cloud.checked[1].link === row().comment_url : cloud.checked.length === 0), "its check, by whoever comments: reviewing, then how it came out", { app: cloud.checked, own: github.statuses() });
   check(cloud.db.pr_bot_learnings.some((l) => l.content === "Notes are in Markdown"), "what it learns is the team's", cloud.db.pr_bot_learnings);
 
+  // A warning, the team's to see (the user's call, Dec 31): its row a pass with warned (what came before warnings knows a pass), and its
+  // check a pass either way, never a failure: neutral by Void's GitHub App (the site reads warned), else a success whose words start "Warning: ".
+  const worth = push(feature.tree, "w.md", "worth a look\n");
+  const warned = await until(() => runs().find((r) => r.commit.sha === worth && r.comment));
+  const warnedRow = () => cloud.db.pr_bot_reviews.find((r) => r.head_sha === worth);
+  await until(() => shownAs().length === 4);
+  const warnedCheck = gitHubApp ? cloud.checked.at(-1) : github.statuses().at(-1);
+  check(
+    warned?.review.state === "warned" && warnedRow()?.status === "passed" && warnedRow().warned === true && warnedRow().comment?.includes("· Warning ·") &&
+      (gitHubApp ? warnedCheck?.status === "passed" && warnedCheck.warned === true : warnedCheck?.state === "success" && warnedCheck.description === "Warning: It works, but no test covers it"),
+    "a warning: the team's row a pass that warned, its check a pass that says so, by whoever comments",
+    { warned, row: warnedRow(), check: warnedCheck },
+  );
+  fs.rmSync(path.join(feature.tree, "w.md"));
+
   // Ana's computer has the next commit: this one leaves it, and shows hers.
   fs.writeFileSync(path.join(feature.tree, "b.md"), "fine\n");
   world.git(feature.tree, "add", "-A");
@@ -337,7 +364,7 @@ async function together(gitHubApp) {
 
   // Deleted as it reviews: the review's stopped, and its check ended by its row, which goes with the bot. Refused, it goes on.
   const last = push(feature.tree, "c.md", "review slowly\n");
-  await until(() => shownAs().length === 3 && ["app", "you"].includes(runs().find((r) => r.commit.sha === last)?.check));
+  await until(() => shownAs().length === 5 && ["app", "you"].includes(runs().find((r) => r.commit.sha === last)?.check));
   // Changed here, it's changed for everyone; deleted, its runs and learnings with it.
   await page.evaluate((bot) => window.api.setRepoReviewerInstructions(bot, "Check it twice."), mine);
   check(cloud.db.pr_bots.find((b) => b.id === mine)?.system_prompt === "Check it twice.", "its instructions changed are the team's", cloud.db.pr_bots);
@@ -349,7 +376,7 @@ async function together(gitHubApp) {
   check(!!refused && goesOn === "running", "a team's bot that can't be deleted goes on with its review", { refused, goesOn });
   await page.evaluate((bot) => window.api.deleteRepoReviewer(bot), mine);
   check(!cloud.db.pr_bots.some((b) => b.id === mine) && !(await state()).repoReviewers.length && !runs().length, "deleted, it's gone for the team, and its runs here", (await state()).repoReviewers);
-  check(shownAs().join() === (gitHubApp ? "running,passed,running,canceled" : "pending,success,pending,error"), "deleted as it reviews, its check doesn't go on saying Reviewing", shownAs());
+  check(shownAs().join() === (gitHubApp ? "running,passed,running,passed,running,canceled" : "pending,success,pending,success,pending,error"), "deleted as it reviews, its check doesn't go on saying Reviewing", shownAs());
   check(errors.length === 0, "no errors in the page", errors);
   await app.close();
   cloud.close();

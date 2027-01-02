@@ -23,7 +23,7 @@ export type { ChatMessages, ThreadInfo } from "./threadInfo";
 /** Providers: how one's signed in to, how it's doing, and how much of its account's plan is used (shared/providers.ts). */
 export type { ConnectField, ConnectMethod, ConnectOption, Off, ProviderChoice, ProviderStatus, SignInWay, UsageLimit } from "./providers";
 /** A PR bot's review of a pull request's commit, and its verdict (shared/reviewRuns.ts). */
-export type { Review, ReviewedPr, ReviewRun } from "./reviewRuns";
+export type { Review, ReviewedPr, ReviewRun, Verdict } from "./reviewRuns";
 /** What sends a session messages, and sets off a PR bot (shared/triggers.ts). */
 export type { NewTrigger, PrRule, Trigger } from "./triggers";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */

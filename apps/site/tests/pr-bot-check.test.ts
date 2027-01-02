@@ -42,6 +42,7 @@ function transport(t: TestContext, routes: Record<string, unknown> = {}) {
     calls.push({ route, url, body: text ? JSON.parse(text) : {} });
     const answer = answers[route];
     assert.notEqual(answer, undefined, "unexpected " + route);
+    if (typeof answer === "function") return answer(url) as Response;
     return typeof answer === "number" ? Response.json({ message: "secret upstream detail" }, { status: answer }) : Response.json(answer);
   });
   return calls;
@@ -75,6 +76,31 @@ test("ended, that same check says how it came out, mentioning no one, with a lin
     assert.deepEqual(edit.body.output, { title, summary: page ?? `[Full review](${link})` });
     t.mock.restoreAll();
   }
+});
+
+test("one that passed with a warning ends neutral, so it blocks no merge, its title saying it's a warning", async t => {
+  const calls = transport(t, { [paths.list]: { check_runs: [{ id: 8, external_id: review, app: { id: 99 } }] }, [paths.row]: [{ ...row, status: "passed", warned: true, summary: "No test covers @ada's rounding", comment_url: link }] });
+  assert.equal((await ask()).status, 200);
+  const [edit] = wrote(calls);
+  assert.equal(edit.route, paths.edit);
+  assert.equal(edit.body.status, "completed");
+  assert.equal(edit.body.conclusion, "neutral");
+  assert.deepEqual(edit.body.output, { title: "Warning: No test covers @\u{200B}ada's rounding", summary: `[Full review](${link})` });
+  assert.match(calls.find(c => c.route === paths.row)!.url.searchParams.get("select") ?? "", /\bwarned\b/);
+});
+
+test("a database from before warnings: asked again without them, its review as it was kept", async t => {
+  const selects: string[] = [];
+  const older = (url: URL) => {
+    const select = url.searchParams.get("select") ?? "";
+    selects.push(select);
+    if (/\bwarned\b/.test(select)) return Response.json({ code: "42703", message: "column pr_bot_reviews.warned does not exist" }, { status: 400 });
+    return Response.json([{ ...row, status: "passed", summary: "All good", comment_url: link }]);
+  };
+  const calls = transport(t, { [paths.list]: { check_runs: [{ id: 8, external_id: review, app: { id: 99 } }] }, [paths.row]: older });
+  assert.equal((await ask()).status, 200);
+  assert.equal(selects.length, 2);
+  assert.equal(wrote(calls)[0].body.conclusion, "success");
 });
 
 test("a long line is cut, never through a character", async t => {

@@ -228,12 +228,13 @@ const bots = () => {
   check(runs === 0, "no Run (▶) on any row, one not started pointed at", runs);
   await page.mouse.move(0, 0);
 
-  // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
+  // ---- Its button shows what's still open (the user's call, Jan 1): an open PR, though pushes came after it (they're its own),
+  // else the newest, a merge here (pushes after one, below, show with how many).
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "2" && prs.totals.icon?.includes("lucide-git-commit-horizontal") &&
+    prs.totals.label === "See history" && prs.totals.words === "" && /\bopen\b/.test(prs.totals.icon ?? "") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows the push icon and how many pushes for those after a PR opens, and a merge icon alone for a subsequent merge",
+    "history shows an open PR's icon alone though 2 pushes came after it, and a merge's alone where it's the newest",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -326,7 +327,7 @@ const bots = () => {
   if ((await arrow.getAttribute("aria-expanded")) === "false") await arrow.click();
   const session = page.locator('.project-tasks .row[data-title="Fix the totals"]');
   const historyButton = session.getByRole("button", { name: "See history" });
-  await historyButton.locator(".push-icon").waitFor();
+  await historyButton.locator(".pr-icon.open").waitFor();
   await session.locator(".line-counts").waitFor();
   const sideLayout = () => session.evaluate((r) => {
     const box = (selector) => r.querySelector(selector).getBoundingClientRect();
@@ -453,6 +454,20 @@ const bots = () => {
   const still = await until(async () => (await prsOf("Ship the login")).label === "See history", 8000);
   const lastPrs = await prsOf("Ship the login").catch((err) => String(err));
   check(!!onward && same(kept, ["merged"]) && base && !!still, "written to once its pull request merged: on a new branch, merged-2, off main; its old one kept, its pull request still listed", { onward, kept, base, still, lastPrs });
+  // Its new branch pushed, after the merge: its button the push's, with how many, as no pull request has that work yet (the
+  // user's call, Jan 1); the merge still listed under it.
+  execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/merged-2", "merged-2"], {
+    cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt + 120} +0000` },
+  });
+  const pushedAfter = await until(async () => {
+    const got = await prsOf("Ship the login");
+    return got.words === "1" && got.icon?.includes("lucide-git-commit-horizontal") && got;
+  }, 15000);
+  await row("Ship the login").locator(".row-pr").click();
+  const afterMerge = await page.locator(".menu .menu-item .label").allInnerTexts();
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").waitFor({ state: "detached" });
+  check(!!pushedAfter && same(afterMerge, ["1 push", "Ship the login", "1 push"]), "pushed after its merge: its history shows the push icon and 1, the merge listed under it", { pushedAfter, afterMerge, was: await prsOf("Ship the login") });
 
   // ---- shown, it's seen: Add the receipt's dot gone
   await row("Add the receipt").click();
@@ -713,8 +728,8 @@ const bots = () => {
   await page.locator(".bot-page .page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- a task's agent merges its pull request, its reply going on: its row in the sidebar, Pushed till then, says so in
-  // seconds, not once GitHub's list, read just before, is a minute old
+  // ---- a task's agent merges its pull request, its reply going on: its row in the sidebar, its open pull request's icon till
+  // then, says so in seconds, not once GitHub's list, read just before, is a minute old
   const totalsChat = TASKS[1].id;
   const flag = (name) => path.join(WORK, `${name}.flag`);
   const held = (name) => `until [ -e '${flag(name)}' ]; do sleep 0.1; done`;
@@ -726,13 +741,30 @@ const bots = () => {
   await totalsInput.press("Enter");
   const merging = await until(() => fs.existsSync(flag("going")), 10000);
   await page.evaluate(() => window.api.getStatus("p-demo"));
-  const beforeMerge = await historyButton.locator(".push-icon").count();
+  const beforeMerge = await historyButton.locator(".pr-icon.open").count();
   fs.writeFileSync(flag("listed"), "");
   const mergedIcon = await until(() => historyButton.locator(".pr-icon.merged").count(), 10000);
   const goingOn = await totalsReplying();
   fs.writeFileSync(flag("seen"), "");
   await until(async () => !(await totalsReplying()), 10000);
   check(!!merging && beforeMerge === 1 && !!mergedIcon && goingOn, "a pull request its agent merges: Merged in the sidebar in seconds, its reply still going", { merging, beforeMerge, mergedIcon, goingOn });
+
+  // ---- folded on the board, its history its agent's too: its branch pushed after its merge, the push's icon and 1, though its
+  // agent's pull request is open, as that one hasn't this work (docs/design.md, History)
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
+  const totalsFold = row("Fix the totals").locator(".row-expand");
+  if ((await totalsFold.getAttribute("aria-expanded")) === "true") await totalsFold.click();
+  const foldedOpen = await prsOf("Fix the totals");
+  const pushed = git(REPO, "commit-tree", "in-pr^{tree}", "-p", "in-pr", "-m", "more");
+  execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/in-pr", pushed], {
+    cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt + 300} +0000` },
+  });
+  const foldedPushed = await until(async () => {
+    const got = await prsOf("Fix the totals");
+    return got.words === "1" && got.icon?.includes("lucide-git-commit-horizontal") && got;
+  }, 15000);
+  check(/\bopen\b/.test(foldedOpen.icon ?? "") && !!foldedPushed, "folded, its agent's pull request open: its agent's icon, then, pushed after its own merged, the push's icon and 1", { foldedOpen, foldedPushed, was: await prsOf("Fix the totals") });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

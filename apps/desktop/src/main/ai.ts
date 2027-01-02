@@ -13,6 +13,7 @@ import { promptContext } from "./agent/promptContext";
 import { teamPrompt } from "./agent/team";
 import { firstRun } from "./account";
 import { newInstall, providerOf, track, trackNotStarted, trackReply } from "./analytics";
+import { lookForModels } from "./backOnline";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
 import { checkpointed } from "./checkpoints";
 import { CliAgents } from "./cli-agents";
@@ -201,8 +202,9 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     ...(fixture === undefined ? {} : { catalogFixture: fixture }),
     // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here;
     // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts). Looked for again (one signed out, say), or a model's
-    // levels learned: the page's AI settings read again, not left offering a model that's gone till the model menu's opened.
-    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: () => { onChange(); emit("ai:changed"); } }),
+    // levels learned: the page's AI settings read again, not left offering a model that's gone till the model menu's opened; a
+    // chat waiting for its model looks for it at once (backOnline.ts).
+    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: () => { onChange(); emit("ai:changed"); lookForModels(); } }),
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor, keysChanged);
   const plugins = new PluginStore(store.dir, encryptor);
@@ -218,6 +220,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   const connect = async (id: string, method: ConnectMethod, values: Record<string, string>) => {
     await providers.connect(id, method, values);
     track("provider_connected", { provider: providerOf(id), method });
+    lookForModels();
     return settings();
   };
 

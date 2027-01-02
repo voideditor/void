@@ -768,15 +768,17 @@ itself, once Void has started again and its window is drawn (the user's call, De
 automatically as if user pressed resume button"): as Resume would, “Continue from
 where you were interrupted.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
 words. Agents too, each still owing its parent its report. Till each goes on, it's shown at work from the window's first frame,
-never Interrupted on the way; its Stop meanwhile stops it, as a Stop stops a reply, and it never goes on; one that can't go on
-(below) is Interrupted once that's known. One waiting on the user (an approval, an answer, a key) isn't cut
-off at all: it's still asking (Asks). One whose own model isn't there as Void starts (a local one not up yet: its reply would
-fall back to another, maybe a cloud one, which only the user may choose) says “Interrupted: waiting for” its model, or, its
-provider lost (signed out, not on this computer, its key gone), what to do about that, Settings a link there (“Interrupted:
-Claude Code isn't signed in. Sign in again in Settings › Providers.”), and goes on
-by itself once that's back, never on another (Mathew's call, Jan 2, over Andrew's of Dec 22, which left it for Resume): looked
-for again every 30 s (`main/backOnline.ts`). Not a PR bot's review (its run settles it), nor one just stopped (its Stop not yet
-saved): those keep Interrupted and Resume.
+an agent on its card in Background too, never Interrupted on the way; its Stop meanwhile stops it, as a Stop stops a reply, and
+it never goes on. One that can't go on by itself (with no model of its own, archived, hidden, asking) is Interrupted from that
+frame, never at work; one whose model isn't there (below), once that's known. One waiting on the user (an approval, an answer, a
+key) isn't cut off at all: it's still asking (Asks). One whose own model isn't there as Void starts (a local one not up yet: its
+reply would fall back to another, maybe a cloud one, which only the user may choose) says “Interrupted: waiting for” its model,
+or, its provider lost (signed out, not on this computer, its key gone), what to do about that, named, Settings a link there
+(“Interrupted: Claude Code isn't signed in. Sign in again in Settings › Providers.”; “Interrupted: waiting for Sonnet
+(OpenRouter). Its provider isn't connected. Connect it in Settings.”), said again as that changes, and goes on by itself once
+that's back, never on another (Mathew's call, Jan 2, over Andrew's of Dec 22, which left it for Resume): looked for again every
+30 s (`main/backOnline.ts`), and at once as a provider's connected or signed in to. Not a PR bot's review (its run settles it),
+nor one just stopped (its Stop not yet saved): those keep Interrupted and Resume.
 Nothing under way as Void closed is done twice as its reply goes on after it (Andrew's list of bugs, Jan 1: "the agent can send it
 twice"): a call that says what it ends with if it's stopped (a message on its way: whether it had left) is saved so, as a Stop
 saves it (`ReplyDraft.endCalls`); any other left unfinished (a command, a plugin's call) is kept ended as cut off, opening to
@@ -2293,10 +2295,12 @@ on, the same reply, as if no quit had come: the agent's own program went with th
 Void with its answer, its result where it was, and a coding agent, whose record the quit lost, is told what each came to
 ([docs/README_api.md](README_api.md)); an agent's own call to allow (an ACP agent's, Codex's), which only its program could run,
 ends saying it didn't, its agent's told so, and its call made again is allowed without asking. It goes on once all it asked is
-answered; what's sent meanwhile (the user's, another chat's, an agent's report or message) waits in its queue for it, kept with the
-chat, as it would have for the reply that asked (a question put away by a message sent with Enter, as ever), and its Send now, or
-Stop with some queued, puts all it asked away, each call that asked Stopped, and has what's queued answered next, as it would have
-cut that reply. Its
+answered, but a question's call ends with its answer as it's given, as a live reply's does, nothing else making its result: a Stop
+leaves it answered, and it isn't asked again after another quit. What's sent meanwhile (the user's, another chat's, an agent's
+report or message) waits in its queue for it, kept with the chat, as it would have for the reply that asked (a question put away
+by a message sent with Enter, as ever, nothing drawn cut for it), and its Send now, or Stop with some queued, puts all it asked
+away, each call still asking Stopped, and has what's sent now answered next, the rest at that turn's end, as it would have cut
+that reply. Its
 Stop (its own, its parent's, signing out, an archive, a reset or an edit) puts what it asked away, as it would have that reply's.
 Any other call the reply had under way as Void closed ends cut off, opening to Stopped (Interrupted).
 An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the

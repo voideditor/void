@@ -848,6 +848,31 @@ test("what a quit left a chat asking is asked again as the app starts, and asked
   assert.equal(await stopAsking(store, stopped, { keepSteers: false, changed: () => {} }), false);
 });
 
+test("a question a quit left asking, answered while what else it asks waits, ends with its answer at once, as a live reply's does; so ended, it isn't asked again after another quit", async (t) => {
+  const { dropKept, keepAsking } = require("../dist/main/keptAsks");
+  const { keptBy } = require("../dist/main/requests");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-answered-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const id = randomUUID();
+  t.after(() => void dropKept({ id }));
+  const questions = [{ question: "Which rate?", header: "Rate", options: [{ label: "8%" }, { label: "10%" }] }];
+  const parts = [{ type: "tool-ask_user_options", toolCallId: "rate", state: "input-available", input: { questions } }, { type: "tool-bash", toolCallId: "npm-2", state: "input-available", input: { command: "npm test" } }];
+  const asking = [{ request: { id: "rate", threadId: id, kind: "questions", questions } }, { request: { id: "npm-2", threadId: id, kind: "approval", tool: "bash", summary: "npm test" } }];
+  await store.saveThread({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ship", createdAt: 1, updatedAt: 1, messages: [user("Ship it"), { id: "r", role: "assistant", text: "", createdAt: 2, parts }], asking });
+  await keepAsking(store, { goOn: () => assert.fail("not all of it's answered"), changed: () => {} });
+  answerRequest("rate", { "Which rate?": "8%" });
+  for (const until = Date.now() + 5000; (await store.need(id)).messages[1].parts[0].state !== "output-available"; await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("Its call never ended");
+  const answered = await store.need(id);
+  assert.deepEqual(answered.messages[1].parts.map((p) => [p.state, p.output]), [["output-available", { answers: { "Which rate?": "8%" } }], ["input-available", undefined]]);
+  assert.deepEqual(answered.asking.map((a) => [a.request.id, !!a.answered]), [["rate", true], ["npm-2", false]]);
+  // Another start: its answer's in its call, so only what's still open is asked again.
+  dropKept({ id });
+  await keepAsking(store, { goOn: () => assert.fail("nothing's answered"), changed: () => {} });
+  assert.deepEqual([keptBy(), pendingRequests().map((r) => r.id), (await store.need(id)).asking.map((a) => a.request.id)], [[id], ["npm-2"], ["npm-2"]]);
+});
+
 test("what a quit left asking that the app can't run again goes on told what the user said: an agent's own call not allowed, an answer with no call", async (t) => {
   const { goOnAnswered, keepAsking } = require("../dist/main/keptAsks");
   const { SAID_NO } = require("../dist/shared/saidNo");
@@ -927,13 +952,25 @@ test("signing out stops a chat still asking what a quit left it asking, which it
 test("a chat waiting for its model as Void starts says what for: its provider lost, what to do, Settings there a link; a local one not running yet, its model by name", () => {
   const { waitWords } = require("../dist/main/resumeAfterQuit");
   const { signedOut } = require("../dist/shared/settingsWords");
+  const { providerWanted } = require("../dist/shared/settingsWords");
   const ai = {
-    models: [{ id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true }, { id: "ollama/llama3", provider: "ollama", label: "Llama 3", efforts: [], off: true }],
-    providers: [{ id: "claude-code", name: "Claude Code", how: "", agent: true, off: "signed-out" }, { id: "ollama", name: "Ollama", how: "", off: "not-running" }, { id: "codex", name: "Codex", how: "" }],
+    models: [
+      { id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true },
+      { id: "ollama/llama3", provider: "ollama", label: "Llama 3", efforts: [], off: true },
+      { id: "openrouter/sonnet", provider: "openrouter", label: "Sonnet", efforts: [], off: true },
+    ],
+    providers: [
+      { id: "claude-code", name: "Claude Code", how: "", agent: true, off: "signed-out" }, { id: "ollama", name: "Ollama", how: "", off: "not-running" },
+      { id: "openrouter", name: "OpenRouter", how: "", off: "unknown" }, { id: "codex", name: "Codex", how: "" },
+    ],
   };
   const signIn = waitWords("claude-code/opus", ai);
   assert.equal(signIn, "Claude Code isn't signed in. Sign in again in Settings › Providers.");
   assert.equal(signedOut(signIn), "Claude Code", "its Settings › Providers a link to its Sign in (renderer/settingsLinks.ts)");
+  // A provider of keys: by its name, after its model's, Settings a link to add it again.
+  const connect = waitWords("openrouter/sonnet", ai);
+  assert.equal(connect, "waiting for Sonnet (OpenRouter). Its provider isn't connected. Connect it in Settings.");
+  assert.ok(providerWanted(connect) > 0);
   assert.equal(waitWords("ollama/llama3", ai), "waiting for Llama 3");
   assert.equal(waitWords("codex/test", ai), "waiting for test (Codex)");
 });

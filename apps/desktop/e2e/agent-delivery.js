@@ -284,6 +284,23 @@ test("a quit cuts off no agent still asking the user what it asked, nor one wait
   assert.deepEqual([card?.endedAt, card?.exitCode, card?.interrupted], [null, null, false]);
 });
 
+test("a background agent about to go on by itself after a quit is at work, on its card and to its parent, from the first frame: never Interrupted on the way", async (t) => {
+  const { backgroundWork, describe } = require("../dist/main/agent/agents");
+  const { goingOnSoon } = require("../dist/main/replies");
+  const { main } = await nested(t);
+  const helper = randomUUID();
+  await data.store.saveThread({ id: helper, parentId: main, role: "background", title: "Helper", owed: true, stopped: { at: 1, by: "quit" }, messages: said("Half of it") });
+  goingOnSoon.add(helper);
+  t.after(() => goingOnSoon.delete(helper));
+  const card = (await backgroundWork(data.store))[main]?.find((w) => w.id === helper);
+  assert.deepEqual([card?.endedAt, card?.exitCode, card?.stopped, card?.interrupted], [null, null, false, false]);
+  assert.equal((await describe(data.store, await data.store.need(helper))).state, "working");
+  // Not once it's gone on, or been stopped: as the quit left it.
+  goingOnSoon.delete(helper);
+  const left = (await backgroundWork(data.store))[main]?.find((w) => w.id === helper);
+  assert.deepEqual([left?.exitCode, left?.interrupted], [1, true]);
+});
+
 test("a turn its chat came under another in is reported there as it ends, once, holding up nothing else of that one's", async (t) => {
   const { agentTurnEnded, midTurn } = require("../dist/main/agent/agents");
   const { main, page, tests } = await nested(t);

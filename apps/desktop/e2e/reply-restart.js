@@ -1045,17 +1045,17 @@ test("a chat still asking what a quit left it asking, reset, asks no more; Undo 
 });
 
 /**
- * A chat as a quit leaves one asking (main/replyDrafts.ts), saved in `data` for the app's next start: its reply's `call` waiting on
- * the user for `request` (its ID the call's), what it asked kept with it (Thread.asking), and `more` of its own (a message queued,
- * its parent). Its ID.
+ * A chat as a quit leaves one asking (main/replyDrafts.ts), saved in `data` for the app's next start: its reply's calls waiting on
+ * the user, each `call` for its `request` (its ID the call's), what they asked kept with it (Thread.asking), and `more` of its own
+ * (a message queued, its parent). Its ID.
  */
-function leftAsking(data, { title, request, call, more = {} }) {
+function leftAsking(data, { title, asks, more = {} }) {
   const at = Date.now();
   const id = randomUUID();
   const chat = {
     id, projectId: "no-project", worktreePath: null, worktreeLabel: "", title, createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false,
-    messages: [{ id: randomUUID(), role: "user", text: title, createdAt: at }, { id: randomUUID(), role: "assistant", text: "", createdAt: at + 1, parts: [{ type: "step-start" }, call] }],
-    asking: [{ request: { threadId: id, ...request } }],
+    messages: [{ id: randomUUID(), role: "user", text: title, createdAt: at }, { id: randomUUID(), role: "assistant", text: "", createdAt: at + 1, parts: [{ type: "step-start" }, ...asks.map((a) => a.call)] }],
+    asking: asks.map(({ request }) => ({ request: { threadId: id, ...request } })),
     ...more,
   };
   fs.mkdirSync(path.join(data, "threads"), { recursive: true });
@@ -1064,18 +1064,14 @@ function leftAsking(data, { title, request, call, more = {} }) {
 }
 
 const bashAsk = { request: { id: "npm-1", kind: "approval", tool: "bash", summary: "npm test" }, call: { type: "tool-bash", toolCallId: "npm-1", state: "input-available", input: { command: "npm test" } } };
+const rateAsk = { request: { id: "q-1", kind: "questions", questions: [taxQuestion] }, call: { type: "tool-ask_user_options", toolCallId: "q-1", state: "input-available", input: { questions: [taxQuestion] } } };
 const queuedLater = (text) => ({ steers: [{ id: randomUUID(), text, queue: "later", createdAt: Date.now() }] });
 
 test("what a quit left a chat asking is put away by Send now, or by Stop with a message queued, a question too: its call stopped, as the reply that asked would have been cut, what's queued answered next", async (t) => {
   const first = await folderless(t);
   await first.app.close();
-  const allow = leftAsking(first.data, { title: "Run the tests", ...bashAsk, more: queuedLater("Use 8% for refunds") });
-  const question = leftAsking(first.data, {
-    title: "Pick a rate",
-    request: { id: "q-1", kind: "questions", questions: [taxQuestion] },
-    call: { type: "tool-ask_user_options", toolCallId: "q-1", state: "input-available", input: { questions: [taxQuestion] } },
-    more: queuedLater("Use the rate on the invoice"),
-  });
+  const allow = leftAsking(first.data, { title: "Run the tests", asks: [bashAsk], more: queuedLater("Use 8% for refunds") });
+  const question = leftAsking(first.data, { title: "Pick a rate", asks: [rateAsk], more: queuedLater("Use the rate on the invoice") });
   const { page, errors } = await first.relaunch(mockModel);
   const saved = (id) => () => savedChats(first.data).find((c) => c.id === id);
   const answered = async (id, text) => {
@@ -1102,6 +1098,45 @@ test("what a quit left a chat asking is put away by Send now, or by Stop with a 
   assert.deepEqual(errors, []);
 });
 
+test("a question a quit left asking, put away by a message while what else it asks waits, ends with that at once, as a live reply's does: nothing drawn cut meanwhile, its Stop leaving it answered", async (t) => {
+  const first = await folderless(t);
+  await first.app.close();
+  const id = leftAsking(first.data, { title: "Rate and tests", asks: [rateAsk, bashAsk] });
+  const { page, errors } = await first.relaunch(mockModel);
+  const saved = () => savedChats(first.data).find((c) => c.id === id);
+  await page.locator('.kanban .task-row[data-title="Rate and tests"]').click();
+  await asksBox(page).getByText(taxQuestion.question, { exact: true }).waitFor();
+  // Each frame from the message sent: whether anything says the reply's going on, or cut for it (its activity line, ChatLog's
+  // `interrupting`), while its call to allow waits.
+  const box = page.locator(".thread-composer [role=textbox]");
+  await box.fill("Use the rate on the invoice");
+  await page.evaluate(() => {
+    const frames = (window.__frames = []);
+    const look = () => {
+      frames.push(!!document.querySelector(".messages:not([hidden]) :is(.reply-pending, .reply-left)"));
+      if (frames.length < 2000) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await box.press("Enter");
+  await asksBox(page).getByRole("button", { name: "Allow", exact: true }).waitFor();
+  const question = () => saved().messages[1].parts.find((p) => p.toolCallId === "q-1");
+  // Its call ended with what it returns, as the live one's is, not left waiting for the rest.
+  await polled(() => question().state === "output-available", "The question's call never ended with its answer");
+  assert.deepEqual(question().output, { skipped: true, note: "The user skipped this and wrote to you in the chat instead. Their message comes next." });
+  assert.deepEqual(saved().asking.map((a) => [a.request.id, !!a.answered]), [["q-1", true], ["npm-1", false]]);
+  await delay(300);
+  assert.equal((await page.evaluate(() => window.__frames)).filter(Boolean).length, 0, "nothing shown going on, or cut, while its call to allow waits");
+  // Its Stop, the message waiting: that's sent now, as Send now would, the call to allow stopped, the answered one as it was.
+  await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+  const done = await finishedOnDisk(saved);
+  assert.deepEqual(done.messages.map((m) => [m.role, m.role === "user" ? m.text : undefined]), [["user", "Rate and tests"], ["assistant", undefined], ["user", "Use the rate on the invoice"], ["assistant", undefined]]);
+  const [, asked, allow] = done.messages[1].parts;
+  assert.deepEqual([asked.state, asked.output.note, allow.state, allow.errorText], ["output-available", "The user skipped this and wrote to you in the chat instead. Their message comes next.", "output-error", SAID_NO.stopped]);
+  assert.deepEqual([done.asking, done.stopped], [undefined, undefined]);
+  assert.deepEqual(errors, []);
+});
+
 test("interrupt_agent stops an agent still asking what a quit left it asking: put away, its call ended as its parent's Stop ends one", async (t) => {
   const first = await folderless(t);
   await first.app.close();
@@ -1110,7 +1145,7 @@ test("interrupt_agent stops an agent still asking what a quit left it asking: pu
   fs.mkdirSync(path.join(first.data, "threads"), { recursive: true });
   fs.writeFileSync(path.join(first.data, "threads", parent.id + ".json"), JSON.stringify(parent));
   // A background agent's asks are its parent's to answer, shown there (main/requests.ts).
-  const child = leftAsking(first.data, { title: "Check refunds", request: { ...bashAsk.request, threadId: parent.id }, call: bashAsk.call, more: { role: "background", parentId: parent.id, owed: true } });
+  const child = leftAsking(first.data, { title: "Check refunds", asks: [{ ...bashAsk, request: { ...bashAsk.request, threadId: parent.id } }], more: { role: "background", parentId: parent.id, owed: true } });
   const { page, app, errors } = await first.relaunch(mockModel);
   const saved = () => savedChats(first.data).find((c) => c.id === child);
   await page.locator('.kanban .task-row[data-title="Review changes"]').click();
@@ -1132,7 +1167,7 @@ test("interrupt_agent stops an agent still asking what a quit left it asking: pu
   assert.deepEqual(errors, []);
 });
 
-test("a chat about to go on by itself after a quit is at work till it does, its Stop stopping it before it does; one that can't go on shows Interrupted once that's known", async (t) => {
+test("a chat about to go on by itself after a quit is at work till it does, its Stop stopping it before it does; one that can't go on is Interrupted from the first frame", async (t) => {
   const first = await folderless(t);
   await first.app.close();
   const at = Date.now();
@@ -1165,15 +1200,19 @@ test("a chat about to go on by itself after a quit is at work till it does, its 
     return live;
   });
   const replying = async () => (await page.evaluate(() => window.api.getState())).replying;
-  assert.deepEqual(new Set(await replying()), new Set([stopped, modelless]), "at work, never Interrupted, till each goes on or doesn't");
-  await page.locator('.kanban .task-row[data-title="Check the totals"]').click();
+  // Shown at work from the first frame, never Interrupted, till it goes on; the one that can't, Interrupted from it, never at work.
+  assert.deepEqual(await replying(), [stopped]);
+  const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  await row("Check the tax").locator(".interrupted-icon").waitFor();
+  assert.equal(await row("Check the totals").locator(".interrupted-icon").count(), 0);
+  await row("Check the totals").click();
   await page.locator('.thread-composer .send[aria-label="Stop"]').waitFor();
-  assert.equal(await page.locator(".interrupted-icon").count(), 0);
-  // Each frame from its Stop: whether it's shown at work (its Stop), or Interrupted by the quit (its warning, its row's too).
+  assert.equal(await page.locator(".messages:not([hidden]) .interrupted-icon").count(), 0);
+  // Each frame from its Stop: whether it's shown at work (its Stop), or Interrupted by the quit (its warning).
   await page.evaluate(() => {
     const frames = (window.__frames = []);
     const look = () => {
-      frames.push({ going: !!document.querySelector('.thread-composer .send[aria-label="Stop"]'), interrupted: !!document.querySelector(".interrupted-icon") });
+      frames.push({ going: !!document.querySelector('.thread-composer .send[aria-label="Stop"]'), interrupted: !!document.querySelector(".messages:not([hidden]) .interrupted-icon") });
       if (frames.length < 2000) requestAnimationFrame(look);
     };
     document.querySelector('.thread-composer .send[aria-label="Stop"]').click();

@@ -11,7 +11,7 @@ import { isBackgroundWorktree } from "../backgroundWorktrees";
 import { exec, GIT_MS } from "../children";
 import * as data from "../data";
 import { previewsOf } from "../previews";
-import { stopping } from "../replies";
+import { goingOnSoon, stopping } from "../replies";
 import { pendingRequests } from "../requests";
 import type { Store } from "../store";
 import { stopCommandsOf, stopTasksOf } from "../tasks";
@@ -40,7 +40,8 @@ const leftAsking = (chat: ThreadHead) => !!chat.asking?.length;
 
 export function stateOf(chat: ThreadHead): AgentState {
   if (pendingRequests().some((r) => r.threadId === chat.id) || chat.asking?.some((ask) => !ask.answered)) return "waiting";
-  if (isBusy(chat.id) || (runningSubagents()[chat.id] ?? 0) > 0) return "working";
+  // About to go on by itself after a quit (main/resumeAfterQuit.ts), it's at work already.
+  if (isBusy(chat.id) || goingOnSoon.has(chat.id) || (runningSubagents()[chat.id] ?? 0) > 0) return "working";
   if (chat.stopped) return "stopped";
   if (chat.failed) return chat.failed.offline ? "offline" : "failed";
   return "done";
@@ -446,9 +447,9 @@ export async function notResumed(store: Store, id: string): Promise<void> {
   if (chat.parentId) await settleParent(store, chat.parentId);
 }
 
-/** A background agent's card in its parent's Background tab: at work while it's busy (asking the user too); then done, stopped or failed. */
+/** A background agent's card in its parent's Background tab: at work while it's busy (asking the user too, about to go on after a quit); then done, stopped or failed. */
 function itemOf(chat: ThreadHead, lastAt: number | null): WorkItem {
-  const busy = isBusy(chat.id) || leftAsking(chat);
+  const busy = isBusy(chat.id) || goingOnSoon.has(chat.id) || leftAsking(chat);
   const ended = busy ? null : (lastAt ?? chat.updatedAt);
   let exitCode: number | null = null;
   if (!busy) exitCode = chat.failed || chat.stopped ? 1 : 0;

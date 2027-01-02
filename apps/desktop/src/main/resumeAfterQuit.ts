@@ -44,10 +44,21 @@ export async function takeCutOff(store: Store, recovered: { cut: string[]; again
     const ids = Array.isArray(saved?.threads) ? saved.threads : [];
     waiting = new Set(ids.filter((id): id is string => typeof id === "string" && isThreadId(id)));
   }
-  // Shown at work from the window's first frame, never Interrupted till each is gone on with or left (resumeOne); stopped meanwhile,
-  // it never goes on (ai.ts interrupt).
-  for (const id of waiting) goingOnSoon.add(id);
+  // Shown at work from the window's first frame, never Interrupted till each is gone on with (resumeOne); stopped meanwhile, it
+  // never goes on (ai.ts interrupt). One that can't go on by itself, whatever its model's doing, is Interrupted from that frame.
+  for (const id of waiting) if (await mayGoOnSoon(store, id)) goingOnSoon.add(id);
+  soon = new Set(goingOnSoon);
   return waiting;
+}
+
+/** Those shown at work as the app started (takeCutOff), to go on by themselves: whether one's been stopped since (ai.ts interrupt). */
+let soon = new Set<string>();
+const stoppedSoon = (id: string) => soon.has(id) && !goingOnSoon.has(id);
+
+/** Whether a chat the last quit cut off may go on by itself, as far as can be told before its model's looked for (mayGoOn). */
+async function mayGoOnSoon(store: Store, id: string): Promise<boolean> {
+  const chat = await store.thread(id).catch(() => null);
+  return !!chat?.model && (chat.stopped?.by ?? "quit") === "quit" && (await goesOnBySelf(store, chat).catch(() => false));
 }
 
 /** Whether its own model's there now, to reply: not one a removed provider's, nor one whose provider's lost (a local one not up yet). */
@@ -87,11 +98,25 @@ async function waitForModel(store: Store, chat: Thread, ai: AiSettings): Promise
 
 /**
  * What it says it waits for: its provider, lost (signed out, not on this computer, its key gone), by what to do about that, where in
- * Settings a link (lostWords); else (a local one not running yet, say) its model, by name.
+ * Settings a link (lostWords: a coding agent's words name it; another's follow its model and its name); else (a local one not
+ * running yet, say) its model, by name.
  */
 export function waitWords(model: string, ai: Pick<AiSettings, "models" | "providers">): string {
-  const provider = ai.providers.find((p) => p.id === (ai.models.find((m) => m.id === model)?.provider ?? model.split("/")[0]));
-  return provider?.off && provider.off !== "not-running" ? lostWords(provider) : `waiting for ${modelName(model, ai)}`;
+  const listed = ai.models.find((m) => m.id === model);
+  const provider = ai.providers.find((p) => p.id === (listed?.provider ?? model.split("/")[0]));
+  if (!provider?.off || provider.off === "not-running") return `waiting for ${modelName(model, ai)}`;
+  if (provider.agent) return lostWords(provider);
+  return `waiting for ${listed ? `${listed.label} (${provider.name})` : modelName(model, ai)}. ${lostWords(provider)}`;
+}
+
+/** What a chat waiting for its model says, said again as that changes (its provider signed in to, its model not there yet). */
+export async function waitSaid(store: Store, chat: Thread, ai: AiSettings): Promise<void> {
+  const why = waitWords(chat.model ?? "", ai);
+  if (!chat.failed?.model || chat.failed.why === why) return;
+  await store.update(chat.id, (t) => {
+    if (t.failed?.model) t.failed.why = why;
+  });
+  stateChanged();
 }
 
 /** A model by its name, as the model menu has it: one no provider lists now, by its own, its provider's after it (“test (Codex)”). */
@@ -141,7 +166,7 @@ async function resumeOne(store: Store, id: string, ai: AiSettings | null): Promi
   if (!chat || chat.asking?.length || chat.failed?.model) return;
   const goes = await goesOnBySelf(store, chat);
   // Stopped meanwhile (ai.ts interrupt): left as its Stop left it.
-  if (!goingOnSoon.has(id)) return;
+  if (stoppedSoon(id)) return;
   const last = chat.messages.at(-1);
   if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !goes) return notResumed(store, id);
   if (!hasItsModel(chat, ai)) return waitForModel(store, chat, ai);

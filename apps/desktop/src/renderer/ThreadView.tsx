@@ -296,13 +296,15 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   // The user's own messages being sent (Steer.sending), sent since the reply's prompt, for which what the agent's doing is cut
   // (main/queues.ts): those sent now (Steer.atOnce: Send now, or Stop with them queued), and any sent as the agent waited on the
   // user, where it has no way in as it goes. It's shown stopped from the frame they're shown sent, till the reply has them. The
-  // rest go in as it goes (the user's call, Dec 23: "it should operate like a stanard cjhat"). Not as they wait in a queue, the
+  // rest go in as it goes (the user's call, Dec 23: "it should operate like a stanard cjhat"), as they do in one still asking what
+  // a quit left it asking, taken in by the reply that goes on (main/queues.ts sendNowAtOnce). Not as they wait in a queue, the
   // reply going on meanwhile (Enter's wait 10 s, ⌘↩'s the turn's end). One kept by an edit for the reply it asks for (edits.ts),
   // sent before, that reply takes in.
   const interrupting = useMemo(() => {
     const since = thread.messages[thread.messages.map((m) => m.role).lastIndexOf("user")]?.createdAt ?? 0;
-    return waiting(thread.steers, messages).some((s) => localInput(s) && s.sending && (s.atOnce || !steering) && s.createdAt >= since);
-  }, [thread.messages, thread.steers, messages, steering]);
+    const takesIn = steering || !!thread.asking?.length;
+    return waiting(thread.steers, messages).some((s) => localInput(s) && s.sending && (s.atOnce || !takesIn) && s.createdAt >= since);
+  }, [thread.messages, thread.steers, thread.asking, messages, steering]);
   // Stopping, or stopped with no reply going (its saved copy, its calls ended Stopped, on its way): no call shown going.
   const stopped = stopping || (!!thread.stopped && !going);
   const live = useMemo(() => {

@@ -2,6 +2,7 @@ import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage, UIMessageChunk 
 import { SAID_NO } from "../shared/saidNo";
 import type { OutsideUse, RequestAnswer, Thread, UserRequest } from "../shared/types";
 import { createTools, type ToolContext } from "./agent";
+import { ASK_TEXT_TOOL, questionsResult } from "./agent/user";
 import type { Produced } from "./agent/loop";
 import { autoApprovedIn, saved } from "./chatSettings";
 import { contentOf } from "./cli-agents/reply";
@@ -52,9 +53,11 @@ export async function keepAsking(store: Store, answering: Omit<Answering, "store
   for (const chat of await store.threads()) {
     if (!chat.asking?.length) continue;
     const asking = await store.update(chat.id, (t) => {
-      if (t.archivedAt) delete t.asking;
-      for (const ask of t.asking ?? []) delete ask.answered;
-      return t.asking ?? [];
+      // A question answered before it, its call ended with the answer (endAnswered), isn't asked again.
+      const open = (t.asking ?? []).filter((ask) => !t.archivedAt && !endedIn(t, ask.request.id));
+      if (open.length > 0) t.asking = open.map(({ request }) => ({ request }));
+      else delete t.asking;
+      return open;
     });
     for (const { request } of asking) keep(request, chat.id, (answer) => void answered({ store, ...answering }, { of: chat.id, id: request.id }, answer));
   }
@@ -63,11 +66,15 @@ export async function keepAsking(store: Store, answering: Omit<Answering, "store
 async function answered({ store, goOn, changed }: Answering, { of, id }: { of: string; id: string }, answer: RequestAnswer): Promise<void> {
   answers.set(id, answer);
   try {
-    const asking = await store.update(of, (t) => {
+    const { asking, ended } = await store.update(of, (t) => {
       const ask = t.asking?.find((a) => a.request.id === id);
       if (ask) ask.answered = true;
-      return t.asking ?? [];
+      return { asking: t.asking ?? [], ended: !!ask && endAnswered(t, ask.request, answer) };
     });
+    if (ended) {
+      answers.delete(id);
+      emit("chat:saved", of);
+    }
     changed();
     if (asking.length === 0 || !asking.every((ask) => ask.answered)) return;
     goingOn.add(of);
@@ -76,6 +83,26 @@ async function answered({ store, goOn, changed }: Answering, { of, id }: { of: s
     console.error("Couldn’t go on with what a chat was asking as Void quit:", err);
   }
 }
+
+/** Void's tools that put questions to the user: a call's result is what's answered, nothing else (agent/user.ts questionsResult). */
+const QUESTION_CALLS: ReadonlySet<string> = new Set([`tool-${ASK_TEXT_TOOL}`, "tool-ask_user_options"]);
+
+/**
+ * A question a quit left a chat asking, answered: its call ended with what it returns for that, at once, in the reply that asked
+ * (in `t`), as a live reply's is. The rest of what it asks doesn't hold that up, and a Stop meanwhile leaves it answered. Whether
+ * it was.
+ */
+function endAnswered(t: Thread, request: UserRequest, answer: RequestAnswer): boolean {
+  if (request.kind !== "questions") return false;
+  const reply = t.messages.find((m) => m.parts?.some((part) => questionOf(part, request.id)));
+  if (!reply?.parts) return false;
+  const output = questionsResult(request, answer);
+  reply.parts = reply.parts.map((part) => (questionOf(part, request.id) ? { ...part, state: "output-available", output } : part));
+  return true;
+}
+
+/** A call of a tool of Void's that puts questions to the user (QUESTION_CALLS), waiting on its answer to `id`. */
+const questionOf = (part: Part, id: string): part is Extract<Call, { state: "input-available" }> => waiting(part) && part.toolCallId === id && QUESTION_CALLS.has(part.type);
 
 /** What a quit left a chat asking, asked no more (its turn stopped, reset or edited away, the chat archived or deleted): by ID, its answers too. */
 export function dropKept(chat: Pick<Thread, "id">): string[] {
@@ -231,19 +258,26 @@ async function goOnWith(thread: Thread, ctx: ToolContext, store: Store, entry: G
     const call = calls.get(request.id);
     const { end, said } = await goOnOne(request, call, { tools, signal: ctx.signal, entry });
     told.push(said);
-    if (call?.state === "input-available") ends.set(call.toolCallId, end);
+    if (end && call?.state === "input-available") ends.set(call.toolCallId, end);
   }
   return { told, chunks: await saveEnds(thread, store, { at, ends }) };
 }
 
-/** One call that asked, gone on with its answer: run again (the app's tool's), or (an agent's own) to be made again. How it ends, and that in words for its agent. */
-async function goOnOne(request: UserRequest, call: Call | undefined, { tools, signal, entry }: { tools: ToolSet; signal: AbortSignal; entry: Going }): Promise<{ end: End; said: string }> {
+/**
+ * One call that asked, gone on with its answer: run again (the app's tool's), or (an agent's own) to be made again; one ended with
+ * its answer already (endAnswered), as it is. How it ends, and that in words for its agent.
+ */
+async function goOnOne(request: UserRequest, call: Call | undefined, { tools, signal, entry }: { tools: ToolSet; signal: AbortSignal; entry: Going }): Promise<{ end?: End; said: string }> {
   const name = call?.type.startsWith("tool-") ? call.type.slice("tool-".length) : null;
   const tool = name === null ? undefined : tools[name];
   const what = name ?? (request.kind === "approval" ? `${request.tool}: ${request.summary}` : requestLabel(request));
+  if (call?.state === "output-available") return { said: `- ${what}${await wordsOf(tool, call, call.output)}` };
   const { end, said } = call?.state === "input-available" && tool?.execute ? await runAgain(tool, call, signal) : ownCall(request, entry);
   return { end, said: `- ${what}${said}` };
 }
+
+/** Whether the call that asked `id` has ended in the chat (endAnswered). */
+const endedIn = (t: Thread, id: string) => t.messages.some((m) => m.parts?.some((part) => isCall(part) && part.toolCallId === id && part.state !== "input-available"));
 
 const waiting = (part: Part): part is Extract<Call, { state: "input-available" }> => isCall(part) && part.state === "input-available";
 
@@ -276,13 +310,18 @@ async function runAgain(tool: ToolSet[string], call: Call, signal: AbortSignal):
   try {
     let output: unknown = await tool.execute?.(input, { toolCallId, messages: [], abortSignal: signal, context: {} });
     if (isAsyncIterable(output)) for await (const piece of output) output = piece;
-    const content = await contentOf(tool, { toolCallId, input, output }).catch(() => []);
-    const words = content.map((c) => (c.type === "text" ? c.text : "[an image]")).join("\n");
-    return { end: { state: "output-available", output }, said: `: ${words.slice(0, TOLD)}${words.length > TOLD ? "…" : ""}` };
+    return { end: { state: "output-available", output }, said: await wordsOf(tool, call, output) };
   } catch (error) {
     const errorText = messageOf(error);
     return { end: { state: "output-error", errorText }, said: ` failed: ${errorText}` };
   }
+}
+
+/** A call's result, `output`, as its agent's told it, in words (TOLD of them at most, its tool's own: contentOf). */
+async function wordsOf(tool: ToolSet[string] | undefined, { toolCallId, input }: Call, output: unknown): Promise<string> {
+  const content = tool ? await contentOf(tool, { toolCallId, input, output }).catch(() => []) : [];
+  const words = content.map((c) => (c.type === "text" ? c.text : "[an image]")).join("\n");
+  return `: ${words.slice(0, TOLD)}${words.length > TOLD ? "…" : ""}`;
 }
 
 /** A call cut off by the app's quit that only its agent's own program could have gone on with: it opens to Stopped (saidNo). */

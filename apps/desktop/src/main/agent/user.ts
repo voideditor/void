@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, PluginStatus, QuestionRequest } from "../../shared/types";
+import type { EnvRequest, PluginStatus, QuestionRequest, RequestAnswer } from "../../shared/types";
 import { ENV_NAME } from "../envVars";
 import { pluginState } from "../plugins";
 import { pluginProposal } from "../plugins/registry";
@@ -59,7 +59,11 @@ export function userTools(ctx: ToolContext) {
  */
 async function put(ctx: ToolContext, toolCallId: string, request: QuestionRequest) {
   if (await ctx.unread?.()) return { shown: false, note: NOT_ASKED };
-  const answers = await ctx.ask(toolCallId, request);
+  return questionsResult(request, await ctx.ask(toolCallId, request));
+}
+
+/** What a question's call returns for what the user said (put): their answers, and those they skipped; or all skipped, or written instead. */
+export function questionsResult(request: QuestionRequest, answers: RequestAnswer) {
   if (typeof answers !== "object" || answers === null) return { skipped: true, note: answers === false ? WROTE_INSTEAD : SAID_NO.skipped };
   const skippedQuestions = request.questions.flatMap(({ question }) => (Object.hasOwn(answers, question) ? [] : [question]));
   return skippedQuestions.length ? { answers, skippedQuestions } : { answers };

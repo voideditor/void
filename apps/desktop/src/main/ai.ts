@@ -2,7 +2,7 @@ import type { UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PROVIDER_WANTED, signedOut } from "../shared/settingsWords";
-import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUse, Thread } from "../shared/types";
+import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { firstModel, settingsOf } from "../shared/chatSettings";
 import { awaitsReply } from "../shared/messages";
 import { NAMING } from "../shared/internalPrompts";
@@ -13,6 +13,7 @@ import { promptContext } from "./agent/promptContext";
 import { teamPrompt } from "./agent/team";
 import { firstRun } from "./account";
 import { newInstall, providerOf, track, trackNotStarted, trackReply } from "./analytics";
+import { lookForModels } from "./backOnline";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
 import { checkpointed } from "./checkpoints";
 import { CliAgents } from "./cli-agents";
@@ -25,6 +26,7 @@ import { EnvVars } from "./envVars";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
+import { approvalOf, goOnAnswered, keepAsking, stillAsking, stopWaiting } from "./keptAsks";
 import { notifyWaiting, popupFor } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
@@ -32,16 +34,17 @@ import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { projectTrustHandlers } from "./projectTrust";
 import { Providers, type ProviderModel } from "./providers";
 import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, repliesHeld, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
+import { sendNowSoon } from "./queues";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
-import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
+import { answerRequest, ask, keptBy, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { sentenceCase } from "./sentenceCase";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
-import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
+import { inputsAfter, needsFollowUp, takeSteers, type Take } from "./steering";
 import { beginTurn, endTurn, type TurnStart } from "./turnEdits";
-import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
+import { defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
@@ -58,7 +61,7 @@ function app() {
 export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome) => void): void {
   ended = listener;
 }
-export { isBusy, isGoing, liveReply, replyingThreads, replyStarts, steeringThreads, stoppingThreads, type ReplyOutcome } from "./replies";
+export { isBusy, isGoing, liveReply, replyingThreads, replyStarts, shownReplying, steeringThreads, stoppingThreads, type ReplyOutcome } from "./replies";
 
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
@@ -69,6 +72,8 @@ export const isModel = (id: unknown): id is string => typeof id === "string" && 
  * an edit waits for it to before the chat's rewound (edits.ts). Meanwhile it's shown stopping (AppState.stopping).
  */
 export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
+  // What a quit left it asking, or its going on by itself after one, stopped too (keptAsks.ts); with no reply going, that's all.
+  if (await stopWaiting(app().store, threadId, { keepSteers, changed: app().onChange, ended })) return;
   const reply = replies.get(threadId);
   // Stop as the reply ends for a message the user sent (interruptFor): the message stays, and nothing answers it.
   if (reply?.state === "going" && reply.interrupted && !keepSteers) reply.halted = true;
@@ -126,9 +131,13 @@ async function settle(threadId: string, reply: Going, from: number): Promise<voi
   if (again && !reply.halted) replyTo(threadId);
 }
 
-/** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to; what asks for nothing waits for the next. */
-export async function sendSteers(threadId: string): Promise<void> {
-  if (!replies.has(threadId) && (await takeSteers(threadId, undefined, "asking")).length > 0) replyTo(threadId);
+/**
+ * A chat's steers with no reply to take them in (an Undo edit's): sent (`take`, which: steering.ts), and replied to; what asks for
+ * nothing waits for the next. One still asking what a quit left it asking keeps them queued for the reply that goes on once it's
+ * answered (keptAsks.ts).
+ */
+export async function sendSteers(threadId: string, take: Take = "asking"): Promise<void> {
+  if (!replies.has(threadId) && !keptBy().includes(threadId) && (await takeSteers(threadId, undefined, take)).length > 0) replyTo(threadId);
 }
 
 export async function aiSettings(): Promise<AiSettings> {
@@ -194,8 +203,9 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     ...(fixture === undefined ? {} : { catalogFixture: fixture }),
     // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here;
     // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts). Looked for again (one signed out, say), or a model's
-    // levels learned: the page's AI settings read again, not left offering a model that's gone till the model menu's opened.
-    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: () => { onChange(); emit("ai:changed"); } }),
+    // levels learned: the page's AI settings read again, not left offering a model that's gone till the model menu's opened; a
+    // chat waiting for its model looks for it at once (backOnline.ts).
+    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: () => { onChange(); emit("ai:changed"); lookForModels(); } }),
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor, keysChanged);
   const plugins = new PluginStore(store.dir, encryptor);
@@ -205,10 +215,14 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   await keepBefore(newInstall() && (await firstRun(store.dir)));
   // Which chats are busy, replying or asked to: how many of a chat's background agents are at work (backgroundChats.ts).
   onBusy(() => [...replies.keys()]);
+  // What the last quit left chats asking the user, asked again as it was, before the window asks for any (keptAsks.ts); all of it
+  // answered, its reply goes on, taking in what's queued to send now as any reply does (queues.ts).
+  await keepAsking(store, { goOn: (id) => { replyTo(id); sendNowSoon(id); }, changed: onChange }).catch((err: unknown) => console.error("Couldn't ask again what chats were asking as Void quit:", err));
   const andSettings = (change: Promise<unknown>) => change.then(() => settings());
   const connect = async (id: string, method: ConnectMethod, values: Record<string, string>) => {
     await providers.connect(id, method, values);
     track("provider_connected", { provider: providerOf(id), method });
+    lookForModels();
     return settings();
   };
 
@@ -223,6 +237,8 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     readUsage: async () => void providers.readUsage().catch(() => {}),
     disconnectProvider: async (id) => {
       await providers.disconnect(id);
+      // A chat waiting for one of its models waits no more, at once (backOnline.ts).
+      lookForModels();
       return settings();
     },
     setModel: async (model) => {
@@ -249,11 +265,15 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   } satisfies Partial<Handlers>;
 }
 
-/** The page can still answer a request sent just before the worktree was archived. */
+/**
+ * The page can still answer a request sent just before the worktree was archived. One still asking the user what a quit left it
+ * asking has no reply till they've answered all of it (keptAsks.ts): what's sent meanwhile waits for it, as it would have for
+ * the reply that asked.
+ */
 async function threadForReply(id: string): Promise<Thread | null> {
   await afterPendingWrites();
   const thread = await app().store.need(id);
-  if (thread.archivedAt || (await app().store.worktreeArchived(thread.worktreePath))) return null;
+  if (thread.archivedAt || stillAsking(thread) || (await app().store.worktreeArchived(thread.worktreePath))) return null;
   // A message to it, a reply that failed partway, or Resume after reaching the step limit.
   if (!awaitsReply(thread) && !thread.messages.at(-1)?.ranOut) throw new Error("There's no message to reply to.");
   if (thread.stopped || thread.failed) await update(id, (t) => {
@@ -356,18 +376,14 @@ async function requestDestination(thread: Thread) {
   return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => void notify(what).catch((err: unknown) => console.error("Couldn't show a popup:", err)) };
 }
 
-/** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */
-const approval =
-  (ctx: ToolContext, entry: Going, always: boolean) =>
-  async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string } | { outside: OutsideUse }): Promise<boolean | "always"> => {
-    const chat = await app().store.info(ctx.requestTarget.threadId);
-    if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
-    ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return asking(entry, requestApproval({ ...ctx.requestTarget, id: toolCallId, tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange));
-  };
+/** Asks the user to allow a tool call, as the chat's reply (keptAsks.ts approvalOf). */
+const approval = (ctx: ToolContext, entry: Going, always: boolean) => approvalOf(ctx, entry, always, app());
 
-/** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
-type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Going; produce: () => Promise<Produced> };
+/**
+ * A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks (`told`: what
+ * a coding agent's told of the calls a quit left asking, gone on with: keptAsks.ts).
+ */
+type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Going; produce: (told: string[]) => Promise<Produced> };
 
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
@@ -391,7 +407,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
       // Withdrawn as its call's cut too, for what the user sends now (cli-agents/reply.ts appTools).
-      return asking(entry, ask({ ...ctx.requestTarget, id: toolCallId, ...request }, ctx.signal, onChange));
+      return asking(entry, ask({ ...ctx.requestTarget, id: toolCallId, ...request }, ctx.signal, onChange, id));
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
@@ -407,7 +423,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   // Signed out, as its reply found: looked at now, so it's shown so (disabled, its Sign in in Settings), not minutes from now.
   const failed = (why: string) => void (signedOut(why) && providers.lookAgain(option.provider).catch(() => {}));
   const produce = chat
-    ? async () => agentChunks({ thread, ctx, store, via: chat, trusts: await projectTrustHandlers.getProjectTrust(), steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session, has) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session, ...(has.length > 0 && { has }) })), failed })
+    ? async (told: string[]) => agentChunks({ thread, ctx, store, via: chat, trusts: await projectTrustHandlers.getProjectTrust(), steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session, has) => update(id, (t) => void (t.agentSession = { agent: chat.provider, id: session, ...(has.length > 0 && { has }) })), failed, told })
     : async () => apiChunks({ thread, option, window: await untilAborted(providers.windowOf(option), signal), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }
@@ -474,7 +490,8 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     plugins = await pluginTools(approval(ctx, entry, true), ctx.signal);
     checkPrompt(entry);
     [ctx.plugins, ctx.lookups] = [plugins.tools, plugins.lookups];
-    const { chunks, resumed, usage, carry, idle, tokens: count, cause } = await produce();
+    // What a quit left it asking, all answered since: each call that asked goes on with its answer first (keptAsks.ts).
+    const { chunks, resumed, usage, carry, idle, tokens: count, cause } = await goOnAnswered(produce, { thread, ctx, store: app().store, entry });
     tokens = count;
     // Stopped, the calls it had going end with it, saying so (each tool's own work stopped by `ctx.signal`: agent/index.ts).
     const [toPage, toMessage] = endedAsStopped(chunks, entry, thread.id).tee();

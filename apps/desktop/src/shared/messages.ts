@@ -11,8 +11,12 @@ type UserCall =
 /** Resume's words, for a reply cut off partway: the Resume button's (renderer/Resume.tsx), and the app's after a quit. */
 export const RESUME_WORDS = "Continue from where you were interrupted.";
 
-/** Whether a chat has something to reply to: a message to it, last, or a reply that failed partway, to go on from. */
-export const awaitsReply = ({ messages, failed }: Pick<Thread, "messages" | "failed">): boolean => messages.at(-1)?.role === "user" || (!!failed && messages.length > 0);
+/**
+ * Whether a chat has something to reply to: a message to it, last; a reply that failed partway, to go on from; or one the app's
+ * quit left asking the user, all of it answered since (Thread.asking), to go on with.
+ */
+export const awaitsReply = ({ messages, failed, asking }: Pick<Thread, "messages" | "failed" | "asking">): boolean =>
+  messages.at(-1)?.role === "user" || (!!failed && messages.length > 0) || (!!asking?.length && asking.every((a) => a.answered));
 
 /** The app's reports and command output share the user's side of the conversation. */
 export function userCall(text: string): UserCall {

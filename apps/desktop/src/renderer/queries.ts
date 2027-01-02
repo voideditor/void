@@ -1,7 +1,7 @@
 import { hashKey, notifyManager, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { changedSettings, firstModel, onAnotherAccount, withSettings, type SettingsChange } from "../shared/chatSettings";
+import { changedSettings, endsModelWait, firstModel, keptWhileWaiting, onAnotherAccount, withSettings, type SettingsChange } from "../shared/chatSettings";
 import type { PrRule, Trigger } from "../shared/triggers";
 import { shareNext } from "../shared/shareNext";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
@@ -423,16 +423,28 @@ export const useUpdateState = () => updateState;
 export const save = (request: () => Promise<AppState>, optimistic?: (state: AppState) => AppState) => void updateState(request, optimistic).catch(report);
 
 /**
- * Stop, just asked of the main process for the chat `id`: shown stopping at once (AppState.stopping), then as a read after
- * it has it (calls are answered in turn), not one begun before.
+ * Stop, just asked of the main process for the chat `id`: shown stopping at once (AppState.stopping), what a quit left it
+ * asking put away with it (main/keptAsks.ts stopAsking), its box gone from that frame; then as a read after it has it (calls are
+ * answered in turn), not one begun before.
  */
-export const showStopping = (id: string) => save(() => api.getState(), (s) => (s.stopping.includes(id) ? s : { ...s, stopping: [...s.stopping, id] }));
+export const showStopping = (id: string) => save(() => api.getState(), (s) => keptPutAway({ ...s, stopping: s.stopping.includes(id) ? s.stopping : [...s.stopping, id] }, id));
+
+/**
+ * The state as what a quit left the chat `id` asking is put away, by its Stop or by what's sent now (main/keptAsks.ts
+ * stopAsking): its box gone from that frame, not once the main process has it.
+ */
+export function keptPutAway(s: AppState, id: string): AppState {
+  const asked = new Set(s.threads.find((t) => t.id === id)?.asking?.map((a) => a.request.id));
+  return asked.size > 0 ? { ...s, requests: s.requests.filter((r) => !asked.has(r.id)) } : s;
+}
 
 /** A message sent as the chat `id`'s stopped reply ends: its turn's next, shown going on at once (main/threads.ts send). */
 export const goingOn = (id: string) => (s: AppState): AppState => (s.stopping.includes(id) ? { ...s, stopping: s.stopping.filter((x) => x !== id) } : s);
 
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
+
+const withoutFailed = ({ failed: _, ...thread }: ThreadInfo): ThreadInfo => thread;
 
 /**
  * A chat's own settings changed by its pickers: shown at once, as the main process makes them (shared/chatSettings.ts), then
@@ -442,7 +454,10 @@ export function changeSettings(id: string, change: SettingsChange): void {
   const ai = queryClient.getQueryData(aiSettingsKey);
   const shown = (t: ThreadInfo): ThreadInfo => {
     try {
-      return ai ? withSettings(t, changedSettings(t, ai, change)) : t;
+      if (!ai) return t;
+      // Waiting for its own model after a quit: as main/threads.ts has it, another picked ending that, from this frame.
+      const next = withSettings(t, keptWhileWaiting(t, changedSettings(t, ai, change), change));
+      return endsModelWait(t, change) ? { ...withoutFailed(next), stopped: { at: Date.now(), by: "quit" } } : next;
     } catch {
       return t;
     }

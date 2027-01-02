@@ -32,7 +32,8 @@ import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
 import { ChatPlan, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import type { ChatRepo } from "./target";
-import { inputOf, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
+import { CallsWaitOn } from "./CallsWaitOn";
+import { inputOf, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { ReplyTurn, TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
@@ -122,11 +123,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   // Stopped, shown as the stop leaves it from the frame it's pressed, not once its agent's ended its turn (useStoppedShown).
   const active = isReplying(status, going) && !stopping;
   const replying = active || draft.sendingMessage;
+  const { asking, midTurn, plan, past } = useTurn(thread, messages, replying, !!stopping);
   const { reply } = useInlineReply(thread, onSteer);
-  // The turn's plan only while its turn runs, its reply working or waiting on the user's answer: over for any reason (its agent
-  // ended it, Stop from the frame it's pressed, a quit cut it off, it failed, it ran out of steps), none, its calls in its reply as
-  // their lines (the user's calls, Dec 31: "also when stopped the plan shouldnt show up"; Dec 23: "stop should make the plan disappear").
-  const plan = useMemo(() => (replying && !stopping && !thread.stopped ? latestPlan(messages) : null), [messages, replying, stopping, thread.stopped]);
   const steers = useSteers(thread, messages, draft.restoreInput);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /**
@@ -137,8 +135,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
    */
   const send = async (typed: string, given = false, queue: Steer["queue"] = "now") => {
     const files = given ? [] : draft.files;
-    const kind = replying || going || draft.composer.saving ? "steer" : "chat";
-    const now = queue === "now" && (!!stopping || requests.some((r) => r.threadId === thread.id && PUT_AWAY_BY_A_MESSAGE.has(r.kind)));
+    const kind = midTurn || going || draft.composer.saving ? "steer" : "chat";
+    const now = queue === "now" && (!!stopping || (!past && requests.some((r) => r.threadId === thread.id && PUT_AWAY_BY_A_MESSAGE.has(r.kind))));
     const how: SteerHow = { queue, ...(now && { sending: true as const }) };
     openChatProject(thread);
     scroll();
@@ -161,7 +159,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   };
   const asks = useChatAsks({ thread, messages, replying, requests, onAnswer, onSay: (text) => void send(text, true).catch(() => {}) });
   const resume = useResume(useStoppedShown(thread, !!stopping), { replying, draft, reply, scroll });
-  const working = replying && !asks.waiting;
+  // Still asking what a quit left it asking, all of it answered here: at work from this frame, as a reply going on with it is.
+  const working = midTurn && !asks.waiting;
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);
@@ -178,19 +177,19 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               {undoReset && <UndoReset onUndo={undoReset} />}
             </ChatLog>
             <Running bots={runningBots} work={work} onOpen={onOpenRunning} />
-            <Interruption thread={thread} replying={replying} />
+            <Interruption thread={thread} replying={replying} stopping={!!stopping} />
           </ChatPane>
           <div className="thread-composer">
             <InputOrArchived restore={restore}>
               <Composer
                 draftId={thread.id} projectId={thread.projectId} adds={adds}
                 {...draft.composer}
-                placeholder={replying ? QUEUEING : SEND}
-                onStop={active ? () => stopOrReset(thread, messages, resetting) : undefined}
+                placeholder={midTurn ? QUEUEING : SEND}
+                onStop={active || asking ? () => stopOrReset(thread, messages, resetting) : undefined}
                 onResume={resume}
                 autoFocus={autoFocus}
                 onSubmit={submit}
-                onSubmitAlt={replying ? (typed) => send(typed, false, "later") : undefined}
+                onSubmitAlt={midTurn ? (typed) => send(typed, false, "later") : undefined}
                 trailing={<ChatPickers thread={thread} onChange={onSettingsChange} onOpenSettings={onOpenSettings} />}
               >
                 <ChatBranch repo={repo} onSwitch={(branch) => void send(`Switch to the ${branch} branch`, true).catch(() => {})} />
@@ -201,6 +200,26 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       </ResettingContext.Provider>
     </WorkLinks.Provider>
   );
+}
+
+/**
+ * Whether its turn's under way (`midTurn`): its reply's going, or it's still asking what a quit left it asking (`asking`:
+ * main/keptAsks.ts), which waits on the user as it did before the quit, its Stop, its queue and its plan as they were, though no
+ * reply's going. The turn's plan only while its turn runs, its reply working or waiting on the user's answer: over for any reason
+ * (its agent ended it, Stop from the frame it's pressed, a quit cut it off, it failed, it ran out of steps), none, its calls in its
+ * reply as their lines (the user's calls, Dec 31: "also when stopped the plan shouldnt show up"; Dec 23: "stop should make the
+ * plan disappear").
+ */
+function useTurn(thread: Thread, messages: UIMessage[], replying: boolean, stopping: boolean) {
+  // Answered, till its reply takes over (main/keptAsks.ts goOnWith): never Send between the two.
+  const asking = !stopping && !thread.stopped && !thread.failed && !!thread.asking?.length;
+  const midTurn = replying || asking;
+  // Going on (after a quit, or Resumed) though its stop's not cleared yet (main/ai.ts threadForReply): its plan's as it'll be.
+  const stopped = !!thread.stopped && !replying;
+  const plan = useMemo(() => (midTurn && !stopping && !stopped ? latestPlan(messages) : null), [messages, midTurn, stopping, stopped]);
+  // Asking more than what a message puts away (a call to allow, a key): what's sent waits in its queue for it (main/threads.ts queued).
+  const past = asking && !!thread.asking?.some((a) => !a.answered && !PUT_AWAY_BY_A_MESSAGE.has(a.request.kind));
+  return { asking, midTurn, plan, past };
 }
 
 function InputOrArchived({ restore, children }: { restore: ThreadViewProps["restore"]; children: ReactNode }) {
@@ -282,15 +301,20 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   // The user's own messages being sent (Steer.sending), sent since the reply's prompt, for which what the agent's doing is cut
   // (main/queues.ts): those sent now (Steer.atOnce: Send now, or Stop with them queued), and any sent as the agent waited on the
   // user, where it has no way in as it goes. It's shown stopped from the frame they're shown sent, till the reply has them. The
-  // rest go in as it goes (the user's call, Dec 23: "it should operate like a stanard cjhat"). Not as they wait in a queue, the
+  // rest go in as it goes (the user's call, Dec 23: "it should operate like a stanard cjhat"), as they do in one still asking what
+  // a quit left it asking, taken in by the reply that goes on (main/queues.ts sendNowAtOnce). Not as they wait in a queue, the
   // reply going on meanwhile (Enter's wait 10 s, ⌘↩'s the turn's end). One kept by an edit for the reply it asks for (edits.ts),
   // sent before, that reply takes in.
   const interrupting = useMemo(() => {
     const since = thread.messages[thread.messages.map((m) => m.role).lastIndexOf("user")]?.createdAt ?? 0;
-    return waiting(thread.steers, messages).some((s) => localInput(s) && s.sending && (s.atOnce || !steering) && s.createdAt >= since);
-  }, [thread.messages, thread.steers, messages, steering]);
+    const takesIn = steering || !!thread.asking?.length;
+    return waiting(thread.steers, messages).some((s) => localInput(s) && s.sending && (s.atOnce || !takesIn) && s.createdAt >= since);
+  }, [thread.messages, thread.steers, thread.asking, messages, steering]);
   // Stopping, or stopped with no reply going (its saved copy, its calls ended Stopped, on its way): no call shown going.
   const stopped = stopping || (!!thread.stopped && !going);
+  // Going on after a quit (main/resumeAfterQuit.ts), or Resumed, its reply not begun: what the quit cut off as it was left, Thinking
+  // after it, as once it's begun.
+  const goingOn = going && thread.stopped?.by === "quit";
   const live = useMemo(() => {
     const last = messages.at(-1);
     return (interrupting || stopped) && last?.role === "assistant" ? [...messages.slice(0, -1), withStopped(last)] : messages;
@@ -305,18 +329,19 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   }, [thread.messages, thread.steers]);
   const edits = useMemo(() => new Map(thread.messages.flatMap((m) => (m.edits ? [[m.id, m.edits] as const] : []))), [thread.messages]);
   const edited = useTurnEditsActions(thread.worktreePath, onOpenEdits);
+  // What its calls wait on, a quit's answered asks with the rest (allowed, a key, a message): waiting, never running.
   return (
-    <PendingRequests.Provider value={requests}>
+    <CallsWaitOn requests={requests} asking={thread.asking}>
       <TurnEditsOf.Provider value={edited}>
         <SentTimes messages={thread.messages}>
-          <MessageList plan={plan && { part: plan, state: planState(working) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} stopping={stopping} end={end} saved={thread.messages} mark={mark}>
+          <MessageList plan={plan && { part: plan, state: planState(working) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting || goingOn} stopping={stopping} end={end} saved={thread.messages} mark={mark}>
             {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
             <GitHubWanted messages={messages} onConnected={onGitHub} />
             {children}
           </MessageList>
         </SentTimes>
       </TurnEditsOf.Provider>
-    </PendingRequests.Provider>
+    </CallsWaitOn>
   );
 }
 

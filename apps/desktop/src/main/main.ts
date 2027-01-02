@@ -43,7 +43,7 @@ import { archiveIfAsked } from "./selfArchive";
 import { flushReplies, recoverReplies } from "./replyDrafts";
 import { holdReplies, resumableOnQuit, stopRepliesOnQuit } from "./replies";
 import { goOnOnceOnline } from "./backOnline";
-import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
+import { rememberCutOff, resumeCutOff, takeCutOff, waitForModelsAWhile } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import { dropOldDefaults } from "./repoReviewers";
 import { reviewHandlers } from "./reviews";
@@ -66,7 +66,7 @@ import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
-import { confirmUpdateOnQuit, disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
+import { disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
 import { chatImageScheme, serveChatImages } from "./chatImages";
 import { serveWidgets, widgetScheme } from "./widget";
 
@@ -159,13 +159,13 @@ function replyEnded(threadId: string, outcome: ReplyOutcome): void {
 
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
-  await recoverReplies(store);
+  const recovered = await recoverReplies(store);
   // Once each: every chat linked to its session first, as what's read of sessions from here on goes by those links; then each
   // tab seen as its session was, which goes by them too. One that fails is tried again at the next start. Then, each start, no
   // open chat left under a closed one.
   await linkTabs(store).then(seenByTab).then(() => liftFromClosed(store)).catch((err: unknown) => console.error("Couldn't link each chat to its session:", err));
-  // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
-  const cutOff = await takeCutOff(store).catch((err: unknown) => {
+  // The chats the last quit (or crash) cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
+  const cutOff = await takeCutOff(store, recovered).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);
     return new Set<string>();
   });
@@ -180,6 +180,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   const ai = await registerAiIpc(store, changed);
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
   await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
+  // Those whose model isn't there, saying they wait for it before the window's made, never holding it up for long (resumeAfterQuit.ts).
+  await waitForModelsAWhile(store);
   onReplyEnded(replyEnded);
   startPrBots();
   startPrWatch(askReview);
@@ -240,14 +242,13 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       if (ready && pendingBilling) openBillingSettings();
     },
     // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it, those
-    // waiting for the connection once it's back.
+    // waiting for the connection, or for their own model, once it's back.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
       drawn = true;
       if (pendingBilling) openBillingSettings();
-      void resumeCutOff(store);
-      goOnOnceOnline(store);
+      void resumeCutOff(store).finally(() => goOnOnceOnline(store));
       void goOnWaiting().catch((err: unknown) => console.error("Couldn't go on waiting for CI:", err));
     },
   };
@@ -317,7 +318,8 @@ function createWindow(): BrowserWindow {
     // where its page would be with VOID_PROJECT_PAGE=board (e2e/run.js): the page View on board opens, as they were written for.
     webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, backgroundThrottling: !hidden, additionalArguments: [...dictationWindow.args(), ...(process.argv.includes("--mock-ai") && process.env.VOID_PROJECT_PAGE === "board" ? ["--void-project-page=board"] : [])] },
   });
-  // Closing the last window quits on Windows and Linux. Keep it open until the user decides.
+  // Closing the last window quits on Windows and Linux. With an update ready and replies going, it's kept open for the app's own
+  // quit (prepareQuit), which asks nothing (Mathew's call, Jan 1) and keeps what they were doing to go on once it's back.
   if (process.platform !== "darwin") win.on("close", (event) => {
     if (quitNow || !updateReady() || !replyingThreads().length) return;
     event.preventDefault();
@@ -453,7 +455,7 @@ let quitting = false;
 let quitNow = false;
 async function prepareQuit(): Promise<void> {
   // An update withdrawn that can't be taken back calls the quit off, the user told: it would go in as the app quits (updates.ts).
-  if (!(await confirmUpdateOnQuit()) || !(await disarmUpdatesOnQuit())) {
+  if (!(await disarmUpdatesOnQuit())) {
     quitting = false;
     return;
   }

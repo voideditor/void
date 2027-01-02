@@ -2,7 +2,6 @@ import { app, autoUpdater as nativeUpdater, dialog } from "electron";
 import type { AppUpdater, ProgressInfo } from "electron-updater";
 import type { AppUpdate } from "../shared/types";
 import { appWindow, emit, type Handlers } from "./ipc";
-import { replyingThreads } from "./replies";
 import { flushReplies } from "./replyDrafts";
 import { isNewer, shipIt, squirrelAnswered, stageMac, TOO_SLOW, within, type Installer } from "./squirrel";
 
@@ -47,8 +46,6 @@ export class AppUpdates {
   found: AppUpdate | null = null;
   private checking: Promise<AppUpdate | null> | null = null;
   private installing: Promise<void> | null = null;
-  private prompt: Promise<boolean> | null = null;
-  private confirmed = false;
   /** Quitting (disarm's let it go ahead): nothing new starts. */
   private quitting = false;
   private quitStarted = false;
@@ -260,7 +257,7 @@ export class AppUpdates {
   }
 
   check(): Promise<AppUpdate | null> {
-    if (this.installing || this.prompt || this.quitting) return Promise.resolve(this.found);
+    if (this.installing || this.quitting) return Promise.resolve(this.found);
     this.checking ??= this.refresh().then(() => this.found).finally(() => { this.checking = null; });
     return this.checking;
   }
@@ -270,38 +267,19 @@ export class AppUpdates {
     if (this.installing) return this.installing;
     if (!this.found?.downloaded || this.quitting) return Promise.resolve();
     this.installing = this.installReady(this.found.version).catch((err: unknown) => {
-      this.confirmed = false;
       this.installing = null;
       throw err;
     });
     return this.installing;
   }
 
-  /** Keep streams moving while the dialog is open. A simultaneous Quit shares the same decision. */
-  confirmUpdate(): Promise<boolean> {
-    if (this.prompt) return this.prompt;
-    const count = replyingThreads().length;
-    if (this.confirmed || !this.found?.downloaded || !count) return Promise.resolve(true);
-    this.prompt = this.actions.ask({
-      type: "warning",
-      message: `Interrupt ${count} active ${count === 1 ? "session" : "sessions"} and update Void?`,
-      // As they do once Void's back (resumeAfterQuit): the user's call, Dec 22, "your interrupted tabs will automatically be
-      // resumed or something like that", over "You can easily resume your sessions after updating".
-      detail: "Your interrupted sessions will resume automatically after the update.",
-      buttons: ["Cancel", "Interrupt and Update"],
-      defaultId: 0,
-      cancelId: 0,
-    }).then((choice) => {
-      this.confirmed = choice === 1;
-      return this.confirmed;
-    }).finally(() => { this.prompt = null; });
-    return this.prompt;
-  }
-
   /**
-   * What's ready, put in at once (the user's call, Dec 22: "the long loading is really bad and unacceptable"). GitHub's asked
-   * first, a moment at most, only whether it's been withdrawn since the last look; not answering, that look's word stands, as
-   * quitting's does. A newer release is fetched after the restart. What's taken back meanwhile is looked for again behind it.
+   * What's ready, put in at once (the user's call, Dec 22: "the long loading is really bad and unacceptable"), never asking first,
+   * whatever's running (the user's call, Jan 1: "updates shouldnt have a warning about X active sessions it should just interrupt
+   * them"): what the restart cuts off goes on by itself once Void's back (resumeAfterQuit.ts), and what asks the user is left
+   * asking (keptAsks.ts). GitHub's asked first, a moment at most, only whether it's been withdrawn since the last look; not
+   * answering, that look's word stands, as quitting's does. A newer release is fetched after the restart. What's taken back
+   * meanwhile is looked for again behind it.
    */
   private async installReady(version: string): Promise<void> {
     const lookup = this.updater.checkForUpdates().then((result) => (result?.isUpdateAvailable ? result.updateInfo.version : null));
@@ -309,11 +287,6 @@ export class AppUpdates {
     void lookup.then((latest) => this.heard(latest), () => {}).catch(() => {});
     await this.heard(await within(lookup, CLICK_LOOK_LIMIT, "No answer in time.").catch(() => version));
     if (this.quitting) return;
-    this.stillReady(version);
-    if (!(await this.confirmUpdate())) {
-      this.installing = null;
-      return;
-    }
     this.stillReady(version);
     // Prepared as it downloaded. Its installer gone since (taken away by hand), it's prepared again behind the scenes, offered
     // once it's ready: never a wait on a click. Withdrawn as the installer's asked about, it isn't.
@@ -422,7 +395,6 @@ export class AppUpdates {
   }
 }
 
-export const confirmUpdateOnQuit = () => updates?.confirmUpdate() ?? Promise.resolve(true);
 export const disarmUpdatesOnQuit = () => updates?.disarm() ?? Promise.resolve(true);
 export const updateReady = () => updates?.found?.downloaded === true;
 export const prepareUpdateOnQuit = () => updates?.onQuit();

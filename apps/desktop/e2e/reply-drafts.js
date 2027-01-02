@@ -8,6 +8,7 @@ const { TMP } = require("./lib/scratch");
 const { Store } = require("../dist/main/store");
 const { readReply, replies } = require("../dist/main/replies");
 const { ReplyDraft, flushReplies, recoverReplies } = require("../dist/main/replyDrafts");
+const { SAID_NO } = require("../dist/shared/saidNo");
 
 const user = (text) => ({ id: randomUUID(), role: "user", text, createdAt: Date.now() });
 const words = (text) => ({ type: "text", text });
@@ -28,7 +29,9 @@ async function fixture() {
   return { dir, store, thread, id, file, restart };
 }
 
-test("recovery places steering once and keeps completed tool results only", async () => {
+// A call under way ends cut off, as a Stop ends one, never left out as if it was never made: the reply that goes on after the
+// restart would make it again (a message sent twice). Its result's never invented.
+test("recovery places steering once, keeps completed tool results, and ends a call under way as cut off", async () => {
   const { store, thread, id, file, restart } = await fixture();
   const draft = new ReplyDraft(store, thread);
   const steer = user("Check the total");
@@ -41,7 +44,7 @@ test("recovery places steering once and keeps completed tool results only", asyn
   const recovered = await restart();
   assert.deepEqual(recovered.messages.map((m) => m.text), ["Start", "First", "Check the total", "Next", "And tax"]);
   assert.deepEqual(recovered.messages[1].parts, [words("First"), complete]);
-  assert.deepEqual(recovered.messages[3].parts, [words("Next")]);
+  assert.deepEqual(recovered.messages[3].parts, [words("Next"), { ...pending, state: "output-error", errorText: SAID_NO.cutShort }]);
   assert.equal(recovered.stopped.by, "quit");
   assert.equal(recovered.agentSession, undefined);
   // Another crash between saving the transcript and removing the draft.

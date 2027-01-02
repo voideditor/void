@@ -13,7 +13,7 @@ import { useAppState } from "./queries";
 import { MenuOn } from "./RightClickMenu";
 import { useSharedChat } from "./sharedChatLink";
 import { Tip } from "./Tip";
-import { CallState, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
+import { AnsweredAsks, CallState, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
 import { str } from "./ToolOutput";
 import { Caret } from "./ui/Caret";
 
@@ -115,12 +115,12 @@ export function OutgoingMessage({ part }: { part: Part }) {
   const input = inputOf(part);
   const output = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   const request = running(part) && use(PendingRequests).find((r) => r.id === part.toolCallId);
+  // Allowed after a quit, its reply to go on once the rest it asked is answered: to be sent then, whose chat it's to as its card
+  // had it, as a call allowed reads what it'll do (AnsweredAsks).
+  const { kept, allowed } = useKept(part);
   if (request && request.kind === "message") return null;
-  const status = statusOf(part, output.status, !!request);
-  const id = recipient(part, input, output);
-  const title = str(output.title);
-  const by = str(output.by);
-  const destination = by ? { title, sharedId: id, sender: by } : { title, id };
+  const status = kept ? keptStatus(allowed) : statusOf(part, output.status, !!request);
+  const { id, destination } = destinationOf(part, { input, output }, allowed);
   const props = { ...destination, text: str(input.message), call: part };
   const unsure = output.status === "unconfirmed";
   const follows = unsure || followed(status, output.inboxId);
@@ -128,6 +128,23 @@ export function OutgoingMessage({ part }: { part: Part }) {
   // Older sends lack a receipt. Two messages with identical text can have opposite decisions.
   return <FollowedMessage {...props} status={follows && !inboxId ? "unknown" : status} inboxId={inboxId} chatId={id} unsure={unsure} />;
 }
+
+/** What a quit left this call asking, answered, its reply to go on once the rest is (AnsweredAsks): and a message allowed then, which. */
+function useKept(part: Part): { kept: boolean; allowed: MessagePermission | undefined } {
+  const kept = running(part) ? use(AnsweredAsks).get(part.toolCallId) : undefined;
+  return { kept: !!kept, allowed: kept?.kind === "message" ? kept : undefined };
+}
+
+/** Whose chat a send_message call's to, as its line has it: one allowed after a quit (`allowed`), as its card had it; else its result's, else as it was asked. */
+function destinationOf(part: Part, { input, output }: { input: Record<string, unknown>; output: Record<string, unknown> }, allowed: MessagePermission | undefined) {
+  const id = allowed?.chatId ?? recipient(part, input, output);
+  const title = allowed?.title ?? str(output.title);
+  const by = allowed?.by ?? str(output.by);
+  return { id, destination: by ? { title, sharedId: id, sender: by } : { title, id } };
+}
+
+/** One allowed after a quit, to be sent once the rest is answered: as its card said it, the message it replaces too. */
+const keptStatus = (allowed: MessagePermission | undefined): keyof typeof LABEL => (allowed?.replaces === undefined ? "confirm" : "replace");
 
 /** One row all along, so it stays open or folded as what's known of its message changes. */
 function FollowedMessage({ inboxId, chatId, unsure, ...props }: ChatMessageProps & { inboxId: string | null; chatId: string; unsure: boolean }) {

@@ -28,7 +28,7 @@ function AppError() {
     try {
       if (!(await api.checkForUpdate())) return setStatus("current");
       await api.installUpdate();
-      // The user can cancel the restart if a session is still running.
+      // It restarts, whatever's running, unless the update's been withdrawn meanwhile (main/updates.ts).
       setStatus("idle");
     } catch {
       setStatus("failed");

@@ -6,7 +6,7 @@ import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
 import { messageInput } from "./messages";
-import { going, type Going } from "./replies";
+import { going, goingOnSoon, type Going } from "./replies";
 import { noteTeamSend } from "./teamSync";
 
 /**
@@ -44,14 +44,22 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, viaChat,
   return acceptIncoming(thread, { text, id: inboxId, inboxId, sender, ...(viaChat && { viaChat }) }, reply);
 }
 
+/**
+ * Whether a chat with no reply going has what's sent wait in its queue for one that goes on: it's still asking what a quit left it
+ * asking (keptAsks.ts), or it's about to go on by itself after the quit (resumeAfterQuit.ts goingOnSoon).
+ */
+export const waitsToGoOn = (thread: Pick<Thread, "id" | "asking">): boolean => !!thread.asking?.length || goingOnSoon.has(thread.id);
+
 /** Local and remote messages use the same queue, including during CLI turns. */
 export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "text" | "id" | "inboxId" | "sender" | "viaChat">, reply?: Going): Incoming {
   const source = { ...by, createdAt: Date.now() };
   thread.updatedAt = source.createdAt;
   // Another chat cannot undo Stop. Its message waits in the transcript for the next turn, as it does for a lost connection's.
   const paused = source.viaChat && (thread.stopped || thread.failed?.offline || reply?.stopped);
-  // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up.
-  if (reply && (paused ? !!thread.steers?.length : !reply.over)) {
+  // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up. One still asking what a quit
+  // left it asking queues it, as the reply that asked would have, for the one that goes on (keptAsks.ts); so does one about to go on
+  // by itself after a quit (resumeAfterQuit.ts).
+  if ((reply && (paused ? !!thread.steers?.length : !reply.over)) || (!reply && waitsToGoOn(thread))) {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
     return "queued";
   }
@@ -70,7 +78,9 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
   const queued = await store.update(threadId, (thread) => {
     const reply = going(threadId);
     thread.steers = queueSteer(thread.steers ?? [], steer);
-    if (!reply || reply.over) {
+    // Still asking what a quit left it asking (keptAsks.ts), or about to go on by itself after it (resumeAfterQuit.ts), it keeps
+    // what's sent queued, as the reply that asked would have, for the one that goes on.
+    if ((!reply || reply.over) && !waitsToGoOn(thread)) {
       appendSteers(thread);
       return false;
     }
@@ -222,5 +232,6 @@ export function appendSteers(thread: Thread, steers = thread.steers): Message[] 
 /** Steers left as the app last quit, with the reply they waited for: sent as the app starts, none replied to till the user writes
  * again. Those that ask for nothing (Steer.quiet) wait on, for that reply as it goes on, so it's told to, not only of them. */
 export async function sendLeftOver(): Promise<void> {
-  for (const thread of await store.threads()) if (thread.steering) await takeSteers(thread.id, undefined, "asking");
+  // But a chat's still asking what the quit left it asking (keptAsks.ts): they wait for the reply that goes on once that's answered.
+  for (const thread of await store.threads()) if (thread.steering && !thread.asking?.length) await takeSteers(thread.id, undefined, "asking");
 }

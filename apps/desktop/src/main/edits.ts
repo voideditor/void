@@ -93,8 +93,9 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
     messageAt(asked, messageId);
     const before = new Set(asked.messages.map((m) => m.id));
     // A reply going stopped first, as Stop would; what's queued kept here, the user's own going back to the box below. Undo
-    // reset brings its turn back as Stop would have left it, stopped by the user (Resume there).
-    const stopping = replies.has(threadId);
+    // reset brings its turn back as Stop would have left it, stopped by the user (Resume there), one still asking what a quit
+    // left it asking too (keptAsks.ts).
+    const stopping = replies.has(threadId) || !!asked.asking?.length;
     await interrupt(threadId, true);
     const taken = await store.update(threadId, (saved) => {
       const at = placeOf(saved, messageId);

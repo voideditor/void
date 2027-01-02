@@ -85,11 +85,13 @@ async function start(t) {
   return { app, agent, card, page, approval, finished, data };
 }
 
-test("A chat waiting on an approval as Void quits is the user's to allow, not kept to go on by itself", async (t) => {
+test("A chat waiting on an approval as Void quits is the user's to allow, never gone on with by itself: it's kept asking", async (t) => {
   const { app, approval, data } = await start(t);
   await approval(executed[0]);
   await app.close();
-  assert.equal(fs.existsSync(path.join(data, "resume-after-quit.json")), false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, "resume-after-quit.json"), "utf8")).threads, []);
+  const [draft] = fs.readdirSync(path.join(data, "reply-drafts")).map((file) => JSON.parse(fs.readFileSync(path.join(data, "reply-drafts", file), "utf8")));
+  assert.deepEqual(draft.asks.map((r) => [r.kind, r.tool, r.summary]), [["approval", "bash", executed[0]]]);
 });
 
 test("Full access releases a waiting commit and credits subsequent commits without another question", async (t) => {

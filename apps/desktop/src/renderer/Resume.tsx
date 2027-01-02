@@ -30,11 +30,12 @@ interface ResumeOptions {
 /**
  * An interrupted chat continues with its saved partial reply in context. Before the first output,
  * ask for the outstanding reply directly so we don't send the user's prompt twice. One that failed goes on
- * in the reply it had begun, with nothing said.
+ * in the reply it had begun, with nothing said. Not one waiting for its model after a quit (main/resumeAfterQuit.ts), which
+ * goes on by itself once that's back, and only then can: another model picked, it waits no more, for Resume on that one.
  */
 export function useResume(thread: Thread, { replying, draft, reply, scroll }: ResumeOptions) {
   const last = thread.messages.at(-1);
-  const busy = replying || draft.busy;
+  const busy = replying || draft.busy || !!thread.failed?.model;
   const stopped = thread.stopped?.by === "quit" || thread.stopped?.by === "you";
   const cutOff = stopped || !!thread.failed;
   const resumable = useMemo(() => {
@@ -51,12 +52,14 @@ export function useResume(thread: Thread, { replying, draft, reply, scroll }: Re
 
 /**
  * A chat's last reply cut off (docs/design.md, Interrupted), at its end till it goes on: by the app quitting, or by failing, with
- * why: its agent's or provider's own words (where in Settings they send the user, a link), or that the connection was lost.
+ * why: its agent's or provider's own words (where in Settings they send the user, a link), or that the connection was lost. Not
+ * one being stopped, stopped from the frame it's pressed, though the quit it was to go on after cut it off (main/keptAsks.ts
+ * stopWaiting).
  */
-export function Interruption({ thread, replying }: { thread: Thread; replying: boolean }) {
+export function Interruption({ thread, replying, stopping }: { thread: Thread; replying: boolean; stopping: boolean }) {
   const { failed } = thread;
-  if (replying || !wasCutOff(thread)) return null;
-  const why = failed?.offline ? "connection lost" : failed?.why.trim();
+  if (replying || stopping || !wasCutOff(thread)) return null;
+  const why = failed?.offline && !failed.model ? "connection lost" : failed?.why.trim();
   return <Paused label="Interrupted" {...(why && { why })} />;
 }
 

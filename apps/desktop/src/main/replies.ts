@@ -47,6 +47,8 @@ export interface Going extends Steered {
   offline?: boolean;
   /** Its calls waiting on the user: an approval, an answer, a key (requests.ts), wherever they're shown. */
   asking?: number;
+  /** Its agent's own calls the user allowed after a quit cut them off, made again as it goes on: allowed, once each (keptAsks.ts). */
+  allowed?: { tool: string; summary: string; answer: boolean | "always" }[];
 }
 export const replies = new Map<string, Reply>();
 
@@ -81,13 +83,18 @@ export function modelAsked(threadId: string): string | undefined {
   return reply?.state === "asked" ? reply.model : undefined;
 }
 
-/** A reply's call waiting on the user meanwhile (Going.asking). */
+/**
+ * A reply's call waiting on the user meanwhile (Going.asking), its draft saved with what it asks as it's asked and as it's answered
+ * (replyDrafts.ts): a quit, an update's restart or a crash leaves it asking, not cut off (keptAsks.ts).
+ */
 export async function asking<T>(reply: Going, waiting: Promise<T>): Promise<T> {
   reply.asking = (reply.asking ?? 0) + 1;
+  void reply.draft?.flush().catch(() => {});
   try {
     return await waiting;
   } finally {
     reply.asking = (reply.asking ?? 1) - 1;
+    void reply.draft?.flush().catch(() => {});
   }
 }
 
@@ -121,8 +128,11 @@ export async function stopGoing(threadId: string, reply: Going | undefined, keep
   if ((reply.cut || reply.ends?.size) && !keepSteers) emit("chat:saved", threadId);
 }
 
-/** What a call going as the chat's reply is stopped ends with: who stopped it (its parent, or the user). */
-export const stoppedWords = (threadId: string): string => (stopping.get(threadId) === "parent" ? SAID_NO.stoppedByParent : SAID_NO.stopped);
+/** What a call going as the chat's reply is stopped ends with: who stopped it (its parent, or the user), or that the app quit. */
+export function stoppedWords(threadId: string): string {
+  if (closing) return SAID_NO.quit;
+  return stopping.get(threadId) === "parent" ? SAID_NO.stoppedByParent : SAID_NO.stopped;
+}
 
 /** What ends a call in a reply's chunks: its result, its failure or refusal, or its input refused (not a preliminary result). */
 const endsCall = (chunk: UIMessageChunk) =>
@@ -233,13 +243,21 @@ export const outcomeOf = (entry: Going): ReplyOutcome => {
   return entry.failure === undefined ? "done" : "error";
 };
 
-/** Once quit is confirmed, stop work without starting follow-ups or treating cancellation as a
- * finished turn. Leave each draft for the next launch. */
+/**
+ * Once quit is confirmed, stop work without starting follow-ups or treating cancellation as a finished turn. Leave each draft for
+ * the next launch, each call that says what it ends with if it's stopped now (a message: whether it had left) ended so in it, as a
+ * Stop would end it: the reply that goes on after the restart knows, and never does it again. What waits on the user is left
+ * asking (keptAsks.ts).
+ */
 let closing = false;
 export const isClosing = () => closing;
 export function stopRepliesOnQuit(): void {
   closing = true;
-  for (const entry of replies.values()) if (entry.state === "going") entry.controller.abort();
+  for (const entry of replies.values()) {
+    if (entry.state !== "going") continue;
+    entry.draft?.endCalls(entry.ends);
+    entry.controller.abort();
+  }
 }
 
 /** Signed out (stopSessions.ts): no reply starts till someone's signed in again. */
@@ -278,12 +296,27 @@ export const liveReply = (threadId: string): UIMessage | null => going(threadId)
 const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] => (reply.state === "going" && reply.since !== null ? [[id, reply.since]] : []));
 /** Chats replying: one asked of its page, being set up, or streaming (a reply that ended stays till its next is asked for). */
 export const replyingThreads = (): string[] => [...replies.keys()];
+/** Chats a quit or a crash cut off, to go on by themselves once the window's drawn (resumeAfterQuit.ts): shown at work from its first frame, never Interrupted. */
+export const goingOnSoon = new Set<string>();
+/** Chats with no reply going, what they asked put away for what's sent now (queues.ts cutIn), till the reply that answers it starts. */
+export const cutting = new Set<string>();
+/** As the page has them (AppState.replying): those replying, those about to go on by themselves (goingOnSoon), and those cut for what's sent now (cutting). */
+export const shownReplying = (): string[] => [...new Set([...replies.keys(), ...goingOnSoon, ...cutting])];
+/**
+ * Chats with no reply going being stopped, till their Stop's saved: asking what a quit left them asking, or about to go on by
+ * themselves after it (keptAsks.ts stopAsking, stopWaiting). Shown stopped from the frame it's pressed.
+ */
+export const keptStopping = new Set<string>();
+
 /**
  * Those of them stopped (stopGoing) and not ended yet: an agent can take a while to end its turn. Not one stopping for the
- * user's message (interrupted), whose Stop is still there to keep that message unanswered, till it's pressed (halted).
+ * user's message (interrupted), whose Stop is still there to keep that message unanswered, till it's pressed (halted). And those
+ * with none going, till their Stop's saved (keptStopping), but one cut for what's sent now (cutting), as a reply interrupted is.
  */
-export const stoppingThreads = (): string[] =>
-  [...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped && (!reply.interrupted || reply.halted) ? [id] : []));
+export const stoppingThreads = (): string[] => [
+  ...[...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped && (!reply.interrupted || reply.halted) ? [id] : [])),
+  ...[...keptStopping].filter((id) => !cutting.has(id)),
+];
 export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
 /** Those of them whose agent takes the user's messages as it goes, not stopped (AppState.steering). */
 export const steeringThreads = (): string[] => [...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.takesInput && !reply.stopped ? [id] : []));

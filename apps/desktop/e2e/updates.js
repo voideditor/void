@@ -143,54 +143,36 @@ for (const mac of [true, false]) {
     assert.deepEqual(state.installs, ["0.2.44"]);
   });
 
-  test(os + " asks before interrupting active sessions, cancels before restarting and allows another click", async (t) => {
+  // The user's call, Jan 1: "updates shouldnt have a warning about X active sessions it should just interrupt them".
+  test(os + " restarts for an update whatever's running, asking nothing: what's replying is saved first", async (t) => {
     const { state, updates } = fixture(mac);
     await updates.check();
     state.latest = "0.2.45";
     state.download = () => activeChat(t);
     await updates.check();
-    await Promise.all([updates.install(), updates.install()]);
-    assert.equal(state.dialogs.length, 1);
-    const prompt = state.dialogs[0];
-    assert.match(prompt.message, /1 active session /);
-    assert.equal(prompt.detail, "Your interrupted sessions will resume automatically after the update.");
-    assert.deepEqual(prompt.buttons, ["Cancel", "Interrupt and Update"]);
-    assert.equal(prompt.defaultId, 0);
-    assert.equal(prompt.cancelId, 0);
-    assert.deepEqual(state.staged, mac ? ["0.2.44", "0.2.45"] : []);
-    assert.deepEqual(state.installs, []);
-    assert.equal(state.flushes, 0);
     assert.deepEqual(updates.found, { version: "0.2.45", downloaded: true });
-    state.choice = 1;
     const started = Promise.withResolvers(), finish = Promise.withResolvers();
     state.flush = () => { started.resolve(); return finish.promise; };
-    const installing = updates.install();
+    const installing = Promise.all([updates.install(), updates.install()]);
     await started.promise;
-    assert.deepEqual(state.installs, []);
+    assert.deepEqual(state.installs, [], "never before the replies are saved");
     finish.resolve();
     await installing;
+    assert.deepEqual(state.dialogs, []);
     assert.deepEqual(state.staged, mac ? ["0.2.44", "0.2.45"] : []);
     assert.deepEqual(state.installs, ["0.2.45"]);
-    assert.equal(await updates.confirmUpdate(), true);
-    assert.equal(state.dialogs.length, 2);
     assert.equal(state.flushes, 1);
   });
 
-  test(os + " on normal quit asks only for a ready update, before stopping sessions", async (t) => {
+  test(os + " on a normal quit with sessions running puts in a ready update, asking nothing", async (t) => {
     const { state, updates, updater } = fixture(mac);
     activeChat(t);
     activeChat(t, "other");
-    assert.equal(await updates.confirmUpdate(), true);
-    state.download = async () => assert.equal(await updates.confirmUpdate(), true);
     await updates.check();
-    assert.deepEqual(state.dialogs, []);
-    assert.deepEqual(await Promise.all([updates.confirmUpdate(), updates.confirmUpdate()]), [false, false]);
-    assert.equal(state.dialogs.length, 1);
-    assert.match(state.dialogs[0].message, /2 active sessions/);
-    assert.deepEqual(state.installs, []);
-    state.choice = 1;
-    assert.equal(await updates.confirmUpdate(), true);
+    assert.equal(await updates.disarm(), true);
     await updates.onQuit();
+    assert.deepEqual(state.dialogs, []);
+    assert.deepEqual(state.installs, []);
     assert.deepEqual(state.staged, mac ? ["0.2.44"] : []);
     assert.equal(state.armed, mac ? "0.2.44" : null);
     assert.equal(updater.autoInstallOnAppQuit, !mac);
@@ -506,20 +488,19 @@ test("a click GitHub's slow to answer puts in what's ready after 3 seconds at mo
   assert.deepEqual(state.installs, ["0.2.44"]);
 });
 
-test("a withdrawal GitHub reports late, as the user's asked about their sessions, stops the click: nothing goes in", async (t) => {
+test("a withdrawal GitHub reports late, as the sessions running are saved, stops the click: nothing goes in", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const { updates, state } = fixture();
   await updates.check();
   activeChat(t);
-  const answer = Promise.withResolvers(), held = Promise.withResolvers(), asked = Promise.withResolvers();
+  const answer = Promise.withResolvers(), held = Promise.withResolvers(), saving = Promise.withResolvers();
   state.look = () => answer.promise;
-  state.asking = () => { asked.resolve(); return held.promise; };
-  state.choice = 1;
+  state.flush = () => { saving.resolve(); return held.promise; };
   const installing = assert.rejects(updates.install(), /no longer available/);
   await turn();
   t.mock.timers.tick(3000);
-  await asked.promise;
-  // Answered with the dialog open: withdrawn.
+  await saving.promise;
+  // Answered as the replies are saved: withdrawn.
   state.latest = null;
   answer.resolve();
   await turn();
@@ -528,6 +509,7 @@ test("a withdrawal GitHub reports late, as the user's asked about their sessions
   held.resolve();
   await installing;
   assert.deepEqual(state.installs, []);
+  assert.deepEqual(state.dialogs, []);
 });
 
 test("a quit while a withdrawn release is being prepared again waits for Squirrel, and is called off if it hasn't answered", async (t) => {
@@ -616,17 +598,17 @@ test("a click finding its release withdrawn for an earlier one puts nothing in, 
   assert.deepEqual(updates.found, { version: "0.2.44", downloaded: true });
 });
 
-test("a failed save prevents restart and a retry needs fresh confirmation", async (t) => {
+test("a failed save prevents the restart, and another click tries again", async (t) => {
   const { state, updates } = fixture(false);
   activeChat(t);
   await updates.check();
-  state.choice = 1;
   state.flush = () => { throw new Error("save failed"); };
   await assert.rejects(updates.install(), /save failed/);
-  state.choice = 0;
-  await updates.install();
-  assert.equal(state.dialogs.length, 2);
   assert.deepEqual(state.installs, []);
+  state.flush = undefined;
+  await updates.install();
+  assert.deepEqual(state.installs, ["0.2.44"]);
+  assert.deepEqual(state.dialogs, []);
 });
 
 test("quitting while the Mac prepares a download waits for it to go in, with no prompt or restart", async (t) => {
@@ -637,9 +619,7 @@ test("quitting while the Mac prepares a download waits for it to go in, with no 
   const checking = updates.check();
   await started.promise;
   assert.deepEqual(updates.found, { version: "0.2.44", downloaded: false, preparing: true });
-  state.choice = 1;
   const installing = updates.install();
-  assert.equal(await updates.confirmUpdate(), true);
   const quitting = updates.onQuit();
   native.emit("update-downloaded");
   await Promise.all([checking, installing, quitting]);

@@ -12,7 +12,7 @@ const safeStorage = {
   encryptStringAsync: async (key) => Buffer.from(key),
   decryptStringAsync: async (bytes) => ({ result: bytes.toString(), shouldReEncrypt: false }),
 };
-require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false }, net: { isOnline: () => false }, safeStorage } };
+require.cache[electron] = { id: electron, filename: electron, loaded: true, exports: { app: { isPackaged: false }, net: { isOnline: () => false }, safeStorage, BrowserWindow: { getAllWindows: () => [] } } };
 
 const { createTools, instructionsAt, systemPrompt } = require("../dist/main/agent");
 const { firstMessages } = require("../dist/main/agent/agentTools");
@@ -765,4 +765,371 @@ test("questions wait for answers; an older text prompt clears when the user resp
   assert.deepEqual(waitingFor(savedLog([user("Plan it"), oldest])), { key: "ask", what: "Review the plan" });
   assert.equal(waitingFor(savedLog([older, user("Looks good")])), null);
   assert.equal(waitingFor(savedLog([{ ...older, parts: [] }])), null);
+});
+
+test("a call a quit or a crash cut off is told its model and agent as cut off, never left out as if never made, so it isn't made again blindly", async () => {
+  const { fromLatest } = require("../dist/main/compaction");
+  const { agentPrompt } = require("../dist/main/cli-agents/prompts");
+  const { SAID_NO, saidNo } = require("../dist/shared/saidNo");
+  const push = { type: "tool-bash", toolCallId: "push", state: "input-available", input: { command: "git push" } };
+  const { messages } = await fromLatest([{ id: "u", role: "user", parts: [{ type: "text", text: "Ship it" }] }, { id: "a", role: "assistant", parts: [{ type: "step-start" }, push] }], {});
+  const result = messages.find((m) => m.role === "tool")?.content[0];
+  assert.deepEqual([result?.toolCallId, result?.output], ["push", { type: "error-text", value: SAID_NO.cutShort }]);
+  // As a restart keeps it (main/replyDrafts.ts), and as the chat shows it: Stopped.
+  const ended = { ...push, state: "output-error", errorText: SAID_NO.cutShort };
+  assert.deepEqual([saidNo(SAID_NO.cutShort), saidNo(SAID_NO.quit)], ["Stopped", "Stopped"]);
+  const chat = [user("Ship it"), { id: "a", role: "assistant", text: "", parts: [ended], createdAt: 2 }];
+  const resumed = agentPrompt({ messages: [...chat, { id: "r", role: "user", text: "Continue from where you were interrupted.", app: true, createdAt: 3 }] }, false);
+  assert.ok(resumed.includes(`You: [bash {"command":"git push"}: ${SAID_NO.cutShort}]`), resumed);
+  // What the asks a quit left it came to, once they're answered (main/keptAsks.ts), before it goes on.
+  const told = agentPrompt({ messages: chat }, false, { told: ['- ask_user_options: {"answers":{"Which host?":"Local"}}'] });
+  assert.ok(told.endsWith('<answered-after-restart>\nYou were waiting on the user when Void restarted. They\'ve answered since, and your calls went on with what they said:\n- ask_user_options: {"answers":{"Which host?":"Local"}}\n</answered-after-restart>\n\nGo on from where you stopped.'), told);
+});
+
+test("as Void quits, a call under way that says how it ends is kept ended so, as a Stop ends it; one waiting on the user is kept asking", async (t) => {
+  const { ReplyDraft } = require("../dist/main/replyDrafts");
+  const dir = await mkdtemp(path.join(tmpdir(), "quit-draft-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const thread = { id: randomUUID(), projectId: null, worktreePath: null, worktreeLabel: "", title: "Tell Sam", createdAt: 1, updatedAt: 1, messages: [user("Tell Sam")] };
+  const draft = new ReplyDraft(new Store(dir), thread);
+  const asked = ask({ id: "asking", threadId: thread.id, kind: "questions", questions: [] }, new AbortController().signal, () => {}, thread.id);
+  const sending = { type: "tool-send_message", toolCallId: "sending", state: "input-available", input: { to: "Sam", message: "Hi" } };
+  const asking = { type: "tool-ask_user_options", toolCallId: "asking", state: "input-available", input: { questions: [] } };
+  draft.update({ id: "a", role: "assistant", parts: [sending, asking] }, false);
+  draft.endCalls(new Map([["sending", () => ({ sent: true, status: "queued" })], ["asking", () => "never"]]));
+  await draft.flush();
+  const saved = JSON.parse(await readFile(path.join(dir, "reply-drafts", thread.id + ".json"), "utf8"));
+  assert.deepEqual(saved.message.parts.map((p) => [p.toolCallId, p.state, p.output]), [["sending", "output-available", { sent: true, status: "queued" }], ["asking", "input-available", undefined]]);
+  assert.deepEqual(saved.asks.map((r) => r.id), ["asking"]);
+  answerRequest("asking", null);
+  await asked;
+  assert.equal(pendingRequests().length, 0);
+});
+
+test("what a quit left a chat asking is asked again as the app starts, and asked no more once it's stopped, reset or edited, archived or deleted", async (t) => {
+  const { keepAsking, stopAsking } = require("../dist/main/keptAsks");
+  const { keptBy } = require("../dist/main/requests");
+  const { stoppingThreads } = require("../dist/main/replies");
+  const { SAID_NO } = require("../dist/shared/saidNo");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  // The app's own (main/data.ts), which a Stop takes the chat's queue in with.
+  const data = require("../dist/main/data");
+  const was = data.store;
+  data.store = store;
+  t.after(() => void (data.store = was));
+  const chat = (id, more = {}) => ({
+    id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ask", createdAt: 1, updatedAt: 1, ...more,
+    messages: [user("Ask me"), { id: "r-" + id, role: "assistant", text: "", createdAt: 2, parts: [{ type: "tool-ask_user_options", toolCallId: "q-" + id, state: "input-available", input: { questions: [] } }] }],
+    asking: [{ request: { id: "q-" + id, threadId: id, kind: "questions", questions: [] } }],
+  });
+  const [stopped, reset, archived, deleted] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  for (const c of [chat(stopped), chat(reset), chat(archived, { archivedAt: 5 }), chat(deleted)]) await store.saveThread(c);
+  await keepAsking(store, { goOn: () => assert.fail("nothing's answered"), changed: () => {} });
+  assert.deepEqual(new Set(keptBy()), new Set([stopped, reset, deleted]), "an archived chat's asked no more");
+  assert.equal((await store.need(archived)).asking, undefined);
+  assert.deepEqual(new Set(pendingRequests().map((r) => r.id)), new Set([stopped, reset, deleted].map((id) => "q-" + id)));
+  // Its Stop (its own, its parent's, signing out's, an archive's): gone at once, shown stopping till it's saved; its call ended as a
+  // Stop ends one, the chat stopped by the user.
+  const stopping = stopAsking(store, stopped, { keepSteers: false, changed: () => {} });
+  assert.deepEqual([keptBy().includes(stopped), stoppingThreads().includes(stopped)], [false, true]);
+  assert.equal(await stopping, true);
+  const done = await store.need(stopped);
+  assert.deepEqual([done.asking, done.stopped?.by, done.messages[1].parts[0].state, done.messages[1].parts[0].errorText], [undefined, "you", "output-error", SAID_NO.stopped]);
+  assert.equal(stoppingThreads().includes(stopped), false);
+  // A reset's or an edit's: gone too, no Stop saved, its own change following.
+  assert.equal(await stopAsking(store, reset, { keepSteers: true, changed: () => {} }), true);
+  assert.deepEqual([(await store.need(reset)).asking, (await store.need(reset)).stopped], [undefined, undefined]);
+  // Deleted: gone with it. Then nothing's asked, and one asked no more stops nothing.
+  await store.deleteThread(deleted);
+  assert.deepEqual([keptBy(), pendingRequests()], [[], []]);
+  assert.equal(await stopAsking(store, stopped, { keepSteers: false, changed: () => {} }), false);
+});
+
+test("what a quit left asking, answered while the rest waits, ends at once as a live reply's does, a question with its answer, a call not allowed Denied; so ended, it isn't asked again after another quit", async (t) => {
+  const { dropKept, keepAsking } = require("../dist/main/keptAsks");
+  const { keptBy } = require("../dist/main/requests");
+  const { SAID_NO } = require("../dist/shared/saidNo");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-answered-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const id = randomUUID();
+  t.after(() => void dropKept({ id }));
+  const questions = [{ question: "Which rate?", header: "Rate", options: [{ label: "8%" }, { label: "10%" }] }];
+  const parts = [
+    { type: "tool-ask_user_options", toolCallId: "rate", state: "input-available", input: { questions } },
+    { type: "tool-bash", toolCallId: "npm-2", state: "input-available", input: { command: "npm test" } },
+    { type: "tool-ask_user_env_var", toolCallId: "key", state: "input-available", input: { name: "STRIPE_KEY", reason: "To charge cards" } },
+    { type: "tool-send_message", toolCallId: "msg", state: "input-available", input: { to: "c-2", message: "Check the invoice" } },
+  ];
+  const asking = [
+    { request: { id: "rate", threadId: id, kind: "questions", questions } },
+    { request: { id: "npm-2", threadId: id, kind: "approval", tool: "bash", summary: "npm test" } },
+    { request: { id: "key", threadId: id, kind: "env", name: "STRIPE_KEY", reason: "To charge cards" } },
+    { request: { id: "msg", threadId: id, kind: "message", chatId: "c-2", title: "Billing", text: "Check the invoice" } },
+  ];
+  await store.saveThread({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ship", createdAt: 1, updatedAt: 1, messages: [user("Ship it"), { id: "r", role: "assistant", text: "", createdAt: 2, parts }], asking });
+  await keepAsking(store, { goOn: () => assert.fail("not all of it's answered"), changed: () => {} });
+  answerRequest("rate", { "Which rate?": "8%" });
+  answerRequest("npm-2", false);
+  answerRequest("msg", false);
+  const ended = async () => (await store.need(id)).messages[1].parts.filter((p) => p.state !== "input-available").length === 3;
+  for (const until = Date.now() + 5000; !(await ended()); await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("Their calls never ended");
+  const answered = await store.need(id);
+  assert.deepEqual(answered.messages[1].parts.map((p) => [p.state, p.output ?? p.errorText]), [["output-available", { answers: { "Which rate?": "8%" } }], ["output-error", SAID_NO.declined], ["input-available", undefined], ["output-available", { id: "c-2", title: "Billing", status: "declined" }]]);
+  assert.deepEqual(answered.asking.map((a) => [a.request.id, !!a.answered]), [["rate", true], ["npm-2", true], ["key", false], ["msg", true]]);
+  // Another start: their answers in their calls, so only what's still open is asked again. One whose every ask had ended as the
+  // quit came, its reply about to go on, is cut off by it: it goes on as those do, or waits for Resume, never left with nothing.
+  dropKept({ id });
+  const done = randomUUID();
+  t.after(() => void dropKept({ id: done }));
+  const answeredCall = { ...parts[0], state: "output-available", output: { answers: { "Which rate?": "8%" } } };
+  await store.saveThread({ id: done, projectId: null, worktreePath: null, worktreeLabel: "", title: "Rate", createdAt: 1, updatedAt: 1, messages: [user("Rate it"), { id: "d", role: "assistant", text: "", createdAt: 2, parts: [answeredCall] }], asking: [{ request: { ...asking[0].request, threadId: done }, answered: true }] });
+  await keepAsking(store, { goOn: () => assert.fail("nothing's answered"), changed: () => {} });
+  assert.deepEqual([keptBy(), pendingRequests().map((r) => r.id), (await store.need(id)).asking.map((a) => a.request.id)], [[id], ["key"], ["key"]]);
+  const left = await store.need(done);
+  assert.deepEqual([left.asking, left.stopped?.by], [undefined, "quit"]);
+});
+
+test("a chat the quit cut off as it was to go on, all it asked ended as it was answered, is shown at work from the first frame, to go on", async (t) => {
+  const { takeCutOff } = require("../dist/main/resumeAfterQuit");
+  const { goingOnSoon } = require("../dist/main/replies");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-soon-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const questions = [{ question: "Which rate?", header: "Rate", options: [{ label: "8%" }, { label: "10%" }] }];
+  const chat = (id, state) => ({
+    id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Rate", createdAt: 1, updatedAt: 1, model: "codex/test",
+    messages: [user("Rate it"), { id: "a-" + id, role: "assistant", text: "", createdAt: 2, parts: [{ type: "tool-ask_user_options", toolCallId: "q-" + id, state, input: { questions }, ...(state === "output-available" && { output: { answers: { "Which rate?": "8%" } } }) }] }],
+    asking: [{ request: { id: "q-" + id, threadId: id, kind: "questions", questions }, answered: true }],
+  });
+  const [ended, open] = [randomUUID(), randomUUID()];
+  await store.saveThread(chat(ended, "output-available"));
+  await store.saveThread(chat(open, "input-available"));
+  await writeFile(path.join(dir, "resume-after-quit.json"), JSON.stringify({ threads: [ended, open] }));
+  t.after(() => [ended, open].forEach((id) => goingOnSoon.delete(id)));
+  await takeCutOff(store, { cut: [], again: [] });
+  // Still asking what it asked, it's left asking (keptAsks.ts), never at work.
+  assert.deepEqual([goingOnSoon.has(ended), goingOnSoon.has(open)], [true, false]);
+});
+
+test("a chat the quit cut off whose model its provider no longer listed, as it was last listed, is Interrupted from the first frame, never at work first", async (t) => {
+  const { takeCutOff } = require("../dist/main/resumeAfterQuit");
+  const { goingOnSoon } = require("../dist/main/replies");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-known-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const cut = (model) => ({ id: randomUUID(), projectId: null, worktreePath: null, worktreeLabel: "", title: "Go on", createdAt: 1, updatedAt: 1, model, stopped: { at: 1, by: "quit" }, messages: [user("Go on")] });
+  // There last time; its provider there but not it; a provider never listed, so nothing says it's missing.
+  const chats = [cut("ollama/llama3"), cut("ollama/qwen"), cut("lmstudio/phi")];
+  for (const chat of chats) await store.saveThread(chat);
+  t.after(() => chats.forEach((chat) => goingOnSoon.delete(chat.id)));
+  // As the app writes it (providers/known.ts keep): those live as they were listed, never one lost.
+  await writeFile(path.join(dir, "known-providers.json"), JSON.stringify({
+    ollama: { status: { id: "ollama", name: "Ollama", how: "Running on this computer" }, models: [{ id: "ollama/llama3", provider: "ollama", label: "Llama 3", efforts: [] }] },
+  }));
+  await writeFile(path.join(dir, "resume-after-quit.json"), JSON.stringify({ threads: chats.map((chat) => chat.id) }));
+  const resuming = await takeCutOff(store, { cut: [], again: [] });
+  assert.deepEqual(chats.map((chat) => goingOnSoon.has(chat.id)), [true, false, true]);
+  // That one's model its provider, there, lists no more: it can't come back by itself, so it's Interrupted, for Resume, from that
+  // frame, never waited for (resumeOne leaves it so: mayComeBack).
+  const gone = await store.need(chats[1].id);
+  assert.deepEqual([gone.stopped?.by, gone.failed], ["quit", undefined]);
+  assert.deepEqual([...resuming].sort(), chats.map((chat) => chat.id).sort());
+});
+
+test("a chat waiting for its model says again what it waits for as that changes: signed in, its model still not there", async (t) => {
+  const { waitSaid } = require("../dist/main/resumeAfterQuit");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-said-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const id = randomUUID();
+  const why = "Claude Code isn't signed in. Sign in again in Settings › Providers.";
+  await store.saveThread({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Go on", createdAt: 1, updatedAt: 1, model: "claude-code/opus", failed: { at: 1, why, offline: true, model: true }, messages: [user("Go on")] });
+  // Signed in again, its model not listed yet: it says it waits for that, no more to sign in.
+  const signedIn = { models: [], providers: [{ id: "claude-code", name: "Claude Code", how: "Claude Max", agent: true }] };
+  await waitSaid(store, await store.need(id), signedIn);
+  assert.equal((await store.need(id)).failed.why, "waiting for opus (Claude Code)");
+  // Signed out again: as it was.
+  await waitSaid(store, await store.need(id), { models: [{ id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true }], providers: [{ ...signedIn.providers[0], off: "signed-out" }] });
+  assert.deepEqual([(await store.need(id)).failed.why, (await store.need(id)).failed.model], [why, true]);
+});
+
+test("a model picked for a chat waiting for its own ends the wait; anything else changed keeps its own model, in main and the page alike", () => {
+  const { endsModelWait, keptWhileWaiting } = require("../dist/shared/chatSettings");
+  const waiting = { model: "codex/test", failed: { at: 1, why: "waiting for test (Codex)", offline: true, model: true } };
+  // Its settings fall back to another meanwhile (changedSettings): not saved as its model for an effort or Full access changed.
+  const fallback = { model: "codex/other", autoApprove: true };
+  assert.deepEqual(keptWhileWaiting(waiting, fallback, { autoApprove: true }), { model: "codex/test", autoApprove: true });
+  assert.equal(endsModelWait(waiting, { autoApprove: true }), false);
+  // Another picked: it waits no more (Interrupted, for Resume on that one), with that one as its model.
+  assert.equal(endsModelWait(waiting, { model: "codex/other" }), true);
+  assert.deepEqual(keptWhileWaiting(waiting, fallback, { model: "codex/other" }), fallback);
+  // Its own picked again, or one not waiting: as ever.
+  assert.equal(endsModelWait(waiting, { model: "codex/test" }), false);
+  assert.deepEqual([keptWhileWaiting({ model: "codex/test" }, fallback, { autoApprove: true }), endsModelWait({ model: "codex/test" }, { model: "codex/other" })], [fallback, false]);
+});
+
+test("a provider connected, removed or looked for again has what waits for its model looked for at once, not at the next of its looks", async () => {
+  const { goOnOnceOnline, lookForModels } = require("../dist/main/backOnline");
+  let reads = 0;
+  let waits = true;
+  const store = { threads: async () => (reads++, waits ? [{ id: "c", failed: { at: 1, why: "waiting for test (Codex)", offline: true, model: true } }] : []), thread: async () => null };
+  // Nothing waits, nothing's looked for: nothing done. Its looks begin with one at once.
+  lookForModels();
+  assert.equal(reads, 0);
+  goOnOnceOnline(store);
+  for (let i = 0; reads === 0 && i < 200; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(reads > 0, "its first look at once");
+  const first = reads;
+  const from = Date.now();
+  for (; reads === first; await new Promise((r) => setTimeout(r, 5))) lookForModels();
+  assert.ok(Date.now() - from < 1000, "looked for at once, not 5 s on");
+  // None waiting any more: its looks end (the timer's cleared), nothing left to keep the process up.
+  waits = false;
+  for (const at = reads; reads === at; await new Promise((r) => setTimeout(r, 5))) lookForModels();
+});
+
+test("what a quit left asking that the app can't run again goes on told what the user said: an agent's own call not allowed, an answer with no call", async (t) => {
+  const { goOnAnswered, keepAsking } = require("../dist/main/keptAsks");
+  const { SAID_NO } = require("../dist/shared/saidNo");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-own-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const id = randomUUID();
+  const own = { type: "dynamic-tool", toolName: "Run command", toolCallId: "npm-1", state: "input-available", input: { command: "npm test" } };
+  const approval = { id: "npm-1", threadId: id, kind: "approval", tool: "Run command", summary: "npm test" };
+  const question = { id: "which", threadId: id, kind: "questions", questions: [{ question: "Which host?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }] };
+  await store.saveThread({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ship", createdAt: 1, updatedAt: 1, messages: [user("Ship it"), { id: "r", role: "assistant", text: "", createdAt: 2, parts: [own] }], asking: [{ request: approval }, { request: question }] });
+  const went = [];
+  await keepAsking(store, { goOn: (chat) => went.push(chat), changed: () => {} });
+  answerRequest("npm-1", false);
+  answerRequest("which", { "Which host?": "Local" });
+  for (const until = Date.now() + 5000; went.length === 0; await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("It never went on");
+  assert.deepEqual(went, [id]);
+  let told = null;
+  const entry = {};
+  await goOnAnswered(async (words) => ((told = words), { chunks: new ReadableStream({ start: (c) => c.close() }) }), { thread: await store.need(id), ctx: { ...ctx, threadId: id, requestTarget: { threadId: id } }, store, entry });
+  assert.deepEqual(told, ["- Run command: npm test: the user didn't allow it.", '- Which host?: the user answered {"Which host?":"Local"} after Void restarted, but the call didn\'t finish. Make it again if you still need it.']);
+  assert.equal(entry.allowed, undefined, "nothing allowed to be made again");
+  const saved = await store.need(id);
+  assert.deepEqual([saved.asking, saved.messages[1].parts[0].state, saved.messages[1].parts[0].errorText], [undefined, "output-error", SAID_NO.declined]);
+});
+
+test("what comes to a chat still asking what a quit left it asking waits in its queue for the reply that goes on: another chat's message, and the user's as the app starts", async (t) => {
+  const { acceptIncoming, sendLeftOver } = require("../dist/main/steering");
+  const data = require("../dist/main/data");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-queue-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const asking = [{ request: { id: "host", threadId: "c", kind: "questions", questions: [] } }];
+  const thread = { id: randomUUID(), projectId: null, worktreePath: null, worktreeLabel: "", title: "Ask", createdAt: 1, updatedAt: 1, asking, messages: [user("Ask me")] };
+  // Another chat's: queued, as it would be for the reply that asked, never in the chat before it goes on.
+  const incoming = structuredClone(thread);
+  assert.equal(acceptIncoming(incoming, { text: "Totals are in", id: randomUUID(), viaChat: { id: randomUUID(), title: "Totals" } }), "queued");
+  assert.deepEqual([incoming.messages.length, incoming.steers.map((s) => s.text)], [1, ["Totals are in"]]);
+  // The user's, queued as the last run quit: still queued as the app starts.
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const was = data.store;
+  data.store = store;
+  t.after(() => void (data.store = was));
+  await store.saveThread({ ...thread, steers: [{ id: randomUUID(), text: "Use 8%", queue: "now", createdAt: 3 }] });
+  await sendLeftOver();
+  const kept = await store.need(thread.id);
+  assert.deepEqual([kept.messages.length, kept.steers?.map((s) => s.text)], [1, ["Use 8%"]]);
+});
+
+test("signing out stops a chat still asking what a quit left it asking, which its note counts among the sessions it stops", async (t) => {
+  const { keepAsking } = require("../dist/main/keptAsks");
+  const { holdReplies } = require("../dist/main/replies");
+  const { runningSessions } = require("../dist/shared/sessionState");
+  const ai = require("../dist/main/ai");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-out-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const id = randomUUID();
+  const asking = [{ request: { id: "host", threadId: id, kind: "questions", questions: [] } }];
+  const chat = { id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ask", createdAt: 1, updatedAt: 1, asking, messages: [user("Ask me")] };
+  await store.saveThread(chat);
+  await keepAsking(store, { goOn: () => {}, changed: () => {} });
+  const state = { threads: [chat, { ...chat, id: randomUUID(), asking: undefined }], replying: [], stopping: [], requests: [], teammateRequests: [], subagents: {}, work: {}, reviewRuns: [] };
+  assert.equal(runningSessions(state), 1);
+  // Its Stop, as every reply's (stopSessions.ts): what it asks stopped (keptAsks.ts stopAsking, through interrupt).
+  const stopped = [];
+  t.mock.method(ai, "interrupt", async (chatId) => void stopped.push(chatId));
+  t.mock.method(require("../dist/main/agent/agents"), "stoppedEarly", async () => {});
+  t.after(() => holdReplies(false));
+  require("../dist/main/stopSessions").stopSessions();
+  for (const until = Date.now() + 5000; !stopped.includes(id); await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("It was never stopped");
+  require("../dist/main/keptAsks").dropKept({ id });
+});
+
+test("a chat waiting for its model as Void starts says what for: its provider lost, what to do, Settings there a link; a local one not running yet, its model by name", () => {
+  const { waitWords } = require("../dist/main/resumeAfterQuit");
+  const { signedOut } = require("../dist/shared/settingsWords");
+  const { providerWanted } = require("../dist/shared/settingsWords");
+  const ai = {
+    models: [
+      { id: "claude-code/opus", provider: "claude-code", label: "Opus", efforts: [], off: true },
+      { id: "ollama/llama3", provider: "ollama", label: "Llama 3", efforts: [], off: true },
+      { id: "openrouter/sonnet", provider: "openrouter", label: "Sonnet", efforts: [], off: true },
+    ],
+    providers: [
+      { id: "claude-code", name: "Claude Code", how: "", agent: true, off: "signed-out" }, { id: "ollama", name: "Ollama", how: "", off: "not-running" },
+      { id: "openrouter", name: "OpenRouter", how: "", off: "unknown" }, { id: "codex", name: "Codex", how: "" },
+    ],
+  };
+  const signIn = waitWords("claude-code/opus", ai);
+  assert.equal(signIn, "Claude Code isn't signed in. Sign in again in Settings › Providers.");
+  assert.equal(signedOut(signIn), "Claude Code", "its Settings › Providers a link to its Sign in (renderer/settingsLinks.ts)");
+  // A provider of keys: as a coding agent's reads, by its name and what to do, Settings a link to connect it again; as a reply
+  // that fails for it says it (lostWords), by its title where two share a name.
+  const connect = waitWords("openrouter/sonnet", ai);
+  assert.equal(connect, "OpenRouter isn't connected. Connect it in Settings.");
+  assert.equal(connect.slice(providerWanted(connect)), "Settings.");
+  const { lostWords } = require("../dist/shared/settingsWords");
+  assert.equal(lostWords(ai.providers[2]), connect, "its reply's failure says it alike");
+  const twice = { ...ai, providers: [...ai.providers, { id: "claude-code@ab12cd", name: "Claude Code", how: "", agent: true, account: "me@work.com" }], models: [...ai.models] };
+  assert.equal(waitWords("claude-code/opus", { ...twice, providers: twice.providers.map((p) => (p.id === "claude-code" ? { ...p, account: "me@home.com" } : p)) }), "Claude Code · me@home.com isn't signed in. Sign in again in Settings › Providers.");
+  assert.equal(waitWords("ollama/llama3", ai), "waiting for Llama 3");
+  assert.equal(waitWords("codex/test", ai), "waiting for test (Codex)");
+  // Waited for only while its provider's lost, the model still listed with it or nothing of its listed yet. One its provider, there,
+  // lists no more (retired, renamed), or whose provider or account was removed, can't come back by itself: Interrupted, for Resume.
+  const { mayComeBack } = require("../dist/main/resumeAfterQuit");
+  const models = ["claude-code/opus", "openrouter/other", "codex/test", "gone/anthropic/sonnet-4", "claude-code@abc123/opus"];
+  assert.deepEqual(models.map((model) => mayComeBack(model, ai)), [true, true, false, false, false]);
+});
+
+test("a reply the last run left, quit or crashed, is taken in as the app starts: what it asked left asking, any other call under way ended as cut off", async (t) => {
+  const { recoverReplies } = require("../dist/main/replyDrafts");
+  const { SAID_NO } = require("../dist/shared/saidNo");
+  const dir = await mkdtemp(path.join(tmpdir(), "recovered-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(path.join(dir, "threads"));
+  await mkdir(path.join(dir, "reply-drafts"));
+  const prompt = user("Ship it");
+  const chat = (id) => ({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ship it", createdAt: 1, updatedAt: 1, messages: [prompt] });
+  const calls = [{ type: "step-start" }, { type: "tool-bash", toolCallId: "push", state: "input-available", input: { command: "git push" } }, { type: "tool-ask_user_options", toolCallId: "which", state: "input-available", input: { questions: [] } }];
+  const draft = (asks) => ({ format: 1, pid: 999999, conversation: "", from: 1, after: prompt.id, createdAt: prompt.createdAt, resumes: false, message: { id: "reply", parts: calls }, ...(asks && { asks }) });
+  const asking = randomUUID(), cut = randomUUID(), again = randomUUID();
+  for (const [id, asks, more] of [[asking, [{ id: "which", threadId: asking, kind: "questions", questions: [] }], {}], [cut], [again, undefined, { afterCrash: true }]]) {
+    await writeFile(path.join(dir, "threads", id + ".json"), JSON.stringify(chat(id)));
+    await writeFile(path.join(dir, "reply-drafts", id + ".json"), JSON.stringify({ ...draft(asks), conversation: id, ...more }));
+  }
+  assert.deepEqual(await recoverReplies(new Store(dir)), { cut: [cut], again: [again] });
+  const read = async (id) => JSON.parse(await readFile(path.join(dir, "threads", id + ".json"), "utf8"));
+  const kept = await read(asking);
+  assert.deepEqual(kept.messages[1].parts.map((p) => [p.toolCallId, p.state, p.errorText]), [[undefined, undefined, undefined], ["push", "output-error", SAID_NO.cutShort], ["which", "input-available", undefined]]);
+  assert.deepEqual([kept.asking, kept.stopped], [[{ request: { id: "which", threadId: asking, kind: "questions", questions: [] } }], undefined]);
+  const ended = await read(cut);
+  assert.deepEqual(ended.messages[1].parts.map((p) => [p.toolCallId, p.state]), [[undefined, undefined], ["push", "output-error"], ["which", "output-error"]]);
+  assert.deepEqual([ended.asking, ended.stopped?.by], [undefined, "quit"]);
 });

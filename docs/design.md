@@ -766,7 +766,8 @@ words, a reply leaves nothing in the chat to say the messages before it were rea
 conversation, that's kept with the chat (`Thread.agentSession`'s `has`), and the next prompt leaves those out; Resume then asks
 it to go on. One not known to be there goes again, never lost: an ACP agent's, which can't say, or a reply's that failed. A
 conversation its agent no longer has starts anew, told the whole chat.
-When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply,
+When you stop a chat, a reply runs out of steps or fails, or Void quits during a reply and it can't go on by itself (below; not
+one waiting for its model, which goes on by itself once that's back, and only then can),
 the empty input box offers Resume in Send’s place (`Play`, 12px, filled, on a faint circle, `--selected`: Send; tooltip “Resume”; the user's
 call, Dec 23, "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
@@ -774,13 +775,39 @@ After an update, quit or crash, the chat keeps the partial reply and completed t
 in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the same warning at 14px for interrupted
 background agents and the affected tab in a task with several agents. An intentional Stop gets no warning.
 A quit or an update (⌘Q, Quit, the last window closed, logging out: any quit Void sees) resumes the chats it cut off by
-itself, once Void has started again and its window is drawn (the user's call, Dec 22): as Resume would, “Continue from
+itself, once Void has started again and its window is drawn (the user's call, Dec 22; Mathew's, Jan 1: "it should resume
+automatically as if user pressed resume button"): as Resume would, “Continue from
 where you were interrupted.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
-words. Agents too, each still owing its parent its report. Not a PR bot's review (its run settles it), one just stopped
-(its Stop not yet saved), one waiting on the user (an approval, an answer, a key), nor one whose own model isn't there as
-Void starts (a local one not up yet: its reply would fall back to another, maybe a cloud one, which only the user may
-choose): those keep Interrupted and Resume.
-After a crash or a Force Quit, nothing goes on by itself: Interrupted and Resume, as above.
+words. Agents too, each still owing its parent its report. Till each goes on, it's shown at work from the window's first frame,
+an agent on its card in Background too, never Interrupted on the way: its reply's plan at the chat's end, Thinking after what
+the quit cut off, as once it's begun; what's sent meanwhile waits in its queue for it, then goes in before its Resume words, as
+Resume has what's queued; its Stop stops it, as a Stop stops a reply, and it never goes on. One that can't go on by itself (with
+no model of its own, archived, hidden; one whose model its provider, there, no longer lists, as it was last listed:
+`known-providers.json`, which has live providers alone) is Interrupted from that frame, never at work. One waiting on the user
+(an approval, an answer, a key) isn't cut off at all: it's still asking (Asks).
+One whose own model's provider is lost as Void starts (a local one not up yet, signed out, its key gone: its reply would fall
+back to another, maybe a cloud one, which only the user may choose) waits for it, the model still its own in the model menu,
+unplugged: “Interrupted: waiting for” its model (a runtime not running yet), or the provider named and what to do about it, one
+form for each, Settings a link there (“Interrupted: Claude Code isn't signed in. Sign in again in Settings › Providers.”;
+“Interrupted: OpenRouter isn't connected. Connect it in Settings.”), said again as that changes; from the window's first frame
+where Void reads its providers before the window's made, for half a second at most, else once that's known, reading them never
+holding the window up for long. It goes on by itself once that's back, as the quit's others do, with Resume's words, never on
+another (Mathew's call, Jan 2, over Andrew's of Dec 22, which left it for Resume): looked for again at once, every 30 s
+(`main/backOnline.ts`), and as a provider's connected or signed in to. No Resume's offered meanwhile, which could only fail and end
+its wait; another model picked in the menu, it waits no more: Interrupted, for Resume on that one (anything else changed there,
+it waits on, on its own). A model its provider, there, no longer lists (retired, renamed), or one whose provider, or its account,
+was removed in Settings, can't come back by itself: it's never waited for, but Interrupted, for Resume on the model the menu shows. Not a PR bot's review (its run settles it),
+nor one just stopped (its Stop not yet saved): those keep Interrupted and Resume.
+Nothing under way as Void closed is done twice as its reply goes on after it (Andrew's list of bugs, Jan 1: "the agent can send it
+twice"): a call that says what it ends with if it's stopped (a message on its way: whether it had left) is saved so, as a Stop
+saves it (`ReplyDraft.endCalls`); any other left unfinished (a command, a plugin's call) is kept ended as cut off, opening to
+Stopped, its model or agent told it may or may not have done what it does, to check before doing it again (`SAID_NO.cutShort`;
+till Jan 2 such a call was left out of the saved reply, as if never made: Andrew's of Dec 20).
+After a crash or a Force Quit, the same, once (Mathew's call, Jan 2, over Andrew's of Dec 22: nothing went on by itself): the
+replies it cut off, as their drafts have them, go on by themselves as Void starts again: a run marks itself in a quit's list's
+place (`resume-after-quit.json`) till it quits, so the mark found is a crash's (neither found, the last run was an earlier
+version's, and its replies wait for Resume). One that was itself going on after a crash, cut off by another
+(`Snapshot.afterCrash`), is left Interrupted, for Resume, so a crash can't repeat.
 A reply that fails is Interrupted too, on its rows and tab as well, never an error popup's, nor said as if it were the reply
 (the user's calls, Dec 24: "i thought they would show as interrupted or something", "why is it appearing as a plaintext
 message and not an error?"). Its line says why after “Interrupted: ”, in its agent's or provider's own words, all of them,
@@ -2279,6 +2306,26 @@ question neither answered nor skipped, going round to the first, and with none l
 skipped; Skip passes over the one shown. A secret offers Skip and Save (or Share). Tool permissions offer Deny, Always allow
 (when available for a plugin) and Allow; a plugin, Skip and Connect (or Add); what's outside its own session, Skip, then Start, Move, Archive,
 Add or Remove; a new PR bot, Skip and Add; a change to one, Skip and Save; a message to send, Reject and Approve.
+What waits on the user outlasts a quit, an update's restart and a crash, as it was (Mathew's call, Jan 1: "if something has an
+orange dot meaning there is a question asked of the user, it should NEVER be interruptable ... restarting or "interrupting" the
+program should leave it as-is asking for user input"): saved with its reply's draft as it's asked (`main/replyDrafts.ts`), then
+with its chat (`Thread.asking`), and asked again as Void starts (`main/keptAsks.ts`): its box, its orange dot, its plan, its
+Stop and its input box's “⌘↩ adds to queue” as they were, never Interrupted or Resume, never counted as at work (not resumed by
+itself, nor keeping the computer awake). Answered, the reply that asked goes
+on, the same reply, as if no quit had come: the agent's own program went with the quit, so each call that asked runs again in
+Void with its answer, its result where it was, and a coding agent, whose record the quit lost, is told what each came to
+([docs/README_api.md](README_api.md)); an agent's own call to allow (an ACP agent's, Codex's), which only its program could run,
+ends saying it didn't, its agent's told so, and its call made again is allowed without asking. It goes on once all it asked is
+answered, but a question's call ends with its answer as it's given, as a live reply's does, nothing else making its result; a
+call not allowed ends Denied; a message not allowed, Declined (put away by one the user sent instead, Not sent): a Stop leaves
+each as it ended, and none is asked again after another quit. One allowed, or a
+key given, runs as its reply goes on: till then its line waits with the rest, never reads as running. What's sent meanwhile (the
+user's, another chat's, an agent's report or message) waits in its queue for it, kept with the chat, as it would have for the
+reply that asked (a question put away by a message sent with Enter, as ever, nothing drawn cut for it; with no more asked, the
+message goes on with it), and its Send now, or Stop with some queued, puts all it asked away, each call still asking Stopped, and
+has what's sent now answered next, the rest at that turn's end, as it would have cut that reply, at work throughout. Its
+Stop (its own, its parent's, signing out, an archive, a reset or an edit) puts what it asked away, as it would have that reply's.
+Any other call the reply had under way as Void closed ends cut off, opening to Stopped (Interrupted).
 An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the
 user's call, Dec 22). A file outside the chat's worktree (read, written, edited, searched, shown, or opened
 in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
@@ -3638,9 +3685,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it can't go in as Void quits; one that can't be (its installer won't go, or it's still being prepared) calls a quit off,
   before any session stops, with an error (“Void couldn’t cancel an update that was withdrawn”, “Quitting now could
   install it. Try quitting again in a moment.”). On a normal quit, Void installs a prepared update without waiting for the
-  network. If sessions are running, Void asks before interrupting them to install
-  the update. Cancel is the default and leaves them running. Interrupt and Update saves their progress before restarting,
-  and they resume by themselves once Void has.
+  network. Neither Update nor a quit asks anything of sessions running (Mathew's call, Jan 1: "updates shouldnt have a warning
+  about X active sessions it should just interrupt them"; till then, Andrew's Interrupt and Update, Cancel its default): their
+  progress is saved before the restart, what it cuts off resumes by itself once Void has (Interrupted), and what was asking the
+  user is still asking (Asks).
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team). Each account can have 20 teams it created, including that one
   (Settings › Team, New team). The same limit applies to every plan. Joining by invitation uses no slot.
@@ -4032,7 +4080,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Notifications** (Andrew's, Jan 1; `main/notify.ts`, `main/badge.ts`), outside the window, the system's own:
   - **The icon's badge**, always on, no setting: how many sessions have something for the user, each once, by its dots, its
     own chat's and its agents': asking (orange), new (blue) or Interrupted (the yellow triangle), but one the connection cut off, which
-    goes on by itself. Only those the user can see: the team shown's, and any a teammate's request is in; none signed out. On the Dock,
+    goes on by itself (one waiting for its model after a quit counts: a provider to sign in to, say). Only those the user can see: the team shown's, and any a teammate's request is in; none signed out. On the Dock,
     and on Linux's docks that have badges (Ubuntu's, KDE's). Windows has none for an app like this: a picture over the taskbar
     button's corner, the same red and white (not the dot's orange: "just do the same thing for Windows that you do for Mac
     and Linux"), 9+ past 9 (`scripts/badges.mjs` draws them).

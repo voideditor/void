@@ -321,10 +321,16 @@ export function showsToolCall(part: Part): boolean {
 
 // An ask can reach the transcript before its request arrives. Other tools wait only while the user is asked to allow them.
 export const PendingRequests = createContext<readonly UserRequest[]>([]);
+/**
+ * What a quit left the chat asking that's answered, by its call, its reply to go on once the rest is (main/keptAsks.ts): an
+ * allowed call, a key, a message, which run as it does. Its line waits with the rest, never reads as running or sending.
+ */
+export const AnsweredAsks = createContext<ReadonlyMap<string, UserRequest>>(new Map());
+const NONE_ANSWERED: ReadonlyMap<string, UserRequest> = new Map();
 // connect_plugin checks the registry first and may never ask. Wait only once its card arrives.
 const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wait_for_user", "ask_user_env_var", "request_env_var"]);
-const needsInput = (part: Part, requests: readonly UserRequest[]) =>
-  running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId));
+const needsInput = (part: Part, requests: readonly UserRequest[], answered: ReadonlyMap<string, UserRequest>) =>
+  running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId) || answered.has(part.toolCallId));
 
 /** A line in an opened run: a call's, or a compaction's. */
 export const groupLine = (row: CallRow | CompactionRow) => ("part" in row ? <ToolCall key={row.part.toolCallId} {...row} /> : <Compacted key={row.toolCallId} data={row.data} />);
@@ -334,12 +340,13 @@ export function useRows(calls: GroupItem[]) {
   // Only live calls subscribe. Old replies stay untouched as new requests arrive.
   const active = calls.some(running);
   const requests = active ? use(PendingRequests) : [];
+  const answered = active ? use(AnsweredAsks) : NONE_ANSWERED;
   const gallery: FileUIPart[] = [];
   const rows = calls.map((part) => {
     if (part.type === "compacted") return { ...part, waiting: false, lines: null };
     const start = gallery.length;
     if (part.state === "output-available" && isRecord(part.output)) gallery.push(...imagesOf(part.output));
-    return { part, waiting: needsInput(part, requests), pictures: { gallery, start, count: gallery.length - start }, lines: callLines(part) };
+    return { part, waiting: needsInput(part, requests, answered), pictures: { gallery, start, count: gallery.length - start }, lines: callLines(part) };
   });
   const waiting = rows.some((row) => row.waiting);
   return { rows, gallery, lines: addedUp(rows.map((row) => row.lines)), waiting, busy: !waiting && active };

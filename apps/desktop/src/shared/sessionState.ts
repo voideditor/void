@@ -12,13 +12,14 @@ import { isSideChat, type AppState, type ThreadInfo } from "./types";
 export type ChatState = "asking" | "interrupted" | "running" | "new";
 
 /** What's going on in the app, as each chat's state is read from it: read once for all of them (goingOf). */
-export type Going = Pick<AppState, "requests" | "teammateRequests" | "subagents" | "work"> & { replying: ReadonlySet<string>; reviewing: ReadonlySet<string> };
+export type Going = Pick<AppState, "requests" | "teammateRequests" | "subagents" | "work"> & { replying: ReadonlySet<string>; reviewing: ReadonlySet<string>; stopping: ReadonlySet<string> };
 
 export function goingOf(state: AppState): Going {
   const reviewing = new Set(state.reviewRuns.flatMap((r) => (r.review.state === "running" && r.task !== null ? [r.task] : [])));
   // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
-  const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
-  return { requests: state.requests, teammateRequests: state.teammateRequests, subagents: state.subagents, work: state.work, replying, reviewing };
+  const stopping = new Set(state.stopping);
+  const replying = new Set(state.replying.filter((id) => !stopping.has(id)));
+  return { requests: state.requests, teammateRequests: state.teammateRequests, subagents: state.subagents, work: state.work, replying, reviewing, stopping };
 }
 
 /** A reply for you ended since it was last shown (one its agent owed the agent that asked it isn't: main/taskLife.ts finished). */
@@ -35,7 +36,8 @@ const besides = (chat: ThreadInfo, going: Going) =>
 export function chatState(chat: ThreadInfo, going: Going, settled = false): ChatState | null {
   if (asking(chat, going)) return "asking";
   const replying = going.replying.has(chat.id);
-  if (!settled && !replying && wasCutOff(chat)) return "interrupted";
+  // Being stopped: stopped from the frame it's pressed, never Interrupted by the quit it was to go on after (main/keptAsks.ts stopWaiting).
+  if (!settled && !replying && !going.stopping.has(chat.id) && wasCutOff(chat)) return "interrupted";
   if (replying || besides(chat, going)) return "running";
   return isNew(chat) ? "new" : null;
 }
@@ -47,19 +49,20 @@ export function waitsOnYou(state: AppState, id: string): boolean {
 }
 
 /**
- * How many sessions signing out would stop (Settings › Account): each with a reply going, one waiting on you too, or work beside
- * it. A side chat's or a background agent's is its session's.
+ * How many sessions signing out would stop (Settings › Account): each with a reply going, one waiting on you too (one still asking
+ * what a quit left it asking: main/keptAsks.ts), or work beside it. A side chat's or a background agent's is its session's.
  */
 export function runningSessions(state: AppState): number {
   const going = goingOf(state);
-  const running = state.threads.filter((t) => !t.archivedAt && (going.replying.has(t.id) || besides(t, going)));
+  const running = state.threads.filter((t) => !t.archivedAt && (going.replying.has(t.id) || !!t.asking?.length || besides(t, going)));
   return new Set(running.map((t) => t.sideOf ?? t.id)).size;
 }
 
 /**
  * How many sessions have something for the user, the app icon's badge (docs/design.md, Notifications): each once, if its own
  * chat or an agent's under it is asking, interrupted or new to them, as its dot says. Those the user can see: on a board of the
- * team shown, or asked for by a teammate, whichever team's. Not one the connection cut off, which goes on by itself; a side
+ * team shown, or asked for by a teammate, whichever team's. Not one the connection cut off, which goes on by itself (but one
+ * waiting for its model: main/resumeAfterQuit.ts); a side
  * chat's only while it asks, as its being new shows on no row; nor a reply ending in front of them (`watched`), seen a moment on.
  */
 export function sessionsForYou(state: AppState, watched: (chatId: string) => boolean): number {
@@ -74,7 +77,8 @@ export function sessionsForYou(state: AppState, watched: (chatId: string) => boo
     const session = byId(sessionIdOf(chat, byId));
     const doing = chatState(chat, going, session?.doneAt !== undefined || !!session?.canceledAt);
     if (doing === "asking" || isSideChat(chat)) return doing === "asking";
-    return doing === "interrupted" ? !chat.failed?.offline : doing === "new" && !watched(chat.id);
+    // Not one the connection cut off, which goes on by itself once it's back; one waiting for its model, the user's to see to.
+    return doing === "interrupted" ? !chat.failed?.offline || !!chat.failed.model : doing === "new" && !watched(chat.id);
   };
   return new Set(state.threads.filter(waits).map((t) => sessionIdOf(t, byId))).size;
 }

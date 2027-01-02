@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
-import { changedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
+import { changedSettings, endsModelWait, keptWhileWaiting, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
 import { isAgent, lookup, sessionAt, sessionIdOf, subtreeOf } from "../shared/sessions";
@@ -25,7 +25,7 @@ import { going } from "./replies";
 import { sendNowAtOnce, sendNowSoon } from "./queues";
 import { removePrBot } from "./prBotLife";
 import * as repoReviewers from "./repoReviewers";
-import { allowWaiting, questionsAtSend } from "./requests";
+import { allowWaiting, keptPastMessages, questionsAtSend } from "./requests";
 import { archiveChat, deleteChat, deleteSession, sessionDeletion } from "./sessionLife";
 import { liveProject, loadState, oneLine, stateChanged, stated, statedIfThere, steered } from "./state";
 import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
@@ -126,12 +126,13 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
  * turn's end waiting on it. As a reply the user
  * stopped ends, Enter's goes at once, its turn's next: nothing's left to wait for (the user's call, Dec 23: "stops and their
  * subsequent behavior should appear to happen instantly"). An edit's or reset's stop takes the user's own back to the box
- * (edits.ts), so one sent meanwhile waits for it.
+ * (edits.ts), so one sent meanwhile waits for it. One still asking what a quit left it asking, more than its question (a call to
+ * allow, a key: keptAsks.ts), has Enter's wait in its queue for the reply that goes on once that's answered, the question put away.
  */
 async function queued(threadId: string, { text, files, source, later, asked }: { text: string; files: FileUIPart[]; source: Pick<Message, "id" | "sender">; later: boolean; asked: boolean }) {
   const ending = going(threadId);
   const editing = !!ending?.stopped && ending.keepSteers;
-  const atOnce = !later && (asked || (!!ending?.stopped && !editing));
+  const atOnce = !later && ((asked && !keptPastMessages(threadId)) || (!!ending?.stopped && !editing));
   await steered(threadId, text, files, { ...source, queue: later ? "later" : "now", ...(atOnce && { sending: true as const }) });
   if (!later && !editing) await (atOnce ? sendNowAtOnce(threadId) : sendNowSoon(threadId));
 }
@@ -353,11 +354,20 @@ export const threadHandlers = {
     });
   },
   // A chat's own settings: changed for it alone, and they're its kind's latest, which a new one starts with. Full access
-  // picked, what it was waiting to be allowed is.
+  // picked, what it was waiting to be allowed is. Waiting for its own model after a quit (resumeAfterQuit.ts), another picked,
+  // it waits no more, Interrupted, for Resume on that one, never gone on with by itself on one the user just picked; anything
+  // else changed, its model stays its own, not the one its settings fall back to meanwhile.
   setChatSettings: async (threadId, asked: SettingsChange) => {
     const thread = await store.need(threadId);
     const next = changedSettings(thread, await aiSettings(), asked);
-    const state = await change(threadId, (t) => putSettings(t, next));
+    const state = await change(threadId, (t) => {
+      const kept = keptWhileWaiting(t, next, asked);
+      if (endsModelWait(t, asked)) {
+        delete t.failed;
+        t.stopped = { at: Date.now(), by: "quit" };
+      }
+      putSettings(t, kept);
+    });
     await keepLatest(kindOf(thread), next.model ?? "", asked);
     if (asked.autoApprove) allowWaiting(threadId);
     return state;

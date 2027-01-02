@@ -80,6 +80,8 @@ const ASK = `/tool ask_user_options ${JSON.stringify({ questions: [{ question: "
     sessionsForYou({ projects: [{ id: "p" }], threads: chats.map((c, i) => ({ id: `c${i}`, projectId: "p", ...c })), requests: [], replying: [], stopping: [], subagents: {}, work: {}, reviewRuns: [], teammateRequests: requests, cloud: { currentTeam: team } }, () => false);
   const failed = { at: 1, why: "No connection." };
   check(count([{ failed }]) === 1 && count([{ failed: { ...failed, offline: true } }]) === 0, "one that failed is on the badge, one the connection cut off isn't: it goes on by itself");
+  // One waiting for its model after a quit (main/resumeAfterQuit.ts) is the user's to see to: a provider to sign in to, say.
+  check(count([{ failed: { at: 1, why: "Claude Code isn't signed in. Sign in again in Settings › Providers.", offline: true, model: true } }]) === 1, "one waiting for its model is on it");
   check(count([{ finishedAt: 2, teamId: "other" }], { team: "mine" }) === 0, "a session of a team not shown isn't on it");
   check(count([{ teamId: "other" }], { team: "mine", requests: [{ chatId: "c0" }] }) === 1, "unless a teammate's request is in it");
   const labels = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "9+"];

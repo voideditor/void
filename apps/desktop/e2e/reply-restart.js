@@ -759,7 +759,8 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
     return live;
   });
   await app.evaluate(() => globalThis.resumed.promise);
-  await page.locator(".kanban .task-row").click();
+  // Its session's row, not its tab's under it.
+  await page.locator(".kanban .task-row:not(.sub)").click();
   // By a name the user knows: its own, gone from its provider's list, then its provider's.
   await page.locator(".messages:not([hidden]) .interrupted-why", { hasText: "Interrupted: waiting for test (Codex)" }).waitFor();
   await polled(() => savedChats(first.data).find((c) => c.id === id).failed?.model, "It never said it waits for its model");

@@ -440,7 +440,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   assert.deepEqual(errors, []);
 });
 
-test("another chat's message waiting for a turn that can take nothing in: as the send-now queue's are, a little dimmed, no outline", { timeout: 30000 }, async (t) => {
+test("another chat's message waiting for a turn that can take nothing in: as the send-now queue's are, not grayed, no outline", { timeout: 30000 }, async (t) => {
   const { app, page, errors } = await folderless(t);
   const agent = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
@@ -472,17 +472,16 @@ test("another chat's message waiting for a turn that can take nothing in: as the
     return Math.round(b.box.top - parseFloat(b.css.marginTop) - (a.box.bottom + parseFloat(a.css.marginBottom)));
   });
   const waitingGap = await gapOf(waiting);
-  // The send-now queue's dimming (--dimmed-less), nothing round it (Mathew's call, Jan 1: "this thing should look like a sendnow
-  // queue message not with a dotted line").
+  // As the send-now queue's messages are: not grayed, by it or anything round it in the chat, nothing round it (Mathew's calls,
+  // Jan 1: "this thing should look like a sendnow queue message not with a dotted line"; Jan 2: "messages in send now queue
+  // shouldn't be grayed out").
   const look = await waiting.first().evaluate((el) => {
-    const probe = el.parentElement.appendChild(document.createElement("i"));
-    probe.style.opacity = "var(--dimmed-less)";
-    const dimmed = getComputedStyle(probe).opacity;
-    probe.remove();
+    let opacity = 1;
+    for (let at = el; at && !at.matches(".messages"); at = at.parentElement) opacity *= Number(getComputedStyle(at).opacity);
     const css = getComputedStyle(el);
-    return { opacity: css.opacity === dimmed, outline: css.outlineStyle, padding: css.padding };
+    return { opacity, outline: css.outlineStyle, padding: css.padding };
   });
-  assert.deepEqual(look, { opacity: true, outline: "none", padding: "0px" });
+  assert.deepEqual(look, { opacity: 1, outline: "none", padding: "0px" });
   await agent.evaluate((a) => a.finish());
   await idle(page);
   // Taken in, the same two rows, as far apart as they waited: nothing jumps.

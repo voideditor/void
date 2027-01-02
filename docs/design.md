@@ -217,10 +217,11 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 
 ### Dimmed
 
-`--dimmed` (50%) marks what an edit will take away (Editing a message). Queued messages are grayed: `--dimmed-less` (65%) the
-send-now queue's, a little (the user's call, Dec 23), and so is another chat's message waiting to be taken in (Mathew's call, Jan 1), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
-as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's clear they're really sent later"), still
-readable. Disabled is 40% (Button).
+`--dimmed` (50%) marks what an edit will take away (Editing a message). Of the queued messages, the later queue's alone are
+grayed, `--dimmed-more` (40%), so they read as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's
+clear they're really sent later"), still readable; the send-now queue's aren't, nor is another chat's message waiting to be taken
+in, which looks as they do (Mathew's calls, Jan 2: "messages in send now queue shouldn't be grayed out"; Jan 1; both
+`--dimmed-less`, 65%, from Dec 23 till then). Disabled is 40% (Button).
 
 ## Components
 
@@ -1438,9 +1439,10 @@ report.
   long the new ones are, and goes as the old one’s answered. What its recipient sees: Chat requests.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
-  or error. Another chat's message waiting to be taken in is dimmed as the send-now queue's are (`--dimmed-less`), no outline round
-  it, where it'll be once taken in (Mathew's call, Jan 1: "this thing should look like a sendnow queue message not with a dotted
-  line"; dimmed and dashed from Dec 15, Andrew's). A teammate’s request keeps its decision
+  or error. Another chat's message waiting to be taken in looks as the send-now queue's do: not grayed, no outline round it,
+  where it'll be once taken in (Mathew's calls, Jan 1: "this thing should look like a sendnow queue message not with a dotted
+  line"; Jan 2: "messages in send now queue shouldn't be grayed out"; dimmed and dashed from Dec 15, Andrew's, then dimmed
+  as the send-now queue was, `--dimmed-less`). A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
@@ -3824,9 +3826,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user wrote instead, their message next), so the agent reads both together; ⌘↩'s leaves the question up, its turn ending once it's
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
-  then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
-  (`--dimmed-less`), the later one's clearly more (`--dimmed-more`), so it reads as sent later (the user's calls, Dec 23;
-  Mathew's, Dec 31: "should be slightly fainter, more so"), what's under them as it is. Under them all, always shown, one pair of icon
+  then the later queue's, a queue's 2 apart, almost on top of each other; the later queue's grayed (`--dimmed-more`), so it
+  reads as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so"), the send-now queue's as a message sent
+  is (Mathew's call, Jan 2: "messages in send now queue shouldn't be grayed out"; a little grayed, `--dimmed-less`, from the
+  user's call, Dec 23, till then), what's under them as it is. Under them all, always shown, one pair of icon
   buttons (`.icon-button.small`, 2 apart, their words their tooltips) for all that's queued, both queues' (Andrew's calls, Dec 23:
   "just have 1 pair of buttons that appears after all the queued messages", "icons with tooltips"; Dec 31: "queued messages
   go with the 2 icons", over a Cancel above and Send above in words under each queue): **Edit all** (`Pencil`), which takes all of it out

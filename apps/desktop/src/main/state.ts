@@ -6,7 +6,7 @@ import { shareNext } from "../shared/shareNext";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Steer, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
 import { currentAccount } from "./account";
-import { interrupt, replyingThreads, replyStarts, replyTo, steeringThreads, stoppingThreads } from "./ai";
+import { interrupt, replyStarts, replyTo, shownReplying, steeringThreads, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isAppsWorktree } from "./backgroundWorktrees";
 import { firstBoard } from "./boardKnown";
@@ -248,7 +248,7 @@ const readState = shareNext((): Promise<AppState> =>
       // The team shown's alone, as the page has its chats (renderer/queries.ts ofTeam).
       closedBackgroundAgents: closedAlone(allThreads, (t) => inView(t) && (t.teamId ?? null) === team),
       agentTabs: layout.agentTabs,
-      replying: replyingThreads(),
+      replying: shownReplying(),
       stopping: stoppingThreads(),
       steering: steeringThreads(),
       replyingSince: replyStarts(),

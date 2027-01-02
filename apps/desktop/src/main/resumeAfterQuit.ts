@@ -4,6 +4,7 @@ import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
 import { isHiddenChat, type AiSettings, type Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
+import { goingOnSoon } from "./replies";
 import { afterCrash } from "./replyDrafts";
 import { stateChanged, steered } from "./state";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
@@ -38,10 +39,12 @@ export async function takeCutOff(store: Store, recovered: { cut: string[]; again
   if (saved?.running === true) {
     waiting = new Set(recovered.cut);
     for (const id of waiting) afterCrash.add(id);
-    return waiting;
+  } else {
+    const ids = Array.isArray(saved?.threads) ? saved.threads : [];
+    waiting = new Set(ids.filter((id): id is string => typeof id === "string" && isThreadId(id)));
   }
-  const ids = Array.isArray(saved?.threads) ? saved.threads : [];
-  waiting = new Set(ids.filter((id): id is string => typeof id === "string" && isThreadId(id)));
+  // Shown at work from the window's first frame, never Interrupted till each is gone on with or left (resumeOne).
+  for (const id of waiting) goingOnSoon.add(id);
   return waiting;
 }
 
@@ -95,8 +98,9 @@ export async function waitForModels(store: Store): Promise<void> {
   for (const id of waiting) {
     const chat = await store.thread(id);
     if (!chat?.model || chat.stopped?.by !== "quit" || chat.asking?.length || hasItsModel(chat, ai) || !(await goesOnBySelf(store, chat))) continue;
-    await waitForModel(store, chat, ai);
     waiting.delete(id);
+    goingOnSoon.delete(id);
+    await waitForModel(store, chat, ai);
   }
 }
 
@@ -109,15 +113,19 @@ export async function resumeCutOff(store: Store): Promise<void> {
   const ids = [...waiting];
   waiting = new Set();
   const ai = ids.length ? await aiSettings().catch(() => null) : null;
-  for (const id of ids) await resumeOne(store, id, ai).catch((err: unknown) => console.error("Couldn’t resume a chat the last quit cut off:", err));
+  for (const id of ids) {
+    await resumeOne(store, id, ai).catch((err: unknown) => console.error("Couldn’t resume a chat the last quit cut off:", err));
+    goingOnSoon.delete(id);
+  }
 }
 
 async function resumeOne(store: Store, id: string, ai: AiSettings | null): Promise<void> {
   // Gone on already: what was sent to it as it replied, sent as the app started (steering.ts sendLeftOver).
   if (isBusy(id)) return;
   const chat = await store.thread(id);
-  // Asking the user what it asked before (answered since and about to go on, as the quit came): theirs, never cut off.
-  if (!chat || chat.asking?.length) return;
+  // Asking the user what it asked before (answered since and about to go on, as the quit came): theirs, never cut off. Or
+  // waiting for its model already (waitForModels).
+  if (!chat || chat.asking?.length || chat.failed?.model) return;
   const last = chat.messages.at(-1);
   if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !(await goesOnBySelf(store, chat))) return notResumed(store, id);
   if (!hasItsModel(chat, ai)) return waitForModel(store, chat, ai);

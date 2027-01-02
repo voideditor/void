@@ -39,10 +39,12 @@ async function isBack(): Promise<boolean> {
 /** One that can't go on by itself: left Interrupted, saying why, for the user's Resume; an agent's parent told it failed. */
 async function leave(store: Store, id: string): Promise<void> {
   await store.update(id, (t) => {
-    // Waited for no more, a model's said to be gone, not waited for.
-    if (t.failed?.model) t.failed.why = t.failed.why.replace(/^waiting for (.+)$/, "$1 isn't there");
+    // One that waited for its model, waited for no more (archived meanwhile), is as the quit left it: Interrupted, for Resume.
+    if (t.failed?.model) {
+      delete t.failed;
+      t.stopped = { at: Date.now(), by: "quit" };
+    }
     delete t.failed?.offline;
-    delete t.failed?.model;
   });
   stateChanged();
   await agentTurnEnded(id, "error");

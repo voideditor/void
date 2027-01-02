@@ -179,9 +179,9 @@ export function parentTools(ctx: ToolContext, store: Store) {
       inputSchema: z.object({ agent: YOURS }),
       execute: async ({ agent }) => {
         const child = await findUnder(store, await store.need(ctx.threadId), agent);
-        if (isBusy(child.id) || child.failed?.offline) {
+        if (isBusy(child.id) || child.failed?.offline || child.asking?.length) {
           // A reply going ends, and its end says who stopped it; one only asked for, or waiting for the connection, never starts,
-          // so nothing ends.
+          // so nothing ends; what a quit left one asking is put away (keptAsks.ts).
           const going = isGoing(child.id);
           stoppedBy(child.id, "parent");
           await interrupt(child.id);

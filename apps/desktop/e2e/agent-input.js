@@ -870,6 +870,29 @@ test("what a quit left asking that the app can't run again goes on told what the
   assert.deepEqual([saved.asking, saved.messages[1].parts[0].state, saved.messages[1].parts[0].errorText], [undefined, "output-error", SAID_NO.declined]);
 });
 
+test("what comes to a chat still asking what a quit left it asking waits in its queue for the reply that goes on: another chat's message, and the user's as the app starts", async (t) => {
+  const { acceptIncoming, sendLeftOver } = require("../dist/main/steering");
+  const data = require("../dist/main/data");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-queue-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const asking = [{ request: { id: "host", threadId: "c", kind: "questions", questions: [] } }];
+  const thread = { id: randomUUID(), projectId: null, worktreePath: null, worktreeLabel: "", title: "Ask", createdAt: 1, updatedAt: 1, asking, messages: [user("Ask me")] };
+  // Another chat's: queued, as it would be for the reply that asked, never in the chat before it goes on.
+  const incoming = structuredClone(thread);
+  assert.equal(acceptIncoming(incoming, { text: "Totals are in", id: randomUUID(), viaChat: { id: randomUUID(), title: "Totals" } }), "queued");
+  assert.deepEqual([incoming.messages.length, incoming.steers.map((s) => s.text)], [1, ["Totals are in"]]);
+  // The user's, queued as the last run quit: still queued as the app starts.
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const was = data.store;
+  data.store = store;
+  t.after(() => void (data.store = was));
+  await store.saveThread({ ...thread, steers: [{ id: randomUUID(), text: "Use 8%", queue: "now", createdAt: 3 }] });
+  await sendLeftOver();
+  const kept = await store.need(thread.id);
+  assert.deepEqual([kept.messages.length, kept.steers?.map((s) => s.text)], [1, ["Use 8%"]]);
+});
+
 test("signing out stops a chat still asking what a quit left it asking, which its note counts among the sessions it stops", async (t) => {
   const { keepAsking } = require("../dist/main/keptAsks");
   const { holdReplies } = require("../dist/main/replies");

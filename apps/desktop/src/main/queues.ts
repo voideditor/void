@@ -2,7 +2,7 @@ import { interrupt, sendSteers } from "./ai";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
 import { going, stopGoing } from "./replies";
-import { keptBy } from "./requests";
+import { keptBy, keptPastMessages } from "./requests";
 import { sendingNow, sendNext, takeBack, waitToSendNow } from "./steering";
 
 /**
@@ -58,12 +58,13 @@ export const sendNowSoon = (threadId: string) => waitToSendNow(threadId, (id) =>
  * now'ed"): that's cut, a tool's call as it runs too, and it's answered at once, in the same reply, where its agent can be cut into
  * (Steered.cutIn); else the reply's stopped for it, and the next answers it, taking in what's left queued as this one would have. A
  * reply that ended meanwhile has it already. One still asking what a quit left it asking has that cut, as the reply that asked
- * would have been, and the next answers what's sent (keptAsks.ts).
+ * would have been, and the next answers what's sent (keptAsks.ts); but for questions, which what's sent puts away (the user wrote
+ * instead), its reply going on with that and taking it in.
  */
 async function cutIn(threadId: string): Promise<void> {
   const reply = going(threadId);
   if (!reply) {
-    if (keptBy().includes(threadId)) await interrupt(threadId, true);
+    if (keptPastMessages(threadId)) await interrupt(threadId, true);
     return sendSteers(threadId);
   }
   if (!reply.stopped && (await reply.cutIn?.())) return;

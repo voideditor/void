@@ -296,6 +296,10 @@ export const liveReply = (threadId: string): UIMessage | null => going(threadId)
 const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] => (reply.state === "going" && reply.since !== null ? [[id, reply.since]] : []));
 /** Chats replying: one asked of its page, being set up, or streaming (a reply that ended stays till its next is asked for). */
 export const replyingThreads = (): string[] => [...replies.keys()];
+/** Chats a quit or a crash cut off, to go on by themselves once the window's drawn (resumeAfterQuit.ts): shown at work from its first frame, never Interrupted. */
+export const goingOnSoon = new Set<string>();
+/** As the page has them (AppState.replying): those replying, and those about to go on by themselves (goingOnSoon). */
+export const shownReplying = (): string[] => [...new Set([...replies.keys(), ...goingOnSoon])];
 /** Chats whose asks a quit left them with are being stopped (keptAsks.ts stopAsking): shown stopped from the frame it's pressed. */
 export const keptStopping = new Set<string>();
 

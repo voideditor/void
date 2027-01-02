@@ -729,6 +729,10 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   const back = structuredClone(config);
   config.codex.models = [{ id: "other", label: "Other" }];
   fs.writeFileSync(agents, JSON.stringify(config));
+  // One archived as it waited for its model (as an earlier run left it): waited for no more, left as the quit left it.
+  const at = Date.now();
+  const archived = { id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Old totals", createdAt: at, updatedAt: at, archivedAt: at, model: "codex/test", messages: [{ id: randomUUID(), role: "user", text: "Old totals", createdAt: at }], failed: { at, why: "waiting for Test", offline: true, model: true } };
+  fs.writeFileSync(path.join(first.data, "threads", archived.id + ".json"), JSON.stringify(archived));
   // Looked for every 50 ms here, its model every sixth look (main/backOnline.ts).
   process.env.VOID_ONLINE_EVERY_MS = "50";
   t.after(() => delete process.env.VOID_ONLINE_EVERY_MS);
@@ -761,6 +765,10 @@ test("a chat whose model isn't there as Void starts again waits for it, saying s
   for (const until = Date.now() + 10000; (await app.evaluate(() => globalThis.lookedFor)) !== "codex"; await delay(50)) if (Date.now() > until) assert.fail("Its model was never looked for");
   assert.equal((await page.evaluate(() => window.api.getState())).replying.includes(id), false);
   assert.deepEqual(await live.evaluate((c) => c.prompts), [], "never sent to another model");
+  await polled(() => {
+    const left = savedChats(first.data).find((c) => c.id === archived.id);
+    return left && !left.failed && left.stopped?.by === "quit";
+  }, "The archived one was still waited for");
   // Back: it goes on, from where it stopped, on its own model.
   await app.evaluate(() => (globalThis.back = true));
   const done = await finishedOnDisk(() => savedChats(first.data).find((c) => c.id === id));
@@ -981,6 +989,31 @@ test("a chat still asking what a quit left it asking is stopped by its Stop, as 
   const call = saved().messages[1].parts.find((p) => p.type === "tool-ask_user_options");
   assert.deepEqual([call.state, call.errorText], ["output-error", SAID_NO.stopped]);
   assert.equal(await page.locator(".interrupted-icon").count(), 0, "stopped by the user: no warning");
+  assert.deepEqual(errors, []);
+});
+
+test("a message sent as a question a quit left a chat asking shows puts it away, as a live one's would: its reply goes on told the user wrote instead, then answers it", async (t) => {
+  const first = await folderless(t);
+  await mockModel(first.app);
+  const input = first.page.locator(".new-chat [role=textbox]");
+  await input.fill(`/tool ask_user_options ${JSON.stringify({ questions: [taxQuestion] })}`);
+  await input.press("Enter");
+  await asksBox(first.page).getByText(taxQuestion.question, { exact: true }).waitFor();
+  const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const saved = () => savedChats(first.data).find((c) => c.id === id);
+  await first.app.close();
+  const { page, errors } = await first.relaunch(mockModel);
+  assert.deepEqual(await stillAsking(page, saved, taxQuestion.question), ["questions"]);
+  const box = page.locator(".thread-composer [role=textbox]");
+  await box.fill("Use the rate on the invoice");
+  await box.press("Enter");
+  await asksBox(page).waitFor({ state: "detached" });
+  const done = await finishedOnDisk(saved);
+  assert.deepEqual([done.asking, done.stopped], [undefined, undefined]);
+  const call = done.messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_options");
+  assert.deepEqual([call.state, call.output.skipped, call.output.note], ["output-available", true, "The user skipped this and wrote to you in the chat instead. Their message comes next."]);
+  assert.ok(done.messages.some((m) => m.role === "user" && m.text === "Use the rate on the invoice"), "what was sent, in the chat");
+  await page.locator(".messages:not([hidden])").getByText(/Use the rate on the invoice/).last().waitFor();
   assert.deepEqual(errors, []);
 });
 

@@ -32,10 +32,12 @@ export function toggleSession(place: RowPlace, id: string): void {
   change(place, next);
 }
 
-/** Those of `ids` that are folded on the board opened out: a chat just made or moved under them (boxTasks.ts, sessionDrag.tsx), or gone to there, shows. */
-export function unfoldOnBoard(ids: readonly string[]): void {
-  if (ids.some((id) => folded.board.has(id))) change("board", new Set([...folded.board].filter((id) => !ids.includes(id))));
+/** Those of `ids` folded there (`place`) opened out: a chat just made or moved under them (boxTasks.ts, sessionDrag.tsx), or gone to there, shows. */
+export function unfold(place: RowPlace, ids: readonly string[]): void {
+  if (ids.some((id) => folded[place].has(id))) change(place, new Set([...folded[place]].filter((id) => !ids.includes(id))));
 }
+
+export const unfoldOnBoard = (ids: readonly string[]): void => unfold("board", ids);
 
 const subscribe = (changed: () => void) => {
   listeners.add(changed);

@@ -63,7 +63,8 @@ function bridge() {
     window.copied = await createImageBitmap(await item.getType("image/png"));
   };
   window.bridge = {
-    platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
+    // A project's board where its page would be, as the checks' is (main.ts, --void-project-page).
+    projectPage: "board", platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
       if (name === "saveImage") window.saveRequest = args;
       if (name === "setup") return { needed: false };

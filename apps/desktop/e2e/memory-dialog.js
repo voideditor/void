@@ -30,7 +30,8 @@ function bridge() {
     },
   };
   window.bridge = {
-    platform: "darwin", home: "/tmp", pathOf: (file) => "/tmp/" + file.name,
+    // A project's board where its page would be, as the checks' is (main.ts, --void-project-page).
+    projectPage: "board", platform: "darwin", home: "/tmp", pathOf: (file) => "/tmp/" + file.name,
     on: (event, listener) => {
       (events[event] ??= new Set()).add(listener);
       return () => events[event].delete(listener);

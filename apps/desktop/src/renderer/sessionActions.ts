@@ -19,11 +19,14 @@ import { showError } from "./ui/ErrorPopups";
 /** The folder its own chat works in, if it's one the app made: it goes with it (main/sessionLife.ts). Any other stays as it is. */
 const folderOf = (s: Shell, { projectId, worktreePath }: ThreadInfo) => s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath && w.own);
 
-/** Its page left for its board, as it goes, and so is a board's box set on the folder that goes with it. Another session's page stays shown, though it works in the same folder. */
+/**
+ * Its page left for its project's, as it goes, and so is a board's box set on the folder that goes with it: that one's page, or
+ * its board, as it was (docs/design.md, A project's page). Another session's page stays shown, though it works in the same folder.
+ */
 function leave(s: Shell, chat: ThreadInfo): void {
   const folder = folderOf(s, chat);
   const onFolder = !!folder && !!chat.projectId && s.view.kind !== "thread" && showing(s.state, s.view, chat.projectId, folder.path);
-  if (s.taskRoot?.id === chat.id || onFolder) s.startNew(boardTarget(s.state.projects, chat.projectId, folder?.path));
+  if (s.taskRoot?.id === chat.id || onFolder) s.startNew(boardTarget(s.state.projects, chat.projectId, folder?.path), s.setView, s.view.kind === "new" ? s.view.page : undefined);
 }
 
 /**

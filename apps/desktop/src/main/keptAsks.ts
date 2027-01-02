@@ -28,6 +28,8 @@ type Answering = { store: Store; goOn: (id: string) => void; changed: () => void
 
 /** Their answers, by request (its call's ID): in memory alone (a key's never written), till the reply that goes on takes them. */
 const answers = new Map<string, RequestAnswer>();
+/** The chats answered all of it, till their reply goes on with it (goOnWith): a Stop meanwhile stops that too (stopAsking). */
+const goingOn = new Set<string>();
 
 /** Whether the chat waits on the user for what a quit left it asking: its reply goes on only once all of it's answered. */
 export const stillAsking = (chat: Pick<Thread, "asking">): boolean => !!chat.asking?.some((ask) => !ask.answered);
@@ -66,7 +68,9 @@ async function answered({ store, goOn, changed }: Answering, { of, id }: { of: s
       return t.asking ?? [];
     });
     changed();
-    if (asking.length > 0 && asking.every((ask) => ask.answered)) goOn(of);
+    if (asking.length === 0 || !asking.every((ask) => ask.answered)) return;
+    goingOn.add(of);
+    goOn(of);
   } catch (err) {
     console.error("Couldn’t go on with what a chat was asking as Void quit:", err);
   }
@@ -87,7 +91,7 @@ export function dropKept(chat: Pick<Thread, "id">): string[] {
  */
 export async function stopAsking(store: Store, id: string, { keepSteers, changed }: { keepSteers: boolean; changed: () => void }): Promise<boolean> {
   const asked = new Set(dropKept({ id }));
-  if (asked.size === 0) return false;
+  if (!goingOn.delete(id) && asked.size === 0) return false;
   keptStopping.add(id);
   changed();
   try {
@@ -176,7 +180,9 @@ export async function goOnAnswered(produce: (told: string[]) => Promise<Produced
  */
 async function goOnWith(thread: Thread, ctx: ToolContext, store: Store, entry: Going): Promise<GoneOn> {
   const asking = thread.asking ?? [];
-  if (asking.length === 0) return { told: [], chunks: [] };
+  // Stopped as it was set up: its Stop took what it asked away (stopAsking).
+  if (asking.length === 0 || ctx.signal.aborted) return { told: [], chunks: [] };
+  goingOn.delete(thread.id);
   delete thread.asking;
   await store.update(thread.id, (t) => {
     delete t.asking;

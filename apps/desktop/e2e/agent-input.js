@@ -843,6 +843,59 @@ test("what a quit left a chat asking is asked again as the app starts, and asked
   assert.equal(await stopAsking(store, stopped, { keepSteers: false, changed: () => {} }), false);
 });
 
+test("what a quit left asking that the app can't run again goes on told what the user said: an agent's own call not allowed, an answer with no call", async (t) => {
+  const { goOnAnswered, keepAsking } = require("../dist/main/keptAsks");
+  const { SAID_NO } = require("../dist/shared/saidNo");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-own-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const id = randomUUID();
+  const own = { type: "dynamic-tool", toolName: "Run command", toolCallId: "npm-1", state: "input-available", input: { command: "npm test" } };
+  const approval = { id: "npm-1", threadId: id, kind: "approval", tool: "Run command", summary: "npm test" };
+  const question = { id: "which", threadId: id, kind: "questions", questions: [{ question: "Which host?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }] };
+  await store.saveThread({ id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ship", createdAt: 1, updatedAt: 1, messages: [user("Ship it"), { id: "r", role: "assistant", text: "", createdAt: 2, parts: [own] }], asking: [{ request: approval }, { request: question }] });
+  const went = [];
+  await keepAsking(store, { goOn: (chat) => went.push(chat), changed: () => {} });
+  answerRequest("npm-1", false);
+  answerRequest("which", { "Which host?": "Local" });
+  for (const until = Date.now() + 5000; went.length === 0; await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("It never went on");
+  assert.deepEqual(went, [id]);
+  let told = null;
+  const entry = {};
+  await goOnAnswered(async (words) => ((told = words), { chunks: new ReadableStream({ start: (c) => c.close() }) }), { thread: await store.need(id), ctx: { ...ctx, threadId: id, requestTarget: { threadId: id } }, store, entry });
+  assert.deepEqual(told, ["- Run command: npm test: the user didn't allow it.", '- Which host?: the user answered {"Which host?":"Local"} after Void restarted, but the call didn\'t finish. Make it again if you still need it.']);
+  assert.equal(entry.allowed, undefined, "nothing allowed to be made again");
+  const saved = await store.need(id);
+  assert.deepEqual([saved.asking, saved.messages[1].parts[0].state, saved.messages[1].parts[0].errorText], [undefined, "output-error", SAID_NO.declined]);
+});
+
+test("signing out stops a chat still asking what a quit left it asking, which its note counts among the sessions it stops", async (t) => {
+  const { keepAsking } = require("../dist/main/keptAsks");
+  const { holdReplies } = require("../dist/main/replies");
+  const { runningSessions } = require("../dist/shared/sessionState");
+  const ai = require("../dist/main/ai");
+  const dir = await mkdtemp(path.join(tmpdir(), "kept-out-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const store = new Store(dir);
+  await mkdir(path.join(dir, "threads"));
+  const id = randomUUID();
+  const asking = [{ request: { id: "host", threadId: id, kind: "questions", questions: [] } }];
+  const chat = { id, projectId: null, worktreePath: null, worktreeLabel: "", title: "Ask", createdAt: 1, updatedAt: 1, asking, messages: [user("Ask me")] };
+  await store.saveThread(chat);
+  await keepAsking(store, { goOn: () => {}, changed: () => {} });
+  const state = { threads: [chat, { ...chat, id: randomUUID(), asking: undefined }], replying: [], stopping: [], requests: [], teammateRequests: [], subagents: {}, work: {}, reviewRuns: [] };
+  assert.equal(runningSessions(state), 1);
+  // Its Stop, as every reply's (stopSessions.ts): what it asks stopped (keptAsks.ts stopAsking, through interrupt).
+  const stopped = [];
+  t.mock.method(ai, "interrupt", async (chatId) => void stopped.push(chatId));
+  t.mock.method(require("../dist/main/agent/agents"), "stoppedEarly", async () => {});
+  t.after(() => holdReplies(false));
+  require("../dist/main/stopSessions").stopSessions();
+  for (const until = Date.now() + 5000; !stopped.includes(id); await new Promise((r) => setTimeout(r, 10))) if (Date.now() > until) assert.fail("It was never stopped");
+  require("../dist/main/keptAsks").dropKept({ id });
+});
+
 test("a reply the last run left, quit or crashed, is taken in as the app starts: what it asked left asking, any other call under way ended as cut off", async (t) => {
   const { recoverReplies } = require("../dist/main/replyDrafts");
   const { SAID_NO } = require("../dist/shared/saidNo");

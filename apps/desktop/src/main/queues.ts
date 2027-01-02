@@ -1,7 +1,8 @@
-import { sendSteers } from "./ai";
+import { interrupt, sendSteers } from "./ai";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
 import { going, stopGoing } from "./replies";
+import { keptBy } from "./requests";
 import { sendingNow, sendNext, takeBack, waitToSendNow } from "./steering";
 
 /**
@@ -39,6 +40,9 @@ async function flushNow(threadId: string): Promise<void> {
     before.onTakesInput = () => void flushNow(threadId);
     return;
   }
+  // Still asking what a quit left it asking (keptAsks.ts): it waits in its queue, as it would have for the reply that asked, for the
+  // one that goes on once that's answered.
+  if (!before && keptBy().includes(threadId)) return;
   if (!(await sendingNow(threadId))) return;
   const reply = going(threadId);
   if (reply?.takesInput && !reply.stopped) reply.onQueued?.();
@@ -53,11 +57,15 @@ export const sendNowSoon = (threadId: string) => waitToSendNow(threadId, (id) =>
  * What's being sent now, whatever the agent's doing (the user's ask, Dec 26: every provider "can properly be both steered and 'Send
  * now'ed"): that's cut, a tool's call as it runs too, and it's answered at once, in the same reply, where its agent can be cut into
  * (Steered.cutIn); else the reply's stopped for it, and the next answers it, taking in what's left queued as this one would have. A
- * reply that ended meanwhile has it already.
+ * reply that ended meanwhile has it already. One still asking what a quit left it asking has that cut, as the reply that asked
+ * would have been, and the next answers what's sent (keptAsks.ts).
  */
 async function cutIn(threadId: string): Promise<void> {
   const reply = going(threadId);
-  if (!reply) return sendSteers(threadId);
+  if (!reply) {
+    if (keptBy().includes(threadId)) await interrupt(threadId, true);
+    return sendSteers(threadId);
+  }
   if (!reply.stopped && (await reply.cutIn?.())) return;
   if (going(threadId) !== reply) return;
   interruptFor(threadId);

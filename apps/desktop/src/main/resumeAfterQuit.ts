@@ -1,4 +1,3 @@
-import { rm } from "node:fs/promises";
 import path from "node:path";
 import { settingsOf } from "../shared/chatSettings";
 import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
@@ -10,38 +9,38 @@ import { stateChanged, steered } from "./state";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
 
 // The chats a quit (an update's restart too) cut off as they replied go on by themselves once the app's started again and its
-// window's drawn, as Resume would have them (renderer/Resume.tsx). A crash or a kill leaves no list: the replies it cut off, as
-// their drafts have them, go on so too, once (Mathew's call, Jan 2): one that was itself going on after a crash, cut off again,
-// waits for Resume, so a crash can't repeat. What was asking the user is left asking (keptAsks.ts).
+// window's drawn, as Resume would have them (renderer/Resume.tsx). A crash or a kill leaves no list of them, but the run's mark
+// (`running`): the replies it cut off, as their drafts have them, go on so too, once (Mathew's call, Jan 2): one that was itself
+// going on after a crash, cut off again, waits for Resume, so a crash can't repeat. What was asking the user is left asking
+// (keptAsks.ts).
 
 const fileOf = (store: Store) => path.join(store.dir, "resume-after-quit.json");
 
 /** Read as the app starts, gone on with once its window's drawn. */
 let waiting = new Set<string>();
 
-/**
- * As the app quits, once its replies are saved (replyDrafts.ts): the chats it cut off, and any it hadn't got to going on with.
- * Written with none too: the list's there as the app starts only after a quit, not a crash.
- */
+/** As the app quits, once its replies are saved (replyDrafts.ts): the chats it cut off, and any it hadn't got to going on with. */
 export async function rememberCutOff(store: Store, replying: readonly string[]): Promise<void> {
   await writeJson(fileOf(store), { threads: [...new Set([...replying, ...waiting])] });
 }
 
 /**
- * As the app starts, before any reply does: the chats the last quit cut off; with no list, the last run crashed, and the replies it
- * cut off go on (`recovered`: replyDrafts.ts), but those going on by themselves after a crash as it came (`again`), which are left for
- * Resume. Read once: a crash before they go on doesn't repeat it.
+ * As the app starts, before any reply does: the chats the last quit cut off; the run marked in their list's place till it quits
+ * (rememberCutOff), so a mark found is a crash's, and then the replies it cut off go on (`recovered`: replyDrafts.ts), but those
+ * going on by themselves after a crash as it came (`again`), which are left for Resume. Neither found, the last run was an earlier
+ * version's (it leaves no list with none to go on), and its replies wait for Resume. Read once: a crash before they go on doesn't
+ * repeat it.
  */
 export async function takeCutOff(store: Store, recovered: { cut: string[]; again: string[] }): Promise<ReadonlySet<string>> {
   const file = fileOf(store);
-  const saved = await readJson<{ threads?: unknown }>(file).catch(() => null);
-  await rm(file, { force: true }).catch(() => {});
-  if (!saved) {
+  const saved = await readJson<{ threads?: unknown; running?: unknown }>(file).catch(() => null);
+  await writeJson(file, { threads: [], running: true }).catch((err: unknown) => console.error("Couldn't mark this run:", err));
+  if (saved?.running === true) {
     waiting = new Set(recovered.cut);
     for (const id of waiting) afterCrash.add(id);
     return waiting;
   }
-  const ids = Array.isArray(saved.threads) ? saved.threads : [];
+  const ids = Array.isArray(saved?.threads) ? saved.threads : [];
   waiting = new Set(ids.filter((id): id is string => typeof id === "string" && isThreadId(id)));
   return waiting;
 }
@@ -87,6 +86,18 @@ function modelName(model: string, ai: AiSettings): string {
   const [provider = "", ...rest] = model.split("/");
   const by = ai.providers.find((p) => p.id === provider)?.name;
   return by ? `${rest.join("/")} (${by})` : model;
+}
+
+/** As the app starts, before its window's drawn: those the last quit cut off whose own model isn't there say they wait for it (waitForModel). */
+export async function waitForModels(store: Store): Promise<void> {
+  const ai = waiting.size > 0 ? await aiSettings().catch(() => null) : null;
+  if (!ai) return;
+  for (const id of waiting) {
+    const chat = await store.thread(id);
+    if (!chat?.model || chat.stopped?.by !== "quit" || chat.asking?.length || hasItsModel(chat, ai) || !(await goesOnBySelf(store, chat))) continue;
+    await waitForModel(store, chat, ai);
+    waiting.delete(id);
+  }
 }
 
 /**

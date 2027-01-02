@@ -50,8 +50,9 @@ export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "tex
   thread.updatedAt = source.createdAt;
   // Another chat cannot undo Stop. Its message waits in the transcript for the next turn, as it does for a lost connection's.
   const paused = source.viaChat && (thread.stopped || thread.failed?.offline || reply?.stopped);
-  // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up.
-  if (reply && (paused ? !!thread.steers?.length : !reply.over)) {
+  // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up. One still asking what a quit
+  // left it asking queues it, as the reply that asked would have, for the one that goes on (keptAsks.ts).
+  if ((reply && (paused ? !!thread.steers?.length : !reply.over)) || (!reply && !!thread.asking?.length)) {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
     return "queued";
   }
@@ -224,5 +225,6 @@ export function appendSteers(thread: Thread, steers = thread.steers): Message[] 
 /** Steers left as the app last quit, with the reply they waited for: sent as the app starts, none replied to till the user writes
  * again. Those that ask for nothing (Steer.quiet) wait on, for that reply as it goes on, so it's told to, not only of them. */
 export async function sendLeftOver(): Promise<void> {
-  for (const thread of await store.threads()) if (thread.steering) await takeSteers(thread.id, undefined, "asking");
+  // But a chat's still asking what the quit left it asking (keptAsks.ts): they wait for the reply that goes on once that's answered.
+  for (const thread of await store.threads()) if (thread.steering && !thread.asking?.length) await takeSteers(thread.id, undefined, "asking");
 }

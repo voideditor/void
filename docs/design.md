@@ -776,8 +776,9 @@ saves it (`ReplyDraft.endCalls`); any other left unfinished (a command, a plugin
 Stopped, its model or agent told it may or may not have done what it does, to check before doing it again (`SAID_NO.cutShort`;
 till Jan 2 such a call was left out of the saved reply, as if never made: Andrew's of Dec 20).
 After a crash or a Force Quit, the same, once (Mathew's call, Jan 2, over Andrew's of Dec 22: nothing went on by itself): the
-replies it cut off, as their drafts have them, go on by themselves as Void starts again; a quit always leaves its list
-(`resume-after-quit.json`), so none there is a crash's. One that was itself going on after a crash, cut off by another
+replies it cut off, as their drafts have them, go on by themselves as Void starts again: a run marks itself in a quit's list's
+place (`resume-after-quit.json`) till it quits, so the mark found is a crash's (neither found, the last run was an earlier
+version's, and its replies wait for Resume). One that was itself going on after a crash, cut off by another
 (`Snapshot.afterCrash`), is left Interrupted, for Resume, so a crash can't repeat.
 A reply that fails is Interrupted too, on its rows and tab as well, never an error popup's, nor said as if it were the reply
 (the user's calls, Dec 24: "i thought they would show as interrupted or something", "why is it appearing as a plaintext
@@ -2271,7 +2272,9 @@ on, the same reply, as if no quit had come: the agent's own program went with th
 Void with its answer, its result where it was, and a coding agent, whose record the quit lost, is told what each came to
 ([docs/README_api.md](README_api.md)); an agent's own call to allow (an ACP agent's, Codex's), which only its program could run,
 ends saying it didn't, its agent's told so, and its call made again is allowed without asking. It goes on once all it asked is
-answered; what's sent meanwhile waits for it, as it would have for the reply that asked (a question put away by it, as ever). Its
+answered; what's sent meanwhile waits in its queue for it, as it would have for the reply that asked (a question put away by it,
+as ever), and its Send now, or Stop with some queued, puts what was asked away and has it answered next, as it would have cut
+that reply. Its
 Stop (its own, its parent's, signing out, an archive, a reset or an edit) puts what it asked away, as it would have that reply's.
 Any other call the reply had under way as Void closed ends cut off, opening to Stopped (Interrupted).
 An agent's tool never just refuses what the user could allow: it asks, and fails only if they say no or it can't be done (the

@@ -158,7 +158,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   };
   const asks = useChatAsks({ thread, messages, replying, requests, onAnswer, onSay: (text) => void send(text, true).catch(() => {}) });
   const resume = useResume(useStoppedShown(thread, !!stopping), { replying, draft, reply, scroll });
-  const working = replying && !asks.waiting;
+  // Still asking what a quit left it asking, all of it answered here: at work from this frame, as a reply going on with it is.
+  const working = midTurn && !asks.waiting;
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);
@@ -210,7 +211,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
  */
 function useTurn(thread: Thread, messages: UIMessage[], replying: boolean, stopping: boolean) {
   // Answered, till its reply takes over (main/keptAsks.ts goOnWith): never Send between the two.
-  const asking = !stopping && !thread.stopped && !!thread.asking?.length;
+  const asking = !stopping && !thread.stopped && !thread.failed && !!thread.asking?.length;
   const midTurn = replying || asking;
   const plan = useMemo(() => (midTurn && !stopping && !thread.stopped ? latestPlan(messages) : null), [messages, midTurn, stopping, thread.stopped]);
   return { asking, midTurn, plan };

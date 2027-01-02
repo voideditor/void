@@ -71,8 +71,9 @@ export const isModel = (id: unknown): id is string => typeof id === "string" && 
  */
 export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
   const reply = replies.get(threadId);
-  // None going, it may be asking what a quit left it asking: that's stopped (keptAsks.ts).
-  if (!reply && (await stopAsking(app().store, threadId, { keepSteers, changed: app().onChange }))) return;
+  // What a quit left it asking, or its answers its reply's about to go on with, stopped too (keptAsks.ts); with none going, that's all.
+  const asked = await stopAsking(app().store, threadId, { keepSteers, changed: app().onChange });
+  if (asked && reply?.state !== "going") return void replies.delete(threadId);
   // Stop as the reply ends for a message the user sent (interruptFor): the message stays, and nothing answers it.
   if (reply?.state === "going" && reply.interrupted && !keepSteers) reply.halted = true;
   if (reply?.state !== "asked") {

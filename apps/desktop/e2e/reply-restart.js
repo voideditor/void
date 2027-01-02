@@ -216,7 +216,8 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   // The resumed reply's own draft goes a moment after the chat's saved.
   for (const until = Date.now() + 5000; fs.existsSync(draft) && Date.now() < until;) await delay(25);
   assert.equal(fs.existsSync(draft), false);
-  assert.equal(fs.existsSync(path.join(first.data, "resume-after-quit.json")), false);
+  // The list read, and this run marked in its place till it quits: a crash leaves the mark (main/resumeAfterQuit.ts).
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(first.data, "resume-after-quit.json"), "utf8")), { threads: [], running: true });
   const prompts = await next.evaluate((c) => c.prompts);
   assert.equal(prompts.length, 1);
   assert.ok(prompts[0].includes(text));
@@ -980,6 +981,33 @@ test("a chat still asking what a quit left it asking is stopped by its Stop, as 
   const call = saved().messages[1].parts.find((p) => p.type === "tool-ask_user_options");
   assert.deepEqual([call.state, call.errorText], ["output-error", SAID_NO.stopped]);
   assert.equal(await page.locator(".interrupted-icon").count(), 0, "stopped by the user: no warning");
+  assert.deepEqual(errors, []);
+});
+
+test("a chat still asking what a quit left it asking, reset, asks no more; Undo reset brings its turn back as a Stop would have left it", async (t) => {
+  const first = await folderless(t);
+  await mockModel(first.app);
+  const input = first.page.locator(".new-chat [role=textbox]");
+  await input.fill(`/tool ask_user_options ${JSON.stringify({ questions: [taxQuestion] })}`);
+  await input.press("Enter");
+  await asksBox(first.page).getByText(taxQuestion.question, { exact: true }).waitFor();
+  const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const saved = () => savedChats(first.data).find((c) => c.id === id);
+  await first.app.close();
+  const { page, errors } = await first.relaunch(mockModel);
+  assert.deepEqual(await stillAsking(page, saved, taxQuestion.question), ["questions"]);
+  await page.evaluate(([chat, to]) => window.api.resetChat(chat, to), [id, saved().messages[0].id]);
+  await asksBox(page).waitFor({ state: "detached" });
+  const reset = saved();
+  assert.deepEqual([reset.asking, reset.stopped, reset.messages.length, reset.reset?.stopped?.by], [undefined, undefined, 0, "you"]);
+  assert.deepEqual((await page.evaluate(() => window.api.getState())).requests, []);
+  await page.evaluate((chat) => window.api.undoReset(chat), id);
+  await polled(() => saved().messages.length === 2, "Undo reset never brought its turn back");
+  const back = saved();
+  assert.deepEqual([back.asking, back.stopped?.by], [undefined, "you"]);
+  const call = back.messages[1].parts.find((p) => p.type === "tool-ask_user_options");
+  assert.deepEqual([call.state, call.errorText], ["output-error", SAID_NO.stopped]);
+  await page.locator(resumeButton).waitFor();
   assert.deepEqual(errors, []);
 });
 

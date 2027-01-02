@@ -179,7 +179,8 @@ test("messages to other chats cut off by one sent now: its agent's told once wha
   await chat.reply({ steers, ctx, store, outputs });
   const sam = `[send_message to Sam Rivera’s “Review totals” (${elsewhere}): `;
   const [gone, waited] = outputs;
-  assert.deepEqual(outputs.map((o) => o.status), ["unconfirmed", "not-sent"]);
+  assert.deepEqual(outputs.map((o) => o.status), ["unconfirmed", "not-sent", "not-sent"]);
+  assert.deepEqual(outputs[2], { id: elsewhere, title: "", status: "not-sent", note: "The user stopped this. It wasn’t sent." }, "one asked for before it's heard never begins, and says so");
   assert.equal(told[0], `<cut-off-as-you-sent>\n${sam}unconfirmed, inboxId the-id] ${gone.note}\n${sam}not-sent] ${waited.note}\n</cut-off-as-you-sent>\n\nNow this`);
   assert.equal(told[1], "And this", "told once");
   assert.deepEqual([begun, left], [["Gone", "Waiting"], ["Gone"]], "what it's told wasn't sent never goes");

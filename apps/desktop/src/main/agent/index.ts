@@ -20,7 +20,7 @@ import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
 import { reviewerPrompt, reviewerTools } from "./review";
 import { botLines, prBotTools } from "./prBots";
-import { sendTools } from "./sendMessage";
+import { neverBegun, sendTools } from "./sendMessage";
 import { sessionTools } from "./sessions";
 import { shellTools, taskTools } from "./shell";
 import { teamLines } from "./team";
@@ -53,7 +53,7 @@ export const createTools = (ctx: ToolContext, store: Store): ToolSet => stoppabl
  * Each call ended as its reply's stopped (the user's Stop, or its parent's), whatever it's doing, saying who stopped it
  * (stoppedWords): its tool's own work stops as `ctx.signal` tells it (a command killed, a wait given up). What a call set going
  * in the background goes on: a command run in the background, a background agent not waited on, a preview's server. One made
- * once it's stopped doesn't begin.
+ * once it's stopped doesn't begin, and a message then says it wasn't sent.
  */
 function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
   const { signal } = ctx;
@@ -81,8 +81,10 @@ function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
   const each = Object.entries(tools).map(([name, tool]) => {
     if (!tool.execute) return [name, tool] as const;
     // Called on its tool, as the AI SDK calls it.
-    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) =>
-      signal.aborted ? Promise.reject(new Error(stoppedWords(ctx.threadId))) : result(tool.execute?.(input, options), options);
+    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) => {
+      if (!signal.aborted) return result(tool.execute?.(input, options), options);
+      return name === "send_message" ? neverBegun(ctx, input) : Promise.reject(new Error(stoppedWords(ctx.threadId)));
+    };
     return [name, { ...tool, execute }] as const;
   });
   return Object.fromEntries(each);

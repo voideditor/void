@@ -3784,7 +3784,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     what was sent with Enter that the agent has yet to read (it's in a long call): at once, whatever the agent's doing (Andrew's,
     Dec 26: "does Send now even do anything right now?", as it went in at the next step too; "can we make sure all the big
     providers - claude, codex, cursor, and the others - can properly be both steered and 'Send now'ed"). The same for every agent
-    ([docs/README_api.md](README_api.md)): what it's doing is cut, a tool's call as it runs too, which ends Stopped, and it answers them
+    ([docs/README_api.md](README_api.md)): what it's doing is cut, a tool's call as it runs too, which ends Stopped (a message it was sending, as what became of it, which it's told), and it answers them
     next, in the same reply (`Steered.cutIn`), told what it had written if that's cut off, and, before them, what it had been given
     and hadn't read: cut, an agent can lose that. An API key's model's reply is stopped, as Stop stops it, and the next answers, as
     is an agent's that isn't cut within 5 s (`interruptFor`).

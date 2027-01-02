@@ -3,6 +3,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GROUPS_ON, STATUS_FIRST } from "../shared/labels";
 import { ownsSession, type AppState, type Project, type RepoReviewer, type ThreadInfo } from "../shared/types";
 import { botMenu, BotPrMark } from "./BoardReviews";
+import { BotName, BotState } from "./reviewIcons";
 import { useOpenIn } from "./fileMenu";
 import { useFoldedSessions } from "./foldedSessions";
 import { rowsOf, type BoardActions, type MenuContext, type Statuses } from "./Kanban";
@@ -119,7 +120,7 @@ function BotItem({ bot, color, selected, renaming, setRenaming, actions }: { bot
       if (name && name !== bot.name) actions.renameReview(bot.id, name);
     };
     return (
-      <RenameRow data-bot={bot.name} end={<span className="row-end" />}>
+      <RenameRow data-bot={bot.name} end={<span className="row-end"><BotState botId={bot.id} className="row-mark" /></span>}>
         {icon}
         <NameInput className="row-input" label="Name" value={bot.name} onDone={done} />
       </RenameRow>
@@ -130,13 +131,14 @@ function BotItem({ bot, color, selected, renaming, setRenaming, actions }: { bot
     <RightClickMenu entries={menu}>
       <Row
         icon={icon}
-        label={bot.name}
+        label={<BotName bot={bot} />}
         selected={selected}
         onClick={() => actions.openReview(bot)}
         onDoubleClick={() => setRenaming(bot.id)}
         after={<BotPrMark bot={bot} />}
         end={
           <span className="row-end">
+            <BotState botId={bot.id} className="row-mark" />
             <span className="row-buttons">
               <MoreMenu entries={menu} />
             </span>
@@ -216,8 +218,7 @@ function TaskItem({ row, depth, open, selected, context, renaming, onRenamed, on
     );
   }
   const menu = menuIn(row, context);
-  // Folded, its agents' lines and pull requests too (rowDetails), as on the board.
-  const { lines, history } = rowDetails(row, context, open);
+  const { lines, history } = rowDetails(row, context);
   return (
     <RightClickMenu entries={menu}>
       <Row

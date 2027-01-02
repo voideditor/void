@@ -156,7 +156,7 @@ const ready = (got) => got.chosen === "Providers" && got.focused && got.lit === 
   await page.waitForSelector(".page.settings .connect-list .command-input");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Toggles", "Notifications", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"]),
     "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );

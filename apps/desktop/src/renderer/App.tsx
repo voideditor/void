@@ -34,6 +34,7 @@ import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { useShareAsk } from "./ShareTeamDialog";
 import { useShell, type Box, type Shell as ShellModel, type View } from "./shell";
+import { useBotErrors } from "./useBotErrors";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, type KeptTabs } from "./SideChats";
 import { KeptPlace } from "./kept";
@@ -45,7 +46,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { PageLoading } from "./ui/PageLoading";
 import { Split } from "./ui/Split";
 import "./panels.css";
-import { pastMerge, useSeen } from "./seen";
+import { pastMerge, useSeen, useShows } from "./seen";
 import { DragLook } from "./sessionDrag";
 import { restoreOf } from "./boardStatus";
 import { focusSide } from "./sideFocus";
@@ -93,6 +94,7 @@ const popupBoundaryOf = ({ sideShown, panes }: ShellModel, chatPane: HTMLDivElem
 function Shell({ state }: { state: AppState }) {
   const shell = useShell(state);
   const { actions, sideActions } = useShellActions(shell);
+  useBotErrors(shell, actions);
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
   const [chatPane, onChatPane] = useState<HTMLDivElement | null>(null);
   const { view } = shell;
@@ -105,6 +107,7 @@ function Shell({ state }: { state: AppState }) {
   const sideKept = useKeptChats(shownSideChats(shell), state.threads);
   useHeldKept([...kept.kept, ...sideKept.kept]);
   const tabsKept = useKeptTabs(shell);
+  useShows([shell.chatInSight?.id ?? [], shownSideChats(shell)].flat(), shell.covered);
   useTeamsRead(state.cloud);
   // A team joined elsewhere: whether to share with it, asked here, in the app (not over getting started).
   useShareAsk(state.cloud);

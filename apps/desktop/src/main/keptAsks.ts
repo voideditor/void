@@ -1,13 +1,14 @@
 import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage, UIMessageChunk } from "ai";
 import { SAID_NO } from "../shared/saidNo";
-import type { RequestAnswer, Thread, UserRequest } from "../shared/types";
+import type { OutsideUse, RequestAnswer, Thread, UserRequest } from "../shared/types";
 import { createTools, type ToolContext } from "./agent";
 import type { Produced } from "./agent/loop";
+import { autoApprovedIn, saved } from "./chatSettings";
 import { contentOf } from "./cli-agents/reply";
 import { messageOf } from "./cli-agents/types";
 import { emit } from "./ipc";
-import { keptStopping, saveStop, stoppedWords, type Going } from "./replies";
-import { forgetKept, keep, requestLabel } from "./requests";
+import { asking, keptStopping, saveStop, stoppedWords, type Going } from "./replies";
+import { forgetKept, keep, requestApproval, requestLabel } from "./requests";
 import type { Store } from "./store";
 
 // What a reply was asking the user as the app quit (a question, a call to allow, a key, a plugin, a session to start…), kept
@@ -110,10 +111,24 @@ export async function stopAsking(store: Store, id: string, { keepSteers, changed
 }
 
 /**
- * An approval decided already (ai.ts approval): one a quit left asking, answered since, as its call runs again; or, as its reply
- * goes on, an agent's own call the user allowed after the quit, made again (Going.allowed), allowed once.
+ * Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile
+ * (Going.asking). One a quit left asking, allowed or not since, goes as they said: run again by the app, or (an agent's own) made
+ * again by its agent (keptApproval).
  */
-export function keptApproval(entry: Going, { id, tool, summary, always }: { id: string; tool: string; summary: string; always: boolean }): boolean | "always" | undefined {
+export const approvalOf =
+  (ctx: ToolContext, entry: Going, always: boolean, { store, onChange }: { store: Store; onChange: () => void }) =>
+  async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string } | { outside: OutsideUse }): Promise<boolean | "always"> => {
+    const decided = keptApproval(entry, { id: toolCallId, tool, summary, always }) ?? (autoApprovedIn(await store.info(ctx.requestTarget.threadId), await saved().catch(() => ({}))) || undefined);
+    if (decided !== undefined) return decided;
+    ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
+    return asking(entry, requestApproval({ ...ctx.requestTarget, id: toolCallId, tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, onChange, ctx.threadId));
+  };
+
+/**
+ * An approval decided already (approvalOf): one a quit left asking, answered since, as its call runs again; or, as its reply goes
+ * on, an agent's own call the user allowed after the quit, made again (Going.allowed), allowed once.
+ */
+function keptApproval(entry: Going, { id, tool, summary, always }: { id: string; tool: string; summary: string; always: boolean }): boolean | "always" | undefined {
   const answer = keptAnswer(id);
   const at = answer === undefined ? (entry.allowed?.findIndex((a) => a.tool === tool && a.summary === summary) ?? -1) : -1;
   const kept = at < 0 ? answer : entry.allowed?.splice(at, 1)[0]?.answer;

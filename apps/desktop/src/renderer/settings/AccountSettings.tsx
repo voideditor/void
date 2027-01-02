@@ -6,7 +6,7 @@ import { useConnectGitHub, useGitHub } from "../ConnectGitHub";
 import { showError } from "../ui/ErrorPopups";
 import { showGettingStarted } from "../gettingStarted";
 import { accountQuery, linkedQuery, queryClient, stateKey } from "../queries";
-import { runningSessions } from "../sessionState";
+import { runningSessions } from "../../shared/sessionState";
 import type { AppState } from "../../shared/types";
 import { IconAction, Setting } from "./ProjectSettings";
 import "./Settings.css";

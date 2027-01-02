@@ -17,7 +17,7 @@ import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import type { dragFrom } from "./sessionDrag";
-import type { ChatState } from "./sessionState";
+import type { ChatState } from "../shared/sessionState";
 import { TriggerMark } from "./Triggers";
 import { IconIn, markOf, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
@@ -38,7 +38,7 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
 export type RowEvent = { kind: "push"; at: number; branch: string } | { kind: "pr"; at: number | null; pr: RowPr };
 
 /** A history's order, newest first; a pull request with no date (a teammate's GitHub hasn't listed: remoteHistory), last. */
-export const newestFirst = (a: RowEvent, b: RowEvent) => (b.at ?? 0) - (a.at ?? 0);
+const newestFirst = (a: RowEvent, b: RowEvent) => (b.at ?? 0) - (a.at ?? 0);
 
 /** When a pull request was last moved on: merged, closed, else opened. */
 const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | "closedAt">) => pr.mergedAt || (pr.state === "CLOSED" ? pr.closedAt : 0) || pr.createdAt;
@@ -141,7 +141,7 @@ interface TaskRowProps extends Nested {
   onOpen: (e?: MouseEvent) => void;
   /** Its pushes and pull requests, if any. */
   history: ReactNode;
-  /** Its lines (+N −M: rowMenus.tsx rowDetails): its own; folded, its agents' too. */
+  /** Its lines (+N −M: rowMenus.tsx rowDetails): its own alone. */
   lines: ReactNode;
   /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
   relabel?: Relabel | undefined;
@@ -275,8 +275,7 @@ function runsOf(history: RowEvent[]): EventRun[] {
 /**
  * What its button shows, what's still open (the user's call, Jan 1, of four shown: "should we show pushes if there are prior
  * merges/prs?"): an open pull request (a draft too; the newest, if more) while there's one, pushes to its branch being its own;
- * but the menu's first line where that's pushes and one went where no open one has it (after a merge; an agent's, on a folded
- * row: rowMenus.tsx rowDetails), as work no pull request has yet; with none open, the menu's first line, a merged or closed one
+ * but the menu's first line where that's pushes and one went where no open one has it (after a merge), as work no pull request has yet; with none open, the menu's first line, a merged or closed one
  * or the pushes since. The newest alone till then, pushes to an open one too (Andrew's call, Dec 20).
  */
 function shownOf(history: RowEvent[], runs: EventRun[]): EventRun | undefined {

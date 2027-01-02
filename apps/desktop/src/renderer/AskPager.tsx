@@ -38,15 +38,13 @@ export function usePage(pages: Page[], front?: string): [Page | undefined, (page
 
 /**
  * Over the box, on nothing (the user's call, Dec 22: "needs an answer should not be part of that box but floating above it
- * freely"): what it waits on you for, then right after it the orange dot that says so (Mathew's call, Jan 1: "for needs an
- * answer and anything like it make orange dot goto immediate right of text, not to left"; first, before the words, from Andrew's
- * call of Dec 31; at the head's right end from Dec 24, as a row's still is), then `about`, a word more on it, quiet (when a chat
- * request was edited): after the dot, so the dot never moves as "Edited 6m ago" turns to "10m".
+ * freely"): the orange dot, then what it waits on you for (Andrew's latest call, Jan 1: "left", shown both; after the words for a
+ * few hours, Mathew's), then `about`, a word more on it, quiet (when a chat request was edited).
  */
 export const AskHead = ({ what, about }: { what: string; about?: ReactNode }) => (
   <div className="asks-head">
-    <span>{what}</span>
     <ActivityDot activity="asking" />
+    <span>{what}</span>
     {about && <span className="field-about">{about}</span>}
   </div>
 );

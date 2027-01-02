@@ -1,19 +1,37 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { lookup, sessionIdOf } from "../shared/sessions";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
+import { isLooking, onLooking, shows } from "./looking";
 import { queryClient, statusQuery, updateState } from "./queries";
 
 /**
- * The chat shown: seen now, and again as it finishes while it's shown, so its tab has no blue dot. Its task's other tabs not:
- * each is new to you till it's shown (sessionState.ts), its row's dot blue till then.
+ * The chat shown: seen now, and again as it finishes while it's shown, so its tab has no blue dot; with the window behind
+ * another app's, or Settings over it, once it's looked at again, as it's on the icon's badge till then. Its task's other tabs not: each is new to you
+ * till it's shown (sessionState.ts), its row's dot blue till then.
  */
 export function useSeen(thread: ThreadInfo | null): void {
   const id = thread?.id ?? null;
   const finished = thread?.finishedAt ?? 0;
-  useEffect(() => {
-    if (id) void updateState(() => api.setSeen(id)).catch(() => {});
+  // A layout effect, as useShows's: as another chat's shown, this one's stops listening before what's looked at is told.
+  useLayoutEffect(() => {
+    if (!id) return;
+    let stop = () => {};
+    const see = () => {
+      if (!isLooking()) return;
+      stop();
+      void updateState(() => api.setSeen(id)).catch(() => {});
+    };
+    stop = onLooking(see);
+    see();
+    return () => stop();
   }, [id, finished]);
+}
+
+/** The chats in sight, and whether Settings is over them, said as they change (looking.ts). */
+export function useShows(chats: string[], covered: boolean): void {
+  const key = chats.join(" ");
+  useLayoutEffect(() => shows(key.split(" ").filter(Boolean), covered), [key, covered]);
 }
 
 /**

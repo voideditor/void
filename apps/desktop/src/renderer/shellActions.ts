@@ -4,7 +4,7 @@ import type { AgentThread, AppCommand, BrowserState, ProjectSetup, RepoReviewer,
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
-import { openChatRequest } from "./ChatRequests";
+import { openChatRequest, openFromPopup } from "./ChatRequests";
 import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
 import { makeTask } from "./boxTasks";
 import { draftKey, draftOf, setDraft } from "./composerDrafts";
@@ -180,6 +180,7 @@ function projectActions(s: Shell) {
     ...inviteActions(s),
     openChatRequests: () => void openChatRequest(s).catch(report),
     reviewRequest: (id: string) => void openChatRequest(s, id).catch(report),
+    openPopup: (chatId: string, teamId: string | null) => void openFromPopup(s, chatId, teamId).catch(report),
     /** Invite people…'s New team: Settings › Team, its New team's field open, focused. */
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
     openBilling: () => s.settingsAt({ to: "team-billing" }),
@@ -478,7 +479,7 @@ export function useShellActions(s: Shell) {
       on("browser:opened", (threadId, id, by) => actions.openBesideChat(threadId, (p) => openBrowser(p, id), by)),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       // A notification's: the chat itself is asked for, never left behind its column, full screen.
-      on("chat:open", (threadId) => actions.openChat(threadId, () => actions.leaveFull(threadId))),
+      on("chat:open", (threadId, teamId) => actions.openPopup(threadId, teamId)),
       on("chat:review", (id) => actions.reviewRequest(id)),
       on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),

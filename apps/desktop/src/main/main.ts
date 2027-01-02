@@ -26,6 +26,7 @@ import { composerDraftHandlers } from "./composerDrafts";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
+import { cameToFront, notificationHandlers, turnOver } from "./notify";
 import { oneCopy } from "./oneCopy";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
@@ -141,7 +142,7 @@ const NAME = "Void";
 
 /** A chat's reply ended: said in its row, and what waited for its end goes. */
 function replyEnded(threadId: string, outcome: ReplyOutcome): void {
-  void finished(threadId).then(stateChanged);
+  const forUser = finished(threadId).finally(stateChanged);
   void archiveIfAsked(threadId, outcome).then((archived) => archived && stateChanged(), (err: unknown) => console.error("A session couldn't archive itself:", err));
   // It may have opened a pull request, or pushed to one.
   lookSoon();
@@ -149,7 +150,9 @@ function replyEnded(threadId: string, outcome: ReplyOutcome): void {
   // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
   void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
   // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
-  void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  const reported = agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+  // Its popup once those are in: one that goes on with them isn't done.
+  void Promise.all([forUser, reported]).then(([is]) => (is ? turnOver(threadId, outcome) : undefined)).catch((err: unknown) => console.error("Couldn't say a turn ended:", err));
   // Cut off by a lost connection: it goes on once that's back.
   if (outcome === "offline") goOnOnceOnline(store);
 }
@@ -220,8 +223,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...reviewHandlers,
     ...prBotHandlers,
     ...(await caffeinateHandlers()),
-    pickAttachments,
-    saveImage,
+    ...(await notificationHandlers()),
+    pickAttachments, saveImage,
     // What's in each input box and not sent, kept across restarts (composerDrafts.ts).
     ...composerDraftHandlers(store),
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
@@ -334,7 +337,7 @@ function createWindow(): BrowserWindow {
   // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
   win.on("will-move", () => emit("window:drag-pressed"));
   // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
-  win.on("focus", () => emit("window:focus", true)).on("blur", () => emit("window:focus", false));
+  win.on("focus", () => cameToFront(win)).on("blur", () => emit("window:focus", false));
   // Said again as the page loads: it may be reloaded there.
   const full = () => emit("window:full-screen", win.isFullScreen());
   win.on("enter-full-screen", full).on("leave-full-screen", full);
@@ -439,9 +442,7 @@ void app.whenReady().then(async () => {
   serve(await handlers(analytics), store);
   setMenu();
   createWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
+  app.on("activate", () => { if (!appWindow()) createWindow(); });
 });
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come

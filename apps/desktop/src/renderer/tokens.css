@@ -160,9 +160,10 @@
   --shadow-md: 0 8px 24px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.22);
 
-  /* Dimmed content previews what a message edit would remove; another chat's message, waiting to be taken in. */
+  /* Dimmed content previews what a message edit would remove. */
   --dimmed: 0.5;
-  /* The send-now queue's messages: grayed, a little less than the later queue's (the user's call, Dec 23). */
+  /* The send-now queue's messages, and another chat's waiting to be taken in: grayed, a little less than the later queue's (the
+     user's call, Dec 23; Mathew's, Jan 1, of another chat's). */
   --dimmed-less: 0.65;
   /* The later queue's messages, waiting for the turn's end: clearly fainter than the send-now queue's (Mathew's call, Dec 31:
      "should be slightly fainter, more so, so it's clear they're really sent later"). */
@@ -282,6 +283,8 @@
   font-style: italic;
 }
 
+/* A closing tag's opener may be outside the snippet or hunk. Keep its tag color even when the parser marks it invalid. */
+:is(.changes, .code-block) .tok-typeName.tok-invalid,
 :is(.code-editor, .changes, .code-block) .tok-typeName,
 :is(.code-editor, .changes, .code-block) .tok-className,
 :is(.code-editor, .changes, .code-block) .tok-namespace {

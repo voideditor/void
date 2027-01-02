@@ -8,8 +8,13 @@ export type Handlers = { [K in keyof Api]: (...args: Parameters<Api[K]>) => Retu
 /** The app's window: there's one, made again only once it's closed. */
 export const appWindow = (): BrowserWindow | null => BrowserWindow.getAllWindows()[0] ?? null;
 
+let unseenChange: () => void = () => {};
+/** `listener`, told the state changed with no page there to read it again: the window closed, the app still on, on a Mac. */
+export const onUnseenChange = (listener: () => void): void => void (unseenChange = listener);
+
 /** Tells the page something it didn't ask for. */
 export function emit<E extends keyof Events>(event: E, ...args: Events[E]): void {
+  if (event === "state:changed" && !appWindow()) unseenChange();
   for (const win of BrowserWindow.getAllWindows()) if (!win.webContents.isDestroyed()) win.webContents.send(event, ...args);
 }
 

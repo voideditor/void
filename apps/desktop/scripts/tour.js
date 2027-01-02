@@ -1176,11 +1176,11 @@ async function teamScreens() {
     await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   }
 
-  // New project's menu, then Existing GitHub Repo's repositories in its place: only when some are suggested, as with none it opens
+  // New project's menu, then Existing GitHub repo's repositories in its place: only when some are suggested, as with none it opens
   // the system's folder picker.
   if ((await page.evaluate(() => window.api.suggestProjects())).length > 0) {
     await page.locator('.sidebar button[aria-label="New project"]').click();
-    await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
+    await page.getByRole("menuitem", { name: "Existing GitHub repo" }).click();
     await page.getByRole("menuitem", { name: "Choose folder…" }).waitFor();
     await sleep(200);
     await shot("existing-repo");
@@ -1266,6 +1266,10 @@ async function teamScreens() {
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
   await shotFind(page.locator(".page.settings"), "settings-find", "worktree");
+  await page.locator(".settings-nav").getByRole("button", { name: "Notifications", exact: true }).click();
+  await page.locator('.page.settings [data-section="notifications"][data-state="active"] [role="switch"][aria-label="Sound"]').waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-notifications");
   // Internal prompts, each read-only: Chat title (what titles a new chat) opened, the System prompt under it.
   await page.locator(".settings-nav").getByRole("button", { name: "Internal prompts", exact: true }).click();
   const titlePrompt = page.locator('.page.settings [data-section="internal-prompts"] [data-prompt="chat-title"]');
@@ -1336,7 +1340,7 @@ async function teamScreens() {
   await page.locator(".page.settings").waitFor({ state: "detached" });
   await signedOut.getByRole("button", { name: "Close" }).click();
 
-  // Signed out of GitHub, the account not linked: the app as it is. New GitHub Repo, named, asks first (Connect GitHub, saying
+  // Signed out of GitHub, the account not linked: the app as it is. New private repo, named, asks first (Connect GitHub, saying
   // why); then its steps: 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub. Settings › Account's GitHub row,
   // Not connected; Connect, another account picked on GitHub's page than the CLI's: said so; Use @octo, the row @octo.
   const GH = path.join(WORK, "gh");
@@ -1355,7 +1359,7 @@ async function teamScreens() {
   await page.reload();
   await page.waitForSelector(".sidebar");
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await page.getByRole("menuitem", { name: "New GitHub Repo" }).click();
+  await page.getByRole("menuitem", { name: "New private repo" }).click();
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
   await page.keyboard.type("shop-api");
   await page.keyboard.press("Enter");

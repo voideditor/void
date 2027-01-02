@@ -1351,15 +1351,30 @@ svg {
   opacity: 0;
 }
 
-/* The filter's kept a moment as it goes, so it's there from its menu shutting till the focus is back on it, never gone for a frame between. */
+/* The filter's kept a moment as its menu shuts, till the focus is back on it, never gone for a frame between. Its menu's alone: the
+   pointer gone from its heading, it goes at once (the user's call, Jan 2), as the + does. */
+@property --filter-held {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.filter-button {
+  transition: --filter-held 0s 100ms;
+}
+
+.filter-button[aria-expanded="true"] {
+  --filter-held: 1;
+  transition: none;
+}
+
 .filter-button.heading-add {
-  transition: opacity 0s 100ms;
+  opacity: var(--filter-held);
 }
 
 .kanban-group:has(> :is(.kanban-heading, .heading-tools):hover) .heading-add,
 .heading-add:is(:focus, [aria-expanded="true"], [data-landing]) {
   opacity: 1;
-  transition: none;
 }
 
 /* An entry's icon in its menu (the board filter's): as wide as a face (20), so their words start at one edge, an icon or none. */
@@ -2378,12 +2393,11 @@ svg.interrupted-icon {
   grid-area: message;
 }
 
+/* Another chat's message waiting to be taken in: as the send-now queue's messages are, a little dimmed, no outline round it, where
+   it'll be once it's taken in (Mathew's call, Jan 1: "this thing should look like a sendnow queue message not with a dotted
+   line"; dimmed and dashed from Dec 15, Andrew's). */
 .steer > .chat-message {
-  padding: 2px var(--inset-row);
-  border-radius: var(--radius-sm);
-  opacity: var(--dimmed);
-  outline: 1px dashed var(--muted);
-  outline-offset: -1px;
+  opacity: var(--dimmed-less);
 }
 
 /* Pending words use secondary text (its message's, however deep in it): a message of yours a teammate's yet to take in. Keep
@@ -2403,7 +2417,7 @@ svg.interrupted-icon {
 /*
  * Each teammate request its own decision, always visible (RequestRow; the user's calls, Dec 23: "the dot chat request thing
  * should go above the prospective message", "should go left aligned ... sgould look lie all other orange dot indicators look"):
- * over it at the column's left, "Chat request" and its dot right after it, as everything waiting on the user has (.asks-head,
+ * over it at the column's left, its dot and "Chat request", as everything waiting on the user has (.asks-head,
  * 6 over what it's for), with as much room over it as between messages; its message where it'll be once it's accepted, theirs
  * at the column's right, their agent's line and its words at its left; Decline and Accept under it, 8 down, the ask boxes'
  * buttons (Decline words alone, Accept filled), 4 apart, lined up with its right edge, the main one last, as an ask's are at

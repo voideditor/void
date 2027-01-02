@@ -173,5 +173,7 @@ function SteerRow({ steer }: { steer: Steer }) {
   ) : (
     <div className="message-row"><FileCards className="message-files" files={steer.files ?? []} /></div>
   );
-  return <div className="user-message steer">{steer.viaChat ? <IncomingMessage viaChat={steer.viaChat} sender={steer.sender?.name} text={steer.text} /> : message}</div>;
+  // Another chat's isn't the user's message: none of their stack's spacing, or their last message's buttons moving for it.
+  if (steer.viaChat) return <div className="steer"><IncomingMessage viaChat={steer.viaChat} sender={steer.sender?.name} text={steer.text} /></div>;
+  return <div className="user-message steer">{message}</div>;
 }

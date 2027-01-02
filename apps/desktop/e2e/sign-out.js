@@ -58,6 +58,9 @@ const chat = (title, worktreePath = REPO, worktreeLabel = "main") => {
   write(`threads/${id}`, { id, projectId: "p-demo", worktreePath, worktreeLabel, title, createdAt: at, updatedAt: at, readAt: at, messages: [] });
   return { id, title };
 };
+// One interrupted, for the icon's badge: nothing of it runs.
+const failed = randomUUID();
+write(`threads/${failed}`, { id: failed, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "main", title: "Failed", createdAt: at, updatedAt: at, readAt: at, failed: { at, why: "The model is overloaded." }, messages: [{ id: "m-failed", role: "user", text: "Failed", createdAt: at }] });
 const [replying, command, waiting, reviewed] = [chat("Replying"), chat("Command"), chat("Waiting"), chat("Reviewed", REVIEWED, "reviewed")];
 const RUNS = path.join(DATA, "review-runs.json");
 const allReviews = () => { try { return JSON.parse(fs.readFileSync(RUNS, "utf8")); } catch { return []; } };
@@ -141,6 +144,8 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
       return reviews().length === 2 && reviews().every((r) => r.review.state === "running" && now.replying.includes(r.chat)) && !now.replying.includes(reviewed.id);
     }, 30000);
     check(reviewing, "a session idle, two PR bots reviewing its pull request, the third waiting its turn", reviews().map((r) => [r.reviewer, r.review.state]));
+    const badge = () => app.evaluate(({ app }) => app.getBadgeCount());
+    check(await until(badge), "a session interrupted: on the icon's badge", await badge());
     const four = await signOut();
     const forAll = await four.locator(".alert-description").innerText();
     check(forAll === "See you again soon, someone. Note that this will stop your 4 running sessions.", "four running: the question counts each session once", forAll);
@@ -148,6 +153,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
     // ---- signed out: all of it stopped, and nothing started by it
     await four.getByRole("button", { name: "Sign out" }).click();
     await page.locator(".welcome").waitFor();
+    check(await until(async () => (await badge()) === 0), "signed out: nothing on the icon's badge", await badge());
     check(await until(async () => (await state()).replying.length === 0 && !(await running(command.id)) && !(await running(waiting.id))), "signed out: every reply, command and background agent stopped", await state().then((s) => [s.replying, s.work]));
     check(await until(() => saved(replying.id).stopped?.by === "you"), "the reply stopped as by its Stop", saved(replying.id).stopped);
     const reported = await until(() => saved(waiting.id).messages.some((m) => m.app && m.text.includes("Background agent Quick finished")) && saved(waiting.id).stopped?.by === "you");

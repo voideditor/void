@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AppWindow, ArrowUpRight, Check, Copy, Play } from "lucide-react";
+import { AppWindow, Check, Copy, Play } from "lucide-react";
 import { cloneElement, createContext, Fragment, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type Options, type UrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -12,6 +12,7 @@ import { previewFailed } from "./previewFailed";
 import { useAppState } from "./queries";
 import { crumbsOf, taskOf } from "./chatCrumbs";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
+import { LinkArrow } from "./ui/LinkArrow";
 import { showError } from "./ui/ErrorPopups";
 import { lineBreaks, markdownTables } from "./markdownTables";
 import "./Markdown.css";
@@ -80,7 +81,7 @@ function whole(text: string | undefined, node: ExtraProps["node"]): boolean {
 
 /** The highlighter (codeHighlight.ts), loaded apart from the chat as the app starts, with the common languages; null till then. */
 let highlighter: typeof CodeHighlight | null = null;
-const highlighting = import("./codeHighlight").then((loaded) => (highlighter = loaded));
+const highlighting = import("./codeHighlight").then((loaded) => (highlighter = loaded), () => null);
 
 /** A block's words colored by its language: at once once that's loaded, else as they are (null) till it has. */
 function useColored(block: Block | null): ReactNode[] | null {
@@ -91,7 +92,7 @@ function useColored(block: Block | null): ReactNode[] | null {
   useEffect(() => {
     if (!waiting || !language) return;
     let shown = true;
-    void highlighting.then((h) => h.load(language)).then((known) => known && shown && loaded());
+    void highlighting.then((h) => h?.load(language)).then((known) => known && shown && loaded());
     return () => {
       shown = false;
     };
@@ -111,7 +112,7 @@ function Pre({ children, node, ...props }: ComponentProps<"pre"> & ExtraProps) {
   const command = onRun && whole(text, node) ? runnable(block) : null;
   return (
     <div className={clsx("code-block", onRun && isShell(block) && "runnable")}>
-      <pre {...props}>{colored && isValidElement(children) ? cloneElement(children, undefined, ...colored, "\n") : children}</pre>
+      <pre {...props}>{colored && isValidElement(children) ? cloneElement(children, undefined, colored, "\n") : children}</pre>
       {block && (
         <div className="code-block-actions">
           {onRun && command && <Tip label="Run in terminal"><button type="button" className="icon-button small run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={14} fill="currentColor" /></button></Tip>}
@@ -204,14 +205,14 @@ function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
 }
 
 /**
- * A link in a reply or a message between sessions: an arrow after its words (ArrowUpRight), as every link to a chat has (the
+ * A link in a reply or a message between sessions: an arrow after its words (LinkArrow), as every link to a chat has (the
  * user's call, Dec 22). `away`, where its chat is, whole, if it's in another task: that on hover, crumb › crumb.
  */
 export function ChatButton({ chat, children, cut = false, away = null }: { chat: WindowEventMap["void:open-chat"]["detail"]; children: ReactNode; cut?: boolean; away?: readonly string[] | null | undefined }) {
   const button = (
     <button type="button" className={clsx("chat-link link", cut && "cut")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
       {cut ? <span className="label">{children}</span> : children}
-      <ArrowUpRight size={12} className="away" aria-hidden />
+      <LinkArrow />
     </button>
   );
   if (away) return <Tip label={away.map((crumb, i) => <Fragment key={i}>{i > 0 && <CrumbSeparator />}<bdi>{crumb}</bdi></Fragment>)}>{button}</Tip>;

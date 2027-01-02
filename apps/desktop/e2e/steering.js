@@ -440,6 +440,58 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   assert.deepEqual(errors, []);
 });
 
+test("another chat's message waiting for a turn that can take nothing in: as the send-now queue's are, a little dimmed, no outline", { timeout: 30000 }, async (t) => {
+  const { app, page, errors } = await folderless(t);
+  const agent = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const started = Promise.withResolvers();
+    const done = Promise.withResolvers();
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      if (turn.ephemeral) return turn.emit({ type: "text", delta: "Waits" });
+      turn.emit({ type: "session", id: "session-waits" });
+      started.resolve();
+      await Promise.race([done.promise, new Promise((resolve) => turn.signal.addEventListener("abort", resolve, { once: true }))]);
+      turn.emit({ type: "text", delta: "Done" });
+    };
+    // Another chat's message, as its inbox delivers it.
+    const fromChat = (threadId, text, inboxId) => load("./threads").deliverTeammateMessage({ threadId, text, inboxId, sender: { id: "pat", name: "Pat" }, viaChat: { id: "other", title: "Other" }, valid: () => true });
+    return { started: started.promise, finish: () => done.resolve(), fromChat };
+  });
+  await enter(page, "Start");
+  await agent.evaluate((a) => a.started);
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  await agent.evaluate((a, id) => a.fromChat(id, "The labels print", "from-other"), id);
+  await agent.evaluate((a, id) => a.fromChat(id, "And the receipts", "from-other-2"), id);
+  const waiting = page.locator(".messages:not([hidden]) .steer > .chat-message.incoming");
+  await waiting.nth(1).waitFor({ timeout: 10000 });
+  // None of the user's own stacking: two apart as they'll be once taken in, the messages' gap (a chat row's, not 2).
+  // Each row's place in the column (its box less what its margins take back: taken in, a row's fill reaches 1 past its words).
+  const gapOf = (rows) => rows.evaluateAll((all) => {
+    if (all.length !== 2) return null;
+    const [a, b] = all.map((el) => ({ box: el.getBoundingClientRect(), css: getComputedStyle(el) }));
+    return Math.round(b.box.top - parseFloat(b.css.marginTop) - (a.box.bottom + parseFloat(a.css.marginBottom)));
+  });
+  const waitingGap = await gapOf(waiting);
+  // The send-now queue's dimming (--dimmed-less), nothing round it (Mathew's call, Jan 1: "this thing should look like a sendnow
+  // queue message not with a dotted line").
+  const look = await waiting.first().evaluate((el) => {
+    const probe = el.parentElement.appendChild(document.createElement("i"));
+    probe.style.opacity = "var(--dimmed-less)";
+    const dimmed = getComputedStyle(probe).opacity;
+    probe.remove();
+    const css = getComputedStyle(el);
+    return { opacity: css.opacity === dimmed, outline: css.outlineStyle, padding: css.padding };
+  });
+  assert.deepEqual(look, { opacity: true, outline: "none", padding: "0px" });
+  await agent.evaluate((a) => a.finish());
+  await idle(page);
+  // Taken in, the same two rows, as far apart as they waited: nothing jumps.
+  const taken = page.locator(".messages:not([hidden]) .messages-inner > .chat-message.incoming");
+  await taken.nth(1).waitFor({ timeout: 10000 });
+  assert.equal(await gapOf(taken), waitingGap, "another chat's messages as far apart waiting as taken in");
+  assert.deepEqual(errors, []);
+});
+
 test("before the first output, another sent now is a message of its own: the reply interrupted for it, the next turn answering both", { timeout: 30000 }, async (t) => {
   const { app, page, errors } = await folderless(t);
   const agent = await app.evaluateHandle(({ app }) => {

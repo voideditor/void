@@ -83,6 +83,7 @@ async function launch(cloud, who) {
   await app.evaluate(({ Notification }) => {
     globalThis.notes = [];
     Notification.prototype.show = function () { globalThis.notes.push(this); };
+    Notification.prototype.close = function () { this.takenBack = true; };
   });
   quiet(app.process().stderr).on("data", (d) => {
     if (!/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set|Test connection failure|Lost response/.test(String(d))) console.error(String(d));
@@ -353,8 +354,8 @@ async function caller(cloud, page, who) {
       assert.equal(await ask.locator(".chat-message-route").textContent(), (replaces ? "Replace the waiting message to" : "Send a message to") + " Sam Rivera’s agent Review totals");
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
-      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, Needs your permission
-      // and its orange dot; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
+      // In the one box for what waits on the user, as every ask is (docs/design.md, Asks): over it, on nothing, the orange dot and
+      // Needs your permission; in its last row, at its right, Reject then Approve, the main one last, filled (the user's calls, Dec 22:
       // "needs an answer should not be part of that box but floating above it freely", "the <n of N> should go in last row,
       // skip/select on right in that row").
       const shown = await ask.evaluate((el) => {
@@ -365,13 +366,12 @@ async function caller(cloud, page, who) {
         const [first, last] = [buttons[0], buttons.at(-1)].map((b) => b?.getBoundingClientRect());
         return {
           head: head?.textContent,
-          // Its words first, at the box's left edge, the dot right after them, 7 on (Mathew's call, Jan 1: "make orange dot goto
-          // immediate right of text, not to left"; first, before them, from Andrew's call of Dec 31).
+          // The dot first, at the box's left edge, its words 8 after it (Andrew's latest call, Jan 1).
           dot: (() => {
-            const [words, dot] = [head?.firstElementChild, head?.lastElementChild];
+            const [dot, words] = [head?.firstElementChild, head?.lastElementChild];
             if (!words || words === dot || !dot?.matches('.activity-dot[data-activity="asking"]')) return false;
             const [w, d] = [words.getBoundingClientRect(), dot.getBoundingClientRect()];
-            return Math.abs(w.left - box.left) < 1 && Math.abs(d.left - w.right - 7) < 1;
+            return Math.abs(d.left - box.left) < 1 && Math.abs(w.left - d.right - 8) < 1;
           })(),
           over: !!over && over.bottom <= box.top && Math.abs(over.left - box.left) < 1,
           buttons: buttons.map((b) => b.textContent + (b.classList.contains("primary") ? " (filled)" : "")),
@@ -633,6 +633,8 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.deepEqual(await item.evaluate((card) => ({ gone: window.edit.gone, clicked: window.edit.clicked, same: card === window.edit.card, head: card.querySelector(".asks-head").innerText.split("\n") })),
     { gone: false, clicked: true, same: true, head: ["Chat request", "Edited just now"] });
   assert.equal(await notes(), announced, "an edit isn't announced");
+  const takenBack = () => apps.get(owner).evaluate((_electron, n) => !!globalThis.notes[n - 1].takenBack, announced);
+  assert.equal(await takenBack(), false, "its popup stays as it's edited");
   // The notification of the one it was at first opens it as it is now.
   await apps.get(owner).evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:review", id), first);
   await until(() => item.evaluate((card) => card === document.activeElement), "the edited request focused by the first one's notification");
@@ -647,6 +649,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await accept.click();
   await item.waitFor({ state: "hidden" });
   await delivered(db.chat_inbox.at(-1), agent);
+  await until(takenBack, "its popup taken back once it's accepted");
   assert.deepEqual(await call.check(second), { id: agent, status: "sent" });
   // By its first ID, it's the same message: the one in its place is what's looked at, and that's been accepted.
   const lateByFirst = await call("Too late.", undefined, undefined, first);

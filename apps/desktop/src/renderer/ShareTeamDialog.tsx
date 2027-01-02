@@ -1,10 +1,10 @@
-import { ArrowUpRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { CloudState, Team } from "../shared/types";
 import { api } from "./api";
 import { useConfirm, type Confirm } from "./ConfirmDialog";
 import { queryClient, stateKey } from "./queries";
 import { report, showError } from "./ui/ErrorPopups";
+import { LinkArrow } from "./ui/LinkArrow";
 
 /**
  * What sharing with a team does, said as it's asked (main/sharing.ts), in the user's words (Dec 20); Preview shared files ↗ opens
@@ -21,9 +21,9 @@ function SharingTerms({ team }: { team: Team }) {
     <>
       Void will securely store your sessions, memories and skills so everyone in {team.name} can see them. Other teams and
       workspaces are not affected.{" "}
-      <button type="button" className="link away-link" onClick={show}>
+      <button type="button" className="link" onClick={show}>
         Preview shared files
-        <ArrowUpRight size={12} className="away" aria-hidden />
+        <LinkArrow />
       </button>
     </>
   );

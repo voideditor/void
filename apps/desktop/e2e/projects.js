@@ -1,5 +1,5 @@
 // Projects, a row each in the sidebar, with a folder or none: New project (New folder) named in place, made with a folder of
-// its own (a git repository; New GitHub Repo's on GitHub too, as github.js checks); its Existing GitHub Repo, the
+// its own (a git repository; New private repo's on GitHub too, as github.js checks); its Existing GitHub repo, the
 // repositories suggested in its menu's place; its settings (name, folder), the ⋯ on its row, and chats with no folder, in a
 // project without one (from before new projects had folders), its Kanban's tasks. No project, a project as any other (its
 // own repository, in the app's folder), the chats saved in none its; its box's project picker opens the project picked, or
@@ -159,7 +159,7 @@ const threads = () =>
     await page.waitForSelector('.composer button[aria-label="Send"]', { timeout: 15000 });
   };
 
-  // ---- New project, a row at the sidebar's top: how it's made (Existing GitHub Repo, New GitHub Repo, Existing folder, New folder), then, made
+  // ---- New project, a row at the sidebar's top: how it's made (Existing GitHub repo, New private repo, Existing folder, New folder), then, made
   // here, its name
   /** New project's row, clicked, then how: its menu's entries, as they are before one's chosen. */
   const newProject = async (how) => {
@@ -173,7 +173,7 @@ const threads = () =>
   const bottom = await page.locator(".sidebar-bottom .row .label").allInnerTexts();
   check(same(top, ["New"]) && same(bottom, ["Settings"]), "New project is the + by Projects; New at the sidebar's top, Settings at its bottom", { top, bottom });
   const ways = await newProject("New folder");
-  check(same(ways, ["Existing GitHub Repo", "New GitHub Repo", "Existing folder", "New folder"]), "it's made from an existing GitHub repo, a new one, an existing folder or a new one", ways);
+  check(same(ways, ["Existing GitHub repo", "New private repo", "Existing folder", "New folder"]), "it's made from an existing GitHub repo, a new one, an existing folder or a new one", ways);
   const nameInput = page.locator(".tree .row-input");
   /** The sidebar's list, top to bottom: each project's name (No project's, a project), then the one being typed ("…"). */
   const inList = () => page.locator(".tree .tree-projects > .group").evaluateAll((groups) => groups.map((g) => (g.querySelector(".row-input") ? "…" : g.querySelector(".label")?.textContent)));
@@ -303,7 +303,7 @@ const threads = () =>
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
     // Each its icon, then its name (the redesign's, Dec 20).
-    same(nav, ["Account", "Team", "New projects", "Providers", "Toggles", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"].map((name) => `${name} +icon`)),
+    same(nav, ["Account", "Team", "New projects", "Providers", "Toggles", "Notifications", "Internal prompts", "Archived sessions", "Archived sidebar items", "Plugins", "About"].map((name) => `${name} +icon`)),
     "The app's Settings sidebar lists Team before New projects, with no duplicate project list",
     nav,
   );
@@ -523,7 +523,7 @@ const threads = () =>
   await closeSettingsAfterProject(page);
   check(same(await projectNames(), ["demo", "No project", "My Notes"]) && fs.existsSync(path.join(DATA, "threads", `${planned.id}.json`)), "Deleting the project preserves its chat on disk", await projectNames());
 
-  // ---- New project's Existing GitHub Repo: with repositories to suggest (the folders Claude Code was used in, but the
+  // ---- New project's Existing GitHub repo: with repositories to suggest (the folders Claude Code was used in, but the
   // projects'), the menu stays open with Choose folder… (the system's folder picker) first and the suggestions below.
   const menuShown = () =>
     page.locator(".menu").last().locator(":scope .menu-item, :scope .menu-separator").evaluateAll((els) =>
@@ -532,14 +532,14 @@ const threads = () =>
   await projectRow("demo").locator(".row-main").click();
   await page.waitForSelector(".kanban .new-chat");
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
-  await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
+  await page.getByRole("menuitem", { name: "Existing GitHub repo" }).click();
   await page.getByRole("menuitem", { name: "Choose folder…" }).waitFor({ timeout: 5000 }).catch(() => {});
   // Other-repo was Research's folder a moment ago: suggested again once the suggestions are read again.
   await page.getByRole("menuitem", { name: "other-repo" }).waitFor({ timeout: 5000 }).catch(() => {});
   const suggested = await menuShown();
   check(
     same(suggested, ["Choose folder… folder-plus", "—", "other-repo folder", "sketches folder"]),
-    "Existing GitHub Repo lists Choose folder… first, then suggested repositories excluding projects already added",
+    "Existing GitHub repo lists Choose folder… first, then suggested repositories excluding projects already added",
     suggested,
   );
   await shot("existing-repo");
@@ -550,11 +550,11 @@ const threads = () =>
   const reopened = await menuShown();
   check(same(reopened.map((e) => e.split(" ")[0]), ["Existing", "New", "—", "Existing", "New"]), "closed and opened again, it's how a project's made again", reopened);
 
-  // ---- a folder with no commits yet (a project from its folder, a repository suggested in Existing GitHub Repo): nothing to
+  // ---- a folder with no commits yet (a project from its folder, a repository suggested in Existing GitHub repo): nothing to
   // branch a worktree from, so its chats work in the folder itself
   const erred = mainErrors.length;
   const worktreesOf = (dir) => execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: dir, env }).toString().split("\n").filter((l) => l.startsWith("worktree ")).length;
-  await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
+  await page.getByRole("menuitem", { name: "Existing GitHub repo" }).click();
   await page.getByRole("menuitem", { name: "sketches" }).click({ timeout: 5000 });
   check(
     (await alert.locator(".alert-title").textContent()) === "Add “sketches” as a project?" &&

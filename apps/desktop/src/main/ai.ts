@@ -2,7 +2,7 @@ import type { UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PROVIDER_WANTED, signedOut } from "../shared/settingsWords";
-import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUse, Thread } from "../shared/types";
+import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { firstModel, settingsOf } from "../shared/chatSettings";
 import { awaitsReply } from "../shared/messages";
 import { NAMING } from "../shared/internalPrompts";
@@ -23,10 +23,10 @@ import { untilAborted } from "./compactor";
 import { cutByConnection, noteOnline } from "./connection";
 import { EnvVars } from "./envVars";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
-import { appWindow, emit, type Handlers } from "./ipc";
+import { emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
-import { goOnAnswered, keepAsking, keptApproval, stillAsking, stopAsking } from "./keptAsks";
-import { notifyWaiting } from "./notify";
+import { approvalOf, goOnAnswered, keepAsking, stillAsking, stopAsking } from "./keptAsks";
+import { notifyWaiting, popupFor } from "./notify";
 import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
@@ -35,14 +35,14 @@ import { Providers, type ProviderModel } from "./providers";
 import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, forward, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, repliesHeld, saveEnd, saveStop, stopGoing, wasCut, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
-import { answerRequest, ask, keptBy, requestApproval, requestLabel } from "./requests";
+import { answerRequest, ask, keptBy, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { sentenceCase } from "./sentenceCase";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
 import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
 import { beginTurn, endTurn, type TurnStart } from "./turnEdits";
-import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
+import { defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
@@ -359,24 +359,17 @@ export const clearProjectEnv = (projectId: string): Promise<void> => clearProjec
 /** A background agent's wait in the chat that started it, which is the one the user sees. */
 async function requestDestination(thread: Thread) {
   const { store } = app();
-  const window = appWindow();
   const shownIn = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
-  return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, what) };
+  // Titled as it's named by then: a new session's first line gives way to the model's name for it as its first reply goes.
+  const notify = async (what: string) => {
+    const { target, title } = await popupFor((await store.thread(shownIn.id)) ?? shownIn);
+    notifyWaiting(target, title, what);
+  };
+  return { requestTarget: { threadId: shownIn.id }, notify: (what: string) => void notify(what).catch((err: unknown) => console.error("Couldn't show a popup:", err)) };
 }
 
-/**
- * Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile
- * (Going.asking). One a quit left asking, allowed or not since, goes as they said: run again by the app, or (an agent's own) made
- * again by its agent (keptAsks.ts).
- */
-const approval =
-  (ctx: ToolContext, entry: Going, always: boolean) =>
-  async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string } | { outside: OutsideUse }): Promise<boolean | "always"> => {
-    const decided = keptApproval(entry, { id: toolCallId, tool, summary, always }) ?? (autoApprovedIn(await app().store.info(ctx.requestTarget.threadId), await saved().catch(() => ({}))) || undefined);
-    if (decided !== undefined) return decided;
-    ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return asking(entry, requestApproval({ ...ctx.requestTarget, id: toolCallId, tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange, ctx.threadId));
-  };
+/** Asks the user to allow a tool call, as the chat's reply (keptAsks.ts approvalOf). */
+const approval = (ctx: ToolContext, entry: Going, always: boolean) => approvalOf(ctx, entry, always, app());
 
 /**
  * A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks (`told`: what

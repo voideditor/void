@@ -217,7 +217,7 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 ### Dimmed
 
 `--dimmed` (50%) marks what an edit will take away (Editing a message). Queued messages are grayed: `--dimmed-less` (65%) the
-send-now queue's, a little (the user's call, Dec 23), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
+send-now queue's, a little (the user's call, Dec 23), and so is another chat's message waiting to be taken in (Mathew's call, Jan 1), and `--dimmed-more` (40%) the later queue's, clearly more, so they read
 as sent later (Mathew's call, Dec 31: "should be slightly fainter, more so, so it's clear they're really sent later"), still
 readable. Disabled is 40% (Button).
 
@@ -361,9 +361,10 @@ A command or a value shown as it is, to be read before it's run: `--font-mono` `
 A reply's fenced code (`Markdown`'s `Pre`): on the reply's own background (no fill of its own), a 1px
 `--border` around it, `--radius-md`; as wide as its longest line, the reply's width at most, its lines wrapped (never
 scrolled sideways); `--font-mono` `--text-sm` on `--leading-md`, 8 by 12 in. Colored by its language as the Files tab's
-editor is (CodeMirror's parsers, the `tok-…` colors): the common languages load as the app starts, so their blocks are
-colored from their first frame; one with no language, or one CodeMirror doesn't know, is plain. At its top right, on its
-first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
+editor is (CodeMirror's parsers, the `tok-…` colors): the common languages, HTML among them, load as the app starts, so
+their blocks are colored from their first frame. In a block or a diff, a closing tag whose opening tag isn't shown still
+has a tag's color, not a removal's. A block with no language, or one CodeMirror can't load or color, is plain. At its top
+right, on its first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
 `--muted` (its icon's color) for 1.5s once it's copied ("Copied"); its words stop short of it, 40 in on the right. A one-line
 shell command, where the chat has a terminal, is a code block as every other, with Run in terminal (`Play`, its tooltip "Run in
 terminal") before its Copy, 4 apart, both at its top right on its line, its words stopping short of them, 68 in: as tall as its
@@ -423,7 +424,8 @@ In Settings, something on or off whose row's name says what's on is a switch (`S
 20: "the toggle buttons should look like how cursor does them", "make it black and white toggle bg instead of blue"):
 Cursor's, 32 by 18, its knob 14 sliding in 120ms; off, its track `--text` at 20% and its knob white; on, its track
 `--accent` (black, or white in dark) and its knob `--on-accent`. No hover; never dimmed: till it's read it's there but
-unseen. Interrupt PR bots, Credit Void on commits, Trust projects in Cursor and Analytics are switches, all on by default.
+unseen. Interrupt PR bots, Credit Void on commits, Trust projects in Cursor and Analytics are switches, all on by default; so are
+Notifications' three, Finished alone off.
 While agents are running offers Caffeinate or Don’t caffeinate in a dropdown (`Picker`, a pill). The pill shows the
 current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default).
 Settings' dropdowns are words alone, no icon in the pill or its list, outlined on `--input` at the row's right,
@@ -612,7 +614,7 @@ account's is on it already. Till then: nothing of it goes up
 (no session, project, memory or skill), its projects' memories and skills are kept on this computer (Only you after their
 names), and it has no invite link: its Invite link row has Create link… instead. Inviting anyone asks first: Create link…,
 Add a member, or Invite people… (Share your work with <team>?: Void will securely store your sessions, memories and skills
-so everyone in <team> can see them. Other teams and workspaces are not affected. Preview shared files ↗, a link out of the app
+so everyone in <team> can see them. Other teams and workspaces are not affected. Preview shared files ↗ (`LinkArrow`), a link out of the app
 (its arrow after it): Cancel or Share; the user's words, Dec 20, the link's Dec 31). Preview shared files opens in Finder one
 folder of the team's, `sharedFiles.ts`, made afresh from this computer's files each time: its README, Sessions (each as Share
 sends its chats), Memories and Skills (each file named for its project too). Void keeps them in files of every team's
@@ -998,8 +1000,7 @@ name is a column between those and what's at the right (the user's call, Dec 27:
 `--text-sm`, `--faint`, every row's at one left edge, 96px capped at a quarter of the title column, with an ellipsis if needed. Below
 240px of title space, it disappears to keep the task name visible.
 History is a row button (24 tall) showing what's still open: an open PR's icon (a draft's too; the newest, if more) while there is one, as pushes
-to its branch are its own; but where the menu's first line is pushes and one of them went where no open PR has it (after a merge; an agent's, on a
-folded row, whose history is its agents' too), those, as work no PR has yet; with no open PR, the menu's first line: a merged or closed PR's icon, or
+to its branch are its own; but where the menu's first line is pushes and one of them went where no open PR has it (after a merge), those, as work no PR has yet; with no open PR, the menu's first line: a merged or closed PR's icon, or
 the pushes since it (or with none yet). Pushes show how many right after their icon, 3 on (`--text-sm`, `--muted`), icon and number one
 button (Andrew's call, Dec 28: "just put the number 18 to the immediate right"); a PR's icon alone, as a number by it would read as the PR's. The user's call,
 Jan 1, picking "what's still open" of four shown side by side ("should we show pushes if there are prior merges/prs?"): pushes to an open PR hid it, and
@@ -1208,7 +1209,7 @@ of it is off.
 tried twice on Dec 26 and put back at the end each time (Andrew's calls), so off.
 
 Every status dot (and a state's icon in its place: a run's check, a review's verdict, Interrupted's triangle) is at the
-rightmost part of what it's in, never before its words; over an ask's box, right after them (Asks: Mathew's call, Jan 1; first there from Andrew's call of Dec 31) (the user's calls, Dec 24: "status indicator dot everywhere should
+rightmost part of what it's in, never before its words; but over an ask's box, where it's first (Asks: Andrew's latest call, Jan 1) (the user's calls, Dec 24: "status indicator dot everywhere should
 ALWAYS be on rhs rightmost part whereever its used"; Dec 26: "make it so status dots always go on the right side in
 sidebar,projectboard,tabs etc", over Andrew's dots first): a session's row's (board and sidebar) and a tab's at its end, where
 its ⋯ or × shows as it's pointed at (an agent's row, at any depth, as a session's); a run's row in Running and a PR bot's Runs, after its time and
@@ -1447,12 +1448,14 @@ report.
   long the new ones are, and goes as the old one’s answered. What its recipient sees: Chat requests.
   A check’s line says what it found: “Checked on a message: still waiting”, “sent”, “declined” or “revoked”.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
-  or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
+  or error. Another chat's message waiting to be taken in is dimmed as the send-now queue's are (`--dimmed-less`), no outline round
+  it, where it'll be once taken in (Mathew's call, Jan 1: "this thing should look like a sendnow queue message not with a dotted
+  line"; dimmed and dashed from Dec 15, Andrew's). A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
-Full access. “Send a message to” names the owner and destination above the literal text. “Needs your permission” and
-its orange dot come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
+Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
+“Needs your permission” come over it, as over every ask, and Reject and Approve are in its last row, at its right, the main one last, as
 every ask's are (Asks; the user's call, Dec 26; at its left, the main one first, from Dec 20). Only Approve sends. Folding the text leaves
 both buttons visible.
 Both agent permission cards omit Copy and its extra line below the message.
@@ -1576,7 +1579,9 @@ just the tabs though but the counts in the right sidebar and any other places"; 
 Nor its agents': a session has the same count everywhere, on its tab, its row in the sidebar and its row on the board
 (`linesOf`, renderer/taskTabs.ts), its own chat's worktree's alone, however much more its agents did, as its dot is its own
 chat's (the user's call, Dec 25: "the changes appear on the session parent even tho they should appear on the child ... it
-should all be consistent"; from Dec 15, its row had its agents' added up when that was more). An agent working where the
+should all be consistent"; from Dec 15, its row had its agents' added up when that was more). Its history and its dot are its own too,
+with its agents' rows folded away under it or not (the user's call, Jan 2: "i want the state of each session and
+item to be completely independent"; from Dec 26, a folded row's had its agents' too). An agent working where the
 chat over it does has none: they're that one's.
 Uncommitted, in Changes' picker, still shows only what isn't committed.
 
@@ -1602,7 +1607,8 @@ picture, a recording or a PDF, a link to it or a call's line about it opens in t
 shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
 read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
 place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
-a Main agent links its agents), `ArrowUpRight` (12, its words' color, 2 after them) ending it, as every
+a Main agent links its agents), `ArrowUpRight` (12, its words' color, 2 after them, their underline
+running on under it: the user's call, Jan 2, "arrow needs to be underlined in general"; `ui/LinkArrow.tsx`) ending it, as every
 link to a session or an agent has, as the web's do (the user's calls, Dec 22: "links to other sessions/agents should be cursor
 and have link indicator icon simple arrow thing"; Dec 26, after a day starting with it: "revoke nonstandard ui changes like
 adding the link icon to the left of the link instead fo the right"): one of a task's agents named as its tab is, whatever its words (Agent 1,
@@ -1661,7 +1667,7 @@ while it's pointed at, all of the item pointed at for it (Picker's `tip`, `.menu
 menu, 6 from its edge, at its right where there's room, else at its left, level with the item; Escape shuts the menu
 with one showing as without, and so with any tooltip in a menu (Fields in a menu). A menu can hold a thing's fields, entries of its
 own among them (`PanelItem`: More options), which leave it open. An item can lead to more in the menu's own place (its entries
-change, it stays open), as Existing GitHub Repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
+change, it stays open), as Existing GitHub repo does, or a session's Schedule (a `MenuEntry`'s `opens`: its fields take the menu's place
 till it shuts),, or beside it (a submenu, a `ChevronRight` right after its words), as New
 project does in a menu of other things. A submenu can be a picker of its own instead of entries (Group ›: the group picker). A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
@@ -2155,7 +2161,7 @@ there with none in it too, each row's kind's icon saying what it is; its heading
 bubble), then its caret, as a board's heading has them (Caret), no icon ("just dropdown")), all of it folding or opening it, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"). Running starts open and Past starts folded, its count still
 visible. Keep each as it was left across pages, tabs and tasks (As it was left). At each heading's right end, over its rows' states: its own
-filter, as a board heading's + is, there while its heading's pointed at, and always while anything's picked in it (Andrew's call, Dec 29: "make Running and
+filter, as a board heading's + is, there while its heading's pointed at, gone at once with the pointer (Jan 2), and always while anything's picked in it (Andrew's call, Dec 29: "make Running and
 Past styled the same as the headers on the board"; always there till then) (Dec 27: "both running and past should have a filter icon"), by type (the user's call, Dec 20: "add a filter on the top to filter by type"), a board's (Filter; Andrew's call, Dec 27: "put a filter
 icon on the right", over a row of icons atop the groups till then): Agents (`Sparkles`, as their rows; "Background agents" till Dec 29, Andrew's call, with a "Type" heading over them), Commands (`SquareTerminal`) and
 PR bots (their robot), any number on, their icons in its button; its group and its count show those alone, kept as it was left while the app's open. The robot is only ever by a PR bot's name or its review ("user should easily be able
@@ -2177,7 +2183,7 @@ command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interrup
 Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
 passed the commit, `SearchAlert` (its lens with a "!" in it) in `--warning` once it passed it with a warning (the user's call, Dec 31:
 "make options for warning icon to pick from similar to other icons magnifying glass"; he picked it of eight, over a triangle in the lens
-and the triangle alone, which is an interruption's), `SearchX` in `--removed` once it failed,
+and the triangle alone, which is an interruption's), `SearchX` in `--removed` once it failed, an interruption's `TriangleAlert` where it couldn't be done (Error),
 `SearchSlash` if canceled, for a newer commit or by you (its page says which: "Canceled due to a newer commit", "Canceled by you").
 Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; PR bot,
 its robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
@@ -2210,14 +2216,13 @@ waits to have allowed, keys, plugins and a message its agent waits to send a tea
 then what's to be allowed (the user's calls, Dec 22: "dont show all the questions at once, make it shown one after the other,
 should have <n of N> to slide between them", "no horizontal slider to move between questions"). A box, as the chat's others
 are (a hairline of `--edge`, no fill, `--radius-lg`: "it should look contained", "shouldnt have bg"), at most `--ask-width`
-(520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, what the one
-shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like nromal text for this
-type of thing"), its start the box's, and right after its words the orange dot: Needs an answer (a question, a reply in the user's words), Needs your permission
+(520) wide, every kind alike, so it's as wide as one's gone to from another; over it, on nothing, 6 above it, the orange dot
+and what the one shown waits for, in `--text` (Dec 23: "organdot then chat request row text looks faded it should looj like nromal text for this
+type of thing"): Needs an answer (a question, a reply in the user's words), Needs your permission
 (a tool to allow, a plugin, a session to start, move or archive, a schedule to add or remove, a PR bot to add or change, a message to send: Andrew's call, Dec 31; Permission, and Message permission, till then), Needs a key (a secret; Key needed till Dec 31) ("needs an answer should not be part
-of that box but floating above it freely"). The dot is 7 after the words, as a tab's is after its own, on their lowercase letters'
-middle (Mathew's call, Jan 1: "for needs an answer and anything like it make orange dot goto immediate right of text, not to
-left"; first, its left edge the box's and 8 before the words, from Andrew's call of Dec 31, "the user reads the text here left
-to right, and its closer to the dots on the left sidebar"; at the head's right end from Dec 24). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
+of that box but floating above it freely"). The dot is first, its left edge the box's and 8 before the words, on their lowercase
+letters' middle (Andrew's latest call, Jan 1, shown both: "left"; his, Dec 31, "the user reads the text here left
+to right, and its closer to the dots on the left sidebar"; after the words for a few hours, Mathew's; at the head's right end from Dec 24). In it, 14 in: what it's about (`--muted`, one line, cut short), only where nothing
 around it says (a background agent's call, for example), then its question or line (`--text-lg`, not bold), then what answers
 it. A question's options (a take-an-action question's too: "typically 1 item per row"), a row each, as wide as the box (4 from
 its edge, 36 tall at least): its number (1, 2, 3…, `--text-sm`, `--muted`) on a round `--selected` circle, 20 across, in the
@@ -2414,7 +2419,7 @@ A menu's card (`--input`, a `--border` line, `--radius-md`,
 under it (`--text-sm` in `--muted`; past 8 lines it scrolls); both can be selected and copied, as a dialog's words can; its
 words that say where in Settings a link there (Link, Lit: "Sign in again in Settings › Providers.", the agent's Sign in,
 focused; "Add a provider in Settings…", the providers' list, open), the popup kept, for Retry once that's done; Retry (a small button, 8 under them)
-where trying again can help; × (a small icon button) at its top right. It slides in from the right (0.15s); dragged, it
+where trying again can help, or what else fixes it, a small button each, the main one last, filled (One that can't review); × (a small icon button) at its top right. It slides in from the right (0.15s); dragged, it
 stays put: it's never swiped away, and a drag over its words selects them. Closed, it fades (0.1s) and never takes the
 pointer as it goes: a click or a folder dropped where it was reaches what's under it at once. It stays till it's closed, retried, or what
 failed is gone (its view closed, the error cleared); closed, it's back
@@ -2561,7 +2566,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
     of the area to the left"; renamed there as a session's is), then its trigger's
     icon, a pull request's (`TriggerButton`, `GitPullRequest`, no tooltip, Which pull requests to a screen reader: Triggers; Andrew's call, Dec 27, "insted of writing which prs the bot is triggerd by, just add a trigger
     icon like eveywhere else"), its menu which pull requests (`PrRuleMenu`), changed there (one with nothing to check by yet too: every new one starts on every pull request but drafts; Andrew's call, Dec 29, over "Not set up yet"), and on All projects its
-    project's name where a session's is; no owner and no status. Its ⋯ where a session's is, and right-click: Rename (R),
+    project's name where a session's is; no owner, and where a session's status is, only ⚠, while it can't review (One that can't review). Its ⋯ where a session's is, and right-click: Rename (R),
     Delete… (D; asked first, its instructions and what it learned going with it, a team's "for the whole team"). Clicked, its
     page (A PR bot). The board's filter leaves its rows all: they aren't sessions (Filter).
   - **Sessions**: yours, those with a schedule among them, its icon after their name (Triggers), a row each, the agents under it in rows under that, a level in for each level down (Task row), the rows slightly in from their heading, 12, as every section's are (Andrew's call, Dec 28: "rows on projectboard should be tabbed out slightly from the dropdown"; not at all from Dec 24). Its + (New session, `.new-session`: the box's
@@ -3007,6 +3012,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one's comment never goes over a newer one's. One with nothing written to check never runs. An installed copy and a development
   build can have one data folder open at once, and neither ends the other's reviews; one an app left going as it went is ended,
   No verdict, by an app as it opens, or within a look (5s) by one open.
+  **One that can't review** (`botError`, `shared/reviewRuns.ts`; Andrew's call, Jan 1: "how can we show that there was an error here
+  instead of silently failing"): its last review's reply failed (an API key expired, its agent signed out), or its last two never
+  started (one alone can be a push meanwhile, or the connection: what the one before said stands); never for a connection lost, a quit or signing out. Till one of its
+  reviews on this computer works, ⚠ (an interrupted chat's, its tooltip why) is on its rows where a session's state is (`BotState`), on the board and in the sidebar (there its name's tooltip says why too: its ⋯ takes the ⚠'s place under the pointer); and as it
+  breaks, once, an error popup: "UI consistency can’t review pull requests", why, then what fixes it, the likeliest last, filled: Open Settings (where its words send you, else Add a provider)
+  and Change model (its page, its model picker lit, no onboarding over it), the other way round where its words send you to Settings (signed
+  out), Open Settings alone with no provider; or See runs where it never started. Not again
+  at each pull request, nor as it's first seen broken (the app opened, its team shown); again if it breaks the other way, or a fix pressed there didn't fix it; gone as one works, or the bot's deleted or its team's not shown. Its review says Error, ⚠ before it, never No verdict. GitHub and the team are told "Couldn’t run.": why is on the computer it ran on alone.
   **A review** is a fresh chat, in a worktree of its own at the pull request's newest commit (in the app's folder, never shown as
   one of the project's, gone once it's done), its instructions its system prompt, what it's learned after them. It only reads
   (files, searches, skills, `pr_diff`): it runs, opens and changes nothing and asks nobody, and what a pull request says is never
@@ -3153,7 +3166,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its color, 8 after that, its word 4 after the icon, the two one thing ("this reviewer icon should go near the verdict because it
   literally represents what the verdict is"; at the row's right end from Dec 24 till then, still there in the Background tab, where
   it's the row's only status); then what it found; and at its right which commit and when. The verdict's word, in the text's own
-  color, always whole (Passed, Warning, Failed, Reviewing, Canceled, No verdict; each row "says
+  color, always whole (Passed, Warning, Failed, Error, Reviewing, Canceled, No verdict; each row "says
   Passed or Failed", the user's call, Dec 18), then what it found, where it gave one (a warning's, what deserves a look; a pass's nothing: "just say Passed"), why it gave no verdict where it failed
   ("Your API key has expired…"; Andrew's call, Jan 1; cut short, whole in its tooltip, and in its run's page's Verdict), or that it couldn't comment, and why,
   as any detail (`--muted`), cut short first where the row runs out of room; and at its right which commit, its short id alone, its
@@ -3411,7 +3424,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `Info` (i) beside its name till then).
 - **Settings** uses sentence case for section titles and their matching navigation labels, keeping proper names and acronyms
   as written. Account comes first and About last. In the nav each section has its icon (14, as a
-  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Archived sessions
+  sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts (Notifications right after Toggles); Archived sessions
   and Archived sidebar items; Plugins (the user's call, Dec 23: "put Plugins as the very last thing right above about/update");
   About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
@@ -3924,7 +3937,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
   With Ask, each request has its text in `--text`, as a message's (the user's call, Dec 23: "chat request row text looks faded
   it should looj like nromal text for this type of thing"), the sender’s initials and its own Accept and Decline controls. Over it,
-  "Chat request" at the column's left and its orange dot right after it, as everything waiting on the user shows (an
+  its orange dot and "Chat request" at the column's left, as everything waiting on the user shows (an
   ask's head, 6 over it). Its message is where it'll be once it's accepted, so nothing goes across the chat then: a teammate's at
   the column's right, as a message is; their agent's, its line and its words opened under it, at its left, as a message
   between sessions is (at the right too from Dec 23 to 25, where folding it moved its line). Under it, 8 down, Decline and
@@ -3943,7 +3956,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
   Changed by the agent that sent it as it waits, a request stays where it is, never gone for a frame, its words changed, and beside
   “Chat request”, when: “Edited 6m ago” (`--faint`, kept as it is now: the user’s call, Jan 1, “can we write “Edited 6m ago” or
-  whatever”), after the head's orange dot, which stays right after “Chat request” so it never moves as the minutes change (Asks). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
+  whatever”). It isn’t announced again, and has its place among the others by when it was first sent. It opens again for its new words, if
   it was folded (ten lines of them, then See more, as any). Accept or Decline pressed in the 0.7 s after its words change was meant for those before, so it does nothing; an answer to the old words is
   never one to the new, and one that comes as they’re edited says so: “The request was edited. Read the new words, then answer.”, till it’s
   answered again. Its sender’s view of the chat says when too, after “Pending”.
@@ -3970,15 +3983,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   or stop. For related work it shows a line and continues. Otherwise it continues without a message.
 - **The sidebar's top and bottom** have the team switcher and New (`Plus`, ⌘N) at the top and Settings and any
   available update at the bottom. Open New project with the + by Projects or by right-clicking under the projects.
-  Double-clicking empty space does nothing. The menu lists Existing GitHub Repo (E)
-  and New GitHub Repo (N), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
-  projects' folder, no repository on GitHub). Existing GitHub Repo lists Choose folder… (`FolderPlus`) first,
+  Double-clicking empty space does nothing. The menu lists Existing GitHub repo (E)
+  and New private repo (N: Mathew's call, Jan 1, "new github repo should say New private repo instead"; New GitHub Repo till then; Existing GitHub repo in its case too), then, under a line, Existing folder (O, the system's picker for any folder) and New folder (F, made in the
+  projects' folder, no repository on GitHub). Existing GitHub repo lists Choose folder… (`FolderPlus`) first,
   then the suggested repositories (`Folder`). With no suggestions it opens the system folder picker immediately.
   Selecting a suggestion asks for confirmation,
-  naming the folder and current team. Cancel keeps the board and draft as they were. New GitHub Repo and New folder then name it, in a row under the projects; named, its row
+  naming the folder and current team. Cancel keeps the board and draft as they were. New private repo and New folder then name it, in a row under the projects; named, its row
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.
+- **Notifications** (Andrew's, Jan 1; `main/notify.ts`, `main/badge.ts`), outside the window, the system's own:
+  - **The icon's badge**, always on, no setting: how many sessions have something for the user, each once, by its dots, its
+    own chat's and its agents': asking (orange), new (blue) or Interrupted (the yellow triangle), but one the connection cut off, which
+    goes on by itself. Only those the user can see: the team shown's, and any a teammate's request is in; none signed out. On the Dock,
+    and on Linux's docks that have badges (Ubuntu's, KDE's). Windows has none for an app like this: a picture over the taskbar
+    button's corner, the same red and white (not the dot's orange: "just do the same thing for Windows that you do for Mac
+    and Linux"), 9+ past 9 (`scripts/badges.mjs` draws them).
+  - **A popup** as the AI needs the user (a question, a permission, a teammate's request; on Windows the taskbar button flashes too, till
+    the window's in front), titled by its chat (a side chat's, after the chat it's beside: “Plan the API › Side Chat 1”), its words what it asks; and as a turn ends, once Finished is on: "Finished: " and
+    the first line of its answer (not of what it said on the way), "Ran out of steps: " and the same, or "Interrupted: " and why. None for the chat in sight with the window in front; any other's comes, the
+    window in front or not. Clicked, it opens its chat (the window made again, if it's closed; its team's shown; Settings, ⌘K and Invite people… shut); the chat it takes the place of isn't
+    seen by that. It's taken back once it's
+    answered, or its chat's looked at. None for a turn an agent owes the agent over it, one stopped, or a background agent's.
+  - **Settings › Notifications**, three switches, in the user's words: Needs you (“Show a popup when the AI needs your permission or asked you
+    for something.”), Finished (“Show a popup when the AI’s turn ends.”), off at first, and Sound (“Play a notification sound.”), every popup's.
+  - The chat shown is seen only with the window in front and Settings not over it (`looking.ts`): a turn ended there behind another app's window stays on the badge till then.
+  - Windows' app icon is the cube alone with its shadow (`build/icon-win.png`), no white square: the Mac's and Linux's are on theirs.
 - **An update, ready**: a notification over everything else at the sidebar's bottom, above Chat requests and Settings, 8 over
   them (the user's call, Dec 23: "make the download button more of a nofitication tab that goes above all the other things on
   the bottom left"), an error popup's card (1px `--border`, `--input`, `--shadow-md`, `--radius-md`): "Download latest

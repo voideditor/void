@@ -64,18 +64,44 @@ const always: Extension = [
 const given = new Compartment();
 
 /**
- * Focused from anywhere in the app (a menu shut, a chat come back to), its caret's where it was, as a text box's is: Chromium
- * puts it at the start.
+ * Focused from anywhere in the app (a menu shut, a chat come back to, a click under its words), its caret's where it was, as a
+ * text box's is. Chromium puts it at the start, and CodeMirror moves it back only if it knows it moved: it goes by where it last
+ * read the page's caret, which can be from before its chat went out of the page (the box left for a button, its caret still in
+ * it, then another tab shown). So once it's focused, the page's caret is put where the editor has it.
  */
 function keepCaret(view: EditorView) {
   const { contentDOM } = view;
   let focusing = false;
+  view.focus = () => {
+    const elsewhere = view.root.activeElement !== contentDOM;
+    focusing = true;
+    EditorView.prototype.focus.call(view);
+    focusing = false;
+    if (elsewhere) showCaret(view);
+  };
   contentDOM.focus = (options) => {
     if (focusing) return HTMLElement.prototype.focus.call(contentDOM, options);
-    focusing = true;
     view.focus();
-    focusing = false;
   };
+}
+
+/**
+ * The page's caret (its selection, if something's selected) where the editor's is, once it has the focus: each end on the side
+ * CodeMirror draws it on, an empty one's as it leans (`assoc`), a range's inward.
+ */
+function showCaret(view: EditorView) {
+  const page = view.contentDOM.ownerDocument.getSelection();
+  if (!page || view.root.activeElement !== view.contentDOM) return;
+  const { anchor, head, from, empty, assoc } = view.state.selection.main;
+  const at = (node: Node | null, offset: number) => (node && view.contentDOM.contains(node) ? view.posAtDOM(node, offset) : -1);
+  if (at(page.anchorNode, page.anchorOffset) === anchor && at(page.focusNode, page.focusOffset) === head) return;
+  const side = (pos: number): -1 | 1 => {
+    if (empty) return assoc < 0 ? -1 : 1;
+    return pos === from ? 1 : -1;
+  };
+  const start = view.domAtPos(anchor, side(anchor));
+  const end = view.domAtPos(head, side(head));
+  page.setBaseAndExtent(start.node, start.offset, end.node, end.offset);
 }
 
 type Events = "onFocus" | "onBlur" | "onKeyDownCapture" | "onCompositionStart" | "onCompositionEnd";

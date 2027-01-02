@@ -18,4 +18,21 @@ const select = (box, start, end = start) =>
     [start, end],
   );
 
-module.exports = { typedIn, select };
+/**
+ * Whether a box has the focus, and where the page's caret is in its words, as drawn: how far into its first line each end of the
+ * page's selection is (`at`, anchor then head; null, an end that isn't in them).
+ */
+const caretIn = (box) =>
+  box.evaluate((el) => {
+    const sel = getSelection();
+    const into = (node, offset) => {
+      if (!node || !el.contains(node)) return null;
+      const range = document.createRange();
+      range.setStart(el, 0);
+      range.setEnd(node, offset);
+      return range.toString().length;
+    };
+    return { focused: document.activeElement === el, at: [into(sel.anchorNode, sel.anchorOffset), into(sel.focusNode, sel.focusOffset)] };
+  });
+
+module.exports = { typedIn, select, caretIn };

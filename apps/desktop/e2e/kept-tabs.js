@@ -1,12 +1,14 @@
-// Tabs and their parts come back as they were left (docs/design.md, As it was left). Beside a task's chat, a pull request's
-// tab on Files changed (a file folded, a comment half written, scrolled down): its Conversation and back, another tab and
-// back, the board and back, another task and back, the column hidden and shown: each time as it was, drawn whole from the
-// frame it shows (lib/frames.js); left on Conversation, it's on Conversation again. Changes scrolled and a file folded, the
-// same, dragged to the column's bottom half too; at its top, at its top still as a file over its first changes. Files: a
-// folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another file's tab and back
-// (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and back. Both halves of a
-// split column, with a slow CI read finishing behind another tab. A long chat left partway up, more chats shown since than
-// are kept: at the same message; and behind its column, full screen, then beside it again.
+// Tabs and their parts come back as they were left (docs/design.md, As it was left). A task's box, words typed in it and a
+// tool line clicked: its agent's tab and back, the board and back, its caret where it was, at the words' end or in them.
+// Beside a task's chat, a pull request's tab on Files changed (a file folded, a comment half written, scrolled down): its
+// Conversation and back, another tab and back, the board and back, another task and back, the column hidden and shown: each
+// time as it was, drawn whole from the frame it shows (lib/frames.js); left on Conversation, it's on Conversation again.
+// Changes scrolled and a file folded, the same, dragged to the column's bottom half too; at its top, at its top still as a
+// file over its first changes. Files: a folder open, a file scrolled, another opened, then the first's tab again; an edit
+// undone after another file's tab and back (its editor kept). The Background tab: Past unfolded, a run's page opened and
+// Back, another tab and back. Both halves of a split column, with a slow CI read finishing behind another tab. A long chat
+// left partway up, more chats shown since than are kept: at the same message; and behind its column, full screen, then
+// beside it again.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
 const { randomUUID } = require("node:crypto");
@@ -14,6 +16,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
 const { watch, describe } = require("./lib/frames");
+const { typedIn, caretIn } = require("./lib/box");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -61,10 +64,46 @@ async function run(page, app) {
     check(frames.problems.length === 0 && same(now, was), `${what}: as it was left, from the frame it shows`, { now, was, frames: describe(frames) });
   };
 
+  // ---- a task's box's caret, the chat come back to: where it was (docs/design.md, An input box's words), at the words' end once
+  // they're typed (Mathew's report, Jan 1: "when i switch tabs the cursor should goto the end of the text not the start in the
+  // messagebox"), though something else in the chat was clicked before it was left, the page's caret still in the box: the
+  // agent's tab and back, typed there; put in the words, there still; the board and back. Before anything's run in it: no reply
+  // comes in meanwhile.
+  await openTask("Add the checkout flow");
+  const taskBox = page.locator(".conversation .thread-composer [role=textbox]");
+  const caret = async () => ({ words: await typedIn(taskBox), ...(await caretIn(taskBox)) });
+  const mainTab = (place) => page.locator(`.main-header .main-tab-item[data-place="${place}"] .main-tab`);
+  /** A tool line's fold clicked, as a reply's read: the focus on it, the page's caret left in the box. */
+  const foldClicked = async () => {
+    await page.locator(".messages:not([hidden]) button.tool-call-head").last().click();
+    return caret();
+  };
+  const toAgent = async () => {
+    await mainTab("Agent 1").click();
+    await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab[data-state="active"]').waitFor();
+  };
+  await taskBox.fill("Round the totals");
+  const left = await foldClicked();
+  check(same(left, { words: "Round the totals", focused: false, at: [16, 16] }), "a tool line's fold clicked: the box left, the page's caret still in it", left);
+  await toAgent();
+  await back("the agent's tab, then Main agent's again: the box's caret where it was, at the words' end", mainTab("Main agent"), caret, { words: "Round the totals", focused: true, at: [16, 16] });
+  await page.keyboard.type("!");
+  const typedBack = await typedIn(taskBox);
+  check(typedBack === "Round the totals!", "typed as it's back, it goes at their end", typedBack);
+  await page.keyboard.press("Backspace");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
+  await foldClicked();
+  await toAgent();
+  await back("put in the words, then the agent's tab and back: there still", mainTab("Main agent"), caret, { words: "Round the totals", focused: true, at: [10, 10] });
+  await page.keyboard.press("End");
+  await foldClicked();
+  await showBoard();
+  await back("the board, then the task again: at the words' end", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), caret, { words: "Round the totals", focused: true, at: [16, 16] });
+  await taskBox.fill("");
+
   // ---- a background command run and ended first, for the Background tab's Past; then a task's column: Changes (its button,
   // then Changes in its new tab), scrolled, a file folded
-  await openTask("Add the checkout flow");
-  await page.locator(".conversation .thread-composer [role=textbox]").fill('/tool bash {"command": "echo tested", "run_in_background": true}');
+  await taskBox.fill('/tool bash {"command": "echo tested", "run_in_background": true}');
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.api.getState().then((s) => !s.replying.length && Object.values(s.work).flat().some((w) => w.background && w.endedAt !== null)));
   await page.click('.panel-toggles button[aria-label="Side panel"]');

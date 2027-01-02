@@ -517,8 +517,11 @@ What's typed in a chat's box or the board's is typed in CodeMirror's editor, the
 hold only letters, and a skill called is a thing among them (Skills). It's as a text box was: in the box's font and
 lines (`--text-lg`, the board's `--text-md`, 21 a line), its spelling checked, none of a code editor's ways (a new line
 keeps no indent; with nothing selected, copy and cut take nothing; text pasted or dropped goes in where it's put, files
-to the box), its caret where it was as it's focused again. What's typed shows with all it changes (Send back in Stop's or
-Resume's place, the placeholder gone, the buttons under it) in one frame. Other fields (an answer's, a message's edit box, instructions) are
+to the box), its caret where it was as it's focused again: a chat come back to (its tab, its row), whatever else in it was
+clicked before it was left, has it at the end of what was typed, or where it was put in it, never at the start (Mathew's
+report, Jan 1: "when i switch tabs the cursor should goto the end of the text not the start in the messagebox"). What's
+typed shows with all it changes (Send back in Stop's or Resume's place, the placeholder gone, the buttons under it) in one
+frame. Other fields (an answer's, a message's edit box, instructions) are
 the browser's own.
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`), `MessageField`

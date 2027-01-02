@@ -271,6 +271,27 @@ async function kind(name) {
     await page.waitForTimeout(500);
     await send("Then this", LATER);
     await until(async () => (await queued()) === (waits ? 2 : 1));
+    // Of the two queues, the later one's alone grayed (--dimmed-more; Mathew's call, Dec 31), by it or anything round it in the
+    // chat; the send-now queue's, Enter's here where it waits, as a message sent is (Mathew's call, Jan 2: "messages in send now
+    // queue shouldn't be grayed out").
+    const grays = () =>
+      log.evaluate((el) => {
+        const probe = el.appendChild(document.createElement("i"));
+        probe.style.opacity = "var(--dimmed-more)";
+        const dimmed = Number(getComputedStyle(probe).opacity);
+        probe.remove();
+        const faded = (message) => {
+          let opacity = 1;
+          for (let at = message; at && at !== el; at = at.parentElement) opacity *= Number(getComputedStyle(at).opacity);
+          return opacity;
+        };
+        const of = (queue) => [...el.querySelectorAll(`.steer-queue[data-queue="${queue}"] .queued-row > .message`)].map(faded);
+        return { now: of("now"), later: of("later"), dimmed };
+      });
+    const grayed = (g) => g.now.length === (waits ? 1 : 0) && g.later.length === 1 && g.now.every((o) => o === 1) && g.later.every((o) => o === g.dimmed);
+    let looked = await grays();
+    await until(async () => grayed((looked = await grays())), 2000);
+    check(grayed(looked), at(`the later queue's message grayed (--dimmed-more)${waits ? ", the send-now queue's not" : ""}`), looked);
     await sendAll.click();
     const cut = await until(() => slowPage.gone, 6000);
     // Where the one sent with Enter still waits in its own queue (an agent with no way in as it goes), the later queue's Send sends

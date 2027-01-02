@@ -162,11 +162,10 @@
 
   /* Dimmed content previews what a message edit would remove. */
   --dimmed: 0.5;
-  /* The send-now queue's messages, and another chat's waiting to be taken in: grayed, a little less than the later queue's (the
-     user's call, Dec 23; Mathew's, Jan 1, of another chat's). */
-  --dimmed-less: 0.65;
-  /* The later queue's messages, waiting for the turn's end: clearly fainter than the send-now queue's (Mathew's call, Dec 31:
-     "should be slightly fainter, more so, so it's clear they're really sent later"). */
+  /* The later queue's messages, waiting for the turn's end: grayed, clearly (Mathew's call, Dec 31: "should be slightly fainter,
+     more so, so it's clear they're really sent later"). The send-now queue's aren't, nor another chat's waiting to be taken in,
+     which looks as they do (Mathew's calls, Jan 2: "messages in send now queue shouldn't be grayed out"; Jan 1; --dimmed-less,
+     0.65, till then). */
   --dimmed-more: 0.4;
 
   font-family: var(--ui-font);

@@ -2335,8 +2335,9 @@ svg.interrupted-icon {
 /*
  * The user's messages waiting to be sent (Steers.tsx useSteers; the user's calls, Dec 23): the send-now queue's, then the later
  * one's, each its own bubble at the column's right, 2 apart, almost on top of each other. Of several, pointed at, a message's Edit
- * and Send show at its left; under all of them, always, one pair for the lot. Every queued bubble grayed: the send-now
- * queue's a little (--dimmed-less), the later one's clearly more (--dimmed-more), so it reads as sent later.
+ * and Send show at its left; under all of them, always, one pair for the lot. The later queue's grayed (--dimmed-more), so it
+ * reads as sent later; the send-now queue's as a message sent is (Mathew's call, Jan 2: "messages in send now queue shouldn't
+ * be grayed out"; a little grayed, --dimmed-less, till then).
  */
 .steer-stack,
 .steer-queue {
@@ -2380,24 +2381,13 @@ svg.interrupted-icon {
   margin-top: 2px;
 }
 
-/* Every queued message grayed: the send-now queue's a little, the later one's clearly more (Mathew's call, Dec 31). */
-.steer-queue[data-queue="now"] .queued-row > :is(.message, .message-files) {
-  opacity: var(--dimmed-less);
-}
-
+/* The later queue's messages grayed, clearly (Mathew's call, Dec 31); the send-now queue's not (Mathew's call, Jan 2). */
 .steer-queue[data-queue="later"] .queued-row > :is(.message, .message-files) {
   opacity: var(--dimmed-more);
 }
 
 .steer .message-row > .message-files {
   grid-area: message;
-}
-
-/* Another chat's message waiting to be taken in: as the send-now queue's messages are, a little dimmed, no outline round it, where
-   it'll be once it's taken in (Mathew's call, Jan 1: "this thing should look like a sendnow queue message not with a dotted
-   line"; dimmed and dashed from Dec 15, Andrew's). */
-.steer > .chat-message {
-  opacity: var(--dimmed-less);
 }
 
 /* Pending words use secondary text (its message's, however deep in it): a message of yours a teammate's yet to take in. Keep

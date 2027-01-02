@@ -878,10 +878,17 @@ test("what a quit left asking, answered while the rest waits, ends at once as a 
   const answered = await store.need(id);
   assert.deepEqual(answered.messages[1].parts.map((p) => [p.state, p.output ?? p.errorText]), [["output-available", { answers: { "Which rate?": "8%" } }], ["output-error", SAID_NO.declined], ["input-available", undefined]]);
   assert.deepEqual(answered.asking.map((a) => [a.request.id, !!a.answered]), [["rate", true], ["npm-2", true], ["key", false]]);
-  // Another start: their answers in their calls, so only what's still open is asked again.
+  // Another start: their answers in their calls, so only what's still open is asked again. One whose every ask had ended as the
+  // quit came, its reply about to go on, is cut off by it: it goes on as those do, or waits for Resume, never left with nothing.
   dropKept({ id });
+  const done = randomUUID();
+  t.after(() => void dropKept({ id: done }));
+  const answeredCall = { ...parts[0], state: "output-available", output: { answers: { "Which rate?": "8%" } } };
+  await store.saveThread({ id: done, projectId: null, worktreePath: null, worktreeLabel: "", title: "Rate", createdAt: 1, updatedAt: 1, messages: [user("Rate it"), { id: "d", role: "assistant", text: "", createdAt: 2, parts: [answeredCall] }], asking: [{ request: { ...asking[0].request, threadId: done }, answered: true }] });
   await keepAsking(store, { goOn: () => assert.fail("nothing's answered"), changed: () => {} });
   assert.deepEqual([keptBy(), pendingRequests().map((r) => r.id), (await store.need(id)).asking.map((a) => a.request.id)], [[id], ["key"], ["key"]]);
+  const left = await store.need(done);
+  assert.deepEqual([left.asking, left.stopped?.by], [undefined, "quit"]);
 });
 
 test("what a quit left asking that the app can't run again goes on told what the user said: an agent's own call not allowed, an answer with no call", async (t) => {

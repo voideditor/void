@@ -120,7 +120,10 @@ export async function waitSaid(store: Store, chat: Thread, ai: AiSettings): Prom
   stateChanged();
 }
 
-/** A model by its name, as the model menu has it: one no provider lists now, by its own, its provider's after it (“test (Codex)”). */
+/**
+ * A model by its name: its label, where its provider lists it; one no provider lists now (which no menu has), by its own ID, its
+ * provider's name after it, or that's ID (“test (Codex)”). The model menu shows what a Resume would go on with instead.
+ */
 function modelName(model: string, ai: Pick<AiSettings, "models" | "providers">): string {
   const listed = ai.models.find((m) => m.id === model);
   if (listed) return listed.label;
@@ -173,8 +176,8 @@ async function resumeOne(store: Store, id: string, ai: AiSettings | null): Promi
   if (!last || !chat.model || !ai || chat.stopped?.by !== "quit" || !goes) return notResumed(store, id);
   if (!hasItsModel(chat, ai)) return waitForModel(store, chat, ai);
   // Its model checked again as its reply picks one, however long that waits: it may have gone since (replies.ts onItsModel).
-  // Resume's words, the app's, its reply asked for on its model alone; what's been sent since waits in its queue for that reply, as
-  // for any (steering.ts waitsToGoOn).
-  if (last.role === "assistant") await store.update(id, (t) => void appendSteers(t, [{ ...steerOf(RESUME_WORDS, []), app: true }]));
+  // Resume's words, the app's, its reply asked for on its model alone, after what waited in its queue, as Resume has them
+  // (steering.ts addSteer), what was sent as it was about to go on too (waitsToGoOn), never waiting with them.
+  if (last.role === "assistant") await store.update(id, (t) => void appendSteers(t, [...(t.steers ?? []), { ...steerOf(RESUME_WORDS, []), app: true }]));
   replyTo(id, chat.model);
 }

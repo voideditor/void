@@ -59,6 +59,9 @@ export async function keepAsking(store: Store, answering: Omit<Answering, "store
       const open = (t.asking ?? []).filter((ask) => !t.archivedAt && !endedIn(t, ask.request.id));
       if (open.length > 0) t.asking = open.map(({ request }) => ({ request }));
       else delete t.asking;
+      // All of it ended as it was answered, the quit coming as its reply was to go on: cut off by it, it goes on as those are
+      // (resumeAfterQuit.ts), or waits for Resume, never left with nothing to go on with.
+      if (open.length === 0 && !t.archivedAt) t.stopped = { at: Date.now(), by: "quit" };
       return open;
     });
     for (const { request } of asking) keep(request, chat.id, (answer) => void answered({ store, ...answering }, { of: chat.id, id: request.id }, answer));

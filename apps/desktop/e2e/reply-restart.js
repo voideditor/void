@@ -1266,12 +1266,12 @@ test("a chat about to go on by itself after a quit is at work till it does, its 
   assert.deepEqual(await page.evaluate(() => window.__frames.filter((f) => f.going || f.interrupted)), [], "stopped from the frame it's pressed: never at work or Interrupted again");
   await app.evaluate(() => globalThis.gate.resolve());
   await app.evaluate(() => globalThis.resumed.promise);
-  // The one sent a message goes on, as Resume would, then answers what was queued for after its turn, in its own.
-  await polled(() => saved(fees).messages.length === 6 && saved(fees).messages.at(-1).finished, "The one sent a message never went on, then answered it");
-  assert.deepEqual(saved(fees).messages.map((m) => m.text), ["Check the fees", partial, resumeWords, continuation, "Check the shipping fees too", continuation]);
+  // The one sent a message goes on, as Resume would: what was queued in the chat before its words, its reply taking it in.
+  await polled(() => saved(fees).messages.length === 5 && saved(fees).messages.at(-1).finished, "The one sent a message never went on with it");
+  assert.deepEqual(saved(fees).messages.map((m) => m.text), ["Check the fees", partial, "Check the shipping fees too", resumeWords, continuation]);
   const prompts = await live.evaluate((c) => c.prompts);
-  assert.equal(prompts.length, 2, "the one stopped never went on");
-  assert.ok(!prompts[0].includes("Check the shipping fees too") && prompts[1].includes("Check the shipping fees too"));
+  assert.equal(prompts.length, 1, "the one stopped never went on");
+  assert.ok(prompts[0].includes("Check the shipping fees too"));
   assert.deepEqual([saved(stopped).messages.length, saved(stopped).stopped?.by], [2, "you"]);
   assert.equal(await page.locator(".messages:not([hidden])").getByText("Interrupted", { exact: true }).count(), 0, "stopped by the user: no warning");
   await page.locator(".page-title .crumb").last().click();
@@ -1279,6 +1279,27 @@ test("a chat about to go on by itself after a quit is at work till it does, its 
   await page.locator(".messages:not([hidden])").getByText("Interrupted", { exact: true }).waitFor();
   await page.locator(resumeButton).waitFor();
   assert.deepEqual(await replying(), [], "nothing left at work");
+  assert.deepEqual(errors, []);
+});
+
+test("a message to an agent a quit cut off as it went reads Stopped, never a failure: its agent's told it may have gone", async (t) => {
+  const first = await folderless(t);
+  await first.app.close();
+  const at = Date.now();
+  const message = { type: "tool-send_message", toolCallId: "m-1", state: "output-error", errorText: SAID_NO.cutShort, input: { to: "Check refunds", message: "Look at the refund totals" } };
+  const task = {
+    id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Review changes", createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false, stopped: { at, by: "you" },
+    messages: [{ id: randomUUID(), role: "user", text: "Tell the tab", createdAt: at }, { id: randomUUID(), role: "assistant", text: "", createdAt: at + 1, parts: [{ type: "step-start" }, message] }],
+  };
+  const tab = { id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Check refunds", parentId: task.id, createdAt: at + 1, updatedAt: at, model: "codex/test", autoApprove: false, messages: [] };
+  fs.mkdirSync(path.join(first.data, "threads"), { recursive: true });
+  for (const chat of [task, tab]) fs.writeFileSync(path.join(first.data, "threads", chat.id + ".json"), JSON.stringify(chat));
+  const { page, errors } = await first.relaunch();
+  await page.locator('.kanban .task-row[data-title="Review changes"]').click();
+  const line = page.locator(".messages:not([hidden]) .agent-message");
+  await line.waitFor();
+  assert.match(await line.innerText(), /Stopped sending a message to/);
+  assert.deepEqual([await line.locator(".tool-call-error").count(), await line.locator(".tool-call-warning").count()], [0, 0], "no failure, nor its words for the agent");
   assert.deepEqual(errors, []);
 });
 

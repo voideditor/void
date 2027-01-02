@@ -4,6 +4,7 @@ import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
 import { CUT, ENDED, MOVED, reportBody, reportedAs, SAYS, THIS_CHAT } from "../shared/reports";
 import { fieldsOf } from "../shared/messages";
+import { saidNo } from "../shared/saidNo";
 import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
 import { Caret } from "./ui/Caret";
@@ -113,14 +114,21 @@ function reportWords(line: string, name: string, ended: string): { title: string
 /** A chat that came under this one, or left it: its name, then that, a sentence ("Fix the login page joined"), never a result received. */
 const moved = (ended: string) => ended === MOVED.joined || ended === MOVED.left;
 
-/** What happened, first: a message received ("says"), or the result of an agent's turn; sent, as it went. */
+/**
+ * What happened, first: a message received ("says"), or the result of an agent's turn; sent, as it went. Stopped as it went (its
+ * turn's Stop, a quit: saidNo), no failure: its agent's told whether it may have left.
+ */
 function delivery(part: Part | undefined, ended: string): { busy: boolean; failed: boolean; action: string; end?: string | undefined; whoFirst?: boolean } {
   if (!part && moved(ended)) return { busy: false, failed: false, action: ended, whoFirst: true };
   if (!part) return { busy: false, failed: false, action: ended === SAYS ? "Received a message from" : "Received the result from", end: ENDS[ended] };
   if (running(part)) return { busy: true, failed: false, action: "Sending a message to" };
+  if (stoppedCall(part)) return { busy: false, failed: false, action: "Stopped sending a message to" };
   const failed = part.state !== "output-available";
   return { busy: false, failed, action: failed ? "Couldn’t message" : "Messaged" };
 }
+
+/** A call that ended Stopped (saidNo), not failed. */
+const stoppedCall = (part: Part) => part.state === "output-error" && saidNo(part.errorText) === "Stopped";
 
 /** An agent's line's words: what happened, then who; a move, who, then what (`whoFirst`: "Fix the login page joined"). */
 const Route = ({ id, did, who, whoFirst }: { id: string; did: ReactNode; who: ReactNode; whoFirst: boolean | undefined }) => (
@@ -142,7 +150,7 @@ export function AgentLine({ id, name, text, ended = SAYS, open = false, part, ic
         {text && <Caret open={expanded} />}
       </div>
       {expanded && text && <div className="chat-message-details agent-message-body"><Markdown text={text} /></div>}
-      {part?.state === "output-error" && <p className="tool-call-error">{part.errorText}</p>}
+      {part?.state === "output-error" && !stoppedCall(part) && <p className="tool-call-error">{part.errorText}</p>}
     </div>
   );
   return part ? <MenuOn entries={() => menuOf(part)}>{row}</MenuOn> : row;

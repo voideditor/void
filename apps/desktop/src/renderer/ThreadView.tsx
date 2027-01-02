@@ -329,7 +329,8 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   const edits = useMemo(() => new Map(thread.messages.flatMap((m) => (m.edits ? [[m.id, m.edits] as const] : []))), [thread.messages]);
   const edited = useTurnEditsActions(thread.worktreePath, onOpenEdits);
   // What a quit left it asking, answered, its call to end as its reply goes on (allowed, a key): waiting for the rest, not running.
-  const waitingOn = useMemo(() => [...requests, ...(thread.asking ?? []).flatMap((a) => (a.answered ? [a.request] : []))], [requests, thread.asking]);
+  // Not a message, whose line says it's being sent from the press, as a live reply's does (ChatMessage.tsx OutgoingMessage).
+  const waitingOn = useMemo(() => [...requests, ...(thread.asking ?? []).flatMap((a) => (a.answered && a.request.kind !== "message" ? [a.request] : []))], [requests, thread.asking]);
   return (
     <PendingRequests.Provider value={waitingOn}>
       <TurnEditsOf.Provider value={edited}>

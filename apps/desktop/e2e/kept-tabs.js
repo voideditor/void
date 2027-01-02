@@ -108,7 +108,7 @@ async function run(page, app) {
   const replaced = await typedIn(taskBox);
   check(replaced === "Round the sums", "typed then, it takes the selected words' place", replaced);
   // A draft taller than the box (its words scroll past 240): back scrolled as they were, at their end, where the caret is;
-  // scrolled up to their start, there still. The board's box, made again as the board's come back to: at their end. Each
+  // scrolled partway up, there still. The board's box, made again as the board's come back to: at their end. Each
   // scrolled so quietly, its scrollbar's thumb not shown (docs/design.md, Space: "Restoring a scroll position quietly keeps its
   // thumb hidden").
   // Sixty lines: far more than CodeMirror draws at once (what it draws is what's in sight and a little more).
@@ -139,11 +139,12 @@ async function run(page, app) {
   await foldClicked();
   await toAgent();
   await back("a draft taller than the box, then the agent's tab and back: scrolled as it was, at its end, quietly", mainTab("Main agent"), () => wordsScroll(taskBox), longWas);
-  await taskBox.evaluate((el) => (el.closest(".cm-scroller").scrollTop = 0));
+  // Partway up (the page forgets it, so back at their top they'd be: 0), then back: there still.
+  await taskBox.evaluate((el) => (el.closest(".cm-scroller").scrollTop = 300));
   await thumbGone(taskBox);
   await foldClicked();
   await toAgent();
-  await back("scrolled up to its start, then the agent's tab and back: there still, quietly", mainTab("Main agent"), () => wordsScroll(taskBox), { scrolls: true, top: 0, end: false, quiet: true });
+  await back("scrolled partway up, then the agent's tab and back: there still, quietly", mainTab("Main agent"), () => wordsScroll(taskBox), { scrolls: true, top: 300, end: false, quiet: true });
   await taskBox.fill("");
   const boardBox = page.locator(".kanban .composer [role=textbox]");
   const worktree = page.locator('.kanban .new-chat button[aria-label="Worktree"]');
